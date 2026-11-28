@@ -29,8 +29,12 @@ function loadKnowledge() {
   return parsed.articles;
 }
 
-const articles = loadKnowledge();
+const knowledge = JSON.parse(fs.readFileSync(KNOWLEDGE_FILE, 'utf8'));
+const articles = Array.isArray(knowledge.articles) ? knowledge.articles : [];
+const pages = Array.isArray(knowledge.pages) ? knowledge.pages : [];
 const articlesById = new Map(articles.map((article) => [article.id, article]));
+const pagesById = new Map(pages.map((page) => [page.id, page]));
+const pageTitles = new Map(pages.map((page) => [page.id, page.title]));
 
 function normalizeText(value) {
   return String(value || '')
@@ -75,30 +79,100 @@ function searchArticles(query) {
   const cleanQuery = String(query || '').trim();
   if (cleanQuery.length < 2 || cleanQuery.length > 400) return [];
 
-  return articles
-    .map((article) => ({ article, score: scoreArticle(article, cleanQuery) }))
-    .filter((item) => item.score > 0)
+  const searchableItems = [
+    ...articles.map((item) => ({ ...item, itemType: 'article', text: item.text || '' })),
+    ...pages.map((item) => ({ ...item, itemType: 'page', text: [item.summary || '', ...(item.keywords || [])].join(' ') }))
+  ];
+
+  return searchableItems
+    .map((item) => ({ item, score: scoreArticle(item, cleanQuery) }))
+    .filter((result) => result.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
-    .map(({ article }) => ({
-      id: article.id,
-      title: article.title,
-      url: article.url
+    .slice(0, 8)
+    .map(({ item }) => ({
+      id: item.id,
+      type: item.itemType,
+      title: item.title,
+      summary: String(item.summary || item.text || '').slice(0, 280),
+      url: item.url
     }));
+}
+
+function decodeHtmlEntities(value) {
+  const named = {
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+    hellip: '…', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘',
+    rdquo: '”', ldquo: '“', copy: '©', reg: '®'
+  };
+  return String(value || '').replace(/&(#x[0-9a-f]+|#\\d+|[a-z]+);/gi, (match, entity) => {
+    if (entity[0] === '#') {
+      const hex = entity[1].toLowerCase() === 'x';
+      const code = Number.parseInt(entity.slice(hex ? 2 : 1), hex ? 16 : 10);
+      try { return Number.isFinite(code) ? String.fromCodePoint(code) : match; } catch (_) { return match; }
+    }
+    return Object.prototype.hasOwnProperty.call(named, entity.toLowerCase()) ? named[entity.toLowerCase()] : match;
+  });
+}
+
+function extractPublicPageText(html) {
+  return decodeHtmlEntities(String(html || '')
+    .replace(/<!--[\\s\\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|template|svg|canvas|iframe)[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, ' ')
+    .replace(/<(br|hr)\\b[^>]*>/gi, '\\n')
+    .replace(/<\\/(p|div|section|article|header|footer|nav|main|h[1-6]|li|button|label|option|summary|details|form|fieldset|tr)>/gi, '\\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[\\t\\f\\v ]+/g, ' ')
+    .replace(/ *\\n */g, '\\n')
+    .replace(/\\n{3,}/g, '\\n\\n'))
+    .trim()
+    .slice(0, 16000);
+}
+
+function inspectPublicPage(pageId) {
+  const page = pagesById.get(String(pageId || '').trim());
+  if (!page) return null;
+
+  // Only repository-known, public HTML files are eligible; no user-supplied paths or URLs.
+  const filename = String(page.file || '');
+  if (!/^[a-z0-9-]+\\.html$/i.test(filename)) {
+    throw new Error('The requested page is not in the public page allowlist.');
+  }
+
+  const filePath = path.join(__dirname, filename);
+  let pageText = '';
+  let sourceMode = 'catalog_summary';
+  try {
+    if (fs.existsSync(filePath)) {
+      pageText = extractPublicPageText(fs.readFileSync(filePath, 'utf8'));
+      if (pageText) sourceMode = 'repository_html';
+    }
+  } catch (error) {
+    console.warn('WALLPAPERHUB MCP PAGE READ WARNING:', page.id, error && error.message ? error.message : 'read failed');
+  }
+
+  return {
+    id: page.id,
+    title: page.title,
+    url: page.url,
+    summary: page.summary,
+    sourceMode,
+    note: 'This is the public static page structure only. Personalized content, live records, private account data and dynamically loaded content are not included.',
+    text: pageText || page.summary
+  };
 }
 
 function createMcpServer() {
   const server = new McpServer(
-    { name: 'wallpaperhub-morocco', version: '0.1.0' },
+    { name: 'wallpaperhub-morocco', version: '0.2.0' },
     {
       instructions: [
-        'You are the official public help knowledge source for WallpaperHub Morocco.',
-        'Use search(query) first to find relevant public help articles, then fetch(id) to read the relevant articles.',
-        'Answer only with facts supported by fetched articles. Include the returned source URLs as links.',
-        'If the knowledge base does not document something, say so and direct the user to the support page.',
-        'This server provides public help content only. It cannot access account-specific information, private messages, private forums, saved favourites, personal submissions, or user records.',
-        'Never ask users for passwords, one-time codes, API keys, or secret tokens.',
-        'There are no tools for publishing, editing, deleting, or changing WallpaperHub data.'
+        'You are the official public knowledge and help source for WallpaperHub Morocco.',
+        'Use list_pages to discover the public site structure. Use search(query) to find relevant articles and page guides. Use fetch(id) for curated instructions and inspect_page(pageId) when you need to inspect the static public structure of a specific page.',
+        'Prioritize fetched knowledge and inspected page text over assumptions. Clearly distinguish static page structure from dynamic or account-specific functionality.',
+        'Include the returned official source URLs in your answer when relevant. If the available documentation does not establish a detail, say so and direct the user to the support page.',
+        'This server is public and read-only. It cannot access account-specific data, private messages, private forums, personal favourites, personal submissions, authentication state, or user records.',
+        'Never request or reveal passwords, one-time codes, API keys, secret tokens, or payment details.',
+        'There are no tools for publishing, editing, deleting, sending messages, changing settings, managing users, or modifying WallpaperHub data.'
       ].join(' ')
     }
   );
@@ -169,6 +243,47 @@ function createMcpServer() {
     }
   );
 
+  server.registerTool(
+    'list_pages',
+    {
+      title: 'List WallpaperHub pages',
+      description: 'List the public WallpaperHub Morocco pages known to the official help index, including page IDs, names, categories and official URLs.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+    },
+    async () => ({
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          count: pages.length,
+          pages: pages.map(({ id, title, category, summary, url }) => ({ id, title, category, summary, url }))
+        })
+      }]
+    })
+  );
+
+  server.registerTool(
+    'inspect_page',
+    {
+      title: 'Inspect a public WallpaperHub page',
+      description: 'Read the text visible in the static source of one allowlisted public WallpaperHub page. Does not return personal, private, live, or dynamically loaded account content.',
+      inputSchema: {
+        pageId: z.string().min(1).max(80).describe('A public page ID returned by list_pages, for example settings or community.')
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+    },
+    async ({ pageId }) => {
+      const result = inspectPublicPage(pageId);
+      if (!result) {
+        return {
+          content: [{ type: 'text', text: JSON.stringify({ error: 'Page not found. Call list_pages to see available public pages.' }) }],
+          isError: true
+        };
+      }
+      return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+    }
+  );
+
   return server;
 }
 
@@ -182,8 +297,10 @@ function registerWallpaperHubMcp(app) {
     return res.json({
       status: 'ok',
       service: 'WallpaperHub Morocco public help MCP',
-      version: '0.1.0',
-      tools: ['search', 'fetch'],
+      version: '0.2.0',
+      knowledgeArticles: articles.length,
+      indexedPages: pages.length,
+      tools: ['search', 'fetch', 'list_pages', 'inspect_page'],
       access: 'public-read-only'
     });
   });
