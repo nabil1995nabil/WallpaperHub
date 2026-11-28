@@ -220,10 +220,10 @@
             role:item.sender==="user"?"user":"model",text:item.text
         })).filter(item=>item.text);
     }
-    async function askAssistant(message){
+    async function askAssistant(message,onChunk){
         const response=await fetch("/api/chat",{
             method:"POST",cache:"no-store",
-            headers:{"Content-Type":"application/json","Accept":"application/json"},
+            headers:{"Content-Type":"application/json","Accept":"text/event-stream, application/json"},
             body:JSON.stringify({
                 message,
                 history:conversationHistory(),
@@ -232,11 +232,59 @@
                 timezone:Intl.DateTimeFormat().resolvedOptions().timeZone||""
             })
         });
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||data.success===false)throw new Error(data.message||"تعذر الوصول إلى المساعد الآن.");
-        const reply=String(data.reply||"").trim();
-        if(!reply)throw new Error("لم يصل رد نصي واضح. حاول مرة أخرى.");
-        return reply;
+        if(!response.ok){
+            const data=await response.json().catch(()=>({}));
+            throw new Error(data.message||"تعذر الوصول إلى المساعد الآن.");
+        }
+
+        const contentType=String(response.headers.get("content-type")||"").toLowerCase();
+        if(!contentType.includes("text/event-stream")){
+            const data=await response.json().catch(()=>({}));
+            if(data.success===false)throw new Error(data.message||"تعذر الوصول إلى المساعد الآن.");
+            const fallback=String(data.reply||"").trim();
+            if(!fallback)throw new Error("لم يصل رد نصي واضح. حاول مرة أخرى.");
+            if(typeof onChunk==="function")onChunk(fallback);
+            return fallback;
+        }
+
+        if(!response.body)throw new Error("المتصفح لم يتمكن من استقبال بث الإجابة.");
+        const reader=response.body.getReader();
+        const decoder=new TextDecoder();
+        let buffer="",reply="";
+        const consumeEvent=eventText=>{
+            const data=eventText.split(/\r?\n/).filter(line=>line.startsWith("data:"))
+                .map(line=>line.slice(5).trim()).join("\n");
+            if(!data||data==="[DONE]")return;
+            let packet;
+            try{packet=JSON.parse(data)}catch(_error){return}
+            if(packet.error)throw new Error(String(packet.error));
+            if(typeof packet.text==="string"&&packet.text){
+                reply+=packet.text;
+                if(typeof onChunk==="function")onChunk(packet.text);
+            }
+        };
+
+        try{
+            while(true){
+                const {done,value}=await reader.read();
+                if(done)break;
+                buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+                let boundary;
+                while((boundary=buffer.indexOf("\n\n"))!==-1){
+                    const eventText=buffer.slice(0,boundary);
+                    buffer=buffer.slice(boundary+2);
+                    consumeEvent(eventText);
+                }
+            }
+            buffer+=decoder.decode();
+            if(buffer.trim())consumeEvent(buffer);
+        }finally{
+            try{reader.releaseLock()}catch(_error){}
+        }
+
+        const finalReply=reply.trim();
+        if(!finalReply)throw new Error("لم يصل رد نصي واضح. حاول مرة أخرى.");
+        return finalReply;
     }
     async function sendMessage(){
         if(busy)return;
@@ -245,12 +293,43 @@
         userInput.value="";userInput.style.height="42px";
         addMessage("user",message);
         setBusy(true);typing(true);
+
+        let streamedMessage=null,streamTextNode=null,streamCopyButton=null;
+        const showChunk=chunk=>{
+            if(!streamedMessage){
+                typing(false);
+                streamedMessage=addMessage("ai","",false);
+                const row=chatContainer.querySelector('.message[data-message-id="'+streamedMessage.id+'"]');
+                streamTextNode=row?.querySelector(".message-text")||null;
+                streamCopyButton=row?.querySelector('[data-action="copy-message"]')||null;
+            }
+            streamedMessage.text+=chunk;
+            if(streamTextNode)streamTextNode.textContent=streamedMessage.text;
+            scrollBottom();
+        };
+        const finishStream=value=>{
+            if(!streamedMessage)return;
+            streamedMessage.text=String(value||"");
+            streamedMessage.createdAt=new Date().toISOString();
+            if(currentChat)currentChat.updatedAt=streamedMessage.createdAt;
+            if(streamTextNode)streamTextNode.innerHTML=renderText(streamedMessage.text);
+            if(streamCopyButton)streamCopyButton.dataset.copyText=streamedMessage.text;
+            saveChats();renderHistory();scrollBottom();
+        };
+
         try{
-            const reply=await askAssistant(message);
-            typing(false);addMessage("ai",reply);
+            const reply=await askAssistant(message,showChunk);
+            typing(false);
+            if(streamedMessage)finishStream(reply);
+            else addMessage("ai",reply);
         }catch(error){
             console.error("WALLPAPERHUB TEXT HELP:",error);typing(false);
-            addMessage("ai","تعذر إكمال الرد الآن.\n"+String(error?.message||"حاول مرة أخرى بعد قليل."));
+            const reason=String(error?.message||"حاول مرة أخرى بعد قليل.");
+            if(streamedMessage&&streamedMessage.text.trim()){
+                finishStream(streamedMessage.text+"\n\nتعذر إكمال بقية الرد: "+reason);
+            }else{
+                addMessage("ai","تعذر إكمال الرد الآن.\n"+reason);
+            }
         }finally{setBusy(false);userInput.focus()}
     }
     async function copyText(value){

@@ -7692,27 +7692,28 @@ const WH_AI_CHAT_SYSTEM_PROMPT = [
 ].join("\n");
 
 app.post("/api/chat",async(req,res)=>{
+    const abortController=new AbortController();
+    let streamStarted=false;
+    res.on("close",()=>{
+        if(!res.writableEnded)abortController.abort();
+    });
+
     try{
         if(!GEMINI_API_KEY){
             return res.status(503).json({success:false,message:"خدمة المساعد غير مهيأة حاليًا. راجع إعداد مفتاح Gemini على الخادم."});
         }
         const body=req.body&&typeof req.body==="object"?req.body:{};
         const message=String(body.message||"").trim();
-        if(!message){
-            return res.status(400).json({success:false,message:"اكتب سؤالك أولاً."});
-        }
-        if(message.length>12000){
-            return res.status(413).json({success:false,message:"الرسالة طويلة جدًا. اختصرها ثم حاول مرة أخرى."});
-        }
-        // Text-only endpoint: image payloads are intentionally rejected.
+        if(!message)return res.status(400).json({success:false,message:"اكتب سؤالك أولاً."});
+        if(message.length>12000)return res.status(413).json({success:false,message:"الرسالة طويلة جدًا. اختصرها ثم حاول مرة أخرى."});
         if(body.imageData||body.image||body.file){
             return res.status(400).json({success:false,message:"المحادثة النصية لا تستقبل الصور. ميزة إنشاء الصور أو التعامل معها قيد الإصلاح."});
         }
 
-        const historyInput=Array.isArray(body.history)?body.history.slice(-14):[];
+        const historyInput=Array.isArray(body.history)?body.history.slice(-10):[];
         const history=historyInput.map(item=>{
             const role=item?.role==="model"||item?.role==="assistant"?"model":"user";
-            const text=String(item?.text||"").trim().slice(0,6000);
+            const text=String(item?.text||"").trim().slice(0,4000);
             return text?{role,parts:[{text}]}:null;
         }).filter(Boolean);
         while(history.length&&history[0].role!=="user")history.shift();
@@ -7750,41 +7751,111 @@ app.post("/api/chat",async(req,res)=>{
 
         const systemText=WH_AI_CHAT_SYSTEM_PROMPT+"\n\n"+pageContext+"\n\n"+siteNavigation;
         const contents=history.concat([{role:"user",parts:[{text:message}]}]);
-        const response=await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL+":generateContent?key="+GEMINI_API_KEY,
-            {
-                method:"POST",
-                headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({
-                    systemInstruction:{parts:[{text:systemText}]},
-                    contents,
-                    generationConfig:{
-                        responseMimeType:"text/plain",
-                        maxOutputTokens:4096
-                    }
-                })
-            }
-        );
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok){
-            console.error("GEMINI TEXT CHAT HTTP ERROR:",response.status,data?.error?.status||data?.error?.message||"");
-            const publicMessage=response.status===429
+        const wantsStream=String(req.get("accept")||"").toLowerCase().includes("text/event-stream");
+        const endpoint=wantsStream
+            ? "https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL+":streamGenerateContent?alt=sse&key="+GEMINI_API_KEY
+            : "https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL+":generateContent?key="+GEMINI_API_KEY;
+
+        const upstream=await fetch(endpoint,{
+            method:"POST",
+            headers:{"Content-Type":"application/json"},
+            signal:abortController.signal,
+            body:JSON.stringify({
+                systemInstruction:{parts:[{text:systemText}]},
+                contents,
+                generationConfig:{
+                    responseMimeType:"text/plain",
+                    maxOutputTokens:2048
+                }
+            })
+        });
+
+        if(!upstream.ok){
+            const data=await upstream.json().catch(()=>({}));
+            console.error("GEMINI TEXT CHAT HTTP ERROR:",upstream.status,data?.error?.status||data?.error?.message||"");
+            const publicMessage=upstream.status===429
                 ?"خدمة المساعد مشغولة الآن أو وصلت إلى حد الطلبات. حاول بعد قليل."
-                :response.status===401||response.status===403
+                :upstream.status===401||upstream.status===403
                     ?"تعذر الاتصال بمحرك الإجابة النصية. راجع إعداد مفتاح الخدمة."
                     :"تعذر الحصول على إجابة الآن. حاول مرة أخرى بعد قليل.";
-            return res.status(response.status===429?429:502).json({success:false,message:publicMessage});
+            return res.status(upstream.status===429?429:502).json({success:false,message:publicMessage});
         }
-        const reply=(data?.candidates?.[0]?.content?.parts||[])
-            .filter(part=>typeof part?.text==="string")
-            .map(part=>part.text).join("").trim();
-        if(!reply){
-            return res.status(502).json({success:false,message:"لم يرجع المساعد إجابة نصية واضحة. أعد صياغة سؤالك وحاول مرة أخرى."});
+
+        // Keep JSON compatibility for any older caller; the chat UI uses SSE below.
+        if(!wantsStream){
+            const data=await upstream.json().catch(()=>({}));
+            const reply=(data?.candidates?.[0]?.content?.parts||[])
+                .filter(part=>typeof part?.text==="string")
+                .map(part=>part.text).join("").trim();
+            if(!reply)return res.status(502).json({success:false,message:"لم يرجع المساعد إجابة نصية واضحة. أعد صياغة سؤالك وحاول مرة أخرى."});
+            res.set("Cache-Control","private, no-store");
+            return res.json({success:true,reply,model:GEMINI_MODEL,mode:"text"});
         }
-        res.set("Cache-Control","private, no-store");
-        return res.json({success:true,reply,model:GEMINI_MODEL,mode:"text"});
+
+        if(!upstream.body)return res.status(502).json({success:false,message:"تعذر بدء بث الإجابة. حاول مرة أخرى."});
+        streamStarted=true;
+        res.status(200);
+        res.set({
+            "Content-Type":"text/event-stream; charset=utf-8",
+            "Cache-Control":"no-cache, no-transform",
+            "Connection":"keep-alive",
+            "X-Accel-Buffering":"no"
+        });
+        if(typeof res.flushHeaders==="function")res.flushHeaders();
+
+        const reader=upstream.body.getReader();
+        const decoder=new TextDecoder();
+        let buffer="",streamedText="";
+        const emitProviderEvent=eventText=>{
+            const data=eventText.split("\n").filter(line=>line.startsWith("data:"))
+                .map(line=>line.slice(5).trim()).join("\n");
+            if(!data||data==="[DONE]")return;
+            let packet;
+            try{packet=JSON.parse(data)}catch(_error){return}
+            const chunk=(packet?.candidates||[])
+                .flatMap(candidate=>candidate?.content?.parts||[])
+                .filter(part=>typeof part?.text==="string")
+                .map(part=>part.text).join("");
+            if(chunk){
+                streamedText+=chunk;
+                res.write("data: "+JSON.stringify({text:chunk})+"\n\n");
+            }
+        };
+
+        try{
+            while(true){
+                const {done,value}=await reader.read();
+                if(done)break;
+                buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+                let boundary;
+                while((boundary=buffer.indexOf("\n\n"))!==-1){
+                    const eventText=buffer.slice(0,boundary);
+                    buffer=buffer.slice(boundary+2);
+                    emitProviderEvent(eventText);
+                }
+            }
+            buffer+=decoder.decode();
+            if(buffer.trim())emitProviderEvent(buffer);
+        }finally{
+            try{reader.releaseLock()}catch(_error){}
+        }
+
+        if(!streamedText.trim()){
+            res.write("data: "+JSON.stringify({error:"لم يرجع المساعد إجابة نصية واضحة.",done:true})+"\n\n");
+        }else{
+            res.write("data: "+JSON.stringify({done:true,model:GEMINI_MODEL})+"\n\n");
+        }
+        return res.end();
     }catch(error){
+        if(abortController.signal.aborted)return;
         console.error("GEMINI TEXT CHAT ERROR:",error?.message||error);
+        if(streamStarted){
+            if(!res.writableEnded){
+                res.write("data: "+JSON.stringify({error:"انقطع الاتصال أثناء تجهيز الإجابة. أعد المحاولة.",done:true})+"\n\n");
+                return res.end();
+            }
+            return;
+        }
         return res.status(500).json({success:false,message:"حدث خطأ مؤقت أثناء معالجة سؤالك."});
     }
 });
