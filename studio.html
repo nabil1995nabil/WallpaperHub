@@ -2,23 +2,23 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f7fb"><meta name="description" content="جريدة WallpaperHub Studio — صمّم ثيم هاتفك وشاركه بكل إعداداته مع المجتمع.">
-<title>استوديو التخصيص | WallpaperHub</title>
+<meta name="theme-color" content="#ffffff"><meta name="description" content="WallpaperHub Studio — مساحة موحدة لتحرير الخلفيات والصور والفيديو وتصميم شاشة الهاتف.">
+<title>WallpaperHub Studio | مساحة الإبداع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261123-widgets-3"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261128-unified"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div class="studio-app newspaper">
 <div class="edition-strip"><span>منصة الإبداع والتخصيص</span><span>WALLPAPERHUB · THE CREATIVE EDITION</span><span>عدد مفتوح للقراء والمبدعين</span></div>
 <header class="studio-topbar">
 <a class="studio-brand" href="/home.html" aria-label="WallpaperHub الرئيسية"><span class="brand-logo"><span class="material-icons-round">wallpaper</span></span><span class="brand-name">Wallpaper<span>Hub</span><small>STUDIO EDITION</small></span></a>
-<div class="topbar-center">استوديو التخصيص</div>
+<div class="topbar-center">استوديو الإبداع</div>
 <div class="topbar-actions"><a class="topbar-link" href="/social.html"><span class="material-icons-round">groups</span><span>المجتمع</span></a><button class="studio-user" id="studioProfile" type="button" aria-label="الملف الشخصي"><span id="studioAvatar">U</span></button></div>
 </header>
 <nav class="paper-nav" aria-label="التنقل داخل الاستوديو">
-<a href="#toolsTitle">أقسام التخصيص</a><a href="#studioEditor">غرفة التصميم</a><a href="#draftTitle">أرشيفي</a><a href="#galleryTitle">معرض المجتمع</a>
+<a href="#creativeTools">مساحة الإبداع</a><a href="#studioEditor">تخصيص الهاتف</a><a href="#draftTitle">مسوداتي</a><a href="#galleryTitle">معرض المجتمع</a><a href="photo-editor.html?mode=wallpaper">محرر الخلفيات</a>
 <button id="importThemeButton" type="button"><span class="material-icons-round">file_upload</span> استيراد ثيم</button><input id="importThemeFile" type="file" accept=".zip,.json,.whubtheme,application/zip,application/json" hidden>
 </nav>
 <main class="studio-main">
@@ -26,17 +26,48 @@
 <div class="edition-heading"><span>استوديو تصميم الهاتف</span><span>تصميم · إلهام · مشاركة</span></div>
 <div class="lead-story">
 <div class="welcome-copy"><span class="eyebrow">WALLPAPERHUB STUDIO</span><h1 id="welcomeTitle">صمّم شاشة<br><em>تشبهك.</em></h1>
-<p>من فكرة صغيرة إلى هوية كاملة لهاتفك. صمّم خلفيتك، رتّب الألوان والأيقونات، ثم شارك ثيمك بكل تفاصيله ليعيد أعضاء المجتمع اكتشافه وتركيبه في استوديوهاتهم.</p>
+<p>من تعديل خلفية واحدة إلى تصميم هوية كاملة لهاتفك. حرّر الصور والفيديو، اصنع خلفياتك، خصّص شاشة هاتفك، ثم احفظ أعمالك وشاركها مع المجتمع من مساحة واحدة.</p>
 <div class="welcome-actions"><a href="#studioEditor" class="button button-primary"><span class="material-icons-round">edit</span> ابدأ التصميم</a><a href="#communityCreations" class="button button-soft"><span class="material-icons-round">auto_stories</span> تصفّح الإبداعات</a></div>
 <div class="welcome-benefits"><span><i class="material-icons-round">tune</i> تحكم كامل بالإعدادات</span><span><i class="material-icons-round">share</i> رابط لكل ثيم</span><span><i class="material-icons-round">file_download</i> حزمة قابلة للاستيراد</span></div></div>
 <div class="welcome-visual"><div class="cover-frame"><div class="cover-kicker">معاينة الثيم</div><div class="cover-phone"><div class="cover-phone-screen"><div class="cover-phone-status"><span>9:41</span><span>● ● ▰</span></div><div class="cover-phone-time">10:28</div><div class="cover-phone-date">الأحد · وقتك أجمل</div><div class="cover-sun"></div><div class="cover-hill hill-one"></div><div class="cover-hill hill-two"></div><div class="cover-dock"><i>◉</i><i>▣</i><i>✉</i><i>✦</i></div></div></div><div class="cover-caption">تصميمك القادم<br><b>يبدأ من هنا</b></div></div><span class="cover-seal">صمّم<br>بذوقك</span></div>
 </div><div class="welcome-footer"><span>01 — الافتتاحية</span><span>من الاستوديو إلى شاشة هاتفك</span><span>W H / STUDIO</span></div>
 </section>
 
+
+<section class="creative-suite" id="creativeTools" aria-labelledby="creativeSuiteTitle">
+  <div class="creative-suite-head">
+    <div>
+      <span class="section-kicker">مساحة العمل · ٠١</span>
+      <h2 id="creativeSuiteTitle">كل أدوات الإبداع في مكان واحد</h2>
+      <p>اختر نوع مشروعك. ستبقى أدوات التحرير والحفظ والتصدير ضمن تجربة Studio واحدة.</p>
+    </div>
+    <span class="creative-suite-mark"><span class="material-icons-round">auto_awesome</span> CREATIVE WORKSPACE</span>
+  </div>
+  <div class="creative-suite-grid">
+    <a class="creative-mode-card creative-mode-featured" href="photo-editor.html?mode=wallpaper">
+      <span class="creative-mode-icon"><span class="material-icons-round">wallpaper</span></span>
+      <span class="creative-mode-copy"><small>01 · WALLPAPER EDITOR</small><b>محرر الخلفيات</b><em>قصّ وملاءمة 9:16، ألوان، إضاءة، تمويه، تأثيرات ونصوص لتجهيز خلفية هاتفك.</em><strong>ابدأ تحرير الخلفية <span class="material-icons-round">arrow_back</span></strong></span>
+      <span class="creative-mode-art" aria-hidden="true"><i></i><i></i><i></i></span>
+    </a>
+    <a class="creative-mode-card" href="photo-editor.html?mode=photo">
+      <span class="creative-mode-icon"><span class="material-icons-round">photo_library</span></span>
+      <span class="creative-mode-copy"><small>02 · PHOTO EDITOR</small><b>محرر الصور</b><em>طبقات، فلاتر، نصوص، ملصقات، رسم، إطارات وتحكم بالألوان.</em><strong>تحرير صورة <span class="material-icons-round">arrow_back</span></strong></span>
+    </a>
+    <a class="creative-mode-card" href="photo-editor.html?mode=video">
+      <span class="creative-mode-icon"><span class="material-icons-round">movie_edit</span></span>
+      <span class="creative-mode-copy"><small>03 · VIDEO EDITOR</small><b>محرر الفيديو</b><em>مسارات زمنية، قص وتقسيم، سرعة، صوت، انتقالات وتصدير.</em><strong>تحرير فيديو <span class="material-icons-round">arrow_back</span></strong></span>
+    </a>
+    <a class="creative-mode-card creative-mode-theme" href="#studioEditor">
+      <span class="creative-mode-icon"><span class="material-icons-round">phone_android</span></span>
+      <span class="creative-mode-copy"><small>04 · PHONE CUSTOMIZER</small><b>تخصيص شاشة الهاتف</b><em>رتّب الخلفية والساعة والأيقونات والودجات وشاشة القفل، مع معاينة مباشرة.</em><strong>افتح مصمم الثيمات <span class="material-icons-round">arrow_back</span></strong></span>
+    </a>
+  </div>
+</section>
+
 <section class="tool-section" aria-labelledby="toolsTitle">
-<div class="section-heading"><div><span class="section-kicker">الأدوات · ٠١</span><h2 id="toolsTitle">أقسام التخصيص</h2><p>اختر باباً من أبواب التصميم وابدأ مشروعك.</p></div><span class="heading-icon">الفهرس</span></div>
+<div class="section-heading"><div><span class="section-kicker">مصمم شاشة الهاتف · ٠٢</span><h2 id="toolsTitle">تخصيص شاشة هاتفك</h2><p>عدّل الخلفية والساعة والأيقونات والودجات مع معاينة فورية.</p></div><span class="heading-icon">الفهرس</span></div>
 <div class="tool-grid" id="toolGrid">
-<button class="tool-card is-active" data-tool="wallpaper" type="button" aria-pressed="true"><span class="tool-number">01</span><span class="tool-icon icon-wallpaper"><span class="material-icons-round">image</span></span><b>الخلفيات</b><small>صورة الغلاف التي تختارها لهاتفك</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
+<button class="tool-card is-active" data-tool="wallpaper" type="button" aria-pressed="true"><span class="tool-number">01</span><span class="tool-icon icon-wallpaper"><span class="material-icons-round">image</span></span><b>خلفية الثيم</b><small>أنماط وألوان وصورة شاشة هاتفك</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
 <button class="tool-card" data-tool="theme" type="button" aria-pressed="false"><span class="tool-number">02</span><span class="tool-icon icon-theme"><span class="material-icons-round">palette</span></span><b>ثيم الهاتف</b><small>ألوان وهوية بصرية متكاملة</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
 <button class="tool-card" data-tool="icons" type="button" aria-pressed="false"><span class="tool-number">03</span><span class="tool-icon icon-icons"><span class="material-icons-round">apps</span></span><b>الأيقونات</b><small>ترتيب موحّد لرموز التطبيقات</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
 <button class="tool-card" data-tool="widget" type="button" aria-pressed="false"><span class="tool-number">04</span><span class="tool-icon icon-widget"><span class="material-icons-round">widgets</span></span><b>الودجات</b><small>الوقت والتاريخ ومعلومات الشاشة</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
@@ -127,5 +158,5 @@
 <div class="publish-modal-footer"><span class="publish-gallery-note"><span class="material-icons-round">verified</span> سيظهر الثيم في معرض الاستوديو مع إعداداته الكاملة</span><button id="confirmMultiPublish" class="button button-publish" type="button"><span class="material-icons-round">send</span> نشر الثيم</button></div><div id="multiPublishStatus" class="multi-publish-status hidden" role="status" aria-live="polite"></div>
 </section></div>
 <div class="studio-toast" id="studioToast" role="status" aria-live="polite"></div>
-<script src="studio.js?v=20261123-widgets-3"></script>
+<script src="studio.js?v=20261128-unified"></script>
 </body></html>
