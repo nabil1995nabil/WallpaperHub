@@ -2530,7 +2530,10 @@ async function getPublisherProfile(user){
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 
-const GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_MODEL = String(process.env.GEMINI_MODEL || "gemini-3.8-flash").trim();
+const GEMINI_FALLBACK_MODELS = String(
+    process.env.GEMINI_FALLBACK_MODELS || "gemini-3.5-flash-lite,gemini-3.6-flash"
+).split(/[;,\s]+/).map(model=>model.trim()).filter(Boolean);
 const GEMINI_IMAGE_MODEL = "gemini-nano-banana-2.1";
 const IMAGEKIT_PRIVATE_KEY = String(process.env.IMAGEKIT_PRIVATE_KEY || "").trim();
 const IMAGEKIT_URL_ENDPOINT = String(process.env.IMAGEKIT_URL_ENDPOINT || "https://ik.imagekit.io/2xcgjj3oe").trim().replace(/\/+$/, "");
@@ -7695,6 +7698,7 @@ app.post("/api/chat",async(req,res)=>{
     const abortController=new AbortController();
     let streamStarted=false;
     let timedOut=false;
+    let activeModel=GEMINI_MODEL;
     const requestTimeout=setTimeout(()=>{
         timedOut=true;
         abortController.abort();
@@ -7718,7 +7722,7 @@ app.post("/api/chat",async(req,res)=>{
     const sendStreamText=(text)=>{
         if(text)res.write("data: "+JSON.stringify({text})+"\n\n");
     };
-    const sendStreamDone=()=>res.write("data: "+JSON.stringify({done:true,model:GEMINI_MODEL})+"\n\n");
+    const sendStreamDone=()=>res.write("data: "+JSON.stringify({done:true,model:activeModel})+"\\n\\n");
 
     try{
         if(!GEMINI_API_KEY){
@@ -7778,47 +7782,77 @@ app.post("/api/chat",async(req,res)=>{
             generationConfig:{responseMimeType:"text/plain",maxOutputTokens:2048}
         });
         const wantsStream=String(req.get("accept")||"").toLowerCase().includes("text/event-stream");
-        const baseUrl="https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL;
-        const streamUrl=baseUrl+":streamGenerateContent?alt=sse&key="+GEMINI_API_KEY;
-        const standardUrl=baseUrl+":generateContent?key="+GEMINI_API_KEY;
+        const modelCandidates=[...new Set([GEMINI_MODEL,...GEMINI_FALLBACK_MODELS].filter(Boolean))].slice(0,3);
+        let upstream=null;
+        let lastProviderFailure=null;
 
-        let upstream=await fetch(wantsStream?streamUrl:standardUrl,{
-            method:"POST",
-            headers:{"Content-Type":"application/json"},
-            body:requestBody,
-            signal:abortController.signal
-        });
+        // Switch to another supported text model on temporary provider failures.
+        // Authentication and quota errors stop immediately; they are never bypassed.
+        for(const candidateModel of modelCandidates){
+            if(abortController.signal.aborted)throw new Error("Request aborted");
 
-        if(!upstream.ok){
-            const errorData=await upstream.json().catch(()=>({}));
-            const providerMessage=String(errorData?.error?.message||errorData?.message||"").slice(0,500);
-            console.error("GEMINI TEXT CHAT HTTP ERROR:",upstream.status,errorData?.error?.status||"",providerMessage);
+            const baseUrl="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(candidateModel);
+            const requestUrl=wantsStream
+                ?baseUrl+":streamGenerateContent?alt=sse&key="+encodeURIComponent(GEMINI_API_KEY)
+                :baseUrl+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY);
 
-            // When Google's streaming endpoint is temporarily unavailable, retry
-            // once through the normal endpoint so the user still receives an answer.
-            if(wantsStream&&[500,502,503,504].includes(upstream.status)&&!abortController.signal.aborted){
-                upstream=await fetch(standardUrl,{
+            try{
+                const candidateResponse=await fetch(requestUrl,{
                     method:"POST",
                     headers:{"Content-Type":"application/json"},
                     body:requestBody,
                     signal:abortController.signal
                 });
-                if(!upstream.ok){
-                    const fallbackError=await upstream.json().catch(()=>({}));
-                    console.error("GEMINI TEXT CHAT FALLBACK ERROR:",upstream.status,fallbackError?.error?.status||"",String(fallbackError?.error?.message||"").slice(0,500));
-                    const fallbackMessage=upstream.status===429
-                        ?"خدمة المساعد مشغولة الآن. انتظر قليلًا ثم أعد المحاولة."
-                        :"محرك الإجابة غير متاح مؤقتًا من جهة الخدمة. حاول بعد قليل.";
-                    return res.status(upstream.status===429?429:503).json({success:false,message:fallbackMessage});
+
+                if(candidateResponse.ok){
+                    upstream=candidateResponse;
+                    activeModel=candidateModel;
+                    if(candidateModel!==GEMINI_MODEL){
+                        console.warn("GEMINI TEXT CHAT FAILOVER:",JSON.stringify({
+                            from:GEMINI_MODEL,to:candidateModel,reason:lastProviderFailure?.status||"temporary_provider_error"
+                        }));
+                    }
+                    break;
                 }
-            }else{
-                const publicMessage=upstream.status===429
-                    ?"خدمة المساعد مشغولة الآن أو وصلت إلى حد الطلبات. حاول بعد قليل."
-                    :upstream.status===401||upstream.status===403
-                        ?"تعذر الاتصال بمحرك الإجابة النصية. راجع إعداد مفتاح الخدمة."
-                        :"تعذر الحصول على إجابة الآن. حاول مرة أخرى بعد قليل.";
-                return res.status(upstream.status===429?429:502).json({success:false,message:publicMessage});
+
+                const errorData=await candidateResponse.json().catch(()=>({}));
+                const providerStatus=String(errorData?.error?.status||"");
+                const providerMessage=String(errorData?.error?.message||errorData?.message||"").slice(0,350);
+                lastProviderFailure={
+                    status:candidateResponse.status,
+                    providerStatus,
+                    message:providerMessage,
+                    model:candidateModel
+                };
+                console.error("GEMINI TEXT CHAT PROVIDER FAILURE:",JSON.stringify(lastProviderFailure));
+
+                // Move to the next model only for transient availability or missing-model errors.
+                // 401/403 and 429 stop: credentials and usage limits must be fixed at source.
+                const retryable=[404,500,502,503,504].includes(candidateResponse.status);
+                if(!retryable)break;
+            }catch(candidateError){
+                if(abortController.signal.aborted)throw candidateError;
+                lastProviderFailure={
+                    status:0,
+                    providerStatus:"NETWORK_ERROR",
+                    message:String(candidateError?.message||candidateError).slice(0,350),
+                    model:candidateModel
+                };
+                console.error("GEMINI TEXT CHAT CONNECTION FAILURE:",JSON.stringify(lastProviderFailure));
             }
+        }
+
+        if(!upstream){
+            const failureStatus=Number(lastProviderFailure?.status||503);
+            const publicMessage=failureStatus===429
+                ?"خدمة المساعد وصلت إلى حد الاستخدام الحالي. حاول لاحقًا."
+                :failureStatus===401||failureStatus===403
+                    ?"تعذر الاتصال بمحرك الإجابة. يلزم مراجعة صلاحية مفتاح Gemini على الخادم."
+                    :failureStatus===400
+                        ?"تعذر معالجة الطلب لدى محرك الإجابة. أعد صياغة السؤال وحاول مجددًا."
+                        :"محرك الإجابة يواجه ضغطًا مؤقتًا. حاول بعد لحظات.";
+            const responseStatus=failureStatus===429?429:failureStatus===401||failureStatus===403?502:503;
+            return res.status(responseStatus).json({success:false,message:publicMessage});
         }
 
         // A normal response is also used as a safe fallback when SSE is unavailable.
@@ -7835,7 +7869,7 @@ app.post("/api/chat",async(req,res)=>{
                 return res.end();
             }
             res.set("Cache-Control","private, no-store");
-            return res.json({success:true,reply,model:GEMINI_MODEL,mode:"text"});
+            return res.json({success:true,reply,model:activeModel,mode:"text"});
         }
 
         if(!upstream.body)return res.status(502).json({success:false,message:"تعذر بدء بث الإجابة. حاول مرة أخرى."});
