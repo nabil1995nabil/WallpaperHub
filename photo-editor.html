@@ -3,25 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0d14">
-<meta name="description" content="استوديو WallpaperHub لتحرير الصور والفيديو: فلاتر، ألوان، قص، نصوص، ملصقات، مسارات فيديو وموسيقى.">
-<title>WallpaperHub Studio | محرر الصور والفيديو</title>
-<link rel="stylesheet" href="photo-editor.css?v=20261123-studio-root-2">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="محررات WallpaperHub Studio للخلفيات والصور والفيديو، مع أدوات تصميم وتصدير ومساحة عمل موحدة.">
+<title>WallpaperHub Studio | محررات الإبداع</title>
+<link rel="stylesheet" href="photo-editor.css?v=20261128-unified">
 </head>
 <body>
 <div class="editor-app">
   <header class="editor-header">
-    <a class="editor-brand" href="/home.html" aria-label="العودة إلى WallpaperHub">
+    <a class="editor-brand" href="/studio.html#creativeTools" aria-label="العودة إلى مساحة WallpaperHub Studio">
       <span class="brand-mark">W</span>
       <span class="brand-copy"><strong>WallpaperHub</strong><small>CREATIVE STUDIO</small></span>
     </a>
     <div class="header-project">
-      <span class="project-status"><i></i> مساحة التحرير</span>
+      <span class="project-status"><i></i><span id="editorModeLabel">محرر الصور</span></span>
       <strong id="info">لم يتم اختيار ملف</strong>
     </div>
     <div class="header-actions">
-      <button id="cancelEdit" class="header-btn quiet-btn" type="button" title="إغلاق الملف">إغلاق</button>
-      <button id="pickTop" class="header-btn import-btn" type="button"><span aria-hidden="true">＋</span> استيراد</button>
+      <button id="cancelEdit" class="header-btn quiet-btn" type="button" title="إغلاق العمل الحالي">إغلاق العمل</button>
+      <button id="pickTop" class="header-btn import-btn" type="button"><span aria-hidden="true">＋</span> <span id="importLabel">استيراد صورة</span></button>
       <div class="quality-wrap">
         <button id="qualityBtn" class="quality-btn" type="button" aria-expanded="false" aria-controls="qualityMenu">جودة الصورة <span>⌄</span></button>
         <div id="qualityMenu" class="quality-menu" hidden>
@@ -36,6 +36,13 @@
       <button id="download" class="header-btn export-btn" type="button"><span aria-hidden="true">↗</span> تصدير</button>
     </div>
   </header>
+  <nav class="editor-mode-nav" aria-label="التنقل بين أدوات Studio">
+    <a href="photo-editor.html?mode=wallpaper" data-editor-mode-link="wallpaper">الخلفيات</a>
+    <a href="photo-editor.html?mode=photo" data-editor-mode-link="photo">الصور</a>
+    <a href="photo-editor.html?mode=video" data-editor-mode-link="video">الفيديو</a>
+    <a href="/studio.html#studioEditor" class="editor-theme-link">تخصيص شاشة الهاتف</a>
+    <a href="/studio.html#creativeTools" class="editor-home-link">Studio الرئيسية</a>
+  </nav>
 
   <main class="editor-main">
     <div class="workspace-layout" id="workspaceLayout">
@@ -71,13 +78,13 @@
             <canvas id="canvas" hidden></canvas>
             <div class="empty-stage" id="emptyStage">
               <div class="empty-symbol"><span>✦</span></div>
-              <strong>ابدأ مشروعك الإبداعي</strong>
-              <p>استورد صورة أو فيديو، ثم أطلق العنان لأفكارك.</p>
+              <strong id="emptyTitle">ابدأ مشروعك الإبداعي</strong>
+              <p id="emptyDescription">استورد صورة أو فيديو، ثم أطلق العنان لأفكارك.</p>
               <div class="empty-actions">
-                <button id="pickEmpty" class="empty-primary" type="button"><span>＋</span> اختيار ملف</button>
-                <button id="pickVideo" class="empty-secondary" type="button"><span>▶</span> استيراد فيديوهات</button>
+                <button id="pickEmpty" class="empty-primary" type="button"><span>＋</span> <span id="pickEmptyLabel">اختيار صورة</span></button>
+                <button id="pickVideo" class="empty-secondary" type="button"><span>▶</span> <span id="pickVideoLabel">استيراد فيديوهات</span></button>
               </div>
-              <small>صور JPG · PNG · WEBP &nbsp; / &nbsp; فيديو MP4 · WEBM · MOV</small>
+              <small><span id="emptyFormats">صور JPG · PNG · WEBP &nbsp; / &nbsp; فيديو MP4 · WEBM · MOV</span></small>
             </div>
             <div class="stage-watermark" aria-hidden="true">WH STUDIO</div>
           </div>

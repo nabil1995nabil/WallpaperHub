@@ -1,7 +1,29 @@
 (()=>{
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const c=$("#canvas"), x=c.getContext("2d",{willReadFrequently:true}), file=$("#file"), stage=$("#stage"), toast=$("#toast");
-let img=null, zoom=1, ratio="free", drawMode=null, history=[], hi=-1, draggingText=null, selectedElement=null, pointerDown=false, activeStickerTab="emoji", exportQuality=0.92;
+const c=$("#canvas"), x=c.getContext("2d"), file=$("#file"), stage=$("#stage"), toast=$("#toast");
+const params=new URLSearchParams(window.location.search);
+const requestedMode=params.get("mode");
+const editorMode=["wallpaper","photo","video"].includes(requestedMode)?requestedMode:"photo";
+const editorModeCopy={
+ wallpaper:{label:"محرر الخلفيات",import:"استيراد خلفية",title:"جهّز خلفية هاتفك",description:"اختر صورة واضبطها على أبعاد الهاتف، ثم صدّرها بجودة عالية.",pick:"اختيار خلفية",video:"استيراد فيديو",formats:"JPG · PNG · WEBP · AVIF — أبعاد مقترحة 9:16"},
+ photo:{label:"محرر الصور",import:"استيراد صورة",title:"ابدأ مشروعك الإبداعي",description:"استورد صورة، ثم استخدم أدوات الألوان والطبقات والنصوص والتأثيرات.",pick:"اختيار صورة",video:"استيراد فيديو",formats:"صور JPG · PNG · WEBP · AVIF"},
+ video:{label:"محرر الفيديو",import:"استيراد فيديو",title:"أنشئ فيديوك بأسلوبك",description:"أضف مقطعاً أو عدة مقاطع، رتّبها على الخط الزمني ثم حرّرها وصدّرها.",pick:"اختيار فيديو",video:"إضافة عدة فيديوهات",formats:"MP4 · WEBM · MOV — يعتمد التشغيل والتصدير على دعم المتصفح"}
+}[editorMode];
+document.body.classList.add("editor-mode-"+editorMode);
+file.accept=editorMode==="video"?"video/*":"image/*";
+$("#editorModeLabel").textContent=editorModeCopy.label;
+$("#importLabel").textContent=editorModeCopy.import;
+$("#emptyTitle").textContent=editorModeCopy.title;
+$("#emptyDescription").textContent=editorModeCopy.description;
+$("#pickEmptyLabel").textContent=editorModeCopy.pick;
+$("#pickVideoLabel").textContent=editorModeCopy.video;
+$("#emptyFormats").textContent=editorModeCopy.formats;
+$("[data-editor-mode-link]").forEach(link=>{
+ const active=link.dataset.editorModeLink===editorMode;
+ link.classList.toggle("active",active);
+ if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
+});
+let img=null, zoom=1, ratio=editorMode==="wallpaper"?"9:16":"free", drawMode=null, history=[], hi=-1, draggingText=null, selectedElement=null, pointerDown=false, activeStickerTab="emoji", exportQuality=0.92;
 const activePointers=new Map(); let pinchStartDistance=0, pinchStartZoom=1, pinchActive=false;
 let state={brightness:0,contrast:0,saturation:0,temperature:0,tint:0,fade:0,sharpness:0,opacity:100,vignette:0,glow:0,grain:0,blur:0,edge:0,filter:"none",rot:0,fh:1,fv:1,draw:[],texts:[],stickers:[],frame:"none",frameSize:0,background:"none"};
 
@@ -21,7 +43,7 @@ function requestRender(){
   renderFrameId=requestAnimationFrame(()=>{renderFrameId=0;render()});
 }
 function snap(){return{state:JSON.parse(JSON.stringify(state)),src:c.toDataURL("image/png"),w:c.width,h:c.height}}
-function save(){history=history.slice(0,hi+1);history.push(snap());if(history.length>35)history.shift();hi=history.length-1;buttons()}
+function save(){history=history.slice(0,hi+1);history.push(snap());if(history.length>8)history.shift();hi=history.length-1;buttons()}
 function buttons(){$("#undo").disabled=hi<=0;$("#redo").disabled=hi>=history.length-1}
 function restore(s){const q=new Image();q.onload=()=>{state=JSON.parse(JSON.stringify(s.state));c.width=s.w;c.height=s.h;x.clearRect(0,0,c.width,c.height);x.drawImage(q,0,0);sync();render();fit();};q.src=s.src}
 function sync(){
@@ -29,7 +51,7 @@ function sync(){
   $("#blur").value=state.blur;$("#blurV").textContent=state.blur;$("#edge").value=state.edge;$("#edgeV").textContent=state.edge;
   $("#frame").value=state.frameSize;$("#frameV").textContent=state.frameSize;
 }
-function fit(){if(!img)return;const r=stage.getBoundingClientRect();zoom=Math.min((r.width-40)/c.width,(r.height-40)/c.height,1);applyZoom()}
+function fit(){if(!img||!c.width||!c.height)return;const r=stage.getBoundingClientRect();if(r.width<48||r.height<48)return;zoom=Math.max(.05,Math.min((r.width-40)/c.width,(r.height-40)/c.height,1));applyZoom()}
 function applyZoom(){zoom=Math.max(.15,Math.min(5,zoom));c.style.width=Math.max(1,c.width*zoom)+"px";c.style.height=Math.max(1,c.height*zoom)+"px";$("#zoom").textContent=Math.round(zoom*100)+"%"}
 function load(f){
   if(!f)return;
@@ -38,7 +60,7 @@ function load(f){
   q.onload=()=>{
     try{
       // Guard against extremely large images that can exhaust mobile canvas memory.
-      const maxSide=10000,maxPixels=40000000,scale=Math.min(1,maxSide/q.naturalWidth,maxSide/q.naturalHeight,Math.sqrt(maxPixels/(q.naturalWidth*q.naturalHeight)));
+      const maxSide=5000,maxPixels=8000000,scale=Math.min(1,maxSide/q.naturalWidth,maxSide/q.naturalHeight,Math.sqrt(maxPixels/(q.naturalWidth*q.naturalHeight)));
       c.width=Math.max(1,Math.round(q.naturalWidth*scale));c.height=Math.max(1,Math.round(q.naturalHeight*scale));
       img=q;selectedElement=null;drawMode=null;state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;c.hidden=false;
       $("#inlineControls")?.classList.add("has-image");$("#emptyStage")?.classList.add("hidden");
@@ -95,7 +117,7 @@ function inlineRender(name){
  if(name==="transform"){
    kicker.textContent="القص والتحويل";title.textContent="تحويل سريع";value.textContent="";root.classList.add("is-simple");
    options.innerHTML=[["↺","يسار","rl"],["↻","يمين","rr"],["↔","قلب أفقي","fh"],["↕","قلب عمودي","fv"]].map(a=>inlineButton(a[1],a[2],false,a[0])).join("");
-   actions.innerHTML=ratios.map(r=>`<button type="button" class="inline-action" data-inline-ratio="${r}">${r==="free"?"حر":r}</button>`).join("")+`<button type="button" class="inline-action primary" id="inlineCrop">تطبيق القص</button>`;
+   actions.innerHTML=ratios.map(r=>`<button type="button" class="inline-action ${r===ratio?"primary":""}" data-inline-ratio="${r}">${r==="free"?"حر":r}</button>`).join("")+`<button type="button" class="inline-action primary" id="inlineCrop">تطبيق القص</button>`;
    options.querySelectorAll("[data-inline-value]").forEach(b=>b.onclick=()=>{if(!hasImage())return;let a=b.dataset.inlineValue;if(a==="rl")state.rot-=90;if(a==="rr")state.rot+=90;if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
    actions.querySelectorAll("[data-inline-ratio]").forEach(b=>b.onclick=()=>{ratio=b.dataset.inlineRatio;actions.querySelectorAll("[data-inline-ratio]").forEach(x=>x.classList.remove("primary"));b.classList.add("primary")});
    $("#inlineCrop").onclick=()=>$("#crop").click();return;
@@ -598,15 +620,7 @@ async function videoExport(){
 function videoBind(){
   if(!videoDeck)return;
   $("#videoPlay").onclick=videoTogglePlay;
-  $("#videoClose").onclick=()=>{
-    videoState.playing=false;videoEl.pause();videoMusicPlayer?.pause();videoOpenDeck(false);videoState.mode=false;
-    if(videoState.raf)cancelAnimationFrame(videoState.raf);
-    videoState.raf=0;videoState.objectUrls.forEach(u=>URL.revokeObjectURL(u));videoState.objectUrls=[];
-    videoState.clips=[];videoEl.removeAttribute("src");videoEl.load();videoRemoveMusic();
-    state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;
-    c.hidden=true;$("#emptyStage")?.classList.remove("hidden");$("#inlineControls")?.classList.remove("has-image");
-    $("#info").textContent="لم يتم اختيار ملف";$("#sizeInfo").textContent="—";$("#statusText").textContent="جاهز للتحرير";
-  };
+  $("#videoClose").onclick=closeVideoProject;
   $("#videoAddClip").onclick=()=>videoInput.click();
   $("#videoAddClipBottom")?.addEventListener("click",()=>videoInput.click());
   $("#videoMoveLeft").onclick=()=>videoMoveClip(-1);
@@ -666,61 +680,104 @@ function videoBind(){
   $("#videoRemoveText")?.addEventListener("click",()=>{if(!state.texts.length)return note("لا توجد نصوص لحذفها");state.texts.pop();selectedElement=null;videoDrawFrame();note("تم حذف آخر نص")});
 }
 videoBind();
-// Switch the compact bottom tool drawer without scrolling the page.
-$$(".video-tool-tab").forEach(tab=>tab.addEventListener("click",()=>{
-  const key=tab.dataset.videoTab;
-  $$(".video-tool-tab").forEach(t=>t.classList.toggle("active",t===tab));
-  $$(".video-tool-panel").forEach(panel=>panel.classList.toggle("active",panel.dataset.videoPanel===key));
-}));
 
-/* Override the original picker so images keep the old editor and videos enter Video Studio. */
+// One editor entry handles image imports, video imports, export, and close lifecycle.
+function closeVideoProject(){
+  videoState.playing=false;
+  try{videoEl.pause();videoMusicPlayer?.pause()}catch(_error){}
+  if(videoState.raf)cancelAnimationFrame(videoState.raf);
+  videoState.raf=0;
+  videoOpenDeck(false);
+  videoState.mode=false;
+  videoState.clips=[];
+  videoState.objectUrls.forEach(url=>URL.revokeObjectURL(url));
+  videoState.objectUrls=[];
+  videoEl.removeAttribute("src");videoEl.load();videoRemoveMusic();
+  state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;
+  c.hidden=true;$("#emptyStage")?.classList.remove("hidden");$("#inlineControls")?.classList.remove("has-image");
+  $("#info").textContent="لم يتم اختيار ملف";$("#sizeInfo").textContent="—";$("#statusText").textContent="جاهز للتحرير";
+  $("#videoPlay").textContent="▶";
+  videoInput.value="";
+}
 file.onchange=e=>{
  const f=e.target.files?.[0];if(!f)return;
- if(f.type?.startsWith("video/")){videoState.clips=[];videoState.objectUrls.forEach(u=>URL.revokeObjectURL(u));videoState.objectUrls=[];videoAddFiles([f]);file.value="";return}
- if(videoState.mode){videoEl.pause();videoMusicPlayer?.pause();videoOpenDeck(false);videoState.mode=false;videoState.objectUrls.forEach(u=>URL.revokeObjectURL(u));videoState.objectUrls=[];videoState.clips=[];videoEl.removeAttribute("src");videoEl.load();videoRemoveMusic()}
+ if(f.type?.startsWith("video/")){
+   if(editorMode!=="video"){note("انتقل إلى محرر الفيديو لاستيراد المقاطع");file.value="";return}
+   if(videoState.mode)closeVideoProject();
+   videoAddFiles([f]);file.value="";return;
+ }
+ if(!f.type?.startsWith("image/")){note("نوع الملف غير مدعوم");file.value="";return}
+ if(editorMode==="video"){note("هذا الوضع مخصص للفيديو. اختر مقطعاً بصيغة MP4 أو WEBM أو MOV");file.value="";return}
+ if(videoState.mode)closeVideoProject();
  load(f);file.value="";
 };
 
-/* Export settings: quality menu and truthful file extensions. */
-const qualityBtn=$("#qualityBtn"),qualityMenu=$("#qualityMenu");
-qualityBtn?.addEventListener("click",()=>{const open=qualityMenu.hidden;qualityMenu.hidden=!open;qualityBtn.setAttribute("aria-expanded",String(open))});
-$$("[data-quality]").forEach(b=>b.addEventListener("click",()=>{
-  exportQuality=Math.max(.1,Math.min(1,+b.dataset.quality||.92));
-  $$("[data-quality]").forEach(z=>z.classList.toggle("selected",z===b));
-  qualityBtn.innerHTML=`الجودة ${Math.round(exportQuality*100)}% <span>⌄</span>`;
-  qualityMenu.hidden=true;qualityBtn.setAttribute("aria-expanded","false");note("تم ضبط جودة التصدير");
+// Video tools share the same workspace and only swap the active tool panel.
+$(".video-tool-tab").forEach(tab=>tab.addEventListener("click",()=>{
+  const key=tab.dataset.videoTab;
+  $(".video-tool-tab").forEach(t=>t.classList.toggle("active",t===tab));
+  $(".video-tool-panel").forEach(panel=>panel.classList.toggle("active",panel.dataset.videoPanel===key));
 }));
-document.addEventListener("click",e=>{if(qualityMenu&&!qualityMenu.hidden&&!e.target.closest(".quality-wrap")){qualityMenu.hidden=true;qualityBtn?.setAttribute("aria-expanded","false")}});
+
+const qualityBtn=$("#qualityBtn"),qualityMenu=$("#qualityMenu");
+qualityBtn?.addEventListener("click",()=>{
+ const open=qualityMenu.hidden;qualityMenu.hidden=!open;qualityBtn.setAttribute("aria-expanded",String(open));
+});
+$("[data-quality]").forEach(b=>b.addEventListener("click",()=>{
+ exportQuality=Math.max(.1,Math.min(1,+b.dataset.quality||.92));
+ $("[data-quality]").forEach(z=>z.classList.toggle("selected",z===b));
+ qualityBtn.innerHTML=`الجودة ${Math.round(exportQuality*100)}% <span>⌄</span>`;
+ qualityMenu.hidden=true;qualityBtn.setAttribute("aria-expanded","false");note("تم ضبط جودة التصدير");
+}));
+document.addEventListener("click",e=>{
+ if(qualityMenu&&!qualityMenu.hidden&&!e.target.closest(".quality-wrap")){
+  qualityMenu.hidden=true;qualityBtn?.setAttribute("aria-expanded","false");
+ }
+});
 $("#download").onclick=()=>{
  if(videoState.mode&&videoState.clips.length){videoExport();return}
  if(!img)return note("اختر صورة أولًا");
- render();c.toBlob(blob=>{if(!blob)return note("تعذر تصدير الصورة؛ جرّب أبعادًا أصغر");const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="wallpaperhub-edited.jpg";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)},"image/jpeg",exportQuality);
- note("جاري تصدير الصورة بصيغة JPG");
+ render();
+ c.toBlob(blob=>{
+  if(!blob)return note("تعذر تصدير الصورة؛ جرّب أبعادًا أصغر");
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=editorMode==="wallpaper"?"wallpaperhub-wallpaper.jpg":"wallpaperhub-edited.jpg";
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ },"image/jpeg",exportQuality);
+ note("جاري تجهيز الصورة للتصدير");
 };
 
-/* Expose a small entry point for future integrations. */
 window.WallpaperHubVideoStudio={state:videoState,addFiles:videoAddFiles,open:()=>videoOpenDeck(true)};
 window.WallpaperHubOpenTool=openTool;
 window.WallpaperHubCloseCurrent=()=>{
-  if(videoState.mode){videoEl.pause();videoMusicPlayer?.pause();videoOpenDeck(false);videoState.mode=false;videoState.clips=[];videoState.objectUrls.forEach(u=>URL.revokeObjectURL(u));videoState.objectUrls=[];videoEl.removeAttribute("src");videoEl.load();videoRemoveMusic();state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;c.hidden=true;$("#emptyStage")?.classList.remove("hidden");$("#info").textContent="لم يتم اختيار ملف";$("#sizeInfo").textContent="—";$("#statusText").textContent="جاهز للتحرير";return;}
-  if(img){const ok=window.confirm("هل تريد إغلاق الصورة الحالية؟ أي تعديلات غير محفوظة ستُفقد.");if(!ok)return;img=null;c.hidden=true;$("#emptyStage")?.classList.remove("hidden");$("#inlineControls")?.classList.remove("has-image");$("#info").textContent="لم يتم اختيار ملف";$("#sizeInfo").textContent="—";history=[];hi=-1;buttons();closeTool();note("تم إغلاق الصورة");}
-  else closeTool();
+ if(videoState.mode){closeVideoProject();return}
+ if(img){
+  const ok=window.confirm("هل تريد إغلاق الصورة الحالية؟ أي تعديلات غير محفوظة ستُفقد.");
+  if(!ok)return;
+  img=null;c.hidden=true;$("#emptyStage")?.classList.remove("hidden");$("#inlineControls")?.classList.remove("has-image");
+  $("#info").textContent="لم يتم اختيار ملف";$("#sizeInfo").textContent="—";$("#statusText").textContent="جاهز للتحرير";
+  history=[];hi=-1;buttons();closeTool();note("تم إغلاق الصورة");
+ }else closeTool();
 };
 
-})();
+// Compact tool groups are initialized once; no deferred duplicate handlers.
+const tabs=[...document.querySelectorAll(".mode-tab")];
+const basicTools=new Set(["adjust","filters","transform","light","effects","blur","background","resize"]);
+const createTools=new Set(["draw","text","stickers","frame"]);
+const setMode=mode=>{
+ tabs.forEach(t=>t.classList.toggle("active",t.dataset.mode===mode));
+ document.querySelectorAll(".tool").forEach(b=>{b.hidden=mode==="basic"?!basicTools.has(b.dataset.tool):!createTools.has(b.dataset.tool)});
+ openTool(mode==="basic"?"adjust":"draw");
+};
+tabs.forEach(t=>t.addEventListener("click",()=>setMode(t.dataset.mode)));
+if(tabs.length)setMode("basic");
+$("#cancelEdit")?.addEventListener("click",()=>window.WallpaperHubCloseCurrent?.());
 
-/* Compact mobile editor modes */
-document.addEventListener("DOMContentLoaded",()=>{
-  const tabs=[...document.querySelectorAll(".mode-tab")];
-  const basicTools=new Set(["adjust","filters","transform","light","effects","blur","background","resize"]);
-  const createTools=new Set(["draw","text","stickers","frame"]);
-  const setMode=(mode)=>{
-    tabs.forEach(t=>t.classList.toggle("active",t.dataset.mode===mode));
-    document.querySelectorAll(".tool").forEach(b=>{b.hidden=mode==="basic"?!basicTools.has(b.dataset.tool):!createTools.has(b.dataset.tool)});
-    const first=mode==="basic"?"adjust":"draw";window.WallpaperHubOpenTool?.(first);
-  };
-  tabs.forEach(t=>t.addEventListener("click",()=>setMode(t.dataset.mode)));
-  setMode("basic");
-  const cancel=document.getElementById("cancelEdit");
-  if(cancel) cancel.addEventListener("click",()=>window.WallpaperHubCloseCurrent?.());
+window.addEventListener("pagehide",()=>{
+ if(videoState.raf)cancelAnimationFrame(videoState.raf);
+ videoState.objectUrls.forEach(url=>URL.revokeObjectURL(url));
+ videoState.objectUrls=[];
+ if(videoMusicObjectUrl){URL.revokeObjectURL(videoMusicObjectUrl);videoMusicObjectUrl=null}
 });
+
+})();
