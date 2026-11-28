@@ -702,7 +702,7 @@ function closeVideoProject(){
 file.onchange=e=>{
  const f=e.target.files?.[0];if(!f)return;
  if(f.type?.startsWith("video/")){
-   if(editorMode==="wallpaper"||editorMode==="photo"&&false){note("اختر صورة في هذا الوضع، أو انتقل إلى محرر الفيديو");file.value="";return}
+   if(editorMode!=="video"){note("انتقل إلى محرر الفيديو لاستيراد المقاطع");file.value="";return}
    if(videoState.mode)closeVideoProject();
    videoAddFiles([f]);file.value="";return;
  }
