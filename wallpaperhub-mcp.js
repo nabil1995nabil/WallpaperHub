@@ -115,26 +115,25 @@ function decodeHtmlEntities(value) {
 }
 
 function extractPublicPageText(html) {
-  return decodeHtmlEntities(String(html || '')
-    .replace(/<!--[\\s\\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|template|svg|canvas|iframe)[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, ' ')
-    .replace(/<(br|hr)\\b[^>]*>/gi, '\\n')
-    .replace(/<\\/(p|div|section|article|header|footer|nav|main|h[1-6]|li|button|label|option|summary|details|form|fieldset|tr)>/gi, '\\n')
+  const withoutNonContent = String(html || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style|noscript|template|svg|canvas|iframe)[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<(br|hr)\b[^>]*>/gi, '\n')
+    .replace(/<\/(p|div|section|article|header|footer|nav|main|h[1-6]|li|button|label|option|summary|details|form|fieldset|tr)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/[\\t\\f\\v ]+/g, ' ')
-    .replace(/ *\\n */g, '\\n')
-    .replace(/\\n{3,}/g, '\\n\\n'))
-    .trim()
-    .slice(0, 16000);
-}
+    .replace(/[\t\f\v ]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n');
 
+  return decodeHtmlEntities(withoutNonContent).trim().slice(0, 16000);
+}
 function inspectPublicPage(pageId) {
   const page = pagesById.get(String(pageId || '').trim());
   if (!page) return null;
 
   // Only repository-known, public HTML files are eligible; no user-supplied paths or URLs.
   const filename = String(page.file || '');
-  if (!/^[a-z0-9-]+\\.html$/i.test(filename)) {
+  if (!/^[a-z0-9-]+\.html$/i.test(filename)) {
     throw new Error('The requested page is not in the public page allowlist.');
   }
 
@@ -180,8 +179,8 @@ function createMcpServer() {
   server.registerTool(
     'search',
     {
-      title: 'Search WallpaperHub help',
-      description: 'Search official public WallpaperHub Morocco help articles and return relevant article IDs, titles, and source URLs.',
+      title: 'Search WallpaperHub knowledge',
+      description: 'Search official WallpaperHub Morocco help articles and the complete public page index. Returns article or page IDs, summaries and official source URLs; pass the returned ID to fetch.',
       inputSchema: {
         query: z.string().min(2).max(400).describe('The user question or search phrase, in Arabic, Darija, French, or English.')
       },
@@ -202,10 +201,10 @@ function createMcpServer() {
   server.registerTool(
     'fetch',
     {
-      title: 'Read a WallpaperHub help article',
-      description: 'Read the full text of one public WallpaperHub Morocco help article by its ID.',
+      title: 'Read WallpaperHub guidance',
+      description: 'Read one curated public help article or one page guide by its ID. For the static HTML text of a page, call inspect_page with the page ID.',
       inputSchema: {
-        id: z.string().min(1).max(100).describe('The article ID returned by the search tool.')
+        id: z.string().min(1).max(100).describe('An article or page ID returned by search.')
       },
       annotations: {
         readOnlyHint: true,
@@ -214,31 +213,54 @@ function createMcpServer() {
       }
     },
     async ({ id }) => {
-      const article = articlesById.get(String(id).trim());
-      if (!article) {
+      const cleanId = String(id).trim();
+      const article = articlesById.get(cleanId);
+      if (article) {
         return {
           content: [{
             type: 'text',
-            text: JSON.stringify({ error: 'Article not found. Search the public help knowledge base first.' })
-          }],
-          isError: true
+            text: JSON.stringify({
+              id: article.id,
+              type: 'article',
+              title: article.title,
+              text: article.text,
+              url: article.url,
+              metadata: {
+                language: article.language || 'ar',
+                source: 'WallpaperHub Morocco public help knowledge base'
+              }
+            })
+          }]
+        };
+      }
+
+      const page = pagesById.get(cleanId);
+      if (page) {
+        return {
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              id: page.id,
+              type: 'page',
+              title: page.title,
+              text: page.summary,
+              url: page.url,
+              metadata: {
+                category: page.category || 'general',
+                source: 'WallpaperHub Morocco public page index',
+                inspectTool: 'inspect_page'
+              }
+            })
+          }]
         };
       }
 
       return {
         content: [{
           type: 'text',
-          text: JSON.stringify({
-            id: article.id,
-            title: article.title,
-            text: article.text,
-            url: article.url,
-            metadata: {
-              language: article.language || 'ar',
-              source: 'WallpaperHub Morocco public help knowledge base'
-            }
-          })
-        }]
+          text: JSON.stringify({ error: 'Item not found. Search the WallpaperHub public knowledge base first.' })
+        }],
+        isError: true
       };
     }
   );
