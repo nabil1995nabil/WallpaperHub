@@ -7694,14 +7694,37 @@ const WH_AI_CHAT_SYSTEM_PROMPT = [
 app.post("/api/chat",async(req,res)=>{
     const abortController=new AbortController();
     let streamStarted=false;
+    let timedOut=false;
+    const requestTimeout=setTimeout(()=>{
+        timedOut=true;
+        abortController.abort();
+    },75000);
+
     res.on("close",()=>{
-        if(!res.writableEnded)abortController.abort();
+        if(!res.writableEnded&&!timedOut)abortController.abort();
     });
+
+    const setEventStreamHeaders=()=>{
+        res.status(200);
+        res.set({
+            "Content-Type":"text/event-stream; charset=utf-8",
+            "Cache-Control":"no-cache, no-transform",
+            "Connection":"keep-alive",
+            "X-Accel-Buffering":"no"
+        });
+        if(typeof res.flushHeaders==="function")res.flushHeaders();
+        streamStarted=true;
+    };
+    const sendStreamText=(text)=>{
+        if(text)res.write("data: "+JSON.stringify({text})+"\n\n");
+    };
+    const sendStreamDone=()=>res.write("data: "+JSON.stringify({done:true,model:GEMINI_MODEL})+"\n\n");
 
     try{
         if(!GEMINI_API_KEY){
             return res.status(503).json({success:false,message:"خدمة المساعد غير مهيأة حاليًا. راجع إعداد مفتاح Gemini على الخادم."});
         }
+
         const body=req.body&&typeof req.body==="object"?req.body:{};
         const message=String(body.message||"").trim();
         if(!message)return res.status(400).json({success:false,message:"اكتب سؤالك أولاً."});
@@ -7749,66 +7772,84 @@ app.post("/api/chat",async(req,res)=>{
             "الدعم: /support.html"
         ].join("\n");
 
-        const systemText=WH_AI_CHAT_SYSTEM_PROMPT+"\n\n"+pageContext+"\n\n"+siteNavigation;
-        const contents=history.concat([{role:"user",parts:[{text:message}]}]);
+        const requestBody=JSON.stringify({
+            systemInstruction:{parts:[{text:WH_AI_CHAT_SYSTEM_PROMPT+"\n\n"+pageContext+"\n\n"+siteNavigation}]},
+            contents:history.concat([{role:"user",parts:[{text:message}]}]),
+            generationConfig:{responseMimeType:"text/plain",maxOutputTokens:2048}
+        });
         const wantsStream=String(req.get("accept")||"").toLowerCase().includes("text/event-stream");
-        const endpoint=wantsStream
-            ? "https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL+":streamGenerateContent?alt=sse&key="+GEMINI_API_KEY
-            : "https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL+":generateContent?key="+GEMINI_API_KEY;
+        const baseUrl="https://generativelanguage.googleapis.com/v1beta/models/"+GEMINI_MODEL;
+        const streamUrl=baseUrl+":streamGenerateContent?alt=sse&key="+GEMINI_API_KEY;
+        const standardUrl=baseUrl+":generateContent?key="+GEMINI_API_KEY;
 
-        const upstream=await fetch(endpoint,{
+        let upstream=await fetch(wantsStream?streamUrl:standardUrl,{
             method:"POST",
             headers:{"Content-Type":"application/json"},
-            signal:abortController.signal,
-            body:JSON.stringify({
-                systemInstruction:{parts:[{text:systemText}]},
-                contents,
-                generationConfig:{
-                    responseMimeType:"text/plain",
-                    maxOutputTokens:2048
-                }
-            })
+            body:requestBody,
+            signal:abortController.signal
         });
 
         if(!upstream.ok){
-            const data=await upstream.json().catch(()=>({}));
-            console.error("GEMINI TEXT CHAT HTTP ERROR:",upstream.status,data?.error?.status||data?.error?.message||"");
-            const publicMessage=upstream.status===429
-                ?"خدمة المساعد مشغولة الآن أو وصلت إلى حد الطلبات. حاول بعد قليل."
-                :upstream.status===401||upstream.status===403
-                    ?"تعذر الاتصال بمحرك الإجابة النصية. راجع إعداد مفتاح الخدمة."
-                    :"تعذر الحصول على إجابة الآن. حاول مرة أخرى بعد قليل.";
-            return res.status(upstream.status===429?429:502).json({success:false,message:publicMessage});
+            const errorData=await upstream.json().catch(()=>({}));
+            const providerMessage=String(errorData?.error?.message||errorData?.message||"").slice(0,500);
+            console.error("GEMINI TEXT CHAT HTTP ERROR:",upstream.status,errorData?.error?.status||"",providerMessage);
+
+            // When Google's streaming endpoint is temporarily unavailable, retry
+            // once through the normal endpoint so the user still receives an answer.
+            if(wantsStream&&[500,502,503,504].includes(upstream.status)&&!abortController.signal.aborted){
+                upstream=await fetch(standardUrl,{
+                    method:"POST",
+                    headers:{"Content-Type":"application/json"},
+                    body:requestBody,
+                    signal:abortController.signal
+                });
+                if(!upstream.ok){
+                    const fallbackError=await upstream.json().catch(()=>({}));
+                    console.error("GEMINI TEXT CHAT FALLBACK ERROR:",upstream.status,fallbackError?.error?.status||"",String(fallbackError?.error?.message||"").slice(0,500));
+                    const fallbackMessage=upstream.status===429
+                        ?"خدمة المساعد مشغولة الآن. انتظر قليلًا ثم أعد المحاولة."
+                        :"محرك الإجابة غير متاح مؤقتًا من جهة الخدمة. حاول بعد قليل.";
+                    return res.status(upstream.status===429?429:503).json({success:false,message:fallbackMessage});
+                }
+            }else{
+                const publicMessage=upstream.status===429
+                    ?"خدمة المساعد مشغولة الآن أو وصلت إلى حد الطلبات. حاول بعد قليل."
+                    :upstream.status===401||upstream.status===403
+                        ?"تعذر الاتصال بمحرك الإجابة النصية. راجع إعداد مفتاح الخدمة."
+                        :"تعذر الحصول على إجابة الآن. حاول مرة أخرى بعد قليل.";
+                return res.status(upstream.status===429?429:502).json({success:false,message:publicMessage});
+            }
         }
 
-        // Keep JSON compatibility for any older caller; the chat UI uses SSE below.
-        if(!wantsStream){
+        // A normal response is also used as a safe fallback when SSE is unavailable.
+        if(!wantsStream||!String(upstream.headers.get("content-type")||"").toLowerCase().includes("text/event-stream")){
             const data=await upstream.json().catch(()=>({}));
             const reply=(data?.candidates?.[0]?.content?.parts||[])
                 .filter(part=>typeof part?.text==="string")
                 .map(part=>part.text).join("").trim();
             if(!reply)return res.status(502).json({success:false,message:"لم يرجع المساعد إجابة نصية واضحة. أعد صياغة سؤالك وحاول مرة أخرى."});
+            if(wantsStream){
+                setEventStreamHeaders();
+                sendStreamText(reply);
+                sendStreamDone();
+                return res.end();
+            }
             res.set("Cache-Control","private, no-store");
             return res.json({success:true,reply,model:GEMINI_MODEL,mode:"text"});
         }
 
         if(!upstream.body)return res.status(502).json({success:false,message:"تعذر بدء بث الإجابة. حاول مرة أخرى."});
-        streamStarted=true;
-        res.status(200);
-        res.set({
-            "Content-Type":"text/event-stream; charset=utf-8",
-            "Cache-Control":"no-cache, no-transform",
-            "Connection":"keep-alive",
-            "X-Accel-Buffering":"no"
-        });
-        if(typeof res.flushHeaders==="function")res.flushHeaders();
+        setEventStreamHeaders();
 
-        const reader=upstream.body.getReader();
+        // This project uses node-fetch v2, whose response body is a Node.js
+        // Readable stream (not a Web ReadableStream). Iterate chunks directly.
         const decoder=new TextDecoder();
         let buffer="",streamedText="";
         const emitProviderEvent=eventText=>{
-            const data=eventText.split("\n").filter(line=>line.startsWith("data:"))
-                .map(line=>line.slice(5).trim()).join("\n");
+            const data=eventText.split(/\r?\n/)
+                .filter(line=>line.startsWith("data:"))
+                .map(line=>line.slice(5).trim())
+                .join("\n");
             if(!data||data==="[DONE]")return;
             let packet;
             try{packet=JSON.parse(data)}catch(_error){return}
@@ -7818,45 +7859,42 @@ app.post("/api/chat",async(req,res)=>{
                 .map(part=>part.text).join("");
             if(chunk){
                 streamedText+=chunk;
-                res.write("data: "+JSON.stringify({text:chunk})+"\n\n");
+                sendStreamText(chunk);
             }
         };
 
-        try{
-            while(true){
-                const {done,value}=await reader.read();
-                if(done)break;
-                buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
-                let boundary;
-                while((boundary=buffer.indexOf("\n\n"))!==-1){
-                    const eventText=buffer.slice(0,boundary);
-                    buffer=buffer.slice(boundary+2);
-                    emitProviderEvent(eventText);
-                }
+        for await(const value of upstream.body){
+            buffer+=decoder.decode(value,{stream:true}).replace(/\r\n/g,"\n").replace(/\r/g,"\n");
+            let boundary;
+            while((boundary=buffer.indexOf("\n\n"))!==-1){
+                const eventText=buffer.slice(0,boundary);
+                buffer=buffer.slice(boundary+2);
+                emitProviderEvent(eventText);
             }
-            buffer+=decoder.decode();
-            if(buffer.trim())emitProviderEvent(buffer);
-        }finally{
-            try{reader.releaseLock()}catch(_error){}
         }
+        buffer+=decoder.decode();
+        if(buffer.trim())emitProviderEvent(buffer);
 
         if(!streamedText.trim()){
             res.write("data: "+JSON.stringify({error:"لم يرجع المساعد إجابة نصية واضحة.",done:true})+"\n\n");
         }else{
-            res.write("data: "+JSON.stringify({done:true,model:GEMINI_MODEL})+"\n\n");
+            sendStreamDone();
         }
         return res.end();
     }catch(error){
-        if(abortController.signal.aborted)return;
+        if(abortController.signal.aborted&&!timedOut)return;
+        const timeoutMessage="استغرق الاتصال بمحرك الإجابة وقتًا أطول من المعتاد. حاول مجددًا.";
         console.error("GEMINI TEXT CHAT ERROR:",error?.message||error);
         if(streamStarted){
             if(!res.writableEnded){
-                res.write("data: "+JSON.stringify({error:"انقطع الاتصال أثناء تجهيز الإجابة. أعد المحاولة.",done:true})+"\n\n");
+                res.write("data: "+JSON.stringify({error:timedOut?timeoutMessage:"انقطع الاتصال أثناء تجهيز الإجابة. أعد المحاولة.",done:true})+"\n\n");
                 return res.end();
             }
             return;
         }
-        return res.status(500).json({success:false,message:"حدث خطأ مؤقت أثناء معالجة سؤالك."});
+        return res.status(timedOut?504:500).json({success:false,message:timedOut?timeoutMessage:"حدث خطأ مؤقت أثناء معالجة سؤالك."});
+    }finally{
+        clearTimeout(requestTimeout);
     }
 });
 
