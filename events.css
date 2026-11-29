@@ -274,3 +274,9 @@ body.dark .events-footer{border-color:#343d3a}
  html{scroll-behavior:auto}
  *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 }
+
+
+.map-no-pins{position:absolute;top:50%;left:50%;width:min(270px,70%);padding:8px 10px;transform:translate(-50%,-50%);border:1px dashed rgba(139,117,78,.45);color:#8b7959;background:rgba(249,243,226,.87);font-size:8px;text-align:center;line-height:1.8}
+.events-toast.is-error{background:rgba(111,52,47,.96);border-color:rgba(255,255,255,.17)}
+.event-dialog-actions button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){.map-no-pins{width:65%;font-size:7px}}
