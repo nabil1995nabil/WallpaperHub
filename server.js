@@ -6142,7 +6142,8 @@ app.post("/api/admin/review/:id", async (req, res) => {
         type: submission.is_360 ? "360" : "image",
         is_360: Boolean(submission.is_360),
         author: "community",
-        source_submission_id: submission.id
+        source_submission_id: submission.id,
+        challenge_id: submission.challenge_id || null
       };
 
       // المرجع الفريد في قاعدة البيانات يمنع تكرار النشر.
@@ -6175,6 +6176,9 @@ app.post("/api/admin/review/:id", async (req, res) => {
         throw new Error("تعذر التحقق من صاحب الخلفية المنشورة قبل احتساب النقاط");
       }
       await awardWallpaperPoints(submission.user_id, publishedForPoints.id);
+      if(submission.challenge_id){
+        await whRecordChallengeWallpaper(submission.user_id,submission.challenge_id,publishedForPoints.id);
+      }
     }
 
     // لا نحدّث الحالة إلا بعد نجاح النشر، في حالة الموافقة.
@@ -6903,6 +6907,11 @@ app.post("/api/publish/submissions", async(req,res)=>{
             return res.status(400).json({success:false,message:"رابط الصورة غير صالح"});
         }
         if(!title) return res.status(400).json({success:false,message:"عنوان الخلفية مطلوب"});
+        let challengeId = null;
+        if(body.challengeId){
+            const selectedChallenge = await whGetRegisteredActiveChallenge(user.id,body.challengeId,"wallpaper_publish");
+            challengeId = selectedChallenge.challenge.id;
+        }
         const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
         if (scheduledAt && Number.isNaN(scheduledAt.getTime())) {
             return res.status(400).json({success:false,message:"تاريخ الجدولة غير صالح"});
@@ -6924,7 +6933,8 @@ app.post("/api/publish/submissions", async(req,res)=>{
             device,
             is_360:is360,
             status:"pending",
-            scheduled_at:scheduledAt ? scheduledAt.toISOString() : null
+            scheduled_at:scheduledAt ? scheduledAt.toISOString() : null,
+            challenge_id:challengeId
         }]).select("id,status,created_at").single();
         if(error) throw error;
         return res.status(201).json({success:true,submission:data,message:"تم إرسال الخلفية للمراجعة"});
@@ -7023,6 +7033,7 @@ app.post(
                 author: publisherProfile.fullName,
                 // UID صاحب الخلفية يأتي من Supabase Auth وليس من body.
                 userId: String(publisher.id).trim(),
+                challengeId: body.challengeId ? Number(body.challengeId) : null,
                 date: body.date || new Date().toLocaleString("ar-MA"),
                 // بيانات التشابه البصري والمضموني المستخدمة في محرك التوصيات.
                 colors: mergedColors,
@@ -7054,6 +7065,7 @@ app.post(
             const publishedWallpaper = wallpaperFromDb(data);
             // نقاط النشر تُحسب من السيرفر فقط بعد نجاح إدخال الخلفية.
             const pointsAward = await awardWallpaperPoints(publisher.id, data.id);
+            const challengeAward = data.challenge_id ? await whRecordChallengeWallpaper(publisher.id,data.challenge_id,data.id) : null;
 
             await notifyUsersAboutNewWallpaper({
                 wallpaperId: publishedWallpaper.id,
@@ -7061,7 +7073,7 @@ app.post(
                 publisherUID: String(publisher.id).trim()
             });
 
-            res.json({ success:true, wallpaper: publishedWallpaper, points: pointsAward });
+            res.json({ success:true, wallpaper: publishedWallpaper, points: pointsAward, challenge:challengeAward });
         }catch(error){
             console.log("ADD WALLPAPER ERROR:", error);
             res.status(500).json({ success:false, message:error.message });
@@ -10154,7 +10166,7 @@ app.get("/api/events", async (req, res) => {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 60, 1), 120);
     const { data, error } = await supabase
       .from("wh_events")
-      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at")
+      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at,organizer_type,community_room_id,waitlist_enabled,registration_questions,reminder_hours")
       .eq("status", "published")
       .order("featured", { ascending: false })
       .order("starts_at", { ascending: true })
@@ -10193,18 +10205,39 @@ app.post("/api/events/:id/register", async (req, res) => {
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
     const metadata = user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
     const displayName = metadata.full_name || metadata.name || metadata.username || String(user.email || "").split("@")[0] || "عضو";
-    const { data, error } = await supabase.rpc("wh_register_for_event", {
-      p_event_id: eventId,
-      p_user_id: String(user.id),
-      p_display_name: String(displayName).slice(0, 100)
+    const {data:eventRow,error:eventReadError}=await supabase.from("wh_events")
+      .select("id,status,registration_open,starts_at,registration_questions,waitlist_enabled")
+      .eq("id",eventId).maybeSingle();
+    if(eventReadError)throw eventReadError;
+    if(!eventRow)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
+    const answers=whNormalizeRegistrationAnswers(eventRow.registration_questions,req.body?.answers);
+    const {data,error}=await supabase.rpc("wh_register_for_event_v2",{
+      p_event_id:eventId,p_user_id:String(user.id),
+      p_display_name:String(displayName).slice(0,100),p_answers:answers
     });
     if (error) {
       const message = String(error.message || "");
       const status = error.code === "P0002" ? 404 : (error.code === "P0001" ? 409 : 400);
       return res.status(status).json({ success:false, message:message || "تعذر إتمام التسجيل." });
     }
-    return res.json(data || { success:true });
+    const issued=await whCreateEventTicket(eventId,user.id);
+    return res.json({...data,ticket:issued});
   } catch (error) {
+    if(error.code==="P0001" && /مقاعد|السعة/.test(String(error.message||""))){
+      try{
+        const currentUser=await getAuthenticatedUser(req);
+        if(currentUser){
+          const eventId=Number(req.params.id);
+          const {data:eventRow}=await supabase.from("wh_events").select("waitlist_enabled").eq("id",eventId).maybeSingle();
+          if(eventRow?.waitlist_enabled){
+            const {data:queued,error:queueError}=await supabase.rpc("wh_join_event_waitlist",{
+              p_event_id:eventId,p_user_id:String(currentUser.id),p_display_name:whEventPublicName(currentUser)
+            });
+            if(!queueError)return res.status(202).json({...queued,waitlisted:true});
+          }
+        }
+      }catch(_queueError){}
+    }
     console.error("EVENT REGISTRATION ERROR:", error?.message || error);
     return res.status(500).json({ success:false, message:"تعذر إتمام التسجيل حالياً." });
   }
@@ -10216,7 +10249,7 @@ app.delete("/api/events/:id/register", async (req, res) => {
     if (!user) return res.status(401).json({ success:false, message:"سجّل الدخول أولاً." });
     const eventId = Number(req.params.id);
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
-    const { data, error } = await supabase.rpc("wh_cancel_event_registration", {
+    const { data, error } = await supabase.rpc("wh_cancel_event_registration_v2", {
       p_event_id: eventId,
       p_user_id: String(user.id)
     });
@@ -10260,6 +10293,8 @@ app.post("/api/admin/events", async (req, res) => {
       .single();
     if (error) throw error;
 
+    const roomId=await whEnsureEventCommunityRoom(data,data.created_by||admin.id);
+    const challenge=await whEnsureEventChallenge(data,req.body?.challenge||req.body?.challenge_enabled===true);
     if (data.status === "published" && req.body?.sendPush === true) {
       sendPushToAll({
         type:"announcement",
@@ -10269,7 +10304,7 @@ app.post("/api/admin/events", async (req, res) => {
         tag:"wh-event-" + data.id
       }).catch(()=>{});
     }
-    return res.status(201).json({ success:true, event:data });
+    return res.status(201).json({success:true,event:{...data,community_room_id:roomId},challenge});
   } catch (error) {
     console.error("CREATE EVENT ERROR:", error?.message || error);
     return res.status(400).json({ success:false, message:error.message || "تعذر إنشاء الفعالية." });
@@ -10301,7 +10336,9 @@ app.put("/api/admin/events/:id", async (req, res) => {
         tag:"wh-event-update-" + data.id
       }).catch(()=>{});
     }
-    return res.json({ success:true, event:data });
+        const roomId=await whEnsureEventCommunityRoom(data,data.created_by||admin.id);
+    const challenge=await whEnsureEventChallenge(data,req.body?.challenge||req.body?.challenge_enabled===true);
+    return res.json({success:true,event:{...data,community_room_id:roomId},challenge});
   } catch (error) {
     console.error("UPDATE EVENT ERROR:", error?.message || error);
     return res.status(400).json({ success:false, message:error.message || "تعذر تحديث الفعالية." });
