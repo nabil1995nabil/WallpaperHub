@@ -677,21 +677,38 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
     // A small, read-only helper shortcut is injected into every public full HTML page.
     // It passes only the current public page filename to the AI help chat.
 
-    const isAdminPath = /^\\/admin(?:\\/|$)/i.test(String(requestPath || ""));
+    const isAdminPath = String(requestPath || "").startsWith("/admin");
     const rawRequestPath=String(requestPath || "/").split(/[?#]/)[0];
     if(!isAdminPath && rawRequestPath.toLowerCase().endsWith(".html")){
         let cleanPath=rawRequestPath.slice(0,-5) || "/";
         if(cleanPath==="/index") cleanPath="/";
         if(cleanPath==="/community/community") cleanPath="/community";
         const canonicalUrl="https://wallpaperhub-morocco.vercel.app"+cleanPath;
-        html=html.replace(/<link\\b[^>]*>/gi,tag=>{
-            if(!/\\brel\\s*=\\s*["']canonical["']/i.test(tag)) return tag;
-            return tag.replace(/\\bhref\\s*=\\s*(["'])[^"']*\\1/i,'href="'+canonicalUrl+'"');
-        });
-        html=html.replace(/<meta\\b[^>]*>/gi,tag=>{
-            if(!/\\bproperty\\s*=\\s*["']og:url["']/i.test(tag)) return tag;
-            return tag.replace(/\\bcontent\\s*=\\s*(["'])[^"']*\\1/i,'content="'+canonicalUrl+'"');
-        });
+
+        const replaceHeadTag=(source,tagName,marker,replacement)=>{
+            let output="",cursor=0,found=false;
+            const lower=source.toLowerCase();
+            const openToken="<"+tagName;
+            while(true){
+                const tagStart=lower.indexOf(openToken,cursor);
+                if(tagStart<0) break;
+                const tagEnd=source.indexOf(">",tagStart);
+                if(tagEnd<0) break;
+                const tag=source.slice(tagStart,tagEnd+1);
+                output+=source.slice(cursor,tagStart);
+                if(tag.toLowerCase().includes(marker)){
+                    output+=replacement;
+                    found=true;
+                }else{
+                    output+=tag;
+                }
+                cursor=tagEnd+1;
+            }
+            if(!found) return source;
+            return output+source.slice(cursor);
+        };
+        html=replaceHeadTag(html,"link","canonical",'<link rel="canonical" href="'+canonicalUrl+'">');
+        html=replaceHeadTag(html,"meta","og:url",'<meta property="og:url" content="'+canonicalUrl+'">');
     }
     const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html"]);
     if(!isAdminPath && !aiHelpExcluded.has(requestedPage)){
@@ -3957,7 +3974,7 @@ app.get("/sitemap.xml", async (req, res) => {
 // ======================================
 
 // Premium page hard gate: direct URL visits are checked before static HTML can be served.
-app.get(/^\\/premium-user(?:\\.html)?$/, async(req,res)=>{
+app.get(["/premium-user","/premium-user.html"], async(req,res)=>{
     try{
         let uid=String(req.query.uid||"").trim();
         if(!uid){
@@ -3992,7 +4009,7 @@ app.get(/^\\/premium-user(?:\\.html)?$/, async(req,res)=>{
 
 // Server-render wallpaper detail metadata so search engines receive real content
 // before wallpaper.js hydrates the interactive experience.
-app.get(/^\\/wallpaper(?:\\.html)?$/, async (req, res, next) => {
+app.get(["/wallpaper","/wallpaper.html"], async (req, res, next) => {
     const rawId = String(req.query.id || "").trim();
     const source = String(req.query.source || "").trim().toLowerCase();
 
