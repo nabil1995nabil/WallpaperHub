@@ -8731,22 +8731,40 @@ app.post(
     "/api/generate-image",
     async(req,res)=>{
         try{
-            const prompt = String(req.body?.prompt || "").trim();
-            if(!prompt){
-                return res.status(400).json({success:false,message:"Prompt required"});
+            const user=await getAuthenticatedUser(req);
+            if(!user){
+                return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً لاستخدام إنشاء الصور."});
             }
 
-            const aspectRatio = String(req.body?.aspectRatio || "9:16");
-            const imageSize = String(req.body?.imageSize || "1K");
+            const wantsPublish=req.body?.publish===true;
+            if(wantsPublish && !isAdminUser(user) && !isSiteOwnerUser(user)){
+                return res.status(403).json({success:false,code:"PUBLISH_NOT_ALLOWED",message:"يمكنك إنشاء معاينة، لكن النشر المباشر متاح للإدارة فقط."});
+            }
 
-            const generated = await generateGeminiImage(prompt, {
-                aspectRatio,
-                imageSize
-            });
+            if(!await enforceApiRateLimit(req,res,{
+                scope:"ai-image-generation",ipPerMinute:3,ipPerDay:12,
+                userId:user.id,userPerMinute:2,userPerDay:10
+            })) return;
 
-            // Keep the old imageData response so existing frontend code can
-            // still preview the generated image immediately.
-            const responsePayload = {
+            const prompt=String(req.body?.prompt||"").trim();
+            if(prompt.length<3){
+                return res.status(400).json({success:false,message:"اكتب وصفًا واضحًا للصورة أولاً."});
+            }
+            if(prompt.length>4000){
+                return res.status(413).json({success:false,message:"وصف الصورة طويل جدًا. اختصره ثم حاول مرة أخرى."});
+            }
+
+            const aspectRatio=String(req.body?.aspectRatio||"9:16");
+            const imageSize=String(req.body?.imageSize||"1K").toUpperCase();
+            if(!WH_AI_IMAGE_ASPECT_RATIOS.has(aspectRatio)){
+                return res.status(400).json({success:false,message:"نسبة أبعاد الصورة غير مدعومة."});
+            }
+            if(!WH_AI_IMAGE_SIZES.has(imageSize)){
+                return res.status(400).json({success:false,message:"اختر دقة 1K أو 2K أو 4K."});
+            }
+
+            const generated=await generateGeminiImage(prompt,{aspectRatio,imageSize});
+            const responsePayload={
                 success:true,
                 model:GEMINI_IMAGE_MODEL,
                 mimeType:generated.mimeType,
@@ -8755,41 +8773,38 @@ app.post(
                 wallpaper:null
             };
 
-            // Publishing is ON by default. The browser does not need to know
-            // AI_PUBLISH_SECRET because this is the endpoint already used by
-            // the AI generator UI. The secret-protected endpoint remains
-            // available separately for server/automation callers.
-            if(req.body?.publish !== false){
-                const cloudinary = await uploadBase64ToCloudinary(
+            // Generating a preview never publishes by default. Direct publishing
+            // requires an explicit opt-in and a verified server-side admin role.
+            if(wantsPublish){
+                const cloudinary=await uploadBase64ToCloudinary(
                     generated.base64,
                     generated.mimeType,
                     "wallpaperhub/ai"
                 );
-
-                const published = await publishAiWallpaper({
+                const published=await publishAiWallpaper({
                     imageUrl:cloudinary.secure_url,
-                    title:req.body?.title || "AI Wallpaper",
+                    title:String(req.body?.title||"AI Wallpaper").trim().slice(0,120),
                     prompt,
-                    resolution:String(req.body?.resolution || imageSize),
-                    tags:req.body?.tags,
-                    colors:req.body?.colors
+                    resolution:imageSize,
+                    tags:Array.isArray(req.body?.tags)?req.body.tags.slice(0,30):[],
+                    colors:Array.isArray(req.body?.colors)?req.body.colors.slice(0,12):[]
                 });
-
-                responsePayload.published = true;
-                responsePayload.cloudinaryUrl = cloudinary.secure_url;
-                responsePayload.wallpaper = published.wallpaper;
+                responsePayload.published=true;
+                responsePayload.cloudinaryUrl=cloudinary.secure_url;
+                responsePayload.wallpaper=published.wallpaper;
             }
 
+            res.set("Cache-Control","private, no-store");
             return res.json(responsePayload);
         }catch(error){
-            console.log("GENERATE IMAGE / AUTO PUBLISH ERROR:", error?.message || error);
-            return res.status(500).json({
+            console.error("GENERATE IMAGE ERROR:",error?.message||error);
+            return res.status(502).json({
                 success:false,
-                message:error?.message || "Image generation/publishing failed"
+                message:"تعذر إنشاء الصورة الآن. حاول مرة أخرى بعد قليل."
             });
         }
     }
-);
+)
 
 // AI direct publisher:
 // Gemini generates -> Cloudinary stores -> Supabase stores metadata.
