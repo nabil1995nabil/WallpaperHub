@@ -4154,6 +4154,14 @@ app.get(["/premium-user","/premium-user.html"], async(req,res)=>{
             );
         }
 
+        const privacy=await getProfilePrivacy(uid);
+        if(privacy.showBadges!==true){
+            res.set("Cache-Control","no-store, no-cache, must-revalidate");
+            return res.status(403).type("html").send(
+                "<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'><title>صفحة Premium غير متاحة</title><body style='font-family:Arial,sans-serif;padding:40px;text-align:center'><h2>هذه الصفحة غير متاحة</h2><p>أخفى صاحب الحساب شاراته من إعدادات الخصوصية.</p><a href='/profile.html?uid="+encodeURIComponent(uid)+"'>العودة إلى البروفايل</a></body></html>"
+            );
+        }
+
         const access=await getPremiumAccessForUser(uid);
         if(access.allowed!==true){
             res.set("Cache-Control","no-store, no-cache, must-revalidate");
@@ -5512,13 +5520,16 @@ app.get("/api/users/:uid/medals", async (req,res)=>{
             });
         }
 
+        const privacy=await getProfilePrivacy(uid);
         const result=await getUserMedals(uid);
 
-        return res.json({
+        // Public profile medal visibility follows the member's own privacy setting.
+        return res.set("Cache-Control","no-store").json({
             success:true,
             userId:uid,
+            visible:privacy.showBadges===true,
             medals:result.catalog,
-            owned:result.owned
+            owned:privacy.showBadges===true ? result.owned : []
         });
     }catch(error){
         console.log("PUBLIC USER MEDALS GET ERROR:",error);
@@ -5532,9 +5543,16 @@ app.get("/api/users/:uid/premium-access", async (req,res)=>{
     try{
         const uid=String(req.params.uid||"").trim();
         if(!uid) return res.status(400).json({success:false,message:"User UID is required"});
+        const privacy=await getProfilePrivacy(uid);
+        if(privacy.showBadges!==true){
+            return res.set("Cache-Control","no-store").json({
+                success:true,userId:uid,visible:false,
+                allowed:false,isOwner:false,earned:0,total:0,remaining:0
+            });
+        }
         const access=await getPremiumAccessForUser(uid);
         return res.set("Cache-Control","no-store").json({
-            success:true,userId:uid,...access,
+            success:true,userId:uid,visible:true,...access,
             remaining:Math.max(0,access.total-access.earned)
         });
     }catch(error){
