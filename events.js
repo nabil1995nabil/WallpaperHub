@@ -799,7 +799,7 @@ async function submitEventProposal(event){
     const payload={title,proposal_data:{
       title,description,summary:description.slice(0,260),event_type:$("proposalType").value,format:$("proposalFormat").value,
       starts_at:startsAt.toISOString(),ends_at:endsAt?endsAt.toISOString():null,timezone:"Africa/Casablanca",
-      city:$("proposalCity").value.trim(),country:"المغرب",venue_name:$("proposalVenue").value.trim(),
+      city:$("proposalCity").value.trim(),country:"المغرب",venue_name:$("proposalVenue").value.trim(),online_url:$("proposalOnlineUrl").value.trim(),
       capacity:$("proposalCapacity").value?Number($("proposalCapacity").value):null,
       status:"published",registration_open:true,waitlist_enabled:true,challenge_enabled:$("proposalChallenge").checked
     }};
@@ -839,6 +839,7 @@ async function loadMyEventProposals(){
           $("proposalEnd").value=localDateTimeValue(data.ends_at);
           $("proposalCity").value=data.city||"";
           $("proposalVenue").value=data.venue_name||"";
+          $("proposalOnlineUrl").value=data.online_url||"";
           $("proposalCapacity").value=data.capacity??"";
           $("proposalChallenge").checked=data.challenge_enabled===true;
           els.myProposalsDialog.close();
