@@ -6972,6 +6972,11 @@ app.post(
             const featureBan=await getActiveFeatureBan(publisher.id,"publish_ban");
             if(featureBan.active) return res.status(403).json({success:false,code:"PUBLISH_RESTRICTED",message:"تم منعك من نشر الخلفيات",until:featureBan.until,reason:featureBan.reason});
             const body = req.body || {};
+            let challengeId = null;
+            if(body.challengeId){
+                const selectedChallenge = await whGetRegisteredActiveChallenge(publisher.id,body.challengeId,"wallpaper_publish");
+                challengeId = selectedChallenge.challenge.id;
+            }
             const image = String(body.image || "").trim();
             const title = String(body.title || "").trim();
             const category = validateWallpaperCategory(body.category);
@@ -7033,7 +7038,7 @@ app.post(
                 author: publisherProfile.fullName,
                 // UID صاحب الخلفية يأتي من Supabase Auth وليس من body.
                 userId: String(publisher.id).trim(),
-                challengeId: body.challengeId ? Number(body.challengeId) : null,
+                challengeId,
                 date: body.date || new Date().toLocaleString("ar-MA"),
                 // بيانات التشابه البصري والمضموني المستخدمة في محرك التوصيات.
                 colors: mergedColors,
