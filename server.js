@@ -5696,6 +5696,10 @@ app.get("/api/users/:uid/follow-list",async(req,res)=>{
         if(viewer&&String(viewer.id)!==targetUID&&await areUsersBlocked(viewer.id,targetUID))return res.status(403).json({success:false,message:"هذه القائمة غير متاحة"});
         const ownerPrivacy=await getProfilePrivacy(targetUID);
         if((!viewer||String(viewer.id)!==targetUID)&&!ownerPrivacy.showFollowStats)return res.status(403).json({success:false,message:"صاحب الحساب أخفى قوائم المتابعة"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"user-follow-list",ipPerMinute:20,ipPerDay:300,
+            userId:viewer?.id,userPerMinute:12,userPerDay:180
+        }))return;
         const limit=Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||24));
         const offset=Math.min(100000,Math.max(0,Number.parseInt(req.query.offset,10)||0));
         const relationColumn=type==="followers"?"follower_id":"followed_id",filterColumn=type==="followers"?"followed_id":"follower_id";
