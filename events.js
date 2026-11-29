@@ -567,7 +567,13 @@ async function setRegistration(event,button) {
       method:registered?"DELETE":"POST",
       body:registered?undefined:JSON.stringify({answers})
     });
+    if(result.waitlisted){
+      showToast("أُضيف اسمك إلى قائمة الانتظار. ترتيبك: "+(result.position||"—"));
+      button.disabled=false;button.textContent=original;
+      return;
+    }
     event.is_registered = !registered && result.success !== false;
+    event.has_community_access = event.is_registered && Boolean(event.community_room_id);
     if (Number.isFinite(Number(result.registered_count))) event.registered_count = Number(result.registered_count);
     renderEvents();
     openEvent(event.id);
