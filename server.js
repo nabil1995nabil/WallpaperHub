@@ -9918,24 +9918,40 @@ function whNormalizeRegistrationAnswers(questions,answers){
 async function whAwardEventWinner(eventId,challengeId,userId,rank,prizeLabel,points,adminId){
   const n=Number(points||0);
   if(!Number.isFinite(n)||n<0||n>100000)throw new Error("قيمة الجائزة غير صالحة.");
-  const {data:existing,error:existingError}=await supabase.from("wh_challenge_winners").select("id").eq("challenge_id",challengeId).eq("user_id",String(userId)).maybeSingle();
-  if(existingError)throw existingError;if(existing)throw new Error("سبق تسجيل هذه الجائزة لهذا المشارك.");
-  const {data,error}=await supabase.from("wh_challenge_winners").insert({
-    challenge_id:challengeId,user_id:String(userId),rank,
-    prize_label:String(prizeLabel||"جائزة التحدي").slice(0,180),points_awarded:n,awarded_by:String(adminId)
-  }).select("*").single();
-  if(error)throw error;
+  const {data:challenge,error:challengeError}=await supabase.from("wh_challenges")
+    .select("id,winner_count,ends_at,status").eq("id",challengeId).maybeSingle();
+  if(challengeError)throw challengeError;
+  if(!challenge)throw new Error("التحدي غير موجود.");
+  if(rank>Number(challenge.winner_count||3))throw new Error("ترتيب الفوز يتجاوز عدد المراكز المعلنة.");
+  if(challenge.status==="cancelled"||challenge.status==="draft")throw new Error("لا يمكن توزيع جوائز تحدٍّ غير منشور أو ملغى.");
+  const {data:participant,error:participantError}=await supabase.from("wh_challenge_entries")
+    .select("id").eq("challenge_id",challengeId).eq("user_id",String(userId)).eq("status","approved").limit(1).maybeSingle();
+  if(participantError)throw participantError;
+  if(!participant)throw new Error("لا يمكن منح جائزة لحساب لم يقدم مشاركة مقبولة في هذا التحدي.");
+  const {data:existing,error:existingError}=await supabase.from("wh_challenge_winners")
+    .select("*").eq("challenge_id",challengeId).eq("user_id",String(userId)).maybeSingle();
+  if(existingError)throw existingError;
+  let winner=existing;
+  if(!winner){
+    const {data,error}=await supabase.from("wh_challenge_winners").insert({
+      challenge_id:challengeId,user_id:String(userId),rank,
+      prize_label:String(prizeLabel||"جائزة التحدي").slice(0,180),points_awarded:n,awarded_by:String(adminId)
+    }).select("*").single();
+    if(error)throw error;
+    winner=data;
+  }
   let reward=null;
   if(n>0){
     const {data:award,error:awardError}=await supabase.rpc("wh_award_event_points",{
       p_user_id:String(userId),p_event_key:"challenge-winner:"+challengeId+":"+userId,
-      p_source_type:"winner_prize",p_source_id:String(data.id),p_points:n,
+      p_source_type:"winner_prize",p_source_id:String(winner.id),p_points:n,
       p_reason:"جائزة المركز "+rank+" · "+String(prizeLabel||"التحدي"),
       p_event_id:eventId,p_challenge_id:challengeId
     });
-    if(awardError)throw awardError;reward=award;
+    if(awardError)throw awardError;
+    reward=award;
   }
-  return {winner:data,reward};
+  return {winner,reward};
 }
 
 
@@ -10191,6 +10207,40 @@ app.get("/api/admin/challenges",async(req,res)=>{
     const {data,error}=await supabase.from("wh_challenges").select("*,wh_events(id,title,status,starts_at,ends_at,registered_count)").order("created_at",{ascending:false}).limit(200);
     if(error)throw error;return res.json(data||[]);
   }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل التحديات."});}
+});
+app.get("/api/admin/challenges/:id/entries",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id);
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0)return res.status(400).json({success:false,message:"رقم التحدي غير صالح."});
+    const {data:rows,error}=await supabase.from("wh_challenge_entries")
+      .select("id,user_id,source_type,source_id,score,points_awarded,created_at")
+      .eq("challenge_id",challengeId).eq("status","approved")
+      .order("created_at",{ascending:false}).limit(300);
+    if(error)throw error;
+    const ids=[...new Set((rows||[]).map(row=>String(row.user_id)))];
+    let profiles=[];
+    if(ids.length){
+      const {data,error:profileError}=await supabase.from("user_profile_sync")
+        .select("user_id,full_name,username,avatar_url").in("user_id",ids);
+      if(profileError)throw profileError;profiles=data||[];
+    }
+    const profileMap=new Map(profiles.map(row=>[String(row.user_id),row]));
+    const participants=new Map();
+    for(const row of rows||[]){
+      const key=String(row.user_id),profile=profileMap.get(key)||{};
+      const item=participants.get(key)||{
+        user_id:key,display_name:profile.full_name||profile.username||"عضو",
+        avatar_url:profile.avatar_url||"",entries:0,points:0,score:0
+      };
+      item.entries++;item.points+=Number(row.points_awarded||0);item.score+=Number(row.score||0);
+      participants.set(key,item);
+    }
+    return res.json({success:true,participants:[...participants.values()].sort((a,b)=>(b.points+b.score)-(a.points+a.score))});
+  }catch(error){
+    console.error("ADMIN CHALLENGE ENTRIES:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل المشاركين في التحدي."});
+  }
 });
 app.post("/api/admin/challenges/:id/winners",async(req,res)=>{
   try{
