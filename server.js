@@ -712,7 +712,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
             }
             if(!found){
                 const headEnd=lower.indexOf("</head>");
-                if(headEnd>=0) return source.slice(0,headEnd)+replacement+"\\n"+source.slice(headEnd);
+                if(headEnd>=0) return source.slice(0,headEnd)+replacement+"\n"+source.slice(headEnd);
                 return source;
             }
             return output+source.slice(cursor);
