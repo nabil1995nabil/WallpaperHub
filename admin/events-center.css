@@ -46,3 +46,14 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .admin-toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:1000px){.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:680px){.events-admin-top{display:block}.events-admin-top nav{margin-top:15px}.events-admin-main{width:calc(100% - 18px);margin-top:14px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.stats-grid article{padding:12px}.stats-grid strong{font-size:21px}.workspace-panel{padding:13px}.event-row{align-items:flex-start;flex-direction:column}.attendee-row{grid-template-columns:1fr 1fr}.attendee-row span:last-child{grid-column:1/-1}.prize-form{grid-template-columns:1fr 1fr}.prize-form input:first-child{grid-column:1/-1}.checkin-form{grid-template-columns:1fr}.events-admin-footer{display:grid}}
+
+.challenge-participants{display:grid;gap:7px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.challenge-participant-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:7px}
+.challenge-participant-row>div:first-child{display:grid;gap:2px}.challenge-participant-row small{font-size:9px;color:var(--muted)}
+.challenge-participant-actions{display:flex;gap:6px;align-items:center}
+.copy-id-btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 9px;font-size:9px}
+.qr-scanner-panel{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8f8f4}
+.qr-scanner-panel[hidden]{display:none}
+#qrScannerViewport{width:min(440px,100%);margin:0 auto 10px}
+#qrScannerViewport video{border-radius:8px}
+@media(max-width:600px){.challenge-participant-row{align-items:flex-start;flex-direction:column}.challenge-participant-actions{width:100%}.challenge-participant-actions>*{flex:1}}
