@@ -3639,6 +3639,8 @@ app.post("/api/community/message-reports", async (req,res) => {
             });
         }
 
+        if(!await enforceApiRateLimit(req,res,{scope:"community-message-report",ipPerMinute:5,ipPerDay:25,userId:reporter.id,userPerMinute:3,userPerDay:12})) return;
+
         const messageId = String(req.body?.messageId || "").trim();
         const reason = String(req.body?.reason || "").trim().toLowerCase();
         const details = String(req.body?.details || "").trim().slice(0,1000);
@@ -7822,6 +7824,7 @@ app.post("/api/tokens/create", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{scope:"developer-token-create",ipPerMinute:5,ipPerDay:20,userId:user.id,userPerMinute:3,userPerDay:10})) return;
         if(!await enforceApiRateLimit(req,res,{
             scope:"developer-token-create",ipPerMinute:8,ipPerDay:30,
             userId:user.id,userPerMinute:4,userPerDay:15
@@ -7894,6 +7897,7 @@ app.get("/api/tokens/:userId", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{scope:"developer-token-list",ipPerMinute:20,ipPerDay:300,userId:user.id,userPerMinute:20,userPerDay:300})) return;
 
         // Ignore the path UID completely: ownership always comes from the verified session.
         const {data,error} = await supabase
@@ -7915,6 +7919,7 @@ app.patch("/api/tokens/:id/status", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{scope:"developer-token-change",ipPerMinute:15,ipPerDay:100,userId:user.id,userPerMinute:10,userPerDay:60})) return;
 
         const id = Number(req.params.id);
         if(!Number.isSafeInteger(id) || id <= 0){
@@ -7945,6 +7950,7 @@ app.delete("/api/tokens/:id", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{scope:"developer-token-change",ipPerMinute:15,ipPerDay:100,userId:user.id,userPerMinute:10,userPerDay:60})) return;
 
         const id = Number(req.params.id);
         if(!Number.isSafeInteger(id) || id <= 0){
