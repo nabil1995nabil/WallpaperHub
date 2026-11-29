@@ -679,9 +679,10 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
 
     const isAdminPath = String(requestPath || "").startsWith("/admin");
     const rawRequestPath=String(requestPath || "/").split(/[?#]/)[0];
-    if(!isAdminPath && rawRequestPath.toLowerCase().endsWith(".html")){
-        let cleanPath=rawRequestPath.slice(0,-5) || "/";
-        if(cleanPath==="/index") cleanPath="/";
+    if(!isAdminPath){
+        let cleanPath=rawRequestPath;
+        if(cleanPath.toLowerCase().endsWith(".html")) cleanPath=cleanPath.slice(0,-5) || "/";
+        if(cleanPath==="/index" || cleanPath==="/") cleanPath="/home";
         if(cleanPath==="/community/community") cleanPath="/community";
         const canonicalUrl="https://wallpaperhub-morocco.vercel.app"+cleanPath;
 
