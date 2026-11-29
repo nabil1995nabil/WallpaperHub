@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#eee5d2">
+<meta name="description" content="اكتشف لقاءات وورش وتحديات WallpaperHub في أطلس الفعاليات العالمي. اختر حدثاً وسجّل حضورك.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://wallpaperhub-morocco.vercel.app/events.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="أطلس الفعاليات | WallpaperHub Morocco">
+<meta property="og:description" content="كل لقاء يبدأ بنقطة على الخريطة. اكتشف فعاليات مجتمع WallpaperHub وسجّل حضورك.">
+<meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/events.html">
+<title>أطلس الفعاليات | WallpaperHub Morocco</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/bottom-nav.css">
+<link rel="stylesheet" href="/sidebar.css?v=20261124-future-notes-1">
+<link rel="stylesheet" href="/events.css?v=events-atlas-20261129">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+</head>
+<body class="wh-events-page">
+<div id="sidebar-container"></div>
+<header class="events-topbar">
+  <a class="events-brand" href="/home.html" aria-label="WallpaperHub الرئيسية">
+    <span class="events-brand-mark">W</span>
+    <span><b>WallpaperHub</b><small>WORLD EVENTS ATLAS</small></span>
+  </a>
+  <div class="events-top-meta"><span class="events-live-dot"></span> خريطة لقاءات المجتمع</div>
+  <div class="events-top-actions">
+    <a href="/home.html" class="events-home-link"><span class="material-icons" aria-hidden="true">home</span><span>الرئيسية</span></a>
+    <button id="menuBtn" class="menu-btn events-menu-btn" type="button" aria-label="فتح القائمة" aria-controls="sideDrawer" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</header>
+
+<main class="events-main">
+  <section class="atlas-cover" aria-labelledby="eventsTitle">
+    <div class="atlas-cover-grain" aria-hidden="true"></div>
+    <div class="atlas-cover-topline"><span>WALLPAPERHUB MOROCCO</span><span>ATLAS OF GATHERINGS · VOL. 01</span><span>خرائط ولقاءات</span></div>
+    <div class="atlas-cover-layout">
+      <div class="atlas-cover-copy">
+        <span class="atlas-edition-label"><i></i> دفتر الرحلات المجتمعية</span>
+        <h1 id="eventsTitle">العالم أوسع<br>حين <em>نلتقي.</em></h1>
+        <p>من ورشة صغيرة إلى تحدٍّ يجمع المبدعين من مدن مختلفة؛ افتح الخريطة، اختر وجهتك، واترك لنفسك مكاناً في الحكاية القادمة.</p>
+        <div class="atlas-cover-actions">
+          <a href="#eventListing" class="atlas-primary-link"><span class="material-icons" aria-hidden="true">explore</span> اكتشف الفعاليات</a>
+          <span class="atlas-cover-note"><span class="material-icons" aria-hidden="true">public</span> فعاليات حضورية وعبر الإنترنت</span>
+        </div>
+        <div class="atlas-cover-index"><span>01</span><span>أماكن تجمعنا</span><i></i><span>W.H / 2026</span></div>
+      </div>
+      <div class="atlas-cover-stamp" aria-hidden="true"><span>THE</span><b>WORLD<br>IS OURS</b><small>MEET · CREATE · SHARE</small><i>✦</i></div>
+    </div>
+    <div class="atlas-map-wrap" aria-label="خريطة العالم ومواقع الفعاليات">
+      <div class="atlas-map-heading"><span>01 / WORLD MAP</span><b>من هنا تبدأ الرحلة</b><span id="mapPinCount">جارٍ تحديد المواقع…</span></div>
+      <div class="atlas-world-map" id="eventWorldMap">
+        <svg class="world-map-art" viewBox="0 0 1200 560" role="img" aria-label="رسم تخطيطي لخريطة قارات العالم">
+          <defs>
+            <pattern id="mapDots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="#a38d68" opacity=".28"/></pattern>
+            <filter id="mapSoft"><feGaussianBlur stdDeviation="1.4"/></filter>
+          </defs>
+          <rect width="1200" height="560" fill="url(#mapDots)" opacity=".26"/>
+          <g class="map-graticule" fill="none" stroke="#9d8969" stroke-width="1" opacity=".26">
+            <path d="M0 280H1200M600 0V560M0 140H1200M0 420H1200M200 0V560M400 0V560M800 0V560M1000 0V560"/>
+            <ellipse cx="600" cy="280" rx="560" ry="245"/><ellipse cx="600" cy="280" rx="360" ry="245"/><ellipse cx="600" cy="280" rx="170" ry="245"/>
+          </g>
+          <g class="map-land" fill="#b7a27c" stroke="#917d5d" stroke-width="2.1" stroke-linejoin="round">
+            <path d="M75 125l37-39 46-9 24-28 46 8 23-15 39 12 20 32 43 13 15 27 43 4 20 27-13 25-42 8-14 27-35 8-12 38-25 17-18 42-32 11-19-23-14-47-26-16-9-44-35-20-20-35-45-17-1-26z"/>
+            <path d="M237 300l28 8 19 31 2 42 26 31-3 45-25 53-22 49-24-6-6-47-25-39-6-51-20-45 17-36z"/>
+            <path d="M394 102l27-22 42 2 31-19 56 9 26 25 45-4 23 27 45 8 17 35-32 28-43-11-22 25-39-6-28 20-44-10-14-36-40-8-34-24-31-5z"/>
+            <path d="M492 226l34-17 30 9 19 30-9 39-17 37-10 48-33 39-29-11-7-43-24-32 6-39z"/>
+            <path d="M649 109l42-35 61 6 32-26 64 7 36 28 58 1 24 23 53 12 23 30-24 23-48-1-16 29-40 7-19 39-32-9-26-30-26 8-14-23-42-4-18-26-45-3-23-22-41-6z"/>
+            <path d="M754 257l47-20 49 20 30 33-3 54-30 40-16 52-41 24-34-24-10-55-34-36 9-44z"/>
+            <path d="M982 368l35-20 39 17 22 38-23 22-45-3-33-22z"/>
+            <path d="M1067 421l27-10 30 17-7 24-34 3z"/>
+            <path d="M86 487l56-18 47 11 12 29-33 22-63-3-32-20z"/>
+          </g>
+          <g class="map-island" fill="#b7a27c" opacity=".8"><path d="M364 210l13 8-4 17-14-7zM415 365l12 6-2 15-13-7zM892 217l12 4-6 14-11-5zM1014 269l11 4-5 13-10-7z"/></g>
+          <g class="map-compass" transform="translate(1090 92)">
+            <circle r="37" fill="#eee3c9" stroke="#947e5b" stroke-width="1.5"/><circle r="26" fill="none" stroke="#a99573" stroke-width="1"/>
+            <path d="M0-29L7-3 0 0-7-3z" fill="#7f5d38"/><path d="M0 29L-7 3 0 0 7 3z" fill="#b7a27c"/>
+            <text x="0" y="-45" text-anchor="middle">N</text><text x="0" y="55" text-anchor="middle">S</text>
+          </g>
+        </svg>
+        <div class="event-map-pins" id="eventMapPins"></div>
+        <div class="map-legend"><span><i></i> فعالية قادمة</span><span><i></i> موقع مميز</span></div>
+      </div>
+      <div class="atlas-map-footer"><span>LATITUDE / LONGITUDE</span><span>مواقع الفعاليات المنشورة فقط</span><span id="atlasMapFootnote">WALLPAPERHUB · MOROCCO</span></div>
+    </div>
+    <div class="atlas-cover-bottom"><span>ارسم خط سيرك الخاص</span><span>✦</span><span>02 / THE JOURNEY BEGINS</span></div>
+  </section>
+
+  <section class="events-overview" aria-label="ملخص الفعاليات">
+    <article class="overview-note"><span class="overview-number">01</span><b id="eventCount">—</b><small>فعالية منشورة</small></article>
+    <article class="overview-note"><span class="overview-number">02</span><b id="eventCityCount">—</b><small>مدينة على الخريطة</small></article>
+    <article class="overview-note"><span class="overview-number">03</span><b id="nextEventLabel">قريباً</b><small>أقرب موعد قادم</small></article>
+    <p class="overview-quote">«ليست المسافة ما يجمعنا، بل ما نصنعه معاً.»</p>
+  </section>
+
+  <section class="events-discovery" id="eventListing">
+    <header class="events-section-heading">
+      <div><span class="events-kicker">THE EVENT JOURNAL / 03</span><h2>اختر <em>وجهتك القادمة</em></h2><p>ابحث عن ورشة أو لقاء أو تحدٍّ، واعرف تفاصيله قبل أن تحجز مقعدك.</p></div>
+      <button type="button" id="eventsRefresh" class="events-refresh"><span class="material-icons" aria-hidden="true">refresh</span> تحديث الخريطة</button>
+    </header>
+    <div class="events-toolbar">
+      <label class="events-search"><span class="material-icons" aria-hidden="true">search</span><input id="eventsSearch" type="search" placeholder="ابحث باسم الفعالية أو المدينة..." autocomplete="off"></label>
+      <div class="events-filters" id="eventsFilters" role="group" aria-label="تصفية الفعاليات">
+        <button type="button" class="is-active" data-event-filter="upcoming" aria-pressed="true">القادمة</button>
+        <button type="button" data-event-filter="all" aria-pressed="false">الكل</button>
+        <button type="button" data-event-filter="online" aria-pressed="false">عن بُعد</button>
+        <button type="button" data-event-filter="morocco" aria-pressed="false">في المغرب</button>
+        <button type="button" data-event-filter="past" aria-pressed="false">السابقة</button>
+      </div>
+    </div>
+    <div class="events-results-meta"><span id="eventsResultsCount">جارٍ تحميل الفعاليات…</span><span>تُحدّث المواعيد حسب توقيت الفعالية</span></div>
+    <div class="events-grid" id="eventsGrid" aria-live="polite">
+      <div class="events-loading"><span class="material-icons" aria-hidden="true">public</span><b>نفتح صفحات الأطلس…</b><small>جارٍ تحديد الفعاليات المتاحة حالياً.</small></div>
+    </div>
+  </section>
+
+  <section class="events-howto" aria-labelledby="eventsHowTitle">
+    <div class="howto-lead"><span class="events-kicker">A SMALL GUIDE / 04</span><h2 id="eventsHowTitle">كيف تنضم إلى <em>الرحلة؟</em></h2><p>ثلاث خطوات بسيطة تفصلك عن لقاء جديد مع مجتمع WallpaperHub.</p></div>
+    <div class="howto-steps">
+      <article><span>01</span><b>اكتشف</b><p>اختر المدينة أو نوع الفعالية من الخريطة وقائمة المواعيد.</p></article>
+      <article><span>02</span><b>احجز مقعدك</b><p>سجّل الدخول ثم ثبّت حضورك، ما دامت المقاعد متاحة.</p></article>
+      <article><span>03</span><b>التقِ وشارك</b><p>تابع تفاصيل المكان أو رابط اللقاء، وكن جزءاً من التجربة.</p></article>
+    </div>
+  </section>
+
+  <footer class="events-footer"><span>WALLPAPERHUB MOROCCO</span><b>كل لقاء يضيف نقطة جديدة إلى خريطتنا.</b><a href="/home.html">العودة إلى الصفحة الرئيسية <span class="material-icons" aria-hidden="true">arrow_back</span></a></footer>
+</main>
+
+<dialog class="event-detail-dialog" id="eventDialog" aria-labelledby="eventDialogTitle">
+  <form method="dialog" class="event-dialog-close-row"><span class="events-kicker">EVENT DOSSIER</span><button class="event-dialog-close" aria-label="إغلاق التفاصيل"><span class="material-icons">close</span></button></form>
+  <div id="eventDialogContent"></div>
+</dialog>
+<div class="events-toast" id="eventsToast" role="status" aria-live="polite"></div>
+<div id="bottomNav"></div>
+<script src="/js/components.js"></script>
+<script src="/bottom-nav-20d.js"></script>
+<script src="/theme.js"></script>
+<script src="/sidebar.js?v=20261124-future-notes-1"></script>
+<script type="module" src="/events.js?v=events-atlas-20261129"></script>
+</body>
+</html>
