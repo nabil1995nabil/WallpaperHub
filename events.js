@@ -764,14 +764,26 @@ function openEvent(id) {
   if (!els.dialog.open) els.dialog.showModal();
 }
 
-function closeEventProposal(){if(els.proposalDialog?.open)els.proposalDialog.close();}
+let editingEventProposalId=null;
+function localDateTimeValue(value){
+  const date=new Date(value||"");
+  if(!Number.isFinite(date.getTime()))return "";
+  const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
+  return local.toISOString().slice(0,16);
+}
+function closeEventProposal(){
+  if(els.proposalDialog?.open)els.proposalDialog.close();
+  editingEventProposalId=null;
+  $("eventProposalTitle").textContent="اقترح فعالية للمجتمع";
+  $("eventProposalSubmit").textContent="إرسال الاقتراح للمراجعة";
+}
 async function submitEventProposal(event){
   event.preventDefault();
   const submit=$("eventProposalSubmit"),title=$("proposalTitle").value.trim(),description=$("proposalDescription").value.trim();
   const startsAt=new Date($("proposalStart").value),endsAt=$("proposalEnd").value?new Date($("proposalEnd").value):null;
   if(!title||!description||!Number.isFinite(startsAt.getTime()))return showToast("أكمل العنوان والوصف وموعد البداية.",true);
   if(endsAt&&(!Number.isFinite(endsAt.getTime())||endsAt<=startsAt))return showToast("موعد النهاية يجب أن يكون بعد البداية.",true);
-  submit.disabled=true;submit.textContent="جارٍ إرسال الاقتراح…";
+  submit.disabled=true;submit.textContent=editingEventProposalId?"جارٍ حفظ التعديلات…":"جارٍ إرسال الاقتراح…";
   try{
     const payload={title,proposal_data:{
       title,description,summary:description.slice(0,260),event_type:$("proposalType").value,format:$("proposalFormat").value,
@@ -780,10 +792,14 @@ async function submitEventProposal(event){
       capacity:$("proposalCapacity").value?Number($("proposalCapacity").value):null,
       status:"published",registration_open:true,waitlist_enabled:true,challenge_enabled:$("proposalChallenge").checked
     }};
-    await api("/api/events/proposals",{method:"POST",body:JSON.stringify(payload)});
-    closeEventProposal();els.proposalForm.reset();showToast("وصل اقتراحك للإدارة. ستجد حالته في «اقتراحاتي».");
+    await api(editingEventProposalId
+      ? "/api/events/proposals/"+encodeURIComponent(editingEventProposalId)
+      : "/api/events/proposals",{
+      method:editingEventProposalId?"PATCH":"POST",body:JSON.stringify(payload)
+    });
+    closeEventProposal();els.proposalForm.reset();showToast(editingEventProposalId?"تم تحديث الاقتراح وإعادته للمراجعة.":"وصل اقتراحك للإدارة. ستجد حالته في «اقتراحاتي».");
   }catch(error){showToast(error.message||"تعذر إرسال الاقتراح.",true);}
-  finally{submit.disabled=false;submit.textContent="إرسال الاقتراح للمراجعة";}
+  finally{submit.disabled=false;submit.textContent=editingEventProposalId?"حفظ التعديلات وإعادة الإرسال":"إرسال الاقتراح للمراجعة";}
 }
 async function loadMyEventProposals(){
   try{
@@ -797,6 +813,29 @@ async function loadMyEventProposals(){
       const labels={pending:"قيد المراجعة",changes_requested:"يحتاج تعديلاً",approved:"تمت الموافقة",rejected:"مرفوض"};
       appendText(row,"span","proposal-status-"+item.status,labels[item.status]||item.status);
       if(item.review_note)appendText(row,"p","",item.review_note);
+      if(item.status==="changes_requested"){
+        const edit=document.createElement("button");edit.type="button";edit.className="event-proposal-edit";
+        edit.textContent="تعديل وإعادة الإرسال";
+        edit.addEventListener("click",()=>{
+          const data=item.proposal_data||{};
+          editingEventProposalId=item.id;
+          $("proposalTitle").value=item.title||data.title||"";
+          $("proposalDescription").value=data.description||"";
+          $("proposalType").value=data.event_type||"community";
+          $("proposalFormat").value=data.format||"in_person";
+          $("proposalStart").value=localDateTimeValue(data.starts_at);
+          $("proposalEnd").value=localDateTimeValue(data.ends_at);
+          $("proposalCity").value=data.city||"";
+          $("proposalVenue").value=data.venue_name||"";
+          $("proposalCapacity").value=data.capacity??"";
+          $("proposalChallenge").checked=data.challenge_enabled===true;
+          els.myProposalsDialog.close();
+          $("eventProposalTitle").textContent="تعديل الاقتراح";
+          $("eventProposalSubmit").textContent="حفظ التعديلات وإعادة الإرسال";
+          els.proposalDialog.showModal();
+        });
+        row.appendChild(edit);
+      }
       if(item.resulting_event_id){const link=document.createElement("a");link.href="/events.html?id="+encodeURIComponent(item.resulting_event_id);link.textContent="فتح الفعالية";row.appendChild(link);}
       els.myProposalsList.appendChild(row);
     });
@@ -900,6 +939,9 @@ window.addEventListener("pagehide",()=>{
 $("eventProposalOpen")?.addEventListener("click",async()=>{
   await getSession();
   if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html");return;}
+  editingEventProposalId=null;els.proposalForm?.reset();
+  $("eventProposalTitle").textContent="اقترح فعالية للمجتمع";
+  $("eventProposalSubmit").textContent="إرسال الاقتراح للمراجعة";
   els.proposalDialog?.showModal();
 });
 $("eventMyProposalsOpen")?.addEventListener("click",loadMyEventProposals);
