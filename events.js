@@ -1,0 +1,501 @@
+import { supabase } from "./supabase.js";
+
+const $ = id => document.getElementById(id);
+const els = {
+  map: $("eventWorldMap"),
+  pins: $("eventMapPins"),
+  pinCount: $("mapPinCount"),
+  mapFootnote: $("atlasMapFootnote"),
+  eventCount: $("eventCount"),
+  cityCount: $("eventCityCount"),
+  nextLabel: $("nextEventLabel"),
+  grid: $("eventsGrid"),
+  resultCount: $("eventsResultsCount"),
+  search: $("eventsSearch"),
+  filters: $("eventsFilters"),
+  refresh: $("eventsRefresh"),
+  dialog: $("eventDialog"),
+  dialogContent: $("eventDialogContent"),
+  toast: $("eventsToast")
+};
+
+const typeLabels = {
+  community:"لقاء مجتمعي", workshop:"ورشة عمل", challenge:"تحدٍّ",
+  contest:"مسابقة", launch:"إطلاق", meetup:"لقاء حضوري", other:"فعالية"
+};
+const typeIcons = {
+  community:"groups", workshop:"draw", challenge:"flag",
+  contest:"emoji_events", launch:"rocket_launch", meetup:"location_on", other:"event"
+};
+const cityPoints = {
+  "الدار البيضاء":[33.5731,-7.5898],"كازابلانكا":[33.5731,-7.5898],
+  "الرباط":[34.0209,-6.8416],"فاس":[34.0331,-5.0003],"مراكش":[31.6295,-7.9811],
+  "طنجة":[35.7595,-5.8340],"أكادير":[30.4278,-9.5981],"مكناس":[33.8935,-5.5473],
+  "وجدة":[34.6814,-1.9086],"تطوان":[35.5889,-5.3626],"القنيطرة":[34.2610,-6.5802],
+  "بني ملال":[32.3373,-6.3498],"العيون":[27.1536,-13.2033],"الناظور":[35.1681,-2.9335],
+  "الصويرة":[31.5085,-9.7595],"شفشاون":[35.1688,-5.2636],"ورزازات":[30.9335,-6.9370],
+  "الجديدة":[33.2316,-8.5007],"آسفي":[32.2994,-9.2372],"الحسيمة":[35.2517,-3.9372]
+};
+let events = [];
+let activeFilter = "upcoming";
+let activeSearch = "";
+let activeEventId = null;
+let session = null;
+let toastTimer = null;
+let countdownTimer = null;
+
+function showToast(message, isError = false) {
+  els.toast.textContent = message;
+  els.toast.classList.toggle("is-error", Boolean(isError));
+  els.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), 2600);
+}
+function safeImage(value) {
+  const raw = String(value || "").trim();
+  if (/^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(raw)) return raw;
+  try {
+    const url = new URL(raw, window.location.origin);
+    return ["https:","http:"].includes(url.protocol) ? url.href : "";
+  } catch (_error) { return ""; }
+}
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[ch]));
+}
+function eventDate(value, timezone = "Africa/Casablanca", withTime = true) {
+  if (!value) return "الموعد غير محدد";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "الموعد غير متاح";
+  try {
+    return new Intl.DateTimeFormat("ar-MA", {
+      weekday:"long",day:"numeric",month:"long",year:"numeric",
+      ...(withTime ? {hour:"2-digit",minute:"2-digit"} : {}),
+      timeZone:timezone || "Africa/Casablanca"
+    }).format(date);
+  } catch (_error) {
+    return new Intl.DateTimeFormat("ar-MA",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Casablanca"}).format(date);
+  }
+}
+function eventIsPast(event) {
+  return new Date(event.starts_at).getTime() < Date.now();
+}
+function eventFormatLabel(event) {
+  if (event.format === "online") return "عن بُعد";
+  if (event.format === "hybrid") return "حضوري + عن بُعد";
+  return "حضوري";
+}
+function eventLocation(event) {
+  const city = [event.city,event.country].filter(Boolean).join("، ");
+  if (event.format === "online") return city || "من أي مكان";
+  return [event.venue_name,city].filter(Boolean).join(" · ") || "المكان يعلن لاحقاً";
+}
+function getCoordinates(event) {
+  const lat = Number(event.latitude);
+  const lng = Number(event.longitude);
+  if (event.latitude !== null && event.latitude !== "" && Number.isFinite(lat) &&
+      event.longitude !== null && event.longitude !== "" && Number.isFinite(lng)) return [lat,lng];
+  const city = String(event.city || "").trim();
+  return cityPoints[city] || null;
+}
+function mapPosition(lat,lng) {
+  const x = Math.max(1,Math.min(99,((lng + 180) / 360) * 100));
+  const y = Math.max(3,Math.min(96,((90 - lat) / 180) * 100));
+  return {x,y};
+}
+function createIcon(name) {
+  const icon = document.createElement("span");
+  icon.className = "material-icons";
+  icon.setAttribute("aria-hidden","true");
+  icon.textContent = name;
+  return icon;
+}
+async function getSession() {
+  try {
+    const result = await supabase.auth.getSession();
+    session = result.data?.session || null;
+    return session;
+  } catch (error) {
+    console.warn("EVENT SESSION:",error);
+    session = null;
+    return null;
+  }
+}
+async function api(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (options.body !== undefined) headers.set("Content-Type","application/json");
+  if (session?.access_token) headers.set("Authorization","Bearer "+session.access_token);
+  const response = await fetch(url,{...options,headers,cache:"no-store"});
+  const raw = await response.text();
+  let data = {};
+  try { data = raw ? JSON.parse(raw) : {}; } catch (_error) { data = {message:raw}; }
+  if (!response.ok) throw new Error(data.message || data.error || "تعذر تنفيذ الطلب.");
+  return data;
+}
+function appendText(parent,tag,className,text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.textContent = String(text ?? "");
+  parent.appendChild(node);
+  return node;
+}
+function visibleEvents() {
+  const query = activeSearch.trim().toLocaleLowerCase("ar");
+  const now = Date.now();
+  return events.filter(event => {
+    const date = new Date(event.starts_at).getTime();
+    const past = Number.isFinite(date) && date < now;
+    if (activeFilter === "upcoming" && past) return false;
+    if (activeFilter === "past" && !past) return false;
+    if (activeFilter === "online" && !["online","hybrid"].includes(event.format)) return false;
+    if (activeFilter === "morocco" && !String(event.country || "").includes("المغرب") &&
+        !String(event.country || "").toLowerCase().includes("morocco")) return false;
+    if (!query) return true;
+    const haystack = [
+      event.title,event.summary,event.description,event.city,event.country,event.venue_name,
+      typeLabels[event.event_type],event.format
+    ].join(" ").toLocaleLowerCase("ar");
+    return haystack.includes(query);
+  }).sort((a,b) => {
+    const aTime = new Date(a.starts_at).getTime() || 0;
+    const bTime = new Date(b.starts_at).getTime() || 0;
+    if (activeFilter === "past") return bTime-aTime;
+    if (Boolean(a.featured) !== Boolean(b.featured)) return a.featured ? -1 : 1;
+    return aTime-bTime;
+  });
+}
+function setActiveFilter(value) {
+  activeFilter = value;
+  els.filters.querySelectorAll("button").forEach(button => {
+    const active = button.dataset.eventFilter === value;
+    button.classList.toggle("is-active",active);
+    button.setAttribute("aria-pressed",String(active));
+  });
+  renderEvents();
+}
+function renderOverview() {
+  const upcoming = events.filter(event => !eventIsPast(event)).sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+  const cities = new Set(events.map(event => String(event.city || "").trim()).filter(Boolean));
+  els.eventCount.textContent = String(events.length).padStart(2,"0");
+  els.cityCount.textContent = String(cities.size).padStart(2,"0");
+  els.nextLabel.textContent = upcoming.length ? new Intl.DateTimeFormat("ar-MA",{day:"numeric",month:"short",timeZone:"Africa/Casablanca"}).format(new Date(upcoming[0].starts_at)) : "قريباً";
+  els.pinCount.textContent = "نقاط على الخريطة: " + String(events.filter(event=>getCoordinates(event)).length).padStart(2,"0");
+  els.mapFootnote.textContent = events.length ? "W.H / "+events.length+" EVENTS" : "WALLPAPERHUB · MOROCCO";
+}
+function renderMapPins() {
+  els.pins.replaceChildren();
+  const mapped = events.filter(event => getCoordinates(event));
+  mapped.forEach((event,index) => {
+    const coordinates = getCoordinates(event);
+    if (!coordinates) return;
+    const point = mapPosition(coordinates[0],coordinates[1]);
+    const wrapper = document.createElement("div");
+    wrapper.className = "event-map-pin"+(event.featured ? " is-featured" : "");
+    wrapper.style.setProperty("--pin-x",point.x+"%");
+    wrapper.style.setProperty("--pin-y",point.y+"%");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.title = event.title || "فعالية";
+    button.setAttribute("aria-label","فتح فعالية "+(event.title || ""));
+    button.appendChild(createIcon(typeIcons[event.event_type] || "event"));
+    button.addEventListener("click",()=>openEvent(event.id));
+    wrapper.appendChild(button);
+    const label = document.createElement("span");
+    label.textContent = event.city || event.country || ("موقع "+(index+1));
+    wrapper.appendChild(label);
+    els.pins.appendChild(wrapper);
+  });
+  if (!mapped.length) {
+    const note = document.createElement("div");
+    note.className = "map-no-pins";
+    note.textContent = "ستظهر العلامات هنا عند نشر أول فعالية بموقع محدد";
+    els.pins.appendChild(note);
+  }
+  renderOverview();
+}
+function makeEventCard(event) {
+  const card = document.createElement("article");
+  card.className = "event-card"+(eventIsPast(event) ? " is-past" : "");
+  const art = document.createElement("div");
+  art.className = "event-card-art";
+  const imageUrl = safeImage(event.cover_image);
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.src = imageUrl;
+    image.alt = "";
+    image.loading = "lazy";
+    image.onerror = () => image.remove();
+    art.appendChild(image);
+  } else {
+    appendText(art,"span","art-ornament","WALLPAPERHUB · ATLAS");
+    const symbol = document.createElement("span");
+    symbol.className = "art-symbol";
+    symbol.appendChild(createIcon(typeIcons[event.event_type] || "event"));
+    art.appendChild(symbol);
+  }
+  appendText(art,"span","event-type-ribbon",typeLabels[event.event_type] || "فعالية");
+  card.appendChild(art);
+  const body = document.createElement("div");
+  body.className = "event-card-body";
+  const meta = document.createElement("div");
+  meta.className = "event-card-meta";
+  appendText(meta,"span","",eventIsPast(event) ? "من الأرشيف" : (event.featured ? "✦ فعالية مميزة" : "موعد قادم"));
+  const time = document.createElement("time");
+  time.textContent = eventDate(event.starts_at,event.timezone,false);
+  meta.appendChild(time);
+  body.appendChild(meta);
+  appendText(body,"h3","event-card-title",event.title || "فعالية WallpaperHub");
+  appendText(body,"p","event-card-summary",event.summary || event.description || "");
+  const details = document.createElement("div");
+  details.className = "event-card-details";
+  const location = document.createElement("div");
+  location.className = "event-detail-line";
+  location.appendChild(createIcon(event.format === "online" ? "videocam" : "place"));
+  appendText(location,"span","",eventLocation(event));
+  details.appendChild(location);
+  const format = document.createElement("div");
+  format.className = "event-detail-line";
+  format.appendChild(createIcon("schedule"));
+  appendText(format,"span","",eventDate(event.starts_at,event.timezone,true));
+  details.appendChild(format);
+  body.appendChild(details);
+  const footer = document.createElement("div");
+  footer.className = "event-card-footer";
+  const availability = document.createElement("div");
+  availability.className = "event-card-availability";
+  const seats = event.capacity === null || event.capacity === undefined
+    ? "مقاعد مفتوحة"
+    : Math.max(0,Number(event.capacity)-Number(event.registered_count || 0))+" مقعد متبقٍ";
+  if (event.capacity !== null && Number(event.capacity)-Number(event.registered_count || 0) <= 0) availability.classList.add("is-full");
+  appendText(availability,"b","",event.is_registered ? "أنت مسجّل" : seats);
+  appendText(availability,"small","",""+Number(event.registered_count || 0)+" مشارك");
+  footer.appendChild(availability);
+  const open = document.createElement("button");
+  open.type = "button";
+  open.className = "event-card-open";
+  open.appendChild(createIcon("arrow_back"));
+  appendText(open,"span","","التفاصيل");
+  open.addEventListener("click",()=>openEvent(event.id));
+  footer.appendChild(open);
+  body.appendChild(footer);
+  card.appendChild(body);
+  return card;
+}
+function renderEvents() {
+  const list = visibleEvents();
+  els.grid.replaceChildren();
+  els.resultCount.textContent = list.length.toLocaleString("ar")+" فعالية";
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.className = "events-empty";
+    empty.appendChild(createIcon("explore"));
+    appendText(empty,"b","",activeSearch ? "لا توجد نتائج مطابقة" : "هذه الصفحة تنتظر حكايتها الأولى");
+    appendText(empty,"small","",activeSearch ? "جرّب البحث باسم المدينة أو غيّر خيارات التصفية." : "ستظهر هنا اللقاءات والورش والتحديات التي ينشرها فريق WallpaperHub.");
+    els.grid.appendChild(empty);
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  list.forEach(event=>fragment.appendChild(makeEventCard(event)));
+  els.grid.appendChild(fragment);
+}
+function dialogInfo(icon,label,value) {
+  const item = document.createElement("div");
+  item.className = "event-dialog-info";
+  item.appendChild(createIcon(icon));
+  const copy = document.createElement("span");
+  appendText(copy,"small","",label);
+  appendText(copy,"b","",value || "سيعلن لاحقاً");
+  item.appendChild(copy);
+  return item;
+}
+function icsEscape(value) {
+  return String(value ?? "").replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");
+}
+function calendarDate(value) {
+  return new Date(value).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+}
+function downloadCalendar(event) {
+  const start = calendarDate(event.starts_at);
+  const end = event.ends_at ? calendarDate(event.ends_at) : calendarDate(new Date(new Date(event.starts_at).getTime()+60*60*1000).toISOString());
+  const description = icsEscape(event.description || event.summary || "");
+  const location = icsEscape(eventLocation(event));
+  const lines = [
+    "BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//WallpaperHub//Events Atlas//AR",
+    "CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT",
+    "UID:wh-event-"+event.id+"@wallpaperhub-morocco.vercel.app",
+    "DTSTAMP:"+calendarDate(new Date().toISOString()),"DTSTART:"+start,"DTEND:"+end,
+    "SUMMARY:"+icsEscape(event.title),"DESCRIPTION:"+description,"LOCATION:"+location,
+    "URL:https://wallpaperhub-morocco.vercel.app/events.html?id="+encodeURIComponent(event.id),
+    "END:VEVENT","END:VCALENDAR"
+  ];
+  const blob = new Blob([lines.join("\r\n")],{type:"text/calendar;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "wallpaperhub-event-"+event.id+".ics";
+  document.body.appendChild(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1200);
+  showToast("أُضيف ملف الفعالية إلى تقويمك.");
+}
+async function shareEvent(event) {
+  const url = window.location.origin+"/events.html?id="+encodeURIComponent(event.id);
+  const title = event.title || "فعالية WallpaperHub";
+  try {
+    if (navigator.share) await navigator.share({title,text:event.summary || "اكتشف هذه الفعالية من WallpaperHub",url});
+    else if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      showToast("تم نسخ رابط الفعالية.");
+    } else showToast(url);
+  } catch (error) {
+    if (error?.name !== "AbortError") showToast("تعذرت مشاركة الرابط.",true);
+  }
+}
+async function setRegistration(event,button) {
+  if (!session) {
+    showToast("سجّل الدخول أولاً حتى نثبت حضورك.");
+    window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+event.id);
+    return;
+  }
+  const registered = event.is_registered === true;
+  const capacityFull = event.capacity !== null && Number(event.registered_count || 0) >= Number(event.capacity);
+  if (!registered && capacityFull) {
+    showToast("اكتملت المقاعد المتاحة لهذه الفعالية.",true);
+    return;
+  }
+  button.disabled = true;
+  const original = button.textContent;
+  button.textContent = registered ? "جارٍ إلغاء التسجيل…" : "جارٍ تثبيت مقعدك…";
+  try {
+    const result = await api("/api/events/"+encodeURIComponent(event.id)+"/register",{
+      method:registered ? "DELETE" : "POST"
+    });
+    event.is_registered = !registered && result.success !== false;
+    if (Number.isFinite(Number(result.registered_count))) event.registered_count = Number(result.registered_count);
+    renderEvents();
+    openEvent(event.id);
+    showToast(registered ? "تم إلغاء تسجيلك وإعادة المقعد." : (result.already_registered ? "أنت مسجّل بالفعل في هذه الفعالية." : "تم حجز مقعدك بنجاح!"));
+  } catch (error) {
+    showToast(error.message || "تعذر إتمام التسجيل.",true);
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+function openEvent(id) {
+  const event = events.find(item=>String(item.id)===String(id));
+  if (!event) return;
+  activeEventId = event.id;
+  const root = els.dialogContent;
+  root.replaceChildren();
+  const cover = document.createElement("div");
+  cover.className = "event-dialog-cover";
+  const imageUrl = safeImage(event.cover_image);
+  if (imageUrl) {
+    const image = document.createElement("img");
+    image.src = imageUrl;image.alt=event.title || "";image.onerror=()=>image.remove();
+    cover.appendChild(image);
+  } else cover.appendChild(createIcon(typeIcons[event.event_type] || "event"));
+  root.appendChild(cover);
+  const meta = document.createElement("div");
+  meta.className = "event-dialog-meta";
+  appendText(meta,"span","",""+(typeLabels[event.event_type] || "فعالية"));
+  appendText(meta,"span","",eventFormatLabel(event));
+  if (event.featured) appendText(meta,"span","","✦ فعالية مميزة");
+  root.appendChild(meta);
+  appendText(root,"h2","event-dialog-title",event.title || "فعالية WallpaperHub");
+  appendText(root,"p","event-dialog-summary",event.summary || "");
+  appendText(root,"div","event-dialog-content-text",event.description || event.summary || "");
+  const info = document.createElement("div");
+  info.className = "event-dialog-info-grid";
+  info.appendChild(dialogInfo("calendar_month","الموعد",eventDate(event.starts_at,event.timezone,true)));
+  info.appendChild(dialogInfo("place","الموقع",eventLocation(event)));
+  info.appendChild(dialogInfo("groups","المقاعد",event.capacity === null || event.capacity === undefined
+    ? (Number(event.registered_count || 0)+" مشارك · سعة مفتوحة")
+    : (Math.max(0,Number(event.capacity)-Number(event.registered_count || 0))+" متبقٍ من "+event.capacity)));
+  info.appendChild(dialogInfo("person","المنظّم",event.organizer || "WallpaperHub"));
+  root.appendChild(info);
+  const actions = document.createElement("div");
+  actions.className = "event-dialog-actions";
+  const register = document.createElement("button");
+  register.type = "button";
+  register.className = "event-register";
+  const full = event.capacity !== null && Number(event.registered_count || 0) >= Number(event.capacity);
+  const canRegister = !eventIsPast(event) && event.registration_open !== false && (event.is_registered || !full);
+  if (event.is_registered) register.appendChild(createIcon("check_circle"));
+  else register.appendChild(createIcon("event_available"));
+  appendText(register,"span","",event.is_registered ? "إلغاء تسجيلي" : (full ? "اكتملت المقاعد" : (event.registration_open === false ? "التسجيل مغلق" : "سجّل حضوري")));
+  register.disabled = !canRegister;
+  register.addEventListener("click",()=>setRegistration(event,register));
+  actions.appendChild(register);
+  if (event.online_url) {
+    const join = document.createElement("a");
+    join.href = event.online_url;join.target="_blank";join.rel="noopener noreferrer";
+    join.appendChild(createIcon("videocam"));
+    appendText(join,"span","","رابط اللقاء");
+    actions.appendChild(join);
+  }
+  if (event.registration_url) {
+    const external = document.createElement("a");
+    external.href = event.registration_url;external.target="_blank";external.rel="noopener noreferrer";
+    external.appendChild(createIcon("open_in_new"));
+    appendText(external,"span","","نموذج خارجي");
+    actions.appendChild(external);
+  }
+  const calendar = document.createElement("button");
+  calendar.type="button";calendar.appendChild(createIcon("event"));
+  appendText(calendar,"span","","إضافة للتقويم");
+  calendar.addEventListener("click",()=>downloadCalendar(event));
+  actions.appendChild(calendar);
+  const share = document.createElement("button");
+  share.type="button";share.appendChild(createIcon("share"));
+  appendText(share,"span","","مشاركة");
+  share.addEventListener("click",()=>shareEvent(event));
+  actions.appendChild(share);
+  root.appendChild(actions);
+  const note = event.is_registered
+    ? "مقعدك محفوظ. يمكنك إلغاء التسجيل من هنا عند الحاجة."
+    : (event.registration_open === false ? "أغلق المنظم التسجيل لهذه الفعالية." : (full ? "اكتملت السعة المحددة من المنظم." : "يتم تثبيت المقاعد مباشرة، ويُحدّث العدد عند نجاح التسجيل."));
+  appendText(root,"p","event-dialog-registration-note",note);
+  if (!els.dialog.open) els.dialog.showModal();
+}
+async function loadEvents() {
+  els.refresh.disabled = true;
+  els.refresh.textContent = "جارٍ تحديث الأطلس…";
+  els.grid.innerHTML = '<div class="events-loading"><span class="material-icons">public</span><b>تُفتح صفحات الأطلس…</b><small>نحدد الفعاليات المنشورة.</small></div>';
+  try {
+    await getSession();
+    const data = await api("/api/events?limit=120",{method:"GET"});
+    events = Array.isArray(data) ? data : [];
+    renderMapPins();
+    renderEvents();
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) openEvent(id);
+  } catch (error) {
+    console.error("EVENTS LOAD:",error);
+    els.grid.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "events-empty";
+    empty.appendChild(createIcon("cloud_off"));
+    appendText(empty,"b","","تعذر تحميل الفعاليات");
+    appendText(empty,"small","",error.message || "تحقق من الاتصال ثم حاول مجدداً.");
+    els.grid.appendChild(empty);
+    els.resultCount.textContent = "تعذر تحميل البيانات";
+  } finally {
+    els.refresh.disabled = false;
+    els.refresh.innerHTML = '<span class="material-icons" aria-hidden="true">refresh</span> تحديث الخريطة';
+  }
+}
+els.filters.querySelectorAll("button").forEach(button=>{
+  button.addEventListener("click",()=>setActiveFilter(button.dataset.eventFilter));
+});
+els.search.addEventListener("input",()=>{
+  activeSearch = els.search.value || "";
+  renderEvents();
+});
+els.refresh.addEventListener("click",loadEvents);
+els.dialog.addEventListener("click",event=>{
+  if (event.target === els.dialog) els.dialog.close();
+});
+els.dialog.addEventListener("close",()=>{activeEventId=null});
+window.addEventListener("pagehide",()=>clearInterval(countdownTimer));
+loadEvents();
