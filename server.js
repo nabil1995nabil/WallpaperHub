@@ -4499,16 +4499,16 @@ app.use((req,res,next)=>{
         "/migrate-cloudinary-to-imagekit.js",
         "/project_context.json"
     ]);
+    const privateDirectories=new Set(["supabase","src","node_modules",".git",".github",".vercel"]);
+    const privateDirectory=segments.some(segment=>privateDirectories.has(segment));
+    const protectedBasenames=new Set(["server.js","package.json","package-lock.json","package.android.json","vercel.json","wallpaperhub-mcp.js","server_js_insertion.txt","migrate-cloudinary-to-imagekit.js","project_context.json","serviceaccountkey.json"]);
+    const privateNestedFile=segments.some(segment=>protectedBasenames.has(segment));
     const privateFile=privateFiles.has(normalized) ||
         privateNestedFile ||
         hasPrivateHiddenSegment ||
         normalized.endsWith(".sql") ||
         normalized.endsWith(".map") ||
         /\.(?:log|bak|backup|old|tmp)$/i.test(normalized);
-    const privateDirectories=new Set(["supabase","src","node_modules",".git",".github",".vercel"]);
-    const privateDirectory=segments.some(segment=>privateDirectories.has(segment));
-    const protectedBasenames=new Set(["server.js","package.json","package-lock.json","package.android.json","vercel.json","wallpaperhub-mcp.js","server_js_insertion.txt","migrate-cloudinary-to-imagekit.js","project_context.json","serviceaccountkey.json"]);
-    const privateNestedFile=segments.some(segment=>protectedBasenames.has(segment));
     if(privateFile || privateDirectory){
         return res.status(404).type("text/plain").send("Not found");
     }
