@@ -683,7 +683,8 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
 
     const isAdminPath = String(requestPath || "").startsWith("/admin");
     const rawRequestPath=String(requestPath || "/").split(/[?#]/)[0];
-    if(!isAdminPath){
+    const isDynamicWallpaperPage = rawRequestPath === "/wallpaper" || rawRequestPath === "/wallpaper.html";
+    if(!isAdminPath && !isDynamicWallpaperPage){
         let cleanPath=rawRequestPath;
         if(cleanPath.toLowerCase().endsWith(".html")) cleanPath=cleanPath.slice(0,-5) || "/";
         if(cleanPath==="/index" || cleanPath==="/") cleanPath="/home";
@@ -709,7 +710,11 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
                 }
                 cursor=tagEnd+1;
             }
-            if(!found) return source;
+            if(!found){
+                const headEnd=lower.indexOf("</head>");
+                if(headEnd>=0) return source.slice(0,headEnd)+replacement+"\\n"+source.slice(headEnd);
+                return source;
+            }
             return output+source.slice(cursor);
         };
         html=replaceHeadTag(html,"link","canonical",'<link rel="canonical" href="'+canonicalUrl+'">');
