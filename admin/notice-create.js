@@ -361,7 +361,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       eventInputs.registrationOpen.checked = ad.registration_open !== false;
       eventInputs.featured.checked = ad.featured === true;
       eventInputs.waitlistEnabled.checked = ad.waitlist_enabled !== false;
-      eventInputs.reminderHours.value = ad.reminder_hours || 24;
+      eventInputs.reminderHours.value = ad.reminder_hours || 36;
       eventInputs.questions.value = JSON.stringify(ad.registration_questions || [],null,2);
       eventInputs.challengeEnabled.checked = ad.event_type === "challenge" || ad.event_type === "contest" || Boolean(ad.challenge);
       eventInputs.challengeEnd.value = localDateTimeInput(ad.challenge?.ends_at || ad.ends_at || "");
@@ -518,7 +518,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         registration_open:Boolean(eventInputs.registrationOpen.checked),
         featured:Boolean(eventInputs.featured.checked),
         waitlist_enabled:Boolean(eventInputs.waitlistEnabled.checked),
-        reminder_hours:Number(eventInputs.reminderHours.value||24),
+        reminder_hours:Number(eventInputs.reminderHours.value||36),
         registration_questions:(()=>{
           const raw=eventInputs.questions.value.trim();
           if(!raw)return [];
