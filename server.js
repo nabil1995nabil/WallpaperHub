@@ -676,7 +676,23 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
 
     // A small, read-only helper shortcut is injected into every public full HTML page.
     // It passes only the current public page filename to the AI help chat.
-    const isAdminPath = /^\/admin(?:\/|$)/i.test(String(requestPath || ""));
+
+    const isAdminPath = /^\\/admin(?:\\/|$)/i.test(String(requestPath || ""));
+    const rawRequestPath=String(requestPath || "/").split(/[?#]/)[0];
+    if(!isAdminPath && rawRequestPath.toLowerCase().endsWith(".html")){
+        let cleanPath=rawRequestPath.slice(0,-5) || "/";
+        if(cleanPath==="/index") cleanPath="/";
+        if(cleanPath==="/community/community") cleanPath="/community";
+        const canonicalUrl="https://wallpaperhub-morocco.vercel.app"+cleanPath;
+        html=html.replace(/<link\\b[^>]*>/gi,tag=>{
+            if(!/\\brel\\s*=\\s*["']canonical["']/i.test(tag)) return tag;
+            return tag.replace(/\\bhref\\s*=\\s*(["'])[^"']*\\1/i,'href="'+canonicalUrl+'"');
+        });
+        html=html.replace(/<meta\\b[^>]*>/gi,tag=>{
+            if(!/\\bproperty\\s*=\\s*["']og:url["']/i.test(tag)) return tag;
+            return tag.replace(/\\bcontent\\s*=\\s*(["'])[^"']*\\1/i,'content="'+canonicalUrl+'"');
+        });
+    }
     const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html"]);
     if(!isAdminPath && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
@@ -693,7 +709,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         }
     }
 
-        if(!html.includes("data-wh-clean-urls")){
+        if(!isAdminPath && !html.includes("data-wh-clean-urls")){
             const cleanUrlScript='<script defer src="/clean-urls.js?v=20261129-security-1" data-wh-clean-urls="1"></script>';
             const cleanUrlBodyEnd=html.toLowerCase().indexOf("</body>");
             if(cleanUrlBodyEnd>=0) html=html.slice(0,cleanUrlBodyEnd)+cleanUrlScript+"\n"+html.slice(cleanUrlBodyEnd);
@@ -4177,19 +4193,22 @@ const STATIC_DIR = __dirname;
 // package metadata, deployment configuration, migrations, or token stores.
 app.use((req,res,next)=>{
     if(req.method!=="GET" && req.method!=="HEAD") return next();
-    let requested=String(req.path || "").replace(/\\/g,"/");
+    let requested=String(req.path || "");
     try{requested=decodeURIComponent(requested);}catch(_error){}
-    const privateFile =
-        requested === "/server.js" ||
-        requested === "/package.json" ||
-        requested === "/package-lock.json" ||
-        requested === "/vercel.json" ||
-        requested === "/wallpaperhub-mcp.js" ||
-        requested === "/SERVER_JS_INSERTION.txt" ||
-        requested === "/data/tokens.json" ||
-        /(^|\\/)\\.env(?:\\.[^/]*)?$/i.test(requested) ||
-        /\\.sql$/i.test(requested);
-    const privateDirectory = /^\\/(?:supabase|src)(?:\\/|$)/i.test(requested);
+    requested=requested.split(String.fromCharCode(92)).join("/");
+    const segments=requested.split("/").filter(Boolean);
+    const firstSegment=String(segments[0] || "").toLowerCase();
+    const isPrivateEnv=segments.some(segment=>String(segment).toLowerCase().startsWith(".env"));
+    const privateFile=[
+        "/server.js",
+        "/package.json",
+        "/package-lock.json",
+        "/vercel.json",
+        "/wallpaperhub-mcp.js",
+        "/SERVER_JS_INSERTION.txt",
+        "/data/tokens.json"
+    ].includes(requested) || isPrivateEnv || requested.toLowerCase().endsWith(".sql");
+    const privateDirectory=firstSegment==="supabase" || firstSegment==="src";
     if(privateFile || privateDirectory){
         return res.status(404).type("text/plain").send("Not found");
     }
@@ -4296,7 +4315,9 @@ const WH_CLEAN_PAGE_ROUTES = Object.freeze({
     "wallhaven":"wallhaven.html"
 });
 
-app.get(/^\\/([a-z0-9-]+)$/, (req,res,next)=>{
+// Extensionless routes resolve only through this explicit public-page map.
+// Dynamic wallpaper and premium pages are handled by their server-side gates.
+app.get(new RegExp("^/([a-z0-9-]+)$"), (req,res,next)=>{
     const slug=String(req.params[0] || "").toLowerCase();
     const relative=WH_CLEAN_PAGE_ROUTES[slug];
     if(!relative) return next();
@@ -4309,8 +4330,7 @@ app.get(/^\\/([a-z0-9-]+)$/, (req,res,next)=>{
     });
 });
 
-//
-// Fallback for frontend files when running as a Vercel serverless function.
+//// Fallback for frontend files when running as a Vercel serverless function.
 app.get(/^\/(.+)$/, (req, res, next) => {
     const requested = req.params[0];
     if (!requested || requested.startsWith('api/')) return next();
