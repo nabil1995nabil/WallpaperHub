@@ -48,7 +48,12 @@
       <label>رقم الفعالية<input id="checkInEventId" type="number" min="1" required placeholder="رقم الفعالية"></label>
       <label>رمز QR / التذكرة<input id="checkInToken" required autocomplete="off" placeholder="ألصق الرمز الذي قرأه ماسح QR"></label>
       <button class="primary-btn" type="submit" id="checkInSubmit">تأكيد الحضور</button>
+      <button class="outline-btn" type="button" id="startQrCamera">مسح بالكاميرا</button>
     </form>
+    <div class="qr-scanner-panel" id="qrScannerPanel" hidden>
+      <div id="qrScannerViewport"></div>
+      <button type="button" class="ghost-btn" id="stopQrCamera">إيقاف الكاميرا</button>
+    </div>
     <p class="helper-note">عند نجاح التحقق تتحول حالة التسجيل إلى «حضر»، وتُحتسب مهمة الحضور في التحدي المرتبط إن كانت مفعلة. الرمز صالح لاستخدام واحد فقط.</p>
     <div id="checkInResult" class="inline-result" role="status"></div>
   </section>
