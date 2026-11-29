@@ -57,3 +57,11 @@ button:disabled{opacity:.55;cursor:not-allowed}
 #qrScannerViewport{width:min(440px,100%);margin:0 auto 10px}
 #qrScannerViewport video{border-radius:8px}
 @media(max-width:600px){.challenge-participant-row{align-items:flex-start;flex-direction:column}.challenge-participant-actions{width:100%}.challenge-participant-actions>*{flex:1}}
+
+.challenge-scoring-section{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.challenge-scoring-section h4{margin:0;font-size:12px}
+.challenge-score-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:#fbfbf8}
+.challenge-score-row>div:first-child{display:grid;gap:3px}.challenge-score-row small{font-size:9px;color:var(--muted)}
+.challenge-score-actions{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.challenge-score-value{font-size:10px;font-weight:800;color:var(--gold)}
+@media(max-width:600px){.challenge-score-row{align-items:flex-start;flex-direction:column}.challenge-score-actions{width:100%;justify-content:space-between}}
