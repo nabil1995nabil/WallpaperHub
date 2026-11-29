@@ -519,8 +519,11 @@ async function createDynamicSections() {
                 '<a class="religious-general-link" href="/islamic.html" aria-label="فتح الركن الإسلامي العامة">العامة</a>' +
               '</div>'
             : '<a href="' + categoryUrl + '">عرض الكل</a>';
-        section.innerHTML='<div class="title"><h3>' + (categoryNames[category] || definition.name || category) + '</h3>' + sectionActions + '</div>' +
-            '<div class="wall-grid" id="section-' + category + '" aria-label="' + (definition.name || category) + '"></div>';
+        const safeCategoryName = escapeHomeHtml(categoryNames[category] || definition.name || category);
+        const safeCategoryId = escapeHomeHtml(category);
+        const safeDefinitionName = escapeHomeHtml(definition.name || category);
+        section.innerHTML='<div class="title"><h3>' + safeCategoryName + '</h3>' + sectionActions + '</div>' +
+            '<div class="wall-grid" id="section-' + safeCategoryId + '" aria-label="' + safeDefinitionName + '"></div>';
         dynamicSections.appendChild(section);
         if(observer) observer.observe(section);
         else renderCategory(category);
