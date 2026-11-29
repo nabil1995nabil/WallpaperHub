@@ -989,3 +989,43 @@ document.addEventListener("DOMContentLoaded", () => {
         showHeader();
     }, {passive:true});
 })();
+
+
+// Homepage World Events Atlas teaser — public endpoint, no account required.
+(() => {
+  const count = document.getElementById("homeEventsCount");
+  const cities = document.getElementById("homeEventsCities");
+  const title = document.getElementById("homeNextTitle");
+  const meta = document.getElementById("homeNextMeta");
+  if (!count || !cities || !title || !meta) return;
+  const fmt = value => {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    return new Intl.DateTimeFormat("ar-MA",{weekday:"short",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Africa/Casablanca"}).format(date);
+  };
+  fetch("/api/events?limit=60",{cache:"no-store"})
+    .then(response => { if(!response.ok) throw new Error("تعذر تحميل الفعاليات"); return response.json(); })
+    .then(data => {
+      const items = Array.isArray(data) ? data : [];
+      const now = Date.now();
+      const upcoming = items.filter(item => new Date(item.starts_at).getTime() >= now)
+        .sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+      const uniqueCities = new Set(items.map(item=>String(item.city || "").trim()).filter(Boolean));
+      count.textContent = items.length.toLocaleString("ar");
+      cities.textContent = uniqueCities.size.toLocaleString("ar");
+      if (upcoming.length) {
+        const next = upcoming[0];
+        title.textContent = next.title || "فعالية جديدة";
+        meta.textContent = [fmt(next.starts_at),[next.city,next.country].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
+      } else {
+        title.textContent = items.length ? "لا توجد مواعيد قادمة حالياً" : "ننتظر نشر فعاليتنا الأولى";
+        meta.textContent = "افتح أطلس الفعاليات لمتابعة الإعلانات الجديدة.";
+      }
+    })
+    .catch(error => {
+      console.warn("HOME EVENTS:",error);
+      count.textContent = "—";cities.textContent = "—";
+      title.textContent = "اكتشف فعاليات مجتمعنا";
+      meta.textContent = "افتح الأطلس لمتابعة اللقاءات القادمة.";
+    });
+})();
