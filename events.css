@@ -577,3 +577,15 @@ body.wh-events-page .material-icons{
 .event-ticket-card h3{margin:8px 0 14px}.event-ticket-card canvas{display:block;width:240px;height:240px;max-width:100%;margin:0 auto}
 .event-ticket-card p{font-size:11px;line-height:1.8;color:#7c705e}.event-ticket-close{position:absolute;top:8px;left:12px;border:0;background:transparent;color:#897a62;font-size:25px}
 @media(max-width:620px){.event-proposal-grid,.event-challenge-tasks{grid-template-columns:1fr}.event-proposal-footer{align-items:stretch;flex-direction:column}.events-heading-actions{width:100%}.events-propose-button,.events-proposals-button{flex:1}}
+
+.event-challenge-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+.event-challenge-gallery>h4,.event-challenge-gallery>.event-challenge-empty{grid-column:1/-1}
+.event-challenge-entry{min-width:0;overflow:hidden;border:1px solid #e4d9c6;border-radius:8px;background:#fffdf8}
+.event-challenge-entry>img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#ebe6db}
+.event-challenge-entry-copy{display:grid;gap:6px;padding:10px}
+.event-challenge-entry-copy>strong{font-size:11px;line-height:1.55}
+.event-challenge-entry-copy>small{font-size:9px;color:#82765f}
+.event-challenge-entry-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#8a7655;font-size:10px}
+.event-challenge-vote{padding:7px 11px;border:1px solid #d8c8a8;border-radius:6px;background:#f6efe0;color:#72562d;font-size:10px;font-weight:800}
+.event-challenge-vote:disabled{opacity:.65}
+@media(max-width:560px){.event-challenge-gallery{grid-template-columns:1fr}}
