@@ -595,19 +595,48 @@ async function loadEventChallenge(eventId,root){
     tasks.appendChild(item);
   });
   panel.appendChild(tasks);
+  const gallery=document.createElement("div");gallery.className="event-challenge-gallery";
+  appendText(gallery,"h4","","معرض المشاركات");
+  const canVote=["votes","hybrid"].includes(result.challenge.scoring_method);
+  const wallpaperEntries=(result.entries||[]).filter(entry=>entry.source_type==="wallpaper"&&entry.wallpaper);
+  if(!wallpaperEntries.length)appendText(gallery,"p","event-challenge-empty","لم تُقبل خلفيات للمسابقة بعد. شارك بعملك ليظهر هنا.");
+  wallpaperEntries.forEach(entry=>{
+    const card=document.createElement("article");card.className="event-challenge-entry";
+    const image=document.createElement("img");image.src=entry.wallpaper.thumbnail||entry.wallpaper.image||"";
+    image.alt=entry.wallpaper.title||"مشاركة في التحدي";image.loading="lazy";image.onerror=()=>image.remove();card.appendChild(image);
+    const body=document.createElement("div");body.className="event-challenge-entry-copy";
+    appendText(body,"strong","",entry.wallpaper.title||"عمل مشارك");
+    appendText(body,"small","",entry.display_name+" · "+Number(entry.points_awarded||0)+" نقطة مشاركة");
+    const actions=document.createElement("div");actions.className="event-challenge-entry-actions";
+    appendText(actions,"span","","♥ "+Number(entry.votes||0)+" تصويت");
+    if(canVote){
+      const vote=document.createElement("button");vote.type="button";vote.className="event-challenge-vote";
+      vote.disabled=entry.user_voted;vote.textContent=entry.user_voted?"صوّتّ":"تصويت";
+      vote.addEventListener("click",async()=>{
+        vote.disabled=true;
+        try{
+          await api("/api/challenges/"+encodeURIComponent(result.challenge.id)+"/vote",{method:"POST",body:JSON.stringify({entry_id:entry.id})});
+          showToast("تم تسجيل تصويتك.");
+          await loadEventChallenge(eventId,root);
+        }catch(error){showToast(error.message||"تعذر التصويت.",true);vote.disabled=false;}
+      });
+      actions.appendChild(vote);
+    }
+    body.appendChild(actions);card.appendChild(body);gallery.appendChild(card);
+  });
+  panel.appendChild(gallery);
   const board=document.createElement("div");board.className="event-challenge-board";
   appendText(board,"h4","","ترتيب المشاركين");
   if(!(result.leaderboard||[]).length)appendText(board,"p","event-challenge-empty","لم تُسجل مشاركات بعد. كن أول من يشارك.");
-  (result.leaderboard||[]).slice(0,10).forEach((item,index)=>{
+  (result.leaderboard||[]).slice(0,10).forEach(item=>{
     const row=document.createElement("div");row.className="event-challenge-rank";
-    appendText(row,"span","rank-no",String(index+1).padStart(2,"0"));
-    appendText(row,"span","rank-user","مشارك "+String(item.user_id).slice(0,8));
-    appendText(row,"b","",String(Number(item.score||0))+" نقطة");
+    appendText(row,"span","rank-no",String(item.rank||"").padStart(2,"0"));
+    appendText(row,"span","rank-user",item.display_name||"عضو");
+    appendText(row,"b","",String(Number(item.points||0)+Number(item.score||0))+" نقطة");
     board.appendChild(row);
   });
   panel.appendChild(board);root.appendChild(panel);
 }
-
 function openEvent(id) {
   const event = events.find(item=>String(item.id)===String(id));
   if (!event) return;
@@ -700,10 +729,15 @@ function openEvent(id) {
     });
     root.insertBefore(questionBox,actions);
   }
-  if(event.community_room_id&&event.is_registered){
+  if(event.community_room_id&&event.has_community_access){
     const community=document.createElement("a");community.className="event-community-link";
     community.href="/community.html?room="+encodeURIComponent(event.community_room_id);
     community.appendChild(createIcon("forum"));appendText(community,"span","","فتح مجتمع الفعالية");root.appendChild(community);
+  }
+  if(event.has_attended){
+    const certificate=document.createElement("button");certificate.type="button";certificate.className="event-ticket-open";
+    certificate.appendChild(createIcon("workspace_premium"));appendText(certificate,"span","","تنزيل شهادة الحضور");
+    certificate.addEventListener("click",()=>downloadEventCertificate(event.id));root.appendChild(certificate);
   }
   if(event.is_registered&&!eventIsPast(event)){
     const ticketButton=document.createElement("button");ticketButton.type="button";ticketButton.className="event-ticket-open";
@@ -718,7 +752,7 @@ function openEvent(id) {
       catch(error){showToast(error.message||"تعذر الانضمام لقائمة الانتظار.",true);}
     });root.appendChild(waitButton);
   }
-  if(["challenge","contest"].includes(event.event_type)){
+  if(event.has_challenge||["challenge","contest"].includes(event.event_type)){
     loadEventChallenge(event.id,root).catch(error=>console.warn("EVENT CHALLENGE UI:",error));
   }
   if (!els.dialog.open) els.dialog.showModal();
@@ -762,6 +796,23 @@ async function loadMyEventProposals(){
     });
     if(!els.myProposalsDialog.open)els.myProposalsDialog.showModal();
   }catch(error){showToast(error.message||"تعذر تحميل اقتراحاتك.",true);}
+}
+async function downloadEventCertificate(eventId){
+  try{
+    await getSession();
+    if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+eventId);return;}
+    const response=await fetch("/api/events/"+encodeURIComponent(eventId)+"/certificate",{
+      headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"
+    });
+    if(!response.ok){
+      const error=await response.json().catch(()=>({}));
+      throw new Error(error.message||"لم تتوفر الشهادة بعد.");
+    }
+    const blob=await response.blob(),url=URL.createObjectURL(blob);
+    const link=document.createElement("a");link.href=url;link.download="wallpaperhub-event-certificate-"+eventId+".svg";
+    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    showToast("تم تنزيل شهادة مشاركتك.");
+  }catch(error){showToast(error.message||"تعذر تنزيل الشهادة.",true);}
 }
 function closeEventTicket(){els.ticketDialog.hidden=true;}
 async function showEventTicket(eventId){
