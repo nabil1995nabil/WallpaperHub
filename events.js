@@ -352,6 +352,7 @@ async function shareEvent(event) {
   }
 }
 async function setRegistration(event,button) {
+  await getSession();
   if (!session) {
     showToast("سجّل الدخول أولاً حتى نثبت حضورك.");
     window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+event.id);
@@ -420,7 +421,9 @@ function openEvent(id) {
   register.type = "button";
   register.className = "event-register";
   const full = event.capacity !== null && Number(event.registered_count || 0) >= Number(event.capacity);
-  const canRegister = !eventIsPast(event) && event.registration_open !== false && (event.is_registered || !full);
+  const canRegister = event.is_registered
+    ? !eventIsPast(event)
+    : (!eventIsPast(event) && event.registration_open !== false && !full);
   if (event.is_registered) register.appendChild(createIcon("check_circle"));
   else register.appendChild(createIcon("event_available"));
   appendText(register,"span","",event.is_registered ? "إلغاء تسجيلي" : (full ? "اكتملت المقاعد" : (event.registration_open === false ? "التسجيل مغلق" : "سجّل حضوري")));
