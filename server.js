@@ -4435,26 +4435,6 @@ app.get(["/wallpaper","/wallpaper.html"], async (req, res, next) => {
     }
 });
 
-// Transform full-page HTML files served directly from the static directory.
-app.use((req,res,next)=>{
-    if(req.method!=="GET" || !/\.html?$/i.test(String(req.path||""))) return next();
-    const requested=String(req.path||"").replace(/^\/+/, "");
-    if(requested.startsWith("components/") || ["bottom-nav.html","sidebar.html","notification-button.html"].includes(requested)) return next();
-    const safe=requested.split("/").filter(part=>part && part!=="." && part!=="..").join(path.sep);
-    const candidates=[path.join(STATIC_ROOT,safe),path.join(STATIC_DIR,safe)];
-    const filePath=candidates.find(candidate=>{try{return fs.existsSync(candidate)&&fs.statSync(candidate).isFile();}catch(_error){return false;}});
-    if(!filePath) return next();
-    fs.readFile(filePath,"utf8",(error,html)=>{
-        if(error) return next(error);
-        res.set("Cache-Control","no-store, no-cache, must-revalidate");
-        return res.type("html").send(injectWallpaperHubLanguageRuntime(html, req.path));
-    });
-});
-
-// Static frontend files — local + Vercel compatible
-const STATIC_ROOT = process.cwd();
-const STATIC_DIR = __dirname;
-
 // Do not let Express or the GitHub static fallback serve server code,
 // package metadata, deployment configuration, migrations, or token stores.
 app.use((req,res,next)=>{
@@ -4516,6 +4496,28 @@ app.use((req,res,next)=>{
     }
     next();
 });
+
+// Transform full-page HTML files served directly from the static directory.
+app.use((req,res,next)=>{
+    if(req.method!=="GET" || !/\.html?$/i.test(String(req.path||""))) return next();
+    const requested=String(req.path||"").replace(/^\/+/, "");
+    if(requested.startsWith("components/") || ["bottom-nav.html","sidebar.html","notification-button.html"].includes(requested)) return next();
+    const safe=requested.split("/").filter(part=>part && part!=="." && part!=="..").join(path.sep);
+    const candidates=[path.join(STATIC_ROOT,safe),path.join(STATIC_DIR,safe)];
+    const filePath=candidates.find(candidate=>{try{return fs.existsSync(candidate)&&fs.statSync(candidate).isFile();}catch(_error){return false;}});
+    if(!filePath) return next();
+    fs.readFile(filePath,"utf8",(error,html)=>{
+        if(error) return next(error);
+        res.set("Cache-Control","no-store, no-cache, must-revalidate");
+        return res.type("html").send(injectWallpaperHubLanguageRuntime(html, req.path));
+    });
+});
+
+// Static frontend files — local + Vercel compatible
+const STATIC_ROOT = process.cwd();
+const STATIC_DIR = __dirname;
+
+
 
 app.use(express.static(STATIC_ROOT, {
     index: false,
