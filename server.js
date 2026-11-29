@@ -3356,32 +3356,69 @@ app.get("/api/community/messages/:id/download", async (req,res)=>{
             });
         }
 
-        const isFile = Boolean(String(row.file_url || row.file_path || "").trim());
-        const sourceUrl = String(
-            isFile ? row.file_url : row.image_url
-        ).trim();
+        const isFile=Boolean(String(row.file_path || row.file_url || "").trim());
+        const objectPath=String(isFile ? row.file_path : row.image_path || "").trim();
+        const expectedPrefix=isFile ? "files/" : "messages/";
+        const maxBytes=isFile ? COMMUNITY_FILE_MAX_BYTES : COMMUNITY_IMAGE_MAX_BYTES;
 
-        if(!sourceUrl){
-            return res.status(404).json({
-                success:false,
-                message:"رابط الملف غير موجود"
-            });
+        // Rebuild the public URL from a fixed server-owned bucket. A message row
+        // must never be able to make this endpoint fetch an arbitrary URL.
+        if(!objectPath || objectPath.startsWith("/") ||
+           objectPath.split("/").some(part=>!part || part==="." || part==="..") ||
+           !objectPath.startsWith(expectedPrefix)){
+            return res.status(404).json({success:false,message:"مسار الملف غير صالح"});
         }
 
-        const upstream = await fetch(sourceUrl);
+        const bucket=isFile ? COMMUNITY_FILES_BUCKET : COMMUNITY_MEDIA_BUCKET;
+        const {data:publicObject}=supabase.storage.from(bucket).getPublicUrl(objectPath);
+        const sourceUrl=String(publicObject?.publicUrl || "").trim();
+        let safeStorageUrl;
+        try{
+            const candidate=new URL(sourceUrl);
+            const supabaseHost=new URL(String(process.env.SUPABASE_URL || "")).hostname;
+            if(candidate.protocol!=="https:" || candidate.hostname!==supabaseHost ||
+               candidate.username || candidate.password ||
+               !candidate.pathname.startsWith("/storage/v1/object/public/"+bucket+"/")){
+                throw new Error("Unexpected community storage URL.");
+            }
+            safeStorageUrl=candidate.href;
+        }catch(_error){
+            return res.status(502).json({success:false,message:"تعذر التحقق من رابط التخزين"});
+        }
 
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"community-file-download",ipPerMinute:12,ipPerDay:120
+        })) return;
+
+        const upstream=await fetch(safeStorageUrl,{
+            method:"GET",redirect:"manual",timeout:20000
+        });
+        if(upstream.status>=300 && upstream.status<400){
+            if(upstream.body && typeof upstream.body.destroy==="function") upstream.body.destroy();
+            return res.status(502).json({success:false,message:"تم رفض تحويل غير متوقع من التخزين"});
+        }
         if(!upstream.ok){
-            return res.status(502).json({
-                success:false,
-                message:"تعذر جلب الملف من التخزين"
-            });
+            return res.status(502).json({success:false,message:"تعذر جلب الملف من التخزين"});
         }
 
-        const contentType = String(
-            row.file_type ||
-            upstream.headers.get("content-type") ||
-            "application/octet-stream"
-        ).split(";")[0].trim();
+        const declaredLength=Number(upstream.headers.get("content-length")||0);
+        if(Number.isFinite(declaredLength) && declaredLength>maxBytes){
+            if(upstream.body && typeof upstream.body.destroy==="function") upstream.body.destroy();
+            return res.status(413).json({success:false,message:"حجم الملف يتجاوز الحد المسموح"});
+        }
+        const chunks=[];
+        let totalBytes=0;
+        for await(const chunk of upstream.body){
+            const piece=Buffer.from(chunk);
+            totalBytes+=piece.length;
+            if(totalBytes>maxBytes){
+                if(upstream.body && typeof upstream.body.destroy==="function") upstream.body.destroy();
+                return res.status(413).json({success:false,message:"حجم الملف يتجاوز الحد المسموح"});
+            }
+            chunks.push(piece);
+        }
+        const body=Buffer.concat(chunks,totalBytes);
+        const contentType="application/octet-stream";
 
         let filename = String(row.file_name || "").trim();
 
@@ -3404,10 +3441,7 @@ app.get("/api/community/messages/:id/download", async (req,res)=>{
         res.set("Cache-Control", "private, no-store, max-age=0");
         res.set("X-Content-Type-Options", "nosniff");
 
-        const contentLength = upstream.headers.get("content-length");
-        if(contentLength) res.set("Content-Length", contentLength);
-
-        const body = await upstream.buffer();
+        res.set("Content-Length", String(body.length));
         return res.send(body);
 
     }catch(error){
@@ -4466,11 +4500,15 @@ app.use((req,res,next)=>{
         "/project_context.json"
     ]);
     const privateFile=privateFiles.has(normalized) ||
+        privateNestedFile ||
         hasPrivateHiddenSegment ||
-        normalized.endsWith(".sql");
-    const privateDirectory=[
-        "supabase","src","node_modules",".git",".github",".vercel"
-    ].includes(firstSegment);
+        normalized.endsWith(".sql") ||
+        normalized.endsWith(".map") ||
+        /\.(?:log|bak|backup|old|tmp)$/i.test(normalized);
+    const privateDirectories=new Set(["supabase","src","node_modules",".git",".github",".vercel"]);
+    const privateDirectory=segments.some(segment=>privateDirectories.has(segment));
+    const protectedBasenames=new Set(["server.js","package.json","package-lock.json","package.android.json","vercel.json","wallpaperhub-mcp.js","server_js_insertion.txt","migrate-cloudinary-to-imagekit.js","project_context.json","serviceaccountkey.json"]);
+    const privateNestedFile=segments.some(segment=>protectedBasenames.has(segment));
     if(privateFile || privateDirectory){
         return res.status(404).type("text/plain").send("Not found");
     }
@@ -11105,6 +11143,11 @@ async function uploadCommunityFile(fileData,userId,messageId){
     if(!parsed) throw new Error("صيغة الملف غير مدعومة.");
 
     const originalName=String(fileData?.name || "ملف").trim().slice(0,180) || "ملف";
+    const blockedActiveExtension=new RegExp("\\.(html?|xhtml|svg|xml|js|mjs|cjs|wasm|php|phtml|asp|aspx|jsp|jar|hta|vbs|vbe)$","i");
+    const blockedActiveMime=new Set(["text/html","application/xhtml+xml","image/svg+xml","application/javascript","text/javascript","application/ecmascript","text/ecmascript","application/xml","text/xml","application/x-httpd-php"]);
+    if(blockedActiveExtension.test(originalName) || blockedActiveMime.has(parsed.mimeType)){
+        throw new Error("هذا النوع من الملفات غير مسموح به لأسباب أمنية.");
+    }
     const blocked=/\.(exe|apk|bat|cmd|com|msi|scr|sh|ps1|dll)$/i.test(originalName);
     if(blocked) throw new Error("هذا النوع من الملفات غير مسموح به لأسباب أمنية.");
 
