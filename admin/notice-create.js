@@ -535,7 +535,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           tasks:[
             {task_type:"wallpaper_publish",title:"نشر خلفية مقبولة",points:Number(eventInputs.challengePoints.value||0),max_per_user:Number(eventInputs.challengeMax.value||3),max_per_day:Number(eventInputs.challengeMax.value||3)},
             {task_type:"forum_message",title:"مساهمة مفيدة في مجتمع الفعالية",points:0.5,max_per_user:5,max_per_day:2},
-            {task_type:"event_attendance",title:"حضور الفعالية",points:2,max_per_user:1,max_per_day:1}
+            {task_type:"event_attendance",title:"حضور الفعالية",points:2,max_per_user:1,max_per_day:1},
+            {task_type:"wallpaper_like",title:"التفاعل مع أعمال المشاركين",points:0.25,max_per_user:10,max_per_day:5},
+            {task_type:"wallpaper_comment",title:"التعليق المفيد على أعمال المشاركين",points:0.1,max_per_user:10,max_per_day:3}
           ]
         },
         sendPush:Boolean(sendPushInput.checked)
