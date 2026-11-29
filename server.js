@@ -6733,6 +6733,59 @@ app.post("/api/rewards/activity-heartbeat", async(req,res)=>{
 // Wallpaper Downloads
 // ======================================
 // يسجل التحميل للخلفية ويضيفه إلى حساب المستخدم بدون لمس نظام المحفوظات أو الإعجابات.
+// ======================================
+// WALLPAPER FILE DELIVERY
+// Public wallpaper files are fetched only from the approved image CDNs above.
+// This keeps browser downloads same-origin and avoids fragile third-party CORS.
+// ======================================
+app.get("/api/wallpapers/:id/file", async (req,res)=>{
+    try{
+        const wallpaperId=Number(req.params.id);
+        if(!Number.isSafeInteger(wallpaperId) || wallpaperId<=0){
+            return res.status(400).json({success:false,message:"معرّف الخلفية غير صالح"});
+        }
+
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"wallpaper-file-delivery",ipPerMinute:20,ipPerDay:200
+        })) return;
+
+        const wallpaper=await getWallpaperFromSupabase(wallpaperId);
+        if(!wallpaper || !wallpaper.image){
+            return res.status(404).json({success:false,message:"الخلفية غير موجودة"});
+        }
+
+        if(!isAllowedWallpaperImageUrl(wallpaper.image)){
+            return res.status(415).json({success:false,message:"مصدر ملف الخلفية غير مدعوم"});
+        }
+
+        const {buffer,mimeType}=await fetchAllowedWallpaperImage(wallpaper.image);
+        const extension=({
+            "image/jpeg":"jpg",
+            "image/png":"png",
+            "image/webp":"webp",
+            "image/gif":"gif",
+            "image/avif":"avif"
+        })[mimeType] || "img";
+        const title=sanitizeDownloadName(wallpaper.title || "WallpaperHub-wallpaper","wallpaper");
+        const filename=`${title}.${extension}`;
+
+        res.set("Content-Type",mimeType);
+        res.set("Content-Disposition",encodeContentDispositionFilename(filename));
+        res.set("Cache-Control","private, no-store, max-age=0");
+        res.set("X-Content-Type-Options","nosniff");
+        res.set("Content-Length",String(buffer.length));
+        return res.send(buffer);
+    }catch(error){
+        const message=String(error?.message || "");
+        console.error("WALLPAPER FILE DELIVERY ERROR:",message);
+        if(res.headersSent) return;
+        if(/exceeds the server processing limit/i.test(message)){
+            return res.status(413).json({success:false,message:"حجم الخلفية أكبر من الحد المسموح للتنزيل الآمن"});
+        }
+        return res.status(502).json({success:false,message:"تعذر جلب ملف الخلفية من مصدره. حاول مرة أخرى."});
+    }
+});
+
 app.post("/api/wallpapers/:id/download", async (req, res) => {
     try {
         const wallpaperId = Number(req.params.id);

@@ -3506,6 +3506,7 @@ function getWallpaperFileName(wallpaper, mime){
         "image/jpeg": ".jpg",
         "image/png": ".png",
         "image/webp": ".webp",
+        "image/avif": ".avif",
         "image/gif": ".gif",
         "video/mp4": ".mp4",
         "video/webm": ".webm",
@@ -3521,35 +3522,51 @@ function getWallpaperFileName(wallpaper, mime){
 
 async function fetchWallpaperFile(wallpaper){
     if(!wallpaper?.image){
-        throw new Error("WALLPAPER_URL_MISSING");
+        throw new Error("لم يتم العثور على ملف الخلفية.");
     }
 
-    const url = getImageUrl(wallpaper.image);
+    const wallpaperId=Number(wallpaper.id);
+    if(!Number.isSafeInteger(wallpaperId) || wallpaperId<=0){
+        throw new Error("معرّف الخلفية غير صالح.");
+    }
 
-    const response = await fetch(url, {
-        mode:"cors",
+    const isVideo=isVideoMedia(wallpaper);
+    const url=isVideo
+        ? getImageUrl(wallpaper.image)
+        : `${API}/${encodeURIComponent(wallpaperId)}/file`;
+
+    const response=await fetch(url,{
+        mode:isVideo ? "cors" : "same-origin",
         credentials:"omit",
-        cache:"no-store"
+        cache:"no-store",
+        headers:{Accept:isVideo ? "video/*,application/octet-stream" : "image/avif,image/webp,image/*"}
     });
 
     if(!response.ok){
-        throw new Error(`WALLPAPER_FETCH_${response.status}`);
+        const contentType=String(response.headers.get("content-type") || "");
+        const payload=contentType.includes("application/json")
+            ? await response.json().catch(()=>({}))
+            : {};
+        throw new Error(payload.message || `تعذر جلب ملف الخلفية (${response.status}).`);
     }
 
-    const blob = await response.blob();
-
+    const blob=await response.blob();
     if(!blob || !blob.size){
-        throw new Error("EMPTY_WALLPAPER_FILE");
+        throw new Error("ملف الخلفية فارغ أو غير متاح.");
     }
 
-    const mime =
-        blob.type ||
-        (isVideoMedia(wallpaper) ? "video/mp4" : "image/jpeg");
+    const mime=String(
+        blob.type || response.headers.get("content-type") || (isVideo ? "video/mp4" : "image/jpeg")
+    ).split(";")[0].trim().toLowerCase();
+
+    if(!isVideo && !mime.startsWith("image/")){
+        throw new Error("المصدر لم يُرجع ملف صورة صالحاً.");
+    }
 
     return new File(
         [blob],
-        getWallpaperFileName(wallpaper, mime),
-        { type:mime }
+        getWallpaperFileName(wallpaper,mime),
+        {type:mime}
     );
 }
 
@@ -3597,7 +3614,7 @@ async function downloadWallpaperForManualSet(file){
     link.click();
     link.remove();
 
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
 }
 
 async function setWallpaperFromWebsite(){
@@ -3763,173 +3780,388 @@ async function downloadWithWatermark(imageUrl, title) {
     }
 }
 
-function getExtensionFromMime(mime) {
-    const map = {
-        "image/jpeg": ".jpg",
-        "image/png": ".png",
-        "image/webp": ".webp",
-        "image/avif": ".avif",
-        "image/gif": ".gif"
+function getExtensionFromMime(mime){
+    const map={
+        "image/jpeg":".jpg",
+        "image/jpg":".jpg",
+        "image/png":".png",
+        "image/webp":".webp",
+        "image/avif":".avif",
+        "image/gif":".gif",
+        "video/mp4":".mp4",
+        "video/webm":".webm",
+        "video/quicktime":".mov"
     };
-
-    return map[mime] || "";
+    return map[String(mime || "").split(";")[0].trim().toLowerCase()] || "";
 }
 
-const downloadOptionsModal = document.getElementById("downloadOptionsModal");
-const downloadFormat = document.getElementById("downloadFormat");
-const downloadResolution = document.getElementById("downloadResolution");
-const downloadKeepOriginal = document.getElementById("downloadKeepOriginal");
-const downloadOptionsStatus = document.getElementById("downloadOptionsStatus");
-const confirmWallpaperDownload = document.getElementById("confirmWallpaperDownload");
+const downloadOptionsModal=document.getElementById("downloadOptionsModal");
+const downloadDialog=downloadOptionsModal?.querySelector(".download-options-dialog");
+const downloadFormat=document.getElementById("downloadFormat");
+const downloadResolution=document.getElementById("downloadResolution");
+const downloadKeepOriginal=document.getElementById("downloadKeepOriginal");
+const downloadOptionsStatus=document.getElementById("downloadOptionsStatus");
+const downloadFormatHint=document.getElementById("downloadFormatHint");
+const downloadResolutionHint=document.getElementById("downloadResolutionHint");
+const downloadPreviewImage=document.getElementById("downloadPreviewImage");
+const downloadPreviewIcon=document.getElementById("downloadPreviewIcon");
+const downloadPreviewName=document.getElementById("downloadPreviewName");
+const downloadPreviewMeta=document.getElementById("downloadPreviewMeta");
+const downloadPreviewType=document.getElementById("downloadPreviewType");
+const confirmWallpaperDownload=document.getElementById("confirmWallpaperDownload");
+const downloadConfirmReadyMarkup=confirmWallpaperDownload?.innerHTML || '<span class="material-icons">download</span> تنزيل الصورة';
+const downloadCloseControls=downloadOptionsModal
+    ? [...downloadOptionsModal.querySelectorAll("[data-close-download],#closeDownloadOptions,#cancelDownloadOptions")]
+    : [];
+
+let downloadIsBusy=false;
+let downloadTriggerElement=null;
+
+function setDownloadStatus(message,isError=false){
+    if(!downloadOptionsStatus) return;
+    downloadOptionsStatus.textContent=String(message || "");
+    downloadOptionsStatus.classList.toggle("error",Boolean(isError));
+}
+
+function updateDownloadOptionState(){
+    if(!downloadOptionsModal) return;
+    const forcedOriginal=Boolean(currentWallpaper && (isGifMedia(currentWallpaper) || isVideoMedia(currentWallpaper)));
+    if(forcedOriginal && downloadKeepOriginal) downloadKeepOriginal.checked=true;
+    const original=forcedOriginal || Boolean(downloadKeepOriginal?.checked);
+
+    if(downloadFormat) downloadFormat.disabled=downloadIsBusy || original;
+    if(downloadResolution) downloadResolution.disabled=downloadIsBusy || original;
+    if(downloadKeepOriginal) downloadKeepOriginal.disabled=downloadIsBusy || forcedOriginal;
+
+    const formatHints={
+        "image/jpeg":"JPG مناسب لمعظم الأجهزة ويوازن بين الجودة وحجم الملف.",
+        "image/png":"PNG يحافظ على التفاصيل والشفافية، وقد ينتج ملفاً أكبر.",
+        "image/webp":"WEBP يقدّم جودة جيدة بحجم أقل في المتصفحات الحديثة.",
+        "image/avif":"AVIF يضغط الصورة بقوة؛ يعتمد تصديره على دعم المتصفح."
+    };
+    if(downloadFormatHint){
+        downloadFormatHint.textContent=original
+            ? "سيتم حفظ الملف كما هو دون تحويل أو فقدان الحركة."
+            : (formatHints[downloadFormat?.value] || "اختر الصيغة التي تناسب جهازك.");
+    }
+    if(downloadResolutionHint){
+        downloadResolutionHint.textContent=original
+            ? "سيتم الاحتفاظ بأبعاد الملف الأصلية."
+            : downloadResolution?.value === "original"
+                ? "سيتم الاحتفاظ بأقصى أبعاد متاحة دون تكبير الصورة."
+                : `سيكون أطول ضلع حتى ${downloadResolution?.value || 1080} بكسل مع الحفاظ على تناسب الأبعاد.`;
+    }
+    if(!downloadIsBusy && downloadOptionsStatus && !downloadOptionsStatus.classList.contains("error")){
+        setDownloadStatus(original
+            ? "الخلفيات المتحركة تُحفظ بصيغتها الأصلية للحفاظ على الحركة."
+            : "سيتم تجهيز نسخة بالصورة والدقة اللتين تختارهما.");
+    }
+}
+
+function downloadBlob(blob,filename){
+    if(!(blob instanceof Blob) || !blob.size){
+        throw new Error("لم يتم إنشاء ملف صالح للتنزيل.");
+    }
+
+    const objectUrl=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=objectUrl;
+    link.download=filename;
+    link.rel="noopener";
+    link.style.position="fixed";
+    link.style.left="-9999px";
+    link.style.top="0";
+    document.body.appendChild(link);
+
+    try{
+        link.click();
+    }catch(error){
+        link.remove();
+        URL.revokeObjectURL(objectUrl);
+        throw new Error("تعذر بدء تنزيل الملف في هذا المتصفح.");
+    }
+
+    window.setTimeout(()=>link.remove(),0);
+    // Some mobile browsers begin saving the Blob after the click task has ended.
+    // Keep its object URL alive long enough instead of revoking it after 1.5 seconds.
+    window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+    return true;
+}
+
+function safeDownloadName(title,extension){
+    const clean=String(title || "wallpaper")
+        .normalize("NFC")
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-")
+        .trim()
+        .slice(0,90) || "wallpaper";
+    const ext=String(extension || "jpg").replace(/^\.+/,"").replace(/[^a-z0-9]/gi,"").slice(0,8) || "jpg";
+    return `${clean}.${ext}`;
+}
+
+async function createConvertedWallpaper(blob,mime,maxEdge){
+    const supportedMimes=new Set(["image/jpeg","image/png","image/webp","image/avif"]);
+    if(!supportedMimes.has(mime)){
+        throw new Error("الصيغة المختارة غير مدعومة للتحويل.");
+    }
+    if(!blob?.type?.startsWith("image/")){
+        throw new Error("هذا الملف ليس صورة قابلة للتحويل.");
+    }
+
+    let bitmap;
+    try{
+        bitmap=await createImageBitmap(blob);
+    }catch(error){
+        throw new Error("تعذر قراءة الصورة. اختر الملف الأصلي أو جرّب صورة أخرى.");
+    }
+
+    try{
+        let width=bitmap.width;
+        let height=bitmap.height;
+        if(maxEdge !== "original"){
+            const edge=Number(maxEdge);
+            if(!Number.isFinite(edge) || edge<=0) throw new Error("دقة التنزيل المختارة غير صالحة.");
+            const ratio=Math.min(1,edge/Math.max(width,height));
+            width=Math.max(1,Math.round(width*ratio));
+            height=Math.max(1,Math.round(height*ratio));
+        }
+
+        const canvas=document.createElement("canvas");
+        canvas.width=width;
+        canvas.height=height;
+        const context=canvas.getContext("2d",{alpha:mime!=="image/jpeg"});
+        if(!context) throw new Error("المتصفح لا يدعم تجهيز الصورة.");
+        context.imageSmoothingEnabled=true;
+        context.imageSmoothingQuality="high";
+        if(mime==="image/jpeg"){
+            context.fillStyle="#fff";
+            context.fillRect(0,0,width,height);
+        }
+        context.drawImage(bitmap,0,0,width,height);
+
+        const quality=mime==="image/png" ? undefined : 0.92;
+        const output=await new Promise((resolve,reject)=>{
+            canvas.toBlob(result=>{
+                if(!result) return reject(new Error("تعذر إنشاء ملف الصيغة المختارة."));
+                if(result.type!==mime){
+                    return reject(new Error("هذا المتصفح لا يدعم تصدير الصيغة المختارة. جرّب JPG أو PNG."));
+                }
+                resolve(result);
+            },mime,quality);
+        });
+
+        return {
+            blob:output,
+            extension:getExtensionFromMime(mime).replace(/^\./,""),
+            width,
+            height
+        };
+    }finally{
+        bitmap.close?.();
+    }
+}
+
+async function recordWallpaperDownload(wallpaper=currentWallpaper){
+    if(!wallpaper?.id) return;
+    saveUserAction("downloads",wallpaper.id);
+
+    try{
+        const {data:sessionData}=await supabase.auth.getSession();
+        const accessToken=sessionData?.session?.access_token || "";
+        // Downloading remains public. Only signed-in users need a server-side
+        // counter/profile update and reward; guests are not sent an expected 401.
+        if(!accessToken) return;
+
+        const response=await fetch(`${API}/${encodeURIComponent(wallpaper.id)}/download`,{
+            method:"POST",
+            headers:{Authorization:`Bearer ${accessToken}`},
+            cache:"no-store"
+        });
+        if(!response.ok){
+            throw new Error(`Download record request failed (${response.status}).`);
+        }
+        const result=await response.json().catch(()=>({}));
+        if(String(currentWallpaper?.id)===String(wallpaper.id) && wallDownloads && Number.isFinite(Number(result.downloads))){
+            wallDownloads.textContent=Number(result.downloads).toLocaleString("ar-MA");
+        }
+    }catch(error){
+        console.warn("WALLPAPER DOWNLOAD RECORD ERROR:",error?.message || error);
+    }
+}
+
+function setDownloadBusy(isBusy){
+    downloadIsBusy=Boolean(isBusy);
+    if(confirmWallpaperDownload){
+        confirmWallpaperDownload.disabled=downloadIsBusy;
+        confirmWallpaperDownload.innerHTML=downloadIsBusy
+            ? '<span class="material-icons">autorenew</span> جارٍ تجهيز الملف…'
+            : downloadConfirmReadyMarkup;
+    }
+    downloadCloseControls.forEach(control=>{
+        if("disabled" in control) control.disabled=downloadIsBusy;
+    });
+    updateDownloadOptionState();
+}
 
 function openDownloadOptions(){
     if(!currentWallpaper || !downloadOptionsModal) return;
-    downloadOptionsStatus.textContent = "";
-    downloadOptionsStatus.classList.remove("error");
-    downloadKeepOriginal.checked = false;
-    downloadFormat.disabled = false;
-    downloadResolution.disabled = false;
+
+    downloadTriggerElement=document.activeElement;
+    downloadFormat.value="image/jpeg";
+    downloadResolution.value="1080";
+
+    const isAnimated=Boolean(isGifMedia(currentWallpaper) || isVideoMedia(currentWallpaper));
+    downloadKeepOriginal.checked=isAnimated;
+    downloadKeepOriginal.disabled=isAnimated;
+
+    const isVideo=isVideoMedia(currentWallpaper);
+    const previewUrl=!isVideo
+        ? (currentWallpaper.thumbnail || currentWallpaper.image)
+        : currentWallpaper.thumbnail;
+
+    if(downloadPreviewName){
+        downloadPreviewName.textContent=currentWallpaper.title || "خلفية بدون اسم";
+    }
+    if(downloadPreviewMeta){
+        const mediaLabel=isVideo ? "خلفية فيديو" : isGifMedia(currentWallpaper) ? "GIF متحرك" : "صورة";
+        const resolution=String(currentWallpaper.resolution || "").trim();
+        downloadPreviewMeta.textContent=resolution ? `${mediaLabel} · ${resolution}` : mediaLabel;
+    }
+    if(downloadPreviewType){
+        downloadPreviewType.textContent=isAnimated ? "الملف الأصلي" : "جاهز للتخصيص";
+    }
+
+    if(downloadPreviewImage && downloadPreviewIcon){
+        if(previewUrl){
+            downloadPreviewImage.hidden=false;
+            downloadPreviewIcon.hidden=true;
+            downloadPreviewImage.onerror=()=>{
+                downloadPreviewImage.hidden=true;
+                downloadPreviewIcon.hidden=false;
+            };
+            downloadPreviewImage.src=getImageUrl(previewUrl);
+        }else{
+            downloadPreviewImage.removeAttribute("src");
+            downloadPreviewImage.hidden=true;
+            downloadPreviewIcon.hidden=false;
+            downloadPreviewIcon.textContent=isVideo ? "movie" : "image";
+        }
+    }
+
+    downloadOptionsStatus?.classList.remove("error");
+    setDownloadStatus(isAnimated
+        ? "سيتم الاحتفاظ بالحركة عبر تنزيل الملف الأصلي."
+        : "اختر الصيغة والدقة المناسبة لك.");
+    updateDownloadOptionState();
+
     downloadOptionsModal.classList.add("is-open");
-    downloadOptionsModal.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-}
-function closeDownloadOptions(){
-    if(!downloadOptionsModal) return;
-    downloadOptionsModal.classList.remove("is-open");
-    downloadOptionsModal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = "";
-    if(confirmWallpaperDownload) confirmWallpaperDownload.disabled = false;
-}
-function updateDownloadOptionState(){
-    const original = downloadKeepOriginal.checked;
-    downloadFormat.disabled = original;
-    downloadResolution.disabled = original;
-    downloadOptionsStatus.textContent = original ? "سيتم تنزيل الملف كما هو من المصدر." : "سيتم الحفاظ على نسبة أبعاد الصورة وتغيير حجمها حسب اختيارك.";
-}
-function downloadBlob(blob, filename){
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = objectUrl;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
-}
-function safeDownloadName(title, extension){
-    const clean = String(title || "wallpaper").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").trim().slice(0, 100) || "wallpaper";
-    return `${clean}.${extension}`;
-}
-function blobToDataUrl(blob){
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ""));
-        reader.onerror = () => reject(new Error("تعذر تجهيز الصورة للصيغة المختارة."));
-        reader.readAsDataURL(blob);
+    downloadOptionsModal.setAttribute("aria-hidden","false");
+    document.body.classList.add("download-options-open");
+    window.requestAnimationFrame(()=>{
+        document.getElementById("closeDownloadOptions")?.focus();
     });
 }
-async function createConvertedWallpaper(blob, mime, maxEdge){
-    const bitmap = await createImageBitmap(blob);
-    try{
-        let width = bitmap.width, height = bitmap.height;
-        if(maxEdge !== "original"){
-            const edge = Number(maxEdge);
-            const ratio = Math.min(1, edge / Math.max(width, height));
-            width = Math.max(1, Math.round(width * ratio));
-            height = Math.max(1, Math.round(height * ratio));
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width; canvas.height = height;
-        const ctx = canvas.getContext("2d", { alpha: mime !== "image/jpeg" });
-        if(!ctx) throw new Error("المتصفح لا يدعم تحويل الصورة.");
-        if(mime === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0,0,width,height); }
-        ctx.drawImage(bitmap, 0, 0, width, height);
-        if(mime === "image/svg+xml"){
-            // Trace raster pixels into real SVG vector paths (not an embedded PNG).
-            if(!window.ImageTracer || typeof window.ImageTracer.imagedataToSVG !== "function"){
-                throw new Error("تعذر تحميل محوّل SVG. تأكد من اتصال الإنترنت ثم أعد المحاولة.");
-            }
-            const imageData = ctx.getImageData(0, 0, width, height);
-            const svg = window.ImageTracer.imagedataToSVG(imageData, {
-                numberofcolors: 32,
-                colorquantcycles: 3,
-                ltres: 1,
-                qtres: 1,
-                pathomit: 4,
-                rightangleenhance: true,
-                scale: 1,
-                roundcoords: 1,
-                viewbox: true,
-                desc: false,
-                linefilter: true
-            });
-            if(!svg || !svg.includes("<path")) throw new Error("ما قدرناش نحوّلو الصورة إلى مسارات Vector.");
-            return { blob:new Blob([svg],{type:"image/svg+xml;charset=utf-8"}), extension:"svg", width, height };
-        }
-        const quality = mime === "image/png" ? undefined : 0.92;
-        const output = await new Promise((resolve,reject)=>canvas.toBlob(result=>{
-            if(!result) return reject(new Error("هاد الصيغة ما مدعومـاش فهاد المتصفح."));
-            if(mime !== "image/png" && result.type !== mime) return reject(new Error("المتصفح ما كيدعمش الصيغة المختارة؛ جرّب WEBP أو JPG."));
-            resolve(result);
-        },mime,quality));
-        const extension = ({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"})[mime];
-        return {blob:output,extension,width,height};
-    } finally { bitmap.close?.(); }
+
+function closeDownloadOptions(){
+    if(!downloadOptionsModal || downloadIsBusy) return;
+    downloadOptionsModal.classList.remove("is-open");
+    downloadOptionsModal.setAttribute("aria-hidden","true");
+    document.body.classList.remove("download-options-open");
+    if(downloadTriggerElement?.isConnected) downloadTriggerElement.focus();
+    downloadTriggerElement=null;
 }
-async function recordWallpaperDownload(){
-    if(!currentWallpaper) return;
-    if(typeof window.syncUserStats === "function") window.syncUserStats("downloads", currentWallpaper.id);
-    saveUserAction("downloads", currentWallpaper.id);
-    await syncUserActionToSupabase("downloads", currentWallpaper.id);
-    try{
-        const { data: sessionData } = await supabase.auth.getSession();
-        const accessToken = sessionData?.session?.access_token || "";
-        await fetch(`${API}/${currentWallpaper.id}/download`, {method:"POST",headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{}});
-    }catch(error){ console.error("DOWNLOAD ERROR",error); }
+
+function handleDownloadModalKeydown(event){
+    if(!downloadOptionsModal?.classList.contains("is-open")) return;
+    if(event.key==="Escape"){
+        event.preventDefault();
+        closeDownloadOptions();
+        return;
+    }
+    if(event.key!=="Tab" || !downloadDialog) return;
+
+    const focusable=[...downloadDialog.querySelectorAll("button:not([disabled]),select:not([disabled]),input:not([disabled])")]
+        .filter(element=>element.tabIndex>=0);
+    if(!focusable.length) return;
+    const first=focusable[0];
+    const last=focusable[focusable.length-1];
+    if(event.shiftKey && (document.activeElement===first || !downloadDialog.contains(document.activeElement))){
+        event.preventDefault();
+        last.focus();
+    }else if(!event.shiftKey && (document.activeElement===last || !downloadDialog.contains(document.activeElement))){
+        event.preventDefault();
+        first.focus();
+    }
 }
-if(downloadBtn){ downloadBtn.onclick = (e) => { e.preventDefault(); openDownloadOptions(); }; }
-if(downloadKeepOriginal) downloadKeepOriginal.addEventListener("change", updateDownloadOptionState);
-["closeDownloadOptions","cancelDownloadOptions"].forEach(id=>document.getElementById(id)?.addEventListener("click",closeDownloadOptions));
-downloadOptionsModal?.querySelectorAll("[data-close-download]").forEach(el=>el.addEventListener("click",closeDownloadOptions));
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&downloadOptionsModal?.classList.contains("is-open"))closeDownloadOptions();});
+
+if(downloadBtn){
+    downloadBtn.onclick=event=>{
+        event.preventDefault();
+        openDownloadOptions();
+    };
+}
+if(downloadKeepOriginal) downloadKeepOriginal.addEventListener("change",updateDownloadOptionState);
+if(downloadFormat) downloadFormat.addEventListener("change",updateDownloadOptionState);
+if(downloadResolution) downloadResolution.addEventListener("change",updateDownloadOptionState);
+
+["closeDownloadOptions","cancelDownloadOptions"].forEach(id=>{
+    document.getElementById(id)?.addEventListener("click",closeDownloadOptions);
+});
+downloadOptionsModal?.querySelectorAll("[data-close-download]").forEach(element=>{
+    element.addEventListener("click",closeDownloadOptions);
+});
+document.addEventListener("keydown",handleDownloadModalKeydown);
+
 if(confirmWallpaperDownload){
     confirmWallpaperDownload.addEventListener("click",async()=>{
-        if(!currentWallpaper) return;
-        if(window.WallpaperHubSettings?.canDownload?.(currentWallpaper.size) === false) return;
-        const original = downloadKeepOriginal.checked;
-        const url = getImageUrl(currentWallpaper.image);
-        confirmWallpaperDownload.disabled = true;
-        downloadOptionsStatus.classList.remove("error");
-        downloadOptionsStatus.textContent = "جاري تجهيز الصورة...";
+        if(downloadIsBusy || !currentWallpaper) return;
+
+        const wallpaper=currentWallpaper;
+        if(window.WallpaperHubSettings?.canDownload?.(wallpaper.size)===false) return;
+
+        const keepOriginal=Boolean(
+            downloadKeepOriginal.checked || isGifMedia(wallpaper) || isVideoMedia(wallpaper)
+        );
+        setDownloadBusy(true);
+        setDownloadStatus("جارٍ جلب ملف الخلفية من مصدره الآمن…");
+
         try{
-            if(original){
-                const response = await fetch(url,{mode:"cors"});
-                if(!response.ok) throw new Error("تعذر الوصول إلى ملف الصورة الأصلي.");
-                const blob = await response.blob();
-                const ext = (blob.type.split("/")[1]||url.split("?")[0].split(".").pop()||"img").replace("jpeg","jpg").replace(/[^a-z0-9]/gi,"").slice(0,8);
-                downloadBlob(blob,safeDownloadName(currentWallpaper.title,ext||"img"));
+            const sourceFile=await fetchWallpaperFile(wallpaper);
+            if(!sourceFile?.size) throw new Error("لم يتم استلام ملف الخلفية.");
+
+            const sourceMime=String(sourceFile.type || "application/octet-stream")
+                .split(";")[0].trim().toLowerCase();
+
+            if(keepOriginal){
+                const extension=getExtensionFromMime(sourceMime).replace(/^\./,"") ||
+                    (sourceMime.split("/")[1] || "img").replace("jpeg","jpg");
+                downloadBlob(sourceFile,safeDownloadName(wallpaper.title,extension));
             }else{
-                const response = await fetch(url,{mode:"cors"});
-                if(!response.ok) throw new Error("تعذر تحميل الصورة. قد يمنع مصدر الصورة التحويل.");
-                const sourceBlob = await response.blob();
-                if(!sourceBlob.type.startsWith("image/")) throw new Error("هذا الملف ليس صورة قابلة للتحويل.");
-                const mime = downloadFormat.value;
-                const result = await createConvertedWallpaper(sourceBlob,mime,downloadResolution.value);
-                downloadBlob(result.blob,safeDownloadName(currentWallpaper.title,result.extension));
-                downloadOptionsStatus.textContent = `جاهزة: ${result.width} × ${result.height}px`;
+                if(!sourceMime.startsWith("image/") || sourceMime==="image/gif"){
+                    throw new Error("هذه الخلفية يجب تنزيلها بصيغتها الأصلية.");
+                }
+                const result=await createConvertedWallpaper(
+                    sourceFile,
+                    downloadFormat.value,
+                    downloadResolution.value
+                );
+                downloadBlob(result.blob,safeDownloadName(wallpaper.title,result.extension));
             }
+
+            setDownloadBusy(false);
             closeDownloadOptions();
-            await recordWallpaperDownload();
+            showWallpaperActionToast("بدأ تنزيل الخلفية. ستجد الملف في قائمة التنزيلات.");
+            void recordWallpaperDownload(wallpaper);
         }catch(error){
-            console.error("WALLPAPER DOWNLOAD OPTIONS ERROR",error);
-            downloadOptionsStatus.textContent = error.message || "وقع مشكل أثناء تجهيز التنزيل. جرّب صيغة أخرى أو الملف الأصلي.";
-            downloadOptionsStatus.classList.add("error");
-            confirmWallpaperDownload.disabled = false;
+            console.error("WALLPAPER DOWNLOAD ERROR:",error);
+            setDownloadBusy(false);
+            setDownloadStatus(
+                error?.message || "تعذر تنزيل الخلفية. تحقق من الاتصال ثم حاول مرة أخرى.",
+                true
+            );
         }
     });
 }
 
-// ===============================
 // Like System (Wallpaper)
 // مرتبط بحساب Supabase الحالي فقط
 // ===============================

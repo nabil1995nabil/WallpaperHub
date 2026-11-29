@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="wallpaper.css?v=20261121-frame-cover-1">
+  <link rel="stylesheet" href="wallpaper.css?v=20261129-notebook-download-1">
   <link rel="stylesheet" href="bottom-nav.css">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -280,22 +280,73 @@
   </main>
 
   <div id="downloadOptionsModal" class="download-options-modal" aria-hidden="true">
-    <button class="download-options-backdrop" type="button" data-close-download aria-label="إغلاق نافذة التنزيل"></button>
-    <section class="download-options-dialog" role="dialog" aria-modal="true" aria-labelledby="downloadOptionsTitle">
+    <button class="download-options-backdrop" type="button" data-close-download tabindex="-1" aria-label="إغلاق نافذة التنزيل"></button>
+    <section class="download-options-dialog" role="dialog" aria-modal="true" aria-labelledby="downloadOptionsTitle" aria-describedby="downloadOptionsDescription">
+      <div class="download-paper-binding" aria-hidden="true"><i></i><i></i><i></i></div>
       <header class="download-options-head">
-        <div><span class="download-options-kicker">WALLPAPERHUB DOWNLOAD</span><h3 id="downloadOptionsTitle">خيارات التنزيل</h3><p>اختار الصيغة والدقة المناسبة ليك</p></div>
-        <button id="closeDownloadOptions" class="download-options-close" type="button" aria-label="إغلاق">×</button>
+        <div class="download-options-heading">
+          <span class="download-options-kicker">WALLPAPERHUB · دفتر التنزيل</span>
+          <h3 id="downloadOptionsTitle">جهّز خلفيتك للتنزيل</h3>
+          <p id="downloadOptionsDescription">اختر الصيغة والحجم، أو احتفظ بالملف الأصلي.</p>
+        </div>
+        <button id="closeDownloadOptions" class="download-options-close" type="button" aria-label="إغلاق نافذة التنزيل">
+          <span class="material-icons" aria-hidden="true">close</span>
+        </button>
       </header>
+
+      <div class="download-file-slip">
+        <div class="download-file-preview">
+          <img id="downloadPreviewImage" alt="" hidden>
+          <span id="downloadPreviewIcon" class="material-icons" aria-hidden="true">image</span>
+        </div>
+        <div class="download-file-info">
+          <strong id="downloadPreviewName">الخلفية الحالية</strong>
+          <small id="downloadPreviewMeta">صورة</small>
+        </div>
+        <span id="downloadPreviewType" class="download-file-tag">جاهز للتخصيص</span>
+      </div>
+
       <div class="download-options-body">
-        <div class="download-option-group"><label for="downloadFormat">صيغة الصورة</label><select id="downloadFormat"><option value="image/jpeg">JPG — حجم صغير ومتوافق</option><option value="image/png">PNG — جودة عالية</option><option value="image/webp">WEBP — حجم أقل وجودة جيدة</option><option value="image/avif">AVIF — ضغط قوي (حسب دعم المتصفح)</option><option value="image/svg+xml">SVG — تحويل حقيقي إلى Vector</option></select><small>كيحوّل الصورة إلى مسارات Vector قابلة للتكبير؛ الصور الفوتوغرافية قد تختلف تفاصيلها عن الأصل.</small></div>
-        <div class="download-option-group"><label for="downloadResolution">الدقة</label><select id="downloadResolution"><option value="480">صغيرة — حتى 480px</option><option value="720">متوسطة — حتى 720px</option><option value="1080" selected>عالية — حتى 1080px</option><option value="1440">عالية جداً — حتى 1440px</option><option value="2160">4K — حتى 2160px</option><option value="original">الأصلية — أقصى دقة متاحة</option></select><small id="downloadResolutionHint">سيتم الحفاظ على تناسب أبعاد الصورة.</small></div>
-        <label class="download-original-row"><input id="downloadKeepOriginal" type="checkbox"><span><strong>تحميل الملف الأصلي</strong><small>بدون تحويل أو تغيير الدقة</small></span></label>
+        <div class="download-option-group">
+          <label for="downloadFormat">صيغة الملف</label>
+          <select id="downloadFormat">
+            <option value="image/jpeg">JPG — متوافق وخفيف</option>
+            <option value="image/png">PNG — تفاصيل وشفافية</option>
+            <option value="image/webp">WEBP — حجم أقل</option>
+            <option value="image/avif">AVIF — ضغط متقدم</option>
+          </select>
+          <small id="downloadFormatHint">اختر الصيغة التي تناسب جهازك.</small>
+        </div>
+
+        <div class="download-option-group">
+          <label for="downloadResolution">دقة الصورة</label>
+          <select id="downloadResolution">
+            <option value="480">صغيرة — حتى 480px</option>
+            <option value="720">متوسطة — حتى 720px</option>
+            <option value="1080" selected>عالية — حتى 1080px</option>
+            <option value="1440">عالية جداً — حتى 1440px</option>
+            <option value="2160">4K — حتى 2160px</option>
+            <option value="original">الأصلية — أقصى دقة</option>
+          </select>
+          <small id="downloadResolutionHint">سيتم الحفاظ على تناسب أبعاد الصورة.</small>
+        </div>
+
+        <label class="download-original-row" for="downloadKeepOriginal">
+          <input id="downloadKeepOriginal" type="checkbox">
+          <span><strong>تحميل الملف الأصلي</strong><small>بدون تحويل أو تغيير الدقة</small></span>
+        </label>
         <div id="downloadOptionsStatus" class="download-options-status" role="status" aria-live="polite"></div>
       </div>
-      <footer class="download-options-footer"><button id="cancelDownloadOptions" class="download-cancel-btn" type="button">إلغاء</button><button id="confirmWallpaperDownload" class="download-confirm-btn" type="button"><span class="material-icons">download</span> تنزيل الصورة</button></footer>
+
+      <footer class="download-options-footer">
+        <button id="cancelDownloadOptions" class="download-cancel-btn" type="button">إلغاء</button>
+        <button id="confirmWallpaperDownload" class="download-confirm-btn" type="button">
+          <span class="material-icons" aria-hidden="true">download</span>
+          تنزيل الصورة
+        </button>
+      </footer>
     </section>
   </div>
-
   <div id="phonePreviewModal" class="phone-preview-modal" aria-hidden="true">
     <div class="phone-preview-backdrop" data-close-phone-preview></div>
     <section class="phone-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="phonePreviewTitle">
@@ -332,9 +383,8 @@
 
   <div id="wallpaperActionToast" class="wallpaper-action-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script defer src="https://cdn.jsdelivr.net/npm/imagetracerjs@1.2.6/imagetracer_v1.2.6.js"></script>
   <script src="theme.js"></script>
-  <script type="module" src="wallpaper.js?v=20261121-premium-detail-1"></script>
+  <script type="module" src="wallpaper.js?v=20261129-notebook-download-1"></script>
   <script src="js/performance-engine.js"></script>
   <script src="js/components.js"></script>
   <script src="bottom-nav-20d.js"></script>
