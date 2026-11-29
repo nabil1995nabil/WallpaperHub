@@ -962,15 +962,13 @@ button:disabled {
 
 .message-follow-button,
 .member-follow-button {
-  padding: 2px 7px;
-  color: var(--brand-dark);
-  background: var(--brand-soft);
-  border:1px solid var(--brand-border);
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 9px;
-  font-weight: 800;
+  min-height:22px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  padding:2px 7px;color:var(--brand-dark);background:var(--brand-soft);
+  border:1px solid var(--brand-border);border-radius:7px;cursor:pointer;font-size:9px;font-weight:800;white-space:nowrap;
 }
+.message-follow-button .material-icons-round,.member-follow-button .material-icons-round{font-size:13px}
+.message-follow-button.is-following,.member-follow-button.is-following{color:var(--success);background:var(--success-soft);border-color:var(--success-border)}
+.message-follow-button:disabled,.member-follow-button:disabled{opacity:.55;cursor:not-allowed}
 
 .message-bubble {
   max-width: 100%;

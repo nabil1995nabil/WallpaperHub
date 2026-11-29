@@ -24,6 +24,7 @@
     previewUrl: "",
     likes: new Set(),
     saves: new Set(),
+    followStates: new Map(),
     commentsOpen: new Set(),
     commentCache: new Map(),
     hiddenPosts: readSet(STORAGE_HIDDEN_POSTS),
@@ -317,18 +318,68 @@
     return html + "</div>";
   }
 
+  function socialFollowButtonMarkup(userId,own){
+    const uid=String(userId||"");
+    if(!uid||own||! /^[0-9a-f-]{36}$/i.test(uid))return "";
+    const state=S.followStates.get(uid)||{},following=Boolean(state.is_following),allowed=state.can_follow!==false||following;
+    const label=following?"إلغاء المتابعة":"متابعة";
+    return '<button type="button" class="social-follow-button '+(following?"is-following":"")+'" data-act="follow-user" data-user-id="'+escapeHtml(uid)+'" aria-label="'+label+'" title="'+(allowed?label:"صاحب الحساب لا يستقبل متابعات")+'" aria-pressed="'+(following?"true":"false")+'"'+(allowed?"":" disabled")+'><span class="material-icons-round" aria-hidden="true">'+(following?"check":"person_add_alt_1")+'</span></button>';
+  }
+  function updateSocialFollowButton(button){
+    if(!button)return;
+    const uid=String(button.dataset.userId||""),state=S.followStates.get(uid)||{},following=Boolean(state.is_following),allowed=state.can_follow!==false||following;
+    button.classList.toggle("is-following",following);
+    button.innerHTML='<span class="material-icons-round" aria-hidden="true">'+(following?"check":"person_add_alt_1")+'</span>';
+    button.setAttribute("aria-label",following?"إلغاء المتابعة":"متابعة");
+    button.setAttribute("aria-pressed",following?"true":"false");
+    button.title=allowed?(following?"إلغاء المتابعة":"متابعة"):"صاحب الحساب لا يستقبل متابعات";
+    button.disabled=!allowed;
+  }
+  async function loadSocialFollowStates(rows){
+    const ids=[...new Set((rows||[]).map(row=>String(row?.user_id||"")).filter(uid=>uid&&uid!==String(S.user?.id||"")&&/^[0-9a-f-]{36}$/i.test(uid)))];
+    if(!ids.length)return;
+    try{
+      const session=await S.db.auth.getSession(),token=session?.data?.session?.access_token||"",headers={Accept:"application/json"};
+      if(token)headers.Authorization="Bearer "+token;
+      const response=await fetch("/api/users/follow-states?ids="+encodeURIComponent(ids.slice(0,50).join(",")),{headers,cache:"no-store"});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||payload.success!==true)throw new Error(payload.message||"تعذر تحميل حالة المتابعة");
+      (payload.states||[]).forEach(item=>S.followStates.set(String(item.user_id),item));
+    }catch(error){console.warn("SOCIAL FOLLOW STATES:",error?.message||error);}
+  }
+  async function toggleSocialFollow(uid,button){
+    uid=String(uid||"");
+    if(!S.user){toast("سجّل الدخول أولاً لمتابعة الأعضاء");return;}
+    if(!uid||uid===String(S.user.id)||!button||button.disabled)return;
+    button.disabled=true;
+    try{
+      const session=await S.db.auth.getSession(),token=session?.data?.session?.access_token;
+      if(!token)throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+      const response=await fetch("/api/users/"+encodeURIComponent(uid)+"/follow",{method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json","Content-Type":"application/json"},body:"{}"});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||payload.success!==true)throw new Error(payload.message||"تعذرت متابعة العضو");
+      const item=S.followStates.get(uid)||{};
+      item.user_id=uid;item.is_following=Boolean(payload.is_following);item.can_follow=true;S.followStates.set(uid,item);
+      $$(".social-follow-button").filter(node=>String(node.dataset.userId)===uid).forEach(updateSocialFollowButton);
+      window.dispatchEvent(new CustomEvent("wallpaperhub:follow-changed",{detail:{userId:uid,isFollowing:item.is_following}}));
+      toast(item.is_following?"أصبحت تتابع هذا العضو":"تم إلغاء المتابعة");
+    }catch(error){toast(error.message||"تعذرت متابعة العضو");updateSocialFollowButton(button);}
+  }
+
   function renderCommentItems(postId) {
     const comments = S.commentCache.get(String(postId));
     if (!Array.isArray(comments) || !comments.length) {
       return '<div class="comment-empty">لا توجد تعليقات بعد. كن أول من يشارك رأيه.</div>';
     }
-    return comments.map(comment =>
-      '<div class="comment-item">' +
-        avatarMarkup(comment.author_avatar, comment.author_name, "avatar") +
-        '<div class="comment-bubble"><b>' + escapeHtml(comment.author_name || "عضو") + "</b>" +
-        "<p>" + escapeHtml(comment.body || "") + "</p></div>" +
-      "</div>"
-    ).join("");
+    return comments.map(comment=>{
+      const own=Boolean(S.user&&String(comment.user_id)===String(S.user.id));
+      const followButton=socialFollowButtonMarkup(comment.user_id,own);
+      return '<div class="comment-item">' +
+        avatarMarkup(comment.author_avatar,comment.author_name,"avatar") +
+        '<div class="comment-bubble"><div class="comment-author-line"><b>'+escapeHtml(comment.author_name||"عضو")+'</b>'+followButton+'</div>' +
+        "<p>"+escapeHtml(comment.body||"")+"</p></div>" +
+      "</div>";
+    }).join("");
   }
 
   function renderPost(post) {
@@ -352,7 +403,7 @@
     return '<article class="post-card" id="post-' + escapeHtml(id) + '" data-id="' + escapeHtml(id) + '">' +
       '<header class="post-head">' +
         avatarMarkup(post.author_avatar, post.author_name, "avatar") +
-        '<div class="post-author"><strong>' + escapeHtml(post.author_name || "عضو WallpaperHub") + "</strong>" +
+        '<div class="post-author"><div class="post-author-heading"><strong>' + escapeHtml(post.author_name || "عضو WallpaperHub") + "</strong>" + socialFollowButtonMarkup(post.user_id,own) + "</div>" +
           '<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span><span class="material-icons-round">public</span><span>عام</span></span>' +
         "</div>" +
         '<div class="post-more-wrap">' +
@@ -457,6 +508,7 @@
       }
 
       await loadSharedPostFromUrl();
+      await loadSocialFollowStates(S.posts);
       renderFeed();
     } catch (error) {
       console.error("LOAD SOCIAL FEED:", error);
@@ -812,6 +864,7 @@
         .order("created_at", { ascending: true }).limit(40);
       if (result.error) throw result.error;
       S.commentCache.set(id, result.data || []);
+      await loadSocialFollowStates(result.data || []);
       const activeList = $("#post-" + CSS.escape(id) + " .comment-list");
       if (activeList) activeList.innerHTML = renderCommentItems(id);
     } catch (error) {
@@ -899,6 +952,7 @@
     if (!post) return;
 
     const action = button.dataset.act;
+    if (action === "follow-user") return toggleSocialFollow(button.dataset.userId,button);
     if (action === "more") {
       togglePostMenu(card);
       return;
@@ -1347,6 +1401,7 @@
         S.user = newSession ? newSession.user : null;
         S.likes.clear();
         S.saves.clear();
+        S.followStates.clear();
         S.commentCache.clear();
         S.commentsOpen.clear();
         updateProfile();

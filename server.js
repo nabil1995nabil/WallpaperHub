@@ -5647,8 +5647,101 @@ app.get("/api/users/:uid/premium-access", async (req,res)=>{
 
 
 // ======================================
-// User Follow API — persistent Supabase storage
-// Requires table user_follows (see user_follows.sql)
+// ======================================
+// User Follow API — paginated lists and bulk relationship states
+// ======================================
+const USER_UID_PATTERN=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+app.get("/api/users/follow-states",async(req,res)=>{
+    try{
+        const ids=[...new Set(String(req.query.ids||"").split(",").map(value=>value.trim()).filter(value=>USER_UID_PATTERN.test(value)))].slice(0,50);
+        if(!ids.length)return res.set("Cache-Control","private, no-store").json({success:true,states:[]});
+        const viewer=await getAuthenticatedUser(req);
+        if(!await enforceApiRateLimit(req,res,{scope:"user-follow-states",ipPerMinute:40,ipPerDay:1800,userId:viewer?.id,userPerMinute:25,userPerDay:1200}))return;
+        const privacyResult=await supabase.from("user_profile_privacy").select("user_id,settings").in("user_id",ids);
+        if(privacyResult.error)throw privacyResult.error;
+        const privacyMap=new Map((privacyResult.data||[]).map(row=>[String(row.user_id),cleanProfilePrivacy(row.settings||{})]));
+        let followingSet=new Set(),blockedSet=new Set();
+        if(viewer){
+            const viewerId=String(viewer.id);
+            const [followingResult,blockedByViewer,blockedViewer]=await Promise.all([
+                supabase.from("user_follows").select("followed_id").eq("follower_id",viewerId).in("followed_id",ids),
+                supabase.from("user_blocks").select("blocked_user_id").eq("blocker_id",viewerId).in("blocked_user_id",ids),
+                supabase.from("user_blocks").select("blocker_id").in("blocker_id",ids).eq("blocked_user_id",viewerId)
+            ]);
+            if(followingResult.error)throw followingResult.error;
+            if(blockedByViewer.error)throw blockedByViewer.error;
+            if(blockedViewer.error)throw blockedViewer.error;
+            followingSet=new Set((followingResult.data||[]).map(row=>String(row.followed_id)));
+            blockedSet=new Set([...(blockedByViewer.data||[]).map(row=>String(row.blocked_user_id)),...(blockedViewer.data||[]).map(row=>String(row.blocker_id))]);
+        }
+        const states=ids.map(uid=>{
+            const isFollowing=followingSet.has(uid),blocked=blockedSet.has(uid)||Boolean(viewer&&String(viewer.id)===uid);
+            const privacy=privacyMap.get(uid)||cleanProfilePrivacy({});
+            return {user_id:uid,is_following:isFollowing,is_follower:false,can_follow:!blocked&&(isFollowing||privacy.allowFollow!==false)};
+        });
+        return res.set("Cache-Control","private, no-store").json({success:true,states});
+    }catch(error){
+        console.error("BULK FOLLOW STATES ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تحميل حالات المتابعة"});
+    }
+});
+
+app.get("/api/users/:uid/follow-list",async(req,res)=>{
+    try{
+        const targetUID=String(req.params.uid||"").trim(),type=String(req.query.type||"followers").trim().toLowerCase();
+        if(!USER_UID_PATTERN.test(targetUID))return res.status(400).json({success:false,message:"معرّف الحساب غير صالح"});
+        if(!["followers","following"].includes(type))return res.status(400).json({success:false,message:"نوع القائمة غير صالح"});
+        const viewer=await getAuthenticatedUser(req);
+        if(viewer&&String(viewer.id)!==targetUID&&await areUsersBlocked(viewer.id,targetUID))return res.status(403).json({success:false,message:"هذه القائمة غير متاحة"});
+        const ownerPrivacy=await getProfilePrivacy(targetUID);
+        if((!viewer||String(viewer.id)!==targetUID)&&!ownerPrivacy.showFollowStats)return res.status(403).json({success:false,message:"صاحب الحساب أخفى قوائم المتابعة"});
+        const limit=Math.min(50,Math.max(1,Number.parseInt(req.query.limit,10)||24));
+        const offset=Math.min(100000,Math.max(0,Number.parseInt(req.query.offset,10)||0));
+        const relationColumn=type==="followers"?"follower_id":"followed_id",filterColumn=type==="followers"?"followed_id":"follower_id";
+        const {data:relations,count,error}=await supabase.from("user_follows").select("follower_id,followed_id,created_at",{count:"exact"})
+            .eq(filterColumn,targetUID).order("created_at",{ascending:false}).order(relationColumn,{ascending:true}).range(offset,offset+limit-1);
+        if(error)throw error;
+        const ids=(relations||[]).map(row=>String(row[relationColumn])).filter(uid=>USER_UID_PATTERN.test(uid));
+        const total=Number(count||0);
+        if(!ids.length)return res.set("Cache-Control","private, no-store").json({success:true,type,user_id:targetUID,total,offset,limit,has_more:offset<total,users:[]});
+        const [syncResult,privacyResult,followingResult,blockedByViewer,blockedViewer]=await Promise.all([
+            supabase.from("user_profile_sync").select("user_id,full_name,username,avatar_url,is_verified").in("user_id",ids),
+            supabase.from("user_profile_privacy").select("user_id,settings").in("user_id",ids),
+            viewer?supabase.from("user_follows").select("followed_id").eq("follower_id",String(viewer.id)).in("followed_id",ids):Promise.resolve({data:[],error:null}),
+            viewer?supabase.from("user_blocks").select("blocked_user_id").eq("blocker_id",String(viewer.id)).in("blocked_user_id",ids):Promise.resolve({data:[],error:null}),
+            viewer?supabase.from("user_blocks").select("blocker_id").in("blocker_id",ids).eq("blocked_user_id",String(viewer.id)):Promise.resolve({data:[],error:null})
+        ]);
+        if(syncResult.error)throw syncResult.error;if(privacyResult.error)throw privacyResult.error;
+        if(followingResult.error)throw followingResult.error;if(blockedByViewer.error)throw blockedByViewer.error;if(blockedViewer.error)throw blockedViewer.error;
+        const syncMap=new Map((syncResult.data||[]).map(row=>[String(row.user_id),row]));
+        const privacyMap=new Map((privacyResult.data||[]).map(row=>[String(row.user_id),cleanProfilePrivacy(row.settings||{})]));
+        const followingSet=new Set((followingResult.data||[]).map(row=>String(row.followed_id)));
+        const blockedSet=new Set([...(blockedByViewer.data||[]).map(row=>String(row.blocked_user_id)),...(blockedViewer.data||[]).map(row=>String(row.blocker_id))]);
+        const users=await Promise.all(ids.map(async uid=>{
+            const sync=syncMap.get(uid)||{};let metadata={};
+            if(!syncMap.has(uid)){
+                try{const {data,error}=await supabase.auth.admin.getUserById(uid);if(!error&&data?.user)metadata=data.user.user_metadata||{};}catch(_error){}
+            }
+            const privacy=privacyMap.get(uid)||cleanProfilePrivacy({}),isFollowing=followingSet.has(uid);
+            return {
+                id:uid,
+                full_name:String(sync.full_name||metadata.full_name||metadata.name||metadata.user_name||"عضو WallpaperHub"),
+                username:String(sync.username||metadata.username||metadata.user_name||""),
+                avatar_url:String(sync.avatar_url||metadata.avatar_url||metadata.picture||""),
+                is_verified:Boolean(sync.is_verified)&&privacy.showBadges===true,
+                is_following:isFollowing,
+                can_follow:!blockedSet.has(uid)&&(isFollowing||privacy.allowFollow!==false)
+            };
+        }));
+        const visibleUsers=users.filter(user=>!blockedSet.has(user.id));
+        return res.set("Cache-Control","private, no-store").json({success:true,type,user_id:targetUID,total,offset,limit,has_more:offset+ids.length<total,users:visibleUsers});
+    }catch(error){
+        console.error("FOLLOW LIST LOAD ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تحميل قائمة المتابعة"});
+    }
+});
+
 // ======================================
 app.get("/api/users/:uid/follow-stats", async (req,res)=>{
     try{

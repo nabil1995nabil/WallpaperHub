@@ -128,14 +128,12 @@ body.profile-page [hidden]{display:none!important}
   background:var(--profile-surface);color:var(--profile-text);
 }
 .message-profile-btn:hover{background:var(--profile-accent-soft);border-color:#cbd0fa}
-.profile-follow-stats{display:inline-flex;align-items:center;gap:15px;margin-top:14px}
-.follow-stat-item{
-  display:flex;align-items:baseline;gap:5px;padding:0;border:0;background:none;color:var(--profile-muted);
-  font-size:12px;
-}
-.follow-stat-item strong{color:var(--profile-text);font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
-.follow-stat-item:hover strong{color:var(--profile-accent)}
-.follow-stat-divider{width:1px;height:16px;background:var(--profile-line)}
+.profile-follow-stats{display:inline-flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:10px}
+.follow-stat-item{min-height:34px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--profile-line);border-radius:11px;background:var(--profile-soft);color:var(--profile-muted);font-size:10px;font-weight:650;transition:background .16s,border-color .16s,transform .16s}
+.follow-stat-item:hover{background:var(--profile-accent-soft);border-color:var(--profile-accent);transform:translateY(-1px)}
+.follow-stat-item strong{color:var(--profile-text);font-size:12px;font-weight:850;font-variant-numeric:tabular-nums}
+.follow-stat-item>span:last-child{font-size:9px;color:var(--profile-muted)}
+.follow-stat-icon{font-size:15px;color:var(--profile-accent);opacity:.82}
 .hero-edit-profile{
   margin-top:15px;border:1px solid var(--profile-line);background:var(--profile-surface);color:var(--profile-text);
 }

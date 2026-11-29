@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff"><title>المتابعون | WallpaperHub</title>
+  <link rel="stylesheet" href="follow.css?v=20261129-follow-root-1"><link rel="stylesheet" href="css/theme.css"><link rel="stylesheet" href="bottom-nav.css">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body class="follow-page">
+  <header class="follow-header">
+    <button id="followBack" class="follow-back" type="button" aria-label="رجوع"><span class="material-icons">arrow_forward</span></button>
+    <div class="follow-brand"><span class="follow-brand-mark">W</span><span><b>WallpaperHub</b><small>مجتمع الإلهام</small></span></div>
+    <a id="followOwnerProfile" class="follow-owner-avatar" href="profile.html" aria-label="الملف الشخصي"><span class="material-icons">person</span></a>
+  </header>
+  <main class="follow-shell">
+    <section class="follow-hero">
+      <div class="follow-hero-icon"><span class="material-icons">diversity_3</span></div>
+      <div class="follow-hero-copy"><span class="follow-kicker">YOUR COMMUNITY CIRCLE</span><h1 id="followPageTitle">دوائرك الاجتماعية</h1><p id="followPageSubtitle">اكتشف الأشخاص الذين يتابعونك والحسابات التي تتابعها.</p></div>
+      <div class="follow-hero-count"><strong id="followTotal">—</strong><small id="followTotalLabel">حساب</small></div>
+    </section>
+    <section class="follow-board" aria-label="قوائم المتابعة">
+      <nav class="follow-tabs" role="tablist" aria-label="نوع قائمة المتابعة">
+        <button type="button" class="follow-tab active" data-follow-type="followers" role="tab" aria-selected="true"><span class="material-icons">groups</span><span>المتابعون</span></button>
+        <button type="button" class="follow-tab" data-follow-type="following" role="tab" aria-selected="false"><span class="material-icons">person_add_alt_1</span><span>أتابعهم</span></button>
+      </nav>
+      <div class="follow-toolbar"><div class="follow-toolbar-copy"><b id="followListHeading">الأشخاص الذين يتابعون الحساب</b><small id="followListHint">تعرّف على الأشخاص المهتمين بما تشاركه.</small></div><label class="follow-search"><span class="material-icons">search</span><input id="followSearch" type="search" placeholder="ابحث بالاسم أو اسم المستخدم" autocomplete="off"></label></div>
+      <div id="followList" class="follow-list" aria-live="polite" aria-busy="true"><div class="follow-state"><span class="follow-spinner"></span><b>جارٍ تحميل القائمة…</b></div></div>
+      <button id="followLoadMore" class="follow-load-more" type="button" hidden>عرض المزيد <span class="material-icons">expand_more</span></button>
+    </section>
+    <p class="follow-footer-note"><span class="material-icons">verified_user</span> يمكنك التحكم في استقبال المتابعات وظهور إحصائياتك من إعدادات الخصوصية في ملفك الشخصي.</p>
+  </main>
+  <div id="followToast" class="follow-toast" role="status" aria-live="polite"></div><div id="bottomNav"></div>
+  <script type="module" src="follow.js?v=20261129-follow-root-1"></script><script src="theme.js"></script><script src="js/components.js"></script><script src="bottom-nav-20d.js"></script><script src="js/performance-engine.js"></script>
+</body>
+</html>

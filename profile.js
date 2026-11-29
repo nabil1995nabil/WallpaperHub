@@ -1864,13 +1864,12 @@ function ensureFollowStatsUI(){
         followStatsRow.dir = "rtl";
         followStatsRow.innerHTML = `
           <button type="button" class="follow-stat-item" data-follow-list="followers" aria-label="عرض المتابعين">
-            <strong data-follow-count="followers">0</strong>
-            <span data-follow-label="followers">يتابعونك</span>
+            <span class="material-icons follow-stat-icon" aria-hidden="true">groups</span>
+            <strong data-follow-count="followers">0</strong><span data-follow-label="followers">يتابعونك</span>
           </button>
-          <span class="follow-stat-divider" aria-hidden="true"></span>
           <button type="button" class="follow-stat-item" data-follow-list="following" aria-label="عرض الحسابات التي أتابعها">
-            <strong data-follow-count="following">0</strong>
-            <span data-follow-label="following">تتابعهم</span>
+            <span class="material-icons follow-stat-icon" aria-hidden="true">person_add_alt_1</span>
+            <strong data-follow-count="following">0</strong><span data-follow-label="following">تتابعهم</span>
           </button>`;
         const actions = document.getElementById("publicProfileActions");
         if(actions && actions.parentElement === identity){
@@ -1884,13 +1883,12 @@ function ensureFollowStatsUI(){
         followStatsRow.querySelectorAll("[data-follow-list]").forEach(button=>{
             button.addEventListener("click",()=>{
                 const type=button.dataset.followList;
-                window.dispatchEvent(new CustomEvent("wallpaperhub:follow-list-request",{
-                    detail:{type,userId:followStatsTarget}
-                }));
-                alert(type==="followers"
-                    ? "قائمة المتابعين ستُضاف في الخطوة التالية."
-                    : "قائمة الحسابات التي يتابعها المستخدم ستُضاف في الخطوة التالية.");
-            });
+                if(!followStatsTarget) return;
+                const url=new URL("/follow.html",window.location.origin);
+                url.searchParams.set("uid",followStatsTarget);
+                url.searchParams.set("type",type);
+                window.location.assign(url.pathname+url.search);
+
         });
         followStatsRow.dataset.listenersAttached="true";
     }

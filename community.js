@@ -1433,7 +1433,7 @@ function createFollowButton(member, extraClass=''){
   button.textContent = '+ متابعة';
   button.setAttribute('aria-label', `متابعة ${member.name || 'العضو'}`);
   button.dataset.followUserId = uid;
-  button.classList.toggle('hidden', !currentUser || uid === String(currentUser.id));
+  button.classList.toggle('hidden', Boolean(currentUser && uid === String(currentUser.id)));
   button.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
@@ -1456,7 +1456,7 @@ async function handleFollowButtonClick(member, button){
       body:JSON.stringify({})
     });
     const oldState = memberFollowState.get(uid) || {};
-    memberFollowState.set(uid, {isFollowing:Boolean(result.is_following), isFollower:Boolean(oldState.isFollower)});
+    memberFollowState.set(uid, {isFollowing:Boolean(result.is_following), isFollower:Boolean(oldState.isFollower), canFollow:true});
     document.querySelectorAll('.member-follow-button').forEach(otherButton => {
       if(String(otherButton.dataset.followUserId) === uid) updateMemberFollowButton(otherButton, uid);
     });
@@ -1527,50 +1527,42 @@ function memberElement(member){
 
 function updateMemberFollowButton(button, uid){
   if(!button) return;
-  const ownAccount = !currentUser || String(currentUser.id) === String(uid);
-  const state = memberFollowState.get(String(uid));
+  const ownAccount = Boolean(currentUser && String(currentUser.id) === String(uid));
+  const state = memberFollowState.get(String(uid)) || {};
   const isFollowing = typeof state === 'boolean' ? state : Boolean(state?.isFollowing);
-  const isFollower = Boolean(state?.isFollower);
-  button.classList.toggle('hidden', ownAccount || isFollowing || isFollower);
+  const canFollow = state?.canFollow !== false || isFollowing;
+  button.classList.toggle('hidden', ownAccount);
   button.classList.toggle('is-following', isFollowing);
-  button.textContent = '+ متابعة';
+  button.disabled = !canFollow;
+  button.innerHTML = isFollowing
+    ? '<span class="material-icons-round" aria-hidden="true">check</span><span>تتابعه</span>'
+    : '<span class="material-icons-round" aria-hidden="true">person_add_alt_1</span><span>متابعة</span>';
+  button.setAttribute('aria-pressed',String(isFollowing));
+  button.title = canFollow ? (isFollowing ? 'إلغاء المتابعة' : 'متابعة العضو') : 'صاحب الحساب لا يستقبل متابعات';
+
 }
 
 async function refreshMemberFollowStates(){
-  if(!currentUser){
-    memberFollowState.clear();
-    document.querySelectorAll('.member-follow-button').forEach(button => updateMemberFollowButton(button, button.dataset.followUserId));
-    return;
-  }
-  if(memberFollowRefreshPromise) return memberFollowRefreshPromise;
-  memberFollowRefreshPromise = (async () => {
-    const targetMap = new Map();
-    [...membersCache, ...communityMessagesCache.map(message => ({
-      id:String(message.userId || message.user?.id || ''),
-      name:message.user?.name || 'عضو'
-    }))].forEach(member => {
-      const uid = String(member?.id || '');
-      if(uid && uid !== String(currentUser.id) && !targetMap.has(uid)) targetMap.set(uid, member);
+  if(memberFollowRefreshPromise)return memberFollowRefreshPromise;
+  memberFollowRefreshPromise=(async()=>{
+    const targetMap=new Map();
+    [...membersCache,...communityMessagesCache.map(message=>({id:String(message.userId||message.user?.id||''),name:message.user?.name||'عضو'}))].forEach(member=>{
+      const uid=String(member?.id||'');
+      if(uid&&(!currentUser||uid!==String(currentUser.id))&&!targetMap.has(uid))targetMap.set(uid,member);
     });
-    const targets = [...targetMap.values()];
-    let index = 0;
-    const workers = Array.from({length:Math.min(8, targets.length)}, async () => {
-      while(index < targets.length){
-        const member = targets[index++];
-        const uid = String(member.id);
-        try{
-          const result = await fetchJson(`/api/users/${encodeURIComponent(uid)}/follow-stats`, {headers:await authHeaders()});
-          memberFollowState.set(uid, {isFollowing:Boolean(result.is_following), isFollower:Boolean(result.is_follower)});
-        }catch(error){
-          console.warn('MEMBER FOLLOW STATE ERROR:', error?.message || error);
-        }
-      }
-    });
-    await Promise.all(workers);
-    document.querySelectorAll('.member-follow-button').forEach(button => updateMemberFollowButton(button, button.dataset.followUserId));
+    const ids=[...targetMap.keys()].slice(0,50);
+    if(currentUser&&ids.length){
+      try{
+        const result=await fetchJson('/api/users/follow-states?ids='+encodeURIComponent(ids.join(',')),{headers:await authHeaders()});
+        (result.states||[]).forEach(item=>memberFollowState.set(String(item.user_id),{
+          isFollowing:Boolean(item.is_following),isFollower:Boolean(item.is_follower),canFollow:item.can_follow!==false
+        }));
+      }catch(error){console.warn('MEMBER FOLLOW STATE ERROR:',error?.message||error);}
+    }else if(!currentUser){memberFollowState.clear();}
+    document.querySelectorAll('.member-follow-button').forEach(button=>updateMemberFollowButton(button,button.dataset.followUserId));
   })();
-  try{ await memberFollowRefreshPromise; }
-  finally{ memberFollowRefreshPromise = null; }
+  try{await memberFollowRefreshPromise;}
+  finally{memberFollowRefreshPromise=null;}
 }
 
 async function loadMembers(){
