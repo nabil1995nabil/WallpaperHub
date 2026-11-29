@@ -9808,14 +9808,20 @@ async function whEnsureEventCommunityRoom(eventRow,ownerId){
 async function whEnsureEventChallenge(eventRow,challengeInput){
   const input=whSafeJsonObject(challengeInput);
   const enabled=challengeInput===true||input.enabled===true||["challenge","contest"].includes(String(eventRow?.event_type||""));
-  if(!enabled)return null;
+  const {data:existing,error:existingError}=await supabase.from("wh_challenges").select("id").eq("event_id",eventRow.id).maybeSingle();
+  if(existingError)throw existingError;
+  if(!enabled){
+    if(existing){
+      const {error}=await supabase.from("wh_challenges").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",existing.id);
+      if(error)throw error;
+    }
+    return null;
+  }
   const startAt=new Date(input.starts_at||eventRow.starts_at);
   const endAt=new Date(input.ends_at||eventRow.ends_at||new Date(startAt.getTime()+7*86400000).toISOString());
   if(!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||endAt<=startAt)throw new Error("تاريخ بداية ونهاية التحدي غير صالح.");
-  const {data:existing,error:readError}=await supabase.from("wh_challenges").select("id").eq("event_id",eventRow.id).maybeSingle();
-  if(readError)throw readError;
   const payload={
-    event_id:eventRow.id,status:input.status||(eventRow.status==="published"?"active":"draft"),
+    event_id:eventRow.id,status:input.status||(eventRow.status==="published"?"active":eventRow.status==="cancelled"?"cancelled":"draft"),
     title:String(input.title||eventRow.title).trim().slice(0,140),
     description:String(input.description||eventRow.summary||"").slice(0,6000),
     rules:String(input.rules||eventRow.description||"").slice(0,12000),
@@ -9836,10 +9842,12 @@ async function whEnsureEventChallenge(eventRow,challengeInput){
   const defaults=[
     {task_type:"wallpaper_publish",title:"انشر عملاً في التحدي",points:3,max_per_user:3,max_per_day:3},
     {task_type:"forum_message",title:"ساهم بمشاركة مفيدة في مجتمع الفعالية",points:0.5,max_per_user:5,max_per_day:2},
-    {task_type:"event_attendance",title:"احضر الفعالية",points:2,max_per_user:1,max_per_day:1}
+    {task_type:"event_attendance",title:"احضر الفعالية",points:2,max_per_user:1,max_per_day:1},
+    {task_type:"wallpaper_like",title:"تفاعل مع عمل مشارك في التحدي",points:0.25,max_per_user:10,max_per_day:5},
+    {task_type:"wallpaper_comment",title:"اكتب تعليقاً مفيداً على عمل مشارك",points:0.1,max_per_user:10,max_per_day:3}
   ];
   const supplied=Array.isArray(input.tasks)&&input.tasks.length?input.tasks.slice(0,8):defaults;
-  const valid=new Set(["wallpaper_publish","forum_message","event_attendance","manual"]);
+  const valid=new Set(["wallpaper_publish","forum_message","event_attendance","wallpaper_like","wallpaper_comment","manual"]);
   for(const task of supplied){
     if(!valid.has(task.task_type))continue;
     const {error}=await supabase.from("wh_challenge_tasks").upsert({
@@ -9872,9 +9880,13 @@ async function whGetRegisteredActiveChallenge(userId,challengeId,taskType){
 }
 async function whRecordChallengeWallpaper(userId,challengeId,wallpaperId){
   if(!challengeId)return {success:true,awarded:false,points_awarded:0};
-  const {challenge,task}=await whGetRegisteredActiveChallenge(userId,challengeId,"wallpaper_publish");
+  const {data:task,error:taskError}=await supabase.from("wh_challenge_tasks")
+    .select("id").eq("challenge_id",challengeId).eq("task_type","wallpaper_publish").eq("active",true).maybeSingle();
+  if(taskError)throw taskError;
+  if(!task)return {success:true,awarded:false,points_awarded:0};
+  // The database checks the original submission timestamp, including after the challenge closes.
   const {data,error}=await supabase.rpc("wh_record_challenge_entry",{
-    p_user_id:String(userId),p_challenge_id:challenge.id,p_task_id:task.id,
+    p_user_id:String(userId),p_challenge_id:Number(challengeId),p_task_id:task.id,
     p_source_type:"wallpaper",p_source_id:String(wallpaperId)
   });
   if(error)throw error;return data||{success:true};
