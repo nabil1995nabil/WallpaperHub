@@ -9981,12 +9981,35 @@ app.post("/api/events/proposals",async(req,res)=>{
     return res.status(400).json({success:false,message:error.message||"تعذر إرسال الاقتراح."});
   }
 });
+app.patch("/api/events/proposals/:id",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,message:"رقم الاقتراح غير صالح."});
+    const body=whSafeJsonObject(req.body),title=String(body.title||"").trim();
+    const proposalData=whSafeJsonObject(body.proposal_data||body.event);
+    if(title.length<3||title.length>140)return res.status(400).json({success:false,message:"العنوان مطلوب (3 إلى 140 حرفاً)."});
+    if(String(proposalData.description||"").trim().length<1)return res.status(400).json({success:false,message:"أضف وصفاً للفعالية."});
+    const {data,error}=await supabase.from("wh_event_proposals").update({
+      title,proposal_data:proposalData,status:"pending",review_note:"",
+      reviewed_by:null,reviewed_at:null,updated_at:new Date().toISOString()
+    }).eq("id",id).eq("user_id",String(user.id)).eq("status","changes_requested")
+      .select("id,title,status,created_at,updated_at").maybeSingle();
+    if(error)throw error;
+    if(!data)return res.status(409).json({success:false,message:"لا يمكن تعديل هذا الاقتراح؛ يُسمح بالتعديل بعد طلب الإدارة فقط."});
+    return res.json({success:true,proposal:data});
+  }catch(error){
+    console.error("EVENT PROPOSAL UPDATE:",error?.message||error);
+    return res.status(400).json({success:false,message:error.message||"تعذر تحديث الاقتراح."});
+  }
+});
 app.get("/api/events/my-proposals",async(req,res)=>{
   try{
     const user=await getAuthenticatedUser(req);
     if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
     const {data,error}=await supabase.from("wh_event_proposals")
-      .select("id,title,status,review_note,resulting_event_id,created_at,updated_at")
+      .select("id,title,status,proposal_data,review_note,resulting_event_id,created_at,updated_at")
       .eq("user_id",String(user.id)).order("created_at",{ascending:false}).limit(30);
     if(error)throw error;
     return res.json({success:true,proposals:data||[]});
@@ -10215,11 +10238,13 @@ app.get("/api/admin/challenges/:id/entries",async(req,res)=>{
     const admin=await requireAdmin(req,res);if(!admin)return;
     const challengeId=Number(req.params.id);
     if(!Number.isSafeInteger(challengeId)||challengeId<=0)return res.status(400).json({success:false,message:"رقم التحدي غير صالح."});
-    const {data:rows,error}=await supabase.from("wh_challenge_entries")
-      .select("id,user_id,source_type,source_id,score,points_awarded,created_at")
-      .eq("challenge_id",challengeId).eq("status","approved")
-      .order("created_at",{ascending:false}).limit(300);
-    if(error)throw error;
+    const [{data:rows,error},{data:tasks,error:taskError}]=await Promise.all([
+      supabase.from("wh_challenge_entries")
+        .select("id,user_id,task_id,source_type,source_id,score,points_awarded,created_at,review_note")
+        .eq("challenge_id",challengeId).eq("status","approved").order("created_at",{ascending:false}).limit(300),
+      supabase.from("wh_challenge_tasks").select("id,title,task_type").eq("challenge_id",challengeId)
+    ]);
+    if(error)throw error;if(taskError)throw taskError;
     const ids=[...new Set((rows||[]).map(row=>String(row.user_id)))];
     let profiles=[];
     if(ids.length){
@@ -10228,20 +10253,52 @@ app.get("/api/admin/challenges/:id/entries",async(req,res)=>{
       if(profileError)throw profileError;profiles=data||[];
     }
     const profileMap=new Map(profiles.map(row=>[String(row.user_id),row]));
+    const taskMap=new Map((tasks||[]).map(row=>[String(row.id),row]));
     const participants=new Map();
-    for(const row of rows||[]){
-      const key=String(row.user_id),profile=profileMap.get(key)||{};
-      const item=participants.get(key)||{
-        user_id:key,display_name:profile.full_name||profile.username||"عضو",
-        avatar_url:profile.avatar_url||"",entries:0,points:0,score:0
+    const entries=(rows||[]).map(row=>{
+      const profile=profileMap.get(String(row.user_id))||{},task=taskMap.get(String(row.task_id))||{};
+      const displayName=profile.full_name||profile.username||"عضو";
+      const item=participants.get(String(row.user_id))||{
+        user_id:String(row.user_id),display_name:displayName,avatar_url:profile.avatar_url||"",
+        entries:0,points:0,score:0
       };
       item.entries++;item.points+=Number(row.points_awarded||0);item.score+=Number(row.score||0);
-      participants.set(key,item);
-    }
-    return res.json({success:true,participants:[...participants.values()].sort((a,b)=>(b.points+b.score)-(a.points+a.score))});
+      participants.set(String(row.user_id),item);
+      return {
+        id:row.id,user_id:String(row.user_id),display_name:displayName,
+        source_type:row.source_type,source_id:row.source_id,
+        task_title:task.title||task.task_type||"مهمة",
+        score:Number(row.score||0),points_awarded:Number(row.points_awarded||0),
+        created_at:row.created_at,review_note:row.review_note||""
+      };
+    });
+    return res.json({
+      success:true,
+      participants:[...participants.values()].sort((a,b)=>(b.points+b.score)-(a.points+a.score)),
+      entries
+    });
   }catch(error){
     console.error("ADMIN CHALLENGE ENTRIES:",error?.message||error);
     return res.status(500).json({success:false,message:"تعذر تحميل المشاركين في التحدي."});
+  }
+});
+app.post("/api/admin/challenges/:id/entries/:entryId/score",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id),entryId=Number(req.params.entryId),score=Number(req.body?.score);
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0||!Number.isSafeInteger(entryId)||entryId<=0||!Number.isFinite(score)||score<0||score>10000)
+      return res.status(400).json({success:false,message:"قيمة التقييم غير صالحة (0 إلى 10000)."});
+    const note=String(req.body?.review_note||"").trim().slice(0,1000);
+    const {data,error}=await supabase.from("wh_challenge_entries")
+      .update({score,review_note:note,reviewed_by:String(admin.id),reviewed_at:new Date().toISOString()})
+      .eq("id",entryId).eq("challenge_id",challengeId).eq("status","approved")
+      .select("id,score,review_note,reviewed_at").maybeSingle();
+    if(error)throw error;
+    if(!data)return res.status(404).json({success:false,message:"المشاركة غير موجودة أو غير مقبولة."});
+    return res.json({success:true,entry:data});
+  }catch(error){
+    console.error("ADMIN CHALLENGE SCORE:",error?.message||error);
+    return res.status(400).json({success:false,message:error.message||"تعذر حفظ تقييم المشاركة."});
   }
 });
 app.post("/api/admin/challenges/:id/winners",async(req,res)=>{
