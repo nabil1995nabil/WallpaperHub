@@ -10104,7 +10104,15 @@ app.get("/api/events/:id/challenge",async(req,res)=>{
       const item=totals.get(key)||{display_name:entry.display_name,avatar_url:entry.avatar_url,score:0,points:0,entries:0,votes:0};
       item.score+=entry.score;item.points+=entry.points_awarded;item.entries++;item.votes+=entry.votes;totals.set(key,item);
     }
-    const leaderboard=[...totals.values()].sort((a,b)=>(b.score+b.points)-(a.score+a.points)||b.votes-a.votes)
+    const leaderboard=[...totals.values()].map(item=>{
+      const voteScore=Number(item.votes||0);
+      const rankingScore=challenge.scoring_method==="votes"
+        ? voteScore
+        : challenge.scoring_method==="hybrid"
+          ? Number(item.score||0)+Number(item.points||0)+voteScore
+          : Number(item.score||0)+Number(item.points||0);
+      return {...item,ranking_score:rankingScore};
+    }).sort((a,b)=>b.ranking_score-a.ranking_score||b.votes-a.votes)
       .slice(0,50).map((item,index)=>({...item,rank:index+1}));
     return res.set("Cache-Control","no-store").json({success:true,challenge,tasks:tasks||[],entries,leaderboard});
   }catch(error){
