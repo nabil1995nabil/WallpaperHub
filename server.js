@@ -5146,6 +5146,11 @@ async function detectImageSource(imageUrl){
         const fetched=await fetchTrustedWallpaperImage(imageUrl);
         if(!fetched) return "unknown";
 
+        const allowedGeminiMimeTypes=new Set([
+            "image/jpeg","image/png","image/webp","image/gif"
+        ]);
+        if(!allowedGeminiMimeTypes.has(fetched.contentType)) return "unknown";
+
         const base64=fetched.buffer.toString("base64");
         const response=await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -6425,6 +6430,19 @@ app.post("/api/admin/review/:id", async (req, res) => {
       return res.status(409).json({
         success: false,
         message: "الطلب غير موجود أو تمت مراجعته من قبل"
+      });
+    }
+
+    // Revalidate persisted media at approval time as well. Older submissions
+    // may have been created before the stricter upload URL validation existed.
+    if(action === "approve" && (
+      !isAllowedWallpaperImageUrl(submission.image_url) ||
+      !isAllowedWallpaperImageUrl(submission.thumbnail_url || submission.image_url)
+    )){
+      return res.status(409).json({
+        success:false,
+        code:"INVALID_SUBMISSION_MEDIA",
+        message:"لا يمكن نشر هذا الطلب لأن روابط الصور لم تعد ضمن مزوّدي التخزين المعتمدين."
       });
     }
 
