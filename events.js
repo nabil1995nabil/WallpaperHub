@@ -749,11 +749,6 @@ function openEvent(id) {
     community.href="/community.html?room="+encodeURIComponent(event.community_room_id);
     community.appendChild(createIcon("forum"));appendText(community,"span","","فتح مجتمع الفعالية");root.appendChild(community);
   }
-  if(event.has_attended){
-    const certificate=document.createElement("button");certificate.type="button";certificate.className="event-ticket-open";
-    certificate.appendChild(createIcon("workspace_premium"));appendText(certificate,"span","","تنزيل شهادة الحضور");
-    certificate.addEventListener("click",()=>downloadEventCertificate(event.id));root.appendChild(certificate);
-  }
   if(event.is_registered&&!eventIsPast(event)){
     const ticketButton=document.createElement("button");ticketButton.type="button";ticketButton.className="event-ticket-open";
     ticketButton.appendChild(createIcon("qr_code_2"));appendText(ticketButton,"span","","تذكرة الحضور QR");
@@ -858,23 +853,6 @@ async function loadMyEventProposals(){
     });
     if(!els.myProposalsDialog.open)els.myProposalsDialog.showModal();
   }catch(error){showToast(error.message||"تعذر تحميل اقتراحاتك.",true);}
-}
-async function downloadEventCertificate(eventId){
-  try{
-    await getSession();
-    if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+eventId);return;}
-    const response=await fetch("/api/events/"+encodeURIComponent(eventId)+"/certificate",{
-      headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"
-    });
-    if(!response.ok){
-      const error=await response.json().catch(()=>({}));
-      throw new Error(error.message||"لم تتوفر الشهادة بعد.");
-    }
-    const blob=await response.blob(),url=URL.createObjectURL(blob);
-    const link=document.createElement("a");link.href=url;link.download="wallpaperhub-event-certificate-"+eventId+".svg";
-    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
-    showToast("تم تنزيل شهادة مشاركتك.");
-  }catch(error){showToast(error.message||"تعذر تنزيل الشهادة.",true);}
 }
 function closeEventTicket(){els.ticketDialog.hidden=true;}
 async function downloadEventCertificate(eventId){
