@@ -54,6 +54,78 @@ function isAllowedWallpaperImageUrl(value){
     }
 }
 
+// Fetch only approved public image CDN URLs. Redirects are checked before the
+// next request, and the response body is bounded to prevent SSRF and memory abuse.
+async function fetchAllowedWallpaperImage(value){
+    const allowedTypes=new Set(["image/jpeg","image/png","image/webp","image/gif","image/avif"]);
+    const maxBytes=15*1024*1024;
+    let currentUrl;
+    try{currentUrl=new URL(String(value||"").trim());}
+    catch(_error){throw new Error("Invalid wallpaper image URL.");}
+
+    for(let hop=0;hop<=3;hop++){
+        if(!isAllowedWallpaperImageUrl(currentUrl.href)){
+            throw new Error("Wallpaper image host is not allowed.");
+        }
+        const response=await fetch(currentUrl.href,{
+            method:"GET",
+            redirect:"manual",
+            timeout:15000,
+            headers:{Accept:"image/jpeg,image/png,image/webp,image/gif,image/avif"}
+        });
+
+        if([301,302,303,307,308].includes(response.status)){
+            const location=response.headers.get("location");
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            if(!location || hop===3) throw new Error("Wallpaper image redirect is invalid.");
+            currentUrl=new URL(location,currentUrl);
+            if(!isAllowedWallpaperImageUrl(currentUrl.href)){
+                throw new Error("Wallpaper image redirect host is not allowed.");
+            }
+            continue;
+        }
+
+        if(!response.ok){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            throw new Error("Wallpaper image request failed ("+response.status+").");
+        }
+
+        const mimeType=String(response.headers.get("content-type")||"")
+            .split(";")[0].trim().toLowerCase();
+        if(!allowedTypes.has(mimeType)){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            throw new Error("Wallpaper URL did not return a supported image type.");
+        }
+
+        const declaredLength=Number(response.headers.get("content-length")||0);
+        if(Number.isFinite(declaredLength) && declaredLength>maxBytes){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            throw new Error("Wallpaper image exceeds the server processing limit.");
+        }
+
+        const chunks=[];
+        let total=0;
+        try{
+            for await(const chunk of response.body){
+                const buffer=Buffer.from(chunk);
+                total+=buffer.length;
+                if(total>maxBytes){
+                    if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+                    throw new Error("Wallpaper image exceeds the server processing limit.");
+                }
+                chunks.push(buffer);
+            }
+        }catch(error){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            throw error;
+        }
+
+        if(!total) throw new Error("Wallpaper image response is empty.");
+        return {buffer:Buffer.concat(chunks,total),mimeType};
+    }
+    throw new Error("Wallpaper image redirect limit exceeded.");
+}
+
 // ======================================
 // Profile Medals
 // المصدر الدائم للميداليات: Supabase
@@ -4980,24 +5052,8 @@ async function getImageMetadata(imageUrl){
             return {};
 
 
-        const response =
-        await fetch(imageUrl);
-
-
-        if(!response.ok)
-            return {};
-
-
-        const buffer =
-        await response.arrayBuffer();
-
-
-        const result =
-        exifParser
-        .create(
-            Buffer.from(buffer)
-        )
-        .parse();
+        const {buffer} = await fetchAllowedWallpaperImage(imageUrl);
+        const result = exifParser.create(buffer).parse();
 
 
 
@@ -5073,24 +5129,8 @@ async function detectImageSource(imageUrl){
 
 
 
-        const image =
-        await fetch(imageUrl);
-
-
-
-        if(!image.ok)
-            return "unknown";
-
-
-
-        const buffer =
-        await image.arrayBuffer();
-
-
-
-        const base64 =
-        Buffer.from(buffer)
-        .toString("base64");
+        const {buffer,mimeType} = await fetchAllowedWallpaperImage(imageUrl);
+        const base64 = buffer.toString("base64");
 
 
 
@@ -5115,7 +5155,7 @@ const response = await fetch(
                         },
                         {
                             inlineData:{
-                                mimeType:"image/jpeg",
+                                mimeType,
                                 data:base64
                             }
                         }
@@ -5189,19 +5229,8 @@ async function analyzeImageWithGemini(imageUrl){
     try{
         if(!GEMINI_API_KEY) return {};
 
-        const image = await fetch(imageUrl);
-        if(!image.ok) return {};
-
-        const contentType = String(image.headers.get("content-type") || "image/jpeg")
-            .split(";")[0].trim().toLowerCase();
-
-        const allowedMimeTypes = new Set([
-            "image/jpeg","image/png","image/webp","image/gif"
-        ]);
-
-        const mimeType = allowedMimeTypes.has(contentType) ? contentType : "image/jpeg";
-        const buffer = await image.arrayBuffer();
-        const base64 = Buffer.from(buffer).toString("base64");
+        const {buffer,mimeType} = await fetchAllowedWallpaperImage(imageUrl);
+        const base64 = buffer.toString("base64");
 
         const prompt = `
 Analyze this wallpaper image and return ONLY valid JSON.
@@ -8390,13 +8419,13 @@ function requireAiPublishSecret(req, res){
         return false;
     }
 
-    const supplied = String(
-        req.headers["x-ai-publish-secret"] ||
-        req.body?.aiSecret ||
-        ""
-    ).trim();
+    const supplied = String(req.headers["x-ai-publish-secret"] || "").trim();
+    const expectedBuffer=Buffer.from(AI_PUBLISH_SECRET,"utf8");
+    const suppliedBuffer=Buffer.from(supplied,"utf8");
+    const secretMatches=suppliedBuffer.length===expectedBuffer.length &&
+        crypto.timingSafeEqual(suppliedBuffer,expectedBuffer);
 
-    if(!supplied || supplied !== AI_PUBLISH_SECRET){
+    if(!supplied || !secretMatches){
         res.status(401).json({
             success:false,
             message:"غير مصرح"
@@ -8813,8 +8842,10 @@ app.post(
     async(req,res)=>{
         try{
             if(!requireAiPublishSecret(req,res)) return;
+            if(!await enforceApiRateLimit(req,res,{scope:"ai-direct-generation",ipPerMinute:2,ipPerDay:12})) return;
 
             const prompt = String(req.body?.prompt || "").trim();
+            if(prompt.length>4000) return res.status(413).json({success:false,message:"وصف الصورة طويل جدًا."});
             if(!prompt){
                 return res.status(400).json({success:false,message:"Prompt required"});
             }
@@ -8861,15 +8892,24 @@ app.post(
     async(req,res)=>{
         try{
             if(!requireAiPublishSecret(req,res)) return;
+            if(!await enforceApiRateLimit(req,res,{scope:"ai-direct-publish",ipPerMinute:3,ipPerDay:15})) return;
 
             const imageData = String(req.body?.imageData || "").trim();
+            if(imageData.length>18*1024*1024){
+                return res.status(413).json({success:false,message:"حجم الصورة أكبر من الحد المسموح."});
+            }
             if(!imageData.startsWith("data:image/")){
                 return res.status(400).json({success:false,message:"imageData يجب أن يكون Data URI لصورة"});
             }
 
-            const match = imageData.match(/^data:(image\/[^;]+);base64,(.+)$/i);
+            const match = imageData.match(/^data:(image\/(?:jpeg|png|webp|gif|avif));base64,([A-Za-z0-9+/]+={0,2})$/i);
             if(!match){
                 return res.status(400).json({success:false,message:"صيغة الصورة غير صالحة"});
+            }
+            const imageBytes=Buffer.from(match[2],"base64");
+            if(!imageBytes.length || imageBytes.length>13*1024*1024 ||
+               imageBytes.toString("base64").replace(/=+$/,"")!==match[2].replace(/=+$/,"")){
+                return res.status(400).json({success:false,message:"بيانات الصورة غير صالحة أو تتجاوز الحجم المسموح."});
             }
 
             const cloudinary = await uploadBase64ToCloudinary(
@@ -9008,9 +9048,9 @@ app.post(
                 });
             }
 
-            if(GEMINI_API_KEY && !await enforceApiRateLimit(req,res,{
-                scope:"wallpaper-analysis",ipPerMinute:5,ipPerDay:40,
-                userId:authenticatedUser.id,userPerMinute:3,userPerDay:25
+            if(!await enforceApiRateLimit(req,res,{
+                scope:"wallpaper-analysis",ipPerMinute:8,ipPerDay:80,
+                userId:authenticatedUser.id,userPerMinute:5,userPerDay:40
             })) return;
 
             // =========================================================
