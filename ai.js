@@ -31,6 +31,7 @@
         "virtual-gallery.html":"المعرض الافتراضي",
         "monthly-book.html":"كتاب الإنجازات",
         "roadmap.html":"خارطة الطريق",
+        "events.html":"أطلس الفعاليات",
         "developers.html":"واجهة المطورين",
         "islamic.html":"الخلفيات الإسلامية",
         "support.html":"الدعم والمساعدة",
