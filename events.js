@@ -586,6 +586,7 @@ async function setRegistration(event,button) {
 }
 
 async function loadEventChallenge(eventId,root){
+  root.querySelectorAll(".event-challenge-panel").forEach(panel=>panel.remove());
   const result=await api("/api/events/"+encodeURIComponent(eventId)+"/challenge",{method:"GET"});
   const panel=document.createElement("section");panel.className="event-challenge-panel";
   const heading=document.createElement("div");heading.className="event-challenge-heading";
@@ -639,7 +640,12 @@ async function loadEventChallenge(eventId,root){
     const row=document.createElement("div");row.className="event-challenge-rank";
     appendText(row,"span","rank-no",String(item.rank||"").padStart(2,"0"));
     appendText(row,"span","rank-user",item.display_name||"عضو");
-    appendText(row,"b","",String(Number(item.points||0)+Number(item.score||0))+" نقطة");
+    const metric=result.challenge.scoring_method==="votes"
+      ? Number(item.votes||0)+" تصويت"
+      : result.challenge.scoring_method==="hybrid"
+        ? (Number(item.points||0)+Number(item.score||0))+" نقطة · "+Number(item.votes||0)+" تصويت"
+        : (Number(item.points||0)+Number(item.score||0))+" نقطة";
+    appendText(row,"b","",metric);
     board.appendChild(row);
   });
   panel.appendChild(board);
@@ -753,6 +759,13 @@ function openEvent(id) {
     ticketButton.appendChild(createIcon("qr_code_2"));appendText(ticketButton,"span","","تذكرة الحضور QR");
     ticketButton.addEventListener("click",()=>showEventTicket(event.id));root.appendChild(ticketButton);
   }
+  if(event.has_attended){
+    const certificateButton=document.createElement("button");certificateButton.type="button";certificateButton.className="event-certificate-open";
+    certificateButton.appendChild(createIcon("workspace_premium"));
+    appendText(certificateButton,"span","","تنزيل شهادة المشاركة");
+    certificateButton.addEventListener("click",()=>downloadEventCertificate(event.id));
+    root.appendChild(certificateButton);
+  }
   if(event.capacity!==null&&Number(event.registered_count||0)>=Number(event.capacity)&&!event.is_registered&&event.waitlist_enabled!==false){
     const waitButton=document.createElement("button");waitButton.type="button";waitButton.className="event-waitlist-button";
     appendText(waitButton,"span","","انضم إلى قائمة الانتظار");
@@ -864,6 +877,30 @@ async function downloadEventCertificate(eventId){
   }catch(error){showToast(error.message||"تعذر تنزيل الشهادة.",true);}
 }
 function closeEventTicket(){els.ticketDialog.hidden=true;}
+async function downloadEventCertificate(eventId){
+  try{
+    const current=await getSession();
+    if(!current?.access_token){
+      window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+eventId);
+      return;
+    }
+    const response=await fetch("/api/events/"+encodeURIComponent(eventId)+"/certificate",{
+      headers:{Authorization:"Bearer "+current.access_token,Accept:"image/svg+xml"},
+      cache:"no-store"
+    });
+    if(!response.ok){
+      const error=await response.json().catch(()=>({}));
+      throw new Error(error.message||"تعذر تحميل شهادة المشاركة.");
+    }
+    const blob=await response.blob(),url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;link.download="wallpaperhub-event-certificate-"+eventId+".svg";
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    showToast("تم تنزيل شهادة مشاركتك.");
+  }catch(error){showToast(error.message||"تعذر تحميل الشهادة.",true);}
+}
+
 async function showEventTicket(eventId){
   try{
     await getSession();if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+eventId);return;}
