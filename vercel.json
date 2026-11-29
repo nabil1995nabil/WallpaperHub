@@ -14,7 +14,6 @@
           "public/**",
           "api/**",
           "admin/**",
-          "community/**",
           "components/**",
           "css/**",
           "js/**",
