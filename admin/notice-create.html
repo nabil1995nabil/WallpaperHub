@@ -70,10 +70,17 @@
               <div class="form-group"><label for="event-online-url">رابط الانضمام عن بُعد</label><input type="url" id="event-online-url" placeholder="https://..."></div>
               <div class="form-group event-field-wide"><label for="event-registration-url">رابط تسجيل خارجي <span>اختياري</span></label><input type="url" id="event-registration-url" placeholder="يُستخدم عند وجود منصة تسجيل خارجية"></div>
               <div class="form-group"><label for="event-status">حالة النشر</label><select id="event-status"><option value="published">نشر الفعالية</option><option value="draft">حفظ كمسودة</option><option value="cancelled">إلغاء الفعالية</option></select></div>
+              <div class="form-group"><label for="event-reminder-hours">التذكير قبل البداية (بالساعات)</label><input type="number" id="event-reminder-hours" min="1" max="168" value="24"></div>
+              <div class="form-group event-field-wide"><label for="event-registration-questions">أسئلة التسجيل (JSON اختياري)</label><textarea id="event-registration-questions" rows="3" placeholder='[{"id":"experience","label":"ما مستوى خبرتك؟","required":true}]'></textarea><small class="field-hint">استخدم id وlabel وrequired، ويمكن إضافة multiline:true للإجابة الطويلة.</small></div>
+              <div class="form-group"><label for="event-challenge-end">نهاية التحدي</label><input type="datetime-local" id="event-challenge-end"></div>
+              <div class="form-group"><label for="event-challenge-points">نقاط نشر الخلفية في التحدي</label><input type="number" id="event-challenge-points" min="0" max="1000" step="0.25" value="3"></div>
+              <div class="form-group"><label for="event-challenge-max">أقصى مشاركات لكل عضو</label><input type="number" id="event-challenge-max" min="1" max="50" value="3"></div>
             </div>
             <div class="event-switches">
               <label class="push-option" for="event-registration-open"><input type="checkbox" id="event-registration-open" checked><span class="push-copy"><b>فتح التسجيل للمشاركين</b><small>يمكنك إغلاقه لاحقاً دون حذف الفعالية.</small></span><span class="push-check">✓</span></label>
               <label class="push-option" for="event-featured"><input type="checkbox" id="event-featured"><span class="push-copy"><b>تمييز الفعالية على خريطة العالم</b><small>تعطيها أولوية في الواجهة العامة وبطاقة الرئيسية.</small></span><span class="push-check">✦</span></label>
+              <label class="push-option" for="event-waitlist-enabled"><input type="checkbox" id="event-waitlist-enabled" checked><span class="push-copy"><b>تفعيل قائمة الانتظار</b><small>ترقية أول شخص تلقائياً عند إلغاء مقعد.</small></span><span class="push-check">✓</span></label>
+              <label class="push-option" for="event-challenge-enabled"><input type="checkbox" id="event-challenge-enabled"><span class="push-copy"><b>ربط الفعالية بتحدٍّ ونقاط</b><small>احتساب نشر الخلفيات والمساهمات والحضور ضمن منافسة مستقلة.</small></span><span class="push-check">✦</span></label>
             </div>
           </section>
           <div class="form-group">
