@@ -9683,6 +9683,285 @@ app.delete("/api/admin/roadmap/:id",async(req,res)=>{
 });
 
 
+
+// ======================================
+// World Events API — published atlas + safe event registration
+// ======================================
+function whEventUrlIsSafe(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return true;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch (_error) {
+    return false;
+  }
+}
+
+function whEventBuildPayload(body, adminUser, partial = false) {
+  const input = body && typeof body === "object" ? body : {};
+  const title = String(input.title || "").trim();
+  const description = String(input.description || input.content || "").trim();
+  const summary = String(input.summary || description.slice(0, 260)).trim();
+  const image = String(input.cover_image || input.image || "").trim();
+  const eventType = String(input.event_type || "community").trim().toLowerCase();
+  const status = String(input.status || "draft").trim().toLowerCase();
+  const format = String(input.format || "in_person").trim().toLowerCase();
+  const startsAt = new Date(input.starts_at || "");
+  const endsAtRaw = String(input.ends_at || "").trim();
+  const endsAt = endsAtRaw ? new Date(endsAtRaw) : null;
+  const capacityRaw = String(input.capacity ?? "").trim();
+  const capacity = capacityRaw ? Number(capacityRaw) : null;
+  const latitudeRaw = String(input.latitude ?? "").trim();
+  const longitudeRaw = String(input.longitude ?? "").trim();
+  const latitude = latitudeRaw ? Number(latitudeRaw) : null;
+  const longitude = longitudeRaw ? Number(longitudeRaw) : null;
+  const onlineUrl = String(input.online_url || "").trim();
+  const registrationUrl = String(input.registration_url || "").trim();
+
+  if (!title || title.length < 3 || title.length > 140) throw new Error("عنوان الفعالية مطلوب (3 إلى 140 حرفاً).");
+  if (!description || description.length > 12000) throw new Error("وصف الفعالية مطلوب وبحد أقصى 12000 حرف.");
+  if (summary.length > 320) throw new Error("الملخص لا يمكن أن يتجاوز 320 حرفاً.");
+  if (!Number.isFinite(startsAt.getTime())) throw new Error("حدد تاريخ ووقت بداية الفعالية.");
+  if (endsAt && (!Number.isFinite(endsAt.getTime()) || endsAt < startsAt)) throw new Error("تاريخ نهاية الفعالية يجب أن يكون بعد بدايتها.");
+  if (!["community","workshop","challenge","contest","launch","meetup","other"].includes(eventType)) throw new Error("نوع الفعالية غير صالح.");
+  if (!["draft","published","cancelled"].includes(status)) throw new Error("حالة النشر غير صالحة.");
+  if (!["in_person","online","hybrid"].includes(format)) throw new Error("صيغة الفعالية غير صالحة.");
+  if (capacity !== null && (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 1000000)) throw new Error("عدد المقاعد يجب أن يكون رقماً صحيحاً موجباً أو يُترك فارغاً.");
+  if ((latitude === null) !== (longitude === null)) throw new Error("أدخل خط العرض وخط الطول معاً لوضع الفعالية على الخريطة.");
+  if (latitude !== null && (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)) throw new Error("خط العرض خارج النطاق الصحيح.");
+  if (longitude !== null && (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)) throw new Error("خط الطول خارج النطاق الصحيح.");
+  if (!whEventUrlIsSafe(onlineUrl) || !whEventUrlIsSafe(registrationUrl)) throw new Error("روابط الفعالية يجب أن تبدأ بـ http:// أو https://.");
+  if (image && !(/^https?:\/\//i.test(image) || /^data:image\/(?:png|jpe?g|webp|gif);base64,/i.test(image))) throw new Error("صورة الفعالية يجب أن تكون رابطاً آمناً أو صورة مدعومة.");
+  if (image.length > 7 * 1024 * 1024) throw new Error("حجم صورة الفعالية كبير جداً.");
+
+  const payload = {
+    title,
+    summary,
+    description,
+    event_type: eventType,
+    status,
+    cover_image: image,
+    starts_at: startsAt.toISOString(),
+    ends_at: endsAt ? endsAt.toISOString() : null,
+    timezone: String(input.timezone || "Africa/Casablanca").slice(0, 80),
+    format,
+    venue_name: String(input.venue_name || "").trim().slice(0, 180),
+    city: String(input.city || "").trim().slice(0, 120),
+    country: String(input.country || "المغرب").trim().slice(0, 120),
+    latitude,
+    longitude,
+    online_url: onlineUrl,
+    registration_url: registrationUrl,
+    capacity,
+    registration_open: input.registration_open !== false,
+    featured: input.featured === true,
+    organizer: String(input.organizer || "WallpaperHub").trim().slice(0, 100) || "WallpaperHub",
+    updated_at: new Date().toISOString()
+  };
+  if (!partial && adminUser?.id) payload.created_by = String(adminUser.id);
+  return payload;
+}
+
+app.get("/api/events", async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 60, 1), 120);
+    const { data, error } = await supabase
+      .from("wh_events")
+      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at")
+      .eq("status", "published")
+      .order("featured", { ascending: false })
+      .order("starts_at", { ascending: true })
+      .limit(limit);
+    if (error) throw error;
+
+    const user = await getAuthenticatedUser(req);
+    const ids = (data || []).map(event => event.id);
+    let registeredIds = new Set();
+    if (user && ids.length) {
+      const { data: registrations, error: registrationError } = await supabase
+        .from("wh_event_registrations")
+        .select("event_id")
+        .eq("user_id", String(user.id))
+        .eq("status", "registered")
+        .in("event_id", ids);
+      if (registrationError) throw registrationError;
+      registeredIds = new Set((registrations || []).map(row => String(row.event_id)));
+    }
+    return res.json((data || []).map(event => ({
+      ...event,
+      is_registered: registeredIds.has(String(event.id)),
+      seats_left: event.capacity === null ? null : Math.max(0, Number(event.capacity) - Number(event.registered_count || 0))
+    })));
+  } catch (error) {
+    console.error("PUBLIC EVENTS LOAD ERROR:", error?.message || error);
+    return res.status(500).json({ success:false, message:"تعذر تحميل الفعاليات حالياً." });
+  }
+});
+
+app.post("/api/events/:id/register", async (req, res) => {
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ success:false, message:"سجّل الدخول أولاً حتى نثبت حضورك." });
+    const eventId = Number(req.params.id);
+    if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
+    const metadata = user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
+    const displayName = metadata.full_name || metadata.name || metadata.username || String(user.email || "").split("@")[0] || "عضو";
+    const { data, error } = await supabase.rpc("wh_register_for_event", {
+      p_event_id: eventId,
+      p_user_id: String(user.id),
+      p_display_name: String(displayName).slice(0, 100)
+    });
+    if (error) {
+      const message = String(error.message || "");
+      const status = error.code === "P0002" ? 404 : (error.code === "P0001" ? 409 : 400);
+      return res.status(status).json({ success:false, message:message || "تعذر إتمام التسجيل." });
+    }
+    return res.json(data || { success:true });
+  } catch (error) {
+    console.error("EVENT REGISTRATION ERROR:", error?.message || error);
+    return res.status(500).json({ success:false, message:"تعذر إتمام التسجيل حالياً." });
+  }
+});
+
+app.delete("/api/events/:id/register", async (req, res) => {
+  try {
+    const user = await getAuthenticatedUser(req);
+    if (!user) return res.status(401).json({ success:false, message:"سجّل الدخول أولاً." });
+    const eventId = Number(req.params.id);
+    if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
+    const { data, error } = await supabase.rpc("wh_cancel_event_registration", {
+      p_event_id: eventId,
+      p_user_id: String(user.id)
+    });
+    if (error) {
+      const status = error.code === "P0002" ? 404 : 400;
+      return res.status(status).json({ success:false, message:error.message || "تعذر إلغاء التسجيل." });
+    }
+    return res.json(data || { success:true });
+  } catch (error) {
+    console.error("EVENT REGISTRATION CANCEL ERROR:", error?.message || error);
+    return res.status(500).json({ success:false, message:"تعذر إلغاء التسجيل حالياً." });
+  }
+});
+
+// Admin-only event management. The browser never receives the database service key.
+app.get("/api/admin/events", async (req, res) => {
+  try {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const { data, error } = await supabase
+      .from("wh_events")
+      .select("*")
+      .order("starts_at", { ascending:false });
+    if (error) throw error;
+    return res.json(data || []);
+  } catch (error) {
+    console.error("ADMIN EVENTS LOAD ERROR:", error?.message || error);
+    return res.status(500).json({ success:false, message:"تعذر تحميل أرشيف الفعاليات." });
+  }
+});
+
+app.post("/api/admin/events", async (req, res) => {
+  try {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const payload = whEventBuildPayload(req.body, admin, false);
+    const { data, error } = await supabase
+      .from("wh_events")
+      .insert(payload)
+      .select("*")
+      .single();
+    if (error) throw error;
+
+    if (data.status === "published" && req.body?.sendPush === true) {
+      sendPushToAll({
+        type:"announcement",
+        title:cleanPushText(data.title || "فعالية جديدة من WallpaperHub",80),
+        body:cleanPushText(data.summary || data.description || "تم نشر فعالية جديدة",180),
+        url:"/events.html?id=" + encodeURIComponent(data.id),
+        tag:"wh-event-" + data.id
+      }).catch(()=>{});
+    }
+    return res.status(201).json({ success:true, event:data });
+  } catch (error) {
+    console.error("CREATE EVENT ERROR:", error?.message || error);
+    return res.status(400).json({ success:false, message:error.message || "تعذر إنشاء الفعالية." });
+  }
+});
+
+app.put("/api/admin/events/:id", async (req, res) => {
+  try {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const eventId = Number(req.params.id);
+    if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
+    const payload = whEventBuildPayload(req.body, admin, true);
+    const { data, error } = await supabase
+      .from("wh_events")
+      .update(payload)
+      .eq("id", eventId)
+      .select("*")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ success:false, message:"الفعالية غير موجودة." });
+
+    if (data.status === "published" && req.body?.sendPush === true) {
+      sendPushToAll({
+        type:"announcement",
+        title:cleanPushText(data.title || "تحديث فعالية من WallpaperHub",80),
+        body:cleanPushText(data.summary || data.description || "تم تحديث فعالية",180),
+        url:"/events.html?id=" + encodeURIComponent(data.id),
+        tag:"wh-event-update-" + data.id
+      }).catch(()=>{});
+    }
+    return res.json({ success:true, event:data });
+  } catch (error) {
+    console.error("UPDATE EVENT ERROR:", error?.message || error);
+    return res.status(400).json({ success:false, message:error.message || "تعذر تحديث الفعالية." });
+  }
+});
+
+app.delete("/api/admin/events/:id", async (req, res) => {
+  try {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const eventId = Number(req.params.id);
+    if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
+    const { data, error } = await supabase
+      .from("wh_events")
+      .delete()
+      .eq("id", eventId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ success:false, message:"الفعالية غير موجودة أو حُذفت مسبقاً." });
+    return res.json({ success:true, id:data.id });
+  } catch (error) {
+    console.error("DELETE EVENT ERROR:", error?.message || error);
+    return res.status(500).json({ success:false, message:"تعذر حذف الفعالية." });
+  }
+});
+
+app.get("/api/admin/events/:id/registrations", async (req, res) => {
+  try {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const eventId = Number(req.params.id);
+    if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
+    const { data, error } = await supabase
+      .from("wh_event_registrations")
+      .select("display_name,status,created_at,updated_at,cancelled_at")
+      .eq("event_id", eventId)
+      .order("created_at", { ascending:true });
+    if (error) throw error;
+    return res.json(data || []);
+  } catch (error) {
+    console.error("EVENT ATTENDEES LOAD ERROR:", error?.message || error);
+    return res.status(500).json({ success:false, message:"تعذر تحميل قائمة الحضور." });
+  }
+});
+
 // Admin Announcements API (Supabase)
 // ======================================
 
