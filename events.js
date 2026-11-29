@@ -792,12 +792,13 @@ async function submitEventProposal(event){
       capacity:$("proposalCapacity").value?Number($("proposalCapacity").value):null,
       status:"published",registration_open:true,waitlist_enabled:true,challenge_enabled:$("proposalChallenge").checked
     }};
+    const wasEditing=Boolean(editingEventProposalId);
     await api(editingEventProposalId
       ? "/api/events/proposals/"+encodeURIComponent(editingEventProposalId)
       : "/api/events/proposals",{
       method:editingEventProposalId?"PATCH":"POST",body:JSON.stringify(payload)
     });
-    closeEventProposal();els.proposalForm.reset();showToast(editingEventProposalId?"تم تحديث الاقتراح وإعادته للمراجعة.":"وصل اقتراحك للإدارة. ستجد حالته في «اقتراحاتي».");
+    closeEventProposal();els.proposalForm.reset();showToast(wasEditing?"تم تحديث الاقتراح وإعادته للمراجعة.":"وصل اقتراحك للإدارة. ستجد حالته في «اقتراحاتي».");
   }catch(error){showToast(error.message||"تعذر إرسال الاقتراح.",true);}
   finally{submit.disabled=false;submit.textContent=editingEventProposalId?"حفظ التعديلات وإعادة الإرسال":"إرسال الاقتراح للمراجعة";}
 }
