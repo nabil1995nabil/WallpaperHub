@@ -1019,6 +1019,24 @@ async function enforceApiRateLimit(req,res,policy){
     }
 }
 
+// Shared guard for all mutating administration endpoints. Per-route admin checks
+// remain authoritative; this is an additional abuse-control layer.
+app.use("/api/admin",async(req,res,next)=>{
+    if(!["POST","PUT","PATCH","DELETE"].includes(String(req.method||"").toUpperCase())) return next();
+    try{
+        const actor=await getAuthenticatedUser(req);
+        if(actor && !await enforceApiRateLimit(req,res,{
+            scope:"admin-mutations",
+            ipPerMinute:45,ipPerDay:500,
+            userId:actor.id,userPerMinute:30,userPerDay:300
+        })) return;
+        return next();
+    }catch(error){
+        console.error("ADMIN MUTATION GUARD ERROR:",error?.message||error);
+        return res.status(503).json({success:false,message:"تعذر التحقق من حد الاستخدام الآمن. حاول لاحقاً."});
+    }
+});
+
 // Account settings API: verified account only; never accept a client-supplied user_id.
 app.get("/api/user/settings",async(req,res)=>{
  try{
@@ -1414,6 +1432,10 @@ app.post("/api/push/subscribe",async(req,res)=>{
         const user=await getAuthenticatedUser(req);
         if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولًا لتفعيل إشعارات الهاتف."});
         if(!pushIsConfigured())return res.status(503).json({success:false,message:"إشعارات الهاتف غير مهيأة على الخادم."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"push-subscribe",ipPerMinute:10,ipPerDay:40,
+            userId:user.id,userPerMinute:5,userPerDay:20
+        })) return;
         const subscription=req.body?.subscription;
         if(!subscription||typeof subscription!=="object"||!subscription.endpoint||!subscription.keys?.p256dh||!subscription.keys?.auth)
             return res.status(400).json({success:false,message:"بيانات اشتراك الإشعارات غير صالحة."});
@@ -1433,6 +1455,10 @@ app.post("/api/push/unsubscribe",async(req,res)=>{
     try{
         const user=await getAuthenticatedUser(req);
         if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولًا."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"push-unsubscribe",ipPerMinute:20,ipPerDay:80,
+            userId:user.id,userPerMinute:10,userPerDay:40
+        })) return;
         const endpoint=String(req.body?.endpoint||"").trim();
         if(!endpoint)return res.status(400).json({success:false,message:"عنوان الاشتراك غير صالح."});
         const {error}=await supabase.from("push_subscriptions").delete().eq("user_id",String(user.id)).eq("endpoint",endpoint);
@@ -1452,10 +1478,17 @@ if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_MINI_APP_URL) {
         miniAppUrl: process.env.TELEGRAM_MINI_APP_URL
     });
 
+    function whSecretEquals(expectedValue,receivedValue){
+        const expected=Buffer.from(String(expectedValue||""),"utf8");
+        const received=Buffer.from(String(receivedValue||""),"utf8");
+        return expected.length>0 && expected.length===received.length &&
+            crypto.timingSafeEqual(expected,received);
+    }
+
     app.post("/api/telegram-webhook", (req, res, next) => {
         const expectedSecret = String(process.env.TELEGRAM_WEBHOOK_SECRET || "");
         const receivedSecret = String(req.get("X-Telegram-Bot-Api-Secret-Token") || "");
-        if (!expectedSecret || receivedSecret !== expectedSecret) {
+        if (!whSecretEquals(expectedSecret,receivedSecret)) {
             return res.status(403).json({ ok: false, message: "Forbidden" });
         }
         return telegramWebhookHandler(req, res, next);
@@ -1472,7 +1505,7 @@ if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_MINI_APP_URL) {
                 message: "TELEGRAM_WEBHOOK_SETUP_KEY is missing from this deployment's environment."
             });
         }
-        if (!receivedSetupKey || receivedSetupKey !== setupKey) {
+        if (!whSecretEquals(setupKey,receivedSetupKey)) {
             return res.status(403).json({
                 ok: false,
                 code: "SETUP_KEY_MISMATCH",
@@ -1528,10 +1561,15 @@ if (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_MINI_APP_URL) {
 
     // POST is preferred. GET remains for backward compatibility with plain keys.
     app.post("/api/telegram-webhook/setup", async (req, res) => {
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"telegram-webhook-setup",ipPerMinute:5,ipPerDay:20
+        })) return;
         return registerTelegramWebhook(res, req.body?.key);
     });
-    app.get("/api/telegram-webhook/setup", async (req, res) => {
-        return registerTelegramWebhook(res, req.query.key);
+    // Never accept setup secrets in URLs where they can enter logs or history.
+    app.get("/api/telegram-webhook/setup", (req,res) => {
+        res.set("Allow","POST");
+        return res.status(405).json({ok:false,code:"POST_REQUIRED",message:"استخدم طلب POST لإعداد Webhook."});
     });
 }
 
