@@ -10636,12 +10636,30 @@ app.get("/api/admin/events", async (req, res) => {
   try {
     const admin = await requireAdmin(req, res);
     if (!admin) return;
-    const { data, error } = await supabase
-      .from("wh_events")
-      .select("*")
-      .order("starts_at", { ascending:false });
-    if (error) throw error;
-    return res.json(data || []);
+    const {data,error}=await supabase.from("wh_events").select("*").order("starts_at",{ascending:false});
+    if(error)throw error;
+    const ids=(data||[]).map(event=>event.id);
+    let challenges=[],tasks=[];
+    if(ids.length){
+      const {data:challengeRows,error:challengeError}=await supabase.from("wh_challenges").select("*").in("event_id",ids);
+      if(challengeError)throw challengeError;
+      challenges=challengeRows||[];
+      const challengeIds=challenges.map(item=>item.id);
+      if(challengeIds.length){
+        const {data:taskRows,error:taskError}=await supabase.from("wh_challenge_tasks")
+          .select("id,challenge_id,task_type,title,description,points,max_per_user,max_per_day,active")
+          .in("challenge_id",challengeIds);
+        if(taskError)throw taskError;
+        tasks=taskRows||[];
+      }
+    }
+    const challengeMap=new Map(challenges.map(item=>[
+      String(item.event_id),
+      {...item,tasks:tasks.filter(task=>String(task.challenge_id)===String(item.id))}
+    ]));
+    return res.set("Cache-Control","no-store").json((data||[]).map(event=>({
+      ...event,challenge:challengeMap.get(String(event.id))||null
+    })));
   } catch (error) {
     console.error("ADMIN EVENTS LOAD ERROR:", error?.message || error);
     return res.status(500).json({ success:false, message:"تعذر تحميل أرشيف الفعاليات." });
