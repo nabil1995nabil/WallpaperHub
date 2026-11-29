@@ -9936,40 +9936,16 @@ function whNormalizeRegistrationAnswers(questions,answers){
 async function whAwardEventWinner(eventId,challengeId,userId,rank,prizeLabel,points,adminId){
   const n=Number(points||0);
   if(!Number.isFinite(n)||n<0||n>100000)throw new Error("قيمة الجائزة غير صالحة.");
-  const {data:challenge,error:challengeError}=await supabase.from("wh_challenges")
-    .select("id,winner_count,ends_at,status").eq("id",challengeId).maybeSingle();
-  if(challengeError)throw challengeError;
-  if(!challenge)throw new Error("التحدي غير موجود.");
-  if(rank>Number(challenge.winner_count||3))throw new Error("ترتيب الفوز يتجاوز عدد المراكز المعلنة.");
-  if(challenge.status==="cancelled"||challenge.status==="draft")throw new Error("لا يمكن توزيع جوائز تحدٍّ غير منشور أو ملغى.");
-  const {data:participant,error:participantError}=await supabase.from("wh_challenge_entries")
-    .select("id").eq("challenge_id",challengeId).eq("user_id",String(userId)).eq("status","approved").limit(1).maybeSingle();
-  if(participantError)throw participantError;
-  if(!participant)throw new Error("لا يمكن منح جائزة لحساب لم يقدم مشاركة مقبولة في هذا التحدي.");
-  const {data:existing,error:existingError}=await supabase.from("wh_challenge_winners")
-    .select("*").eq("challenge_id",challengeId).eq("user_id",String(userId)).maybeSingle();
-  if(existingError)throw existingError;
-  let winner=existing;
-  if(!winner){
-    const {data,error}=await supabase.from("wh_challenge_winners").insert({
-      challenge_id:challengeId,user_id:String(userId),rank,
-      prize_label:String(prizeLabel||"جائزة التحدي").slice(0,180),points_awarded:n,awarded_by:String(adminId)
-    }).select("*").single();
-    if(error)throw error;
-    winner=data;
-  }
-  let reward=null;
-  if(n>0){
-    const {data:award,error:awardError}=await supabase.rpc("wh_award_event_points",{
-      p_user_id:String(userId),p_event_key:"challenge-winner:"+challengeId+":"+userId,
-      p_source_type:"winner_prize",p_source_id:String(winner.id),p_points:n,
-      p_reason:"جائزة المركز "+rank+" · "+String(prizeLabel||"التحدي"),
-      p_event_id:eventId,p_challenge_id:challengeId
-    });
-    if(awardError)throw awardError;
-    reward=award;
-  }
-  return {winner,reward};
+  const {data,error}=await supabase.rpc("wh_award_challenge_winner",{
+    p_challenge_id:Number(challengeId),
+    p_user_id:String(userId),
+    p_rank:Number(rank),
+    p_prize_label:String(prizeLabel||"جائزة التحدي").slice(0,180),
+    p_points:n,
+    p_admin_id:String(adminId)
+  });
+  if(error)throw error;
+  return data||{success:true};
 }
 
 
@@ -10179,33 +10155,37 @@ app.post("/api/admin/events/:id/check-in",async(req,res)=>{
     const user=await getAuthenticatedUser(req);
     if(!user)return res.status(401).json({success:false,message:"سجّل الدخول."});
     const eventId=Number(req.params.id),rawToken=String(req.body?.token||"").trim();
-    if(!Number.isSafeInteger(eventId)||eventId<=0||rawToken.length<24)return res.status(400).json({success:false,message:"رمز الحضور غير صالح."});
-    const {data:event,error:eventError}=await supabase.from("wh_events").select("id,created_by,community_room_id").eq("id",eventId).maybeSingle();
-    if(eventError)throw eventError;if(!event)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
-    let authorized=isAdminUser(user)||isSiteOwnerUser(user)||String(event.created_by||"")===String(user.id);
+    if(!Number.isSafeInteger(eventId)||eventId<=0||rawToken.length<24)
+      return res.status(400).json({success:false,message:"رمز الحضور غير صالح."});
+    const {data:event,error:eventError}=await supabase.from("wh_events")
+      .select("id,created_by,community_room_id").eq("id",eventId).maybeSingle();
+    if(eventError)throw eventError;
+    if(!event)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
+    let authorized=await isAdminUser(user)||await isSiteOwnerUser(user)||String(event.created_by||"")===String(user.id);
     if(!authorized&&event.community_room_id){
-      const {data:membership,error:membershipError}=await supabase.from("community_room_members").select("role,status").eq("room_id",event.community_room_id).eq("user_id",String(user.id)).maybeSingle();
+      const {data:membership,error:membershipError}=await supabase.from("community_room_members")
+        .select("role,status").eq("room_id",event.community_room_id).eq("user_id",String(user.id)).maybeSingle();
       if(membershipError)throw membershipError;
       authorized=membership?.status==="active"&&["owner","admin","moderator"].includes(membership.role);
     }
     if(!authorized)return res.status(403).json({success:false,message:"ليست لديك صلاحية تأكيد الحضور."});
     const tokenHash=crypto.createHash("sha256").update(rawToken).digest("hex");
-    const {data:ticket,error:ticketError}=await supabase.from("wh_event_tickets")
-      .update({status:"checked_in",checked_in_at:new Date().toISOString(),checked_in_by:String(user.id),checkin_method:"qr"})
-      .eq("event_id",eventId).eq("token_hash",tokenHash).eq("status","issued").select("id,user_id").maybeSingle();
-    if(ticketError)throw ticketError;if(!ticket)return res.status(409).json({success:false,message:"التذكرة غير موجودة أو استُخدمت من قبل."});
-    await supabase.from("wh_event_registrations").update({status:"attended",updated_at:new Date().toISOString()}).eq("event_id",eventId).eq("user_id",ticket.user_id).eq("status","registered");
-    const {data:challenge}=await supabase.from("wh_challenges").select("id").eq("event_id",eventId).eq("status","active").maybeSingle();
-    if(challenge){
-      const {data:task}=await supabase.from("wh_challenge_tasks").select("id").eq("challenge_id",challenge.id).eq("task_type","event_attendance").eq("active",true).maybeSingle();
-      if(task)await supabase.rpc("wh_record_challenge_entry",{p_user_id:String(ticket.user_id),p_challenge_id:challenge.id,p_task_id:task.id,p_source_type:"attendance",p_source_id:String(ticket.id)});
-    }
-    return res.json({success:true,checked_in_user_id:ticket.user_id,message:"تم تأكيد الحضور."});
+    const {data:result,error:checkinError}=await supabase.rpc("wh_checkin_event_ticket",{
+      p_event_id:eventId,p_token_hash:tokenHash,p_actor_id:String(user.id)
+    });
+    if(checkinError)throw checkinError;
+    return res.json({
+      success:true,checked_in_user_id:result.user_id,
+      checked_in_at:result.checked_in_at,challenge:result.challenge||null,
+      message:"تم تأكيد الحضور بنجاح."
+    });
   }catch(error){
     console.error("EVENT CHECK IN:",error?.message||error);
-    return res.status(400).json({success:false,message:error.message||"تعذر تأكيد الحضور."});
+    const status=error.code==="42501"?403:error.code==="P0002"?404:error.code==="P0001"?409:400;
+    return res.status(status).json({success:false,message:error.message||"تعذر تأكيد الحضور."});
   }
 });
+
 app.get("/api/admin/event-proposals",async(req,res)=>{
   try{const admin=await requireAdmin(req,res);if(!admin)return;
     const {data,error}=await supabase.from("wh_event_proposals").select("*").order("created_at",{ascending:false}).limit(300);
@@ -10321,6 +10301,49 @@ app.post("/api/admin/challenges/:id/entries/:entryId/score",async(req,res)=>{
   }catch(error){
     console.error("ADMIN CHALLENGE SCORE:",error?.message||error);
     return res.status(400).json({success:false,message:error.message||"تعذر حفظ تقييم المشاركة."});
+  }
+});
+app.get("/api/admin/challenges/:id/participants",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id);
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0)return res.status(400).json({success:false,message:"معرّف التحدي غير صالح."});
+    const [{data:challenge,error:challengeError},{data:entryRows,error:entryError}]=await Promise.all([
+      supabase.from("wh_challenges").select("id,event_id,winner_count,scoring_method").eq("id",challengeId).maybeSingle(),
+      supabase.from("wh_challenge_entries").select("user_id,score,points_awarded").eq("challenge_id",challengeId).eq("status","approved")
+    ]);
+    if(challengeError)throw challengeError;if(entryError)throw entryError;
+    if(!challenge)return res.status(404).json({success:false,message:"التحدي غير موجود."});
+    const ids=[...new Set((entryRows||[]).map(row=>String(row.user_id)))];
+    let profiles=[];
+    if(ids.length){
+      const {data,error}=await supabase.from("user_profile_sync")
+        .select("user_id,full_name,username,avatar_url").in("user_id",ids);
+      if(error)throw error;profiles=data||[];
+    }
+    const {data:winners,error:winnersError}=await supabase.from("wh_challenge_winners")
+      .select("user_id,rank,prize_label,points_awarded").eq("challenge_id",challengeId);
+    if(winnersError)throw winnersError;
+    const profileMap=new Map(profiles.map(row=>[String(row.user_id),row]));
+    const winnerMap=new Map((winners||[]).map(row=>[String(row.user_id),row]));
+    const aggregate=new Map();
+    for(const row of entryRows||[]){
+      const key=String(row.user_id),item=aggregate.get(key)||{user_id:key,score:0,points:0,entries:0};
+      item.score+=Number(row.score||0);item.points+=Number(row.points_awarded||0);item.entries++;
+      aggregate.set(key,item);
+    }
+    const participants=[...aggregate.values()].map(row=>{
+      const profile=profileMap.get(row.user_id)||{},winner=winnerMap.get(row.user_id)||null;
+      return {
+        ...row,display_name:profile.full_name||profile.username||"عضو",
+        avatar_url:profile.avatar_url||"",winner_rank:winner?.rank||null,
+        winner_prize:winner?.prize_label||null
+      };
+    }).sort((a,b)=>(b.points+b.score)-(a.points+a.score));
+    return res.json({success:true,challenge,participants});
+  }catch(error){
+    console.error("ADMIN CHALLENGE PARTICIPANTS:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل مشاركي التحدي."});
   }
 });
 app.post("/api/admin/challenges/:id/winners",async(req,res)=>{
@@ -10580,6 +10603,13 @@ app.delete("/api/events/:id/register", async (req, res) => {
       sendPushToUser(data.promoted_user_id,{
         type:"event_reminder",title:"توفر مقعد في الفعالية",
         body:"تمت ترقيتك من قائمة الانتظار. أصبح مقعدك محجوزاً الآن.",
+        url:"/events.html?id="+eventId,tag:"wh-event-waitlist-promotion-"+eventId
+      }).catch(()=>{});
+    }
+    if(data?.promoted_user_id){
+      sendPushToUser(data.promoted_user_id,{
+        type:"event_reminder",title:"أصبح لك مقعد في الفعالية",
+        body:"تمت ترقيتك تلقائياً من قائمة الانتظار. افتح الفعالية لإصدار تذكرة الدخول.",
         url:"/events.html?id="+eventId,tag:"wh-event-waitlist-promotion-"+eventId
       }).catch(()=>{});
     }
