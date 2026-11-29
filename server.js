@@ -10323,6 +10323,12 @@ app.post("/api/events/:id/register", async (req, res) => {
     });
     if (error) {
       const message = String(error.message || "");
+      if(error.code==="P0001" && /اكتملت المقاعد|السعة/.test(message) && eventRow.waitlist_enabled){
+        const {data:queued,error:queueError}=await supabase.rpc("wh_join_event_waitlist",{
+          p_event_id:eventId,p_user_id:String(user.id),p_display_name:whEventPublicName(user)
+        });
+        if(!queueError)return res.status(202).json({...queued,waitlisted:true});
+      }
       const status = error.code === "P0002" ? 404 : (error.code === "P0001" ? 409 : 400);
       return res.status(status).json({ success:false, message:message || "تعذر إتمام التسجيل." });
     }
@@ -10362,6 +10368,11 @@ app.delete("/api/events/:id/register", async (req, res) => {
     if (error) {
       const status = error.code === "P0002" ? 404 : 400;
       return res.status(status).json({ success:false, message:error.message || "تعذر إلغاء التسجيل." });
+    }
+    if(data?.already_cancelled!==true){
+      const {error:ticketError}=await supabase.from("wh_event_tickets").update({status:"revoked"})
+        .eq("event_id",eventId).eq("user_id",String(user.id)).eq("status","issued");
+      if(ticketError)console.warn("EVENT TICKET REVOKE:",ticketError.message);
     }
     return res.json(data || { success:true });
   } catch (error) {
