@@ -617,7 +617,7 @@ async function loadEventChallenge(eventId,root){
     appendText(actions,"span","","♥ "+Number(entry.votes||0)+" تصويت");
     if(canVote){
       const vote=document.createElement("button");vote.type="button";vote.className="event-challenge-vote";
-      vote.disabled=entry.user_voted;vote.textContent=entry.user_voted?"صوّتّ":"تصويت";
+      vote.disabled=entry.user_voted;vote.textContent=entry.user_voted?"تم التصويت":"تصويت";
       vote.addEventListener("click",async()=>{
         vote.disabled=true;
         try{
@@ -631,6 +631,7 @@ async function loadEventChallenge(eventId,root){
     body.appendChild(actions);card.appendChild(body);gallery.appendChild(card);
   });
   panel.appendChild(gallery);
+  if(result.challenge.leaderboard_visible!==false){
   const board=document.createElement("div");board.className="event-challenge-board";
   appendText(board,"h4","","ترتيب المشاركين");
   if(!(result.leaderboard||[]).length)appendText(board,"p","event-challenge-empty","لم تُسجل مشاركات بعد. كن أول من يشارك.");
@@ -641,7 +642,9 @@ async function loadEventChallenge(eventId,root){
     appendText(row,"b","",String(Number(item.points||0)+Number(item.score||0))+" نقطة");
     board.appendChild(row);
   });
-  panel.appendChild(board);root.appendChild(panel);
+  panel.appendChild(board);
+  }
+  root.appendChild(panel);
 }
 function openEvent(id) {
   const event = events.find(item=>String(item.id)===String(id));
