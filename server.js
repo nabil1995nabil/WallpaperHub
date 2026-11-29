@@ -563,7 +563,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
 
     // Google Search Console HTML verification files must be served byte-for-byte.
     // Do not inject analytics, app scripts, or clean-URL helpers into them.
-    if(/^google[a-f0-9]+\\.html$/i.test(requestedPage)) return html;
+    if(/^google[a-f0-9]+[.]html$/i.test(requestedPage)) return html;
     const shouldLoadAdsense = WALLPAPERHUB_ADSENSE_PUBLIC_PAGES.has(requestedPage);
     const hasAdsenseLoader = /pagead2?\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/i.test(html);
     if(shouldLoadAdsense && !hasAdsenseLoader){
