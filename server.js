@@ -560,6 +560,10 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
     // Load AdSense only on public content pages. The homepage already contains
     // its loader, so the check below prevents duplicate script tags.
     const requestedPage = path.basename(String(requestPath || "").split(/[?#]/)[0]).toLowerCase();
+
+    // Google Search Console HTML verification files must be served byte-for-byte.
+    // Do not inject analytics, app scripts, or clean-URL helpers into them.
+    if(/^google[a-f0-9]+\\.html$/i.test(requestedPage)) return html;
     const shouldLoadAdsense = WALLPAPERHUB_ADSENSE_PUBLIC_PAGES.has(requestedPage);
     const hasAdsenseLoader = /pagead2?\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/i.test(html);
     if(shouldLoadAdsense && !hasAdsenseLoader){
@@ -844,6 +848,7 @@ const WH_ALLOWED_API_ORIGINS = new Set([
     "http://127.0.0.1:3000",
     "capacitor://localhost",
     "ionic://localhost",
+    "https://localhost",
     String(process.env.SITE_ORIGIN || "").trim()
 ].filter(Boolean));
 
