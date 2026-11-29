@@ -1888,7 +1888,7 @@ function ensureFollowStatsUI(){
                 url.searchParams.set("uid",followStatsTarget);
                 url.searchParams.set("type",type);
                 window.location.assign(url.pathname+url.search);
-
+            });
         });
         followStatsRow.dataset.listenersAttached="true";
     }
