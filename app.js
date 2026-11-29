@@ -7,19 +7,27 @@ const SERVER_URL = window.location.origin;
 const API_URL =
 SERVER_URL + "/api/wallpapers";
 
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+        "&":"&amp;",
+        "<":"&lt;",
+        ">":"&gt;",
+        '"':"&quot;",
+        "'":"&#039;"
+    }[character]));
+}
+
 function getImageUrl(imagePath) {
+    const raw = String(imagePath ?? "").trim();
+    if (!raw) return "";
 
-    if (!imagePath) return "";
-
-    if (
-        imagePath.startsWith("http://") ||
-        imagePath.startsWith("https://")
-    ) {
-        return imagePath;
+    try {
+        const resolved = new URL(raw, SERVER_URL);
+        if (!["http:", "https:"].includes(resolved.protocol)) return "";
+        return resolved.href;
+    } catch (_error) {
+        return "";
     }
-
-    return SERVER_URL + "/" +
-        imagePath.replace(/^\/+/, "");
 }
 
 let wallpapers = [];
@@ -109,34 +117,24 @@ function renderWallpapers(list) {
 ========================== */
 
 function createCard(wallpaper) {
-
     const card = document.createElement("div");
-
     card.className = "wall-card";
+    card.dataset.id = String(wallpaper?.id ?? "");
 
-    card.dataset.id = wallpaper.id;
+    const imageUrl = escapeHTML(getImageUrl(wallpaper?.thumbnail || wallpaper?.image));
+    const title = escapeHTML(wallpaper?.title || "خلفية");
+    const category = escapeHTML(wallpaper?.category || "");
 
     card.innerHTML = `
-
-    <div class="favorite-btn">❤</div>
-
-    <img
-    src="${getImageUrl(wallpaper.thumbnail || wallpaper.image)}"
-    alt="${wallpaper.title}"
->
-
-    <div class="wall-info">
-
-        <h4>${wallpaper.title}</h4>
-
-        <p>${wallpaper.category}</p>
-
-    </div>
-
+        <div class="favorite-btn">❤</div>
+        <img src="${imageUrl}" alt="${title}" loading="lazy" decoding="async">
+        <div class="wall-info">
+            <h4>${title}</h4>
+            <p>${category}</p>
+        </div>
     `;
 
     return card;
-
 }
 
 /* ==========================
