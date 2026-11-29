@@ -6822,13 +6822,18 @@ app.get("/api/points/me", async(req,res)=>{
         let engagementTotal = 0;
         let engagementEntries = [];
         let engagementHistoryWarning = "";
-        const [totalResult, entriesResult] = await Promise.all([
+        const [totalResult, entriesResult, eventRewardsResult] = await Promise.all([
             supabase.rpc("get_wallpaperhub_reward_points_total",{p_user_id:uid}),
             supabase.from("user_points_reward_events")
                 .select("points,reason,created_at,reward_type,reference_id")
                 .eq("user_id",uid)
-                 .order("created_at",{ascending:false})
-                .limit(500)
+                .order("created_at",{ascending:false})
+                .limit(500),
+            supabase.from("wh_event_rewards")
+                .select("points,reason,created_at,source_type,event_id,challenge_id")
+                .eq("user_id",uid)
+                .order("created_at",{ascending:false})
+                .limit(300)
         ]);
         if(totalResult.error){
             console.error("ENGAGEMENT POINTS TOTAL LOAD ERROR:",totalResult.error.code,totalResult.error.message);
@@ -6851,9 +6856,20 @@ app.get("/api/points/me", async(req,res)=>{
             }));
         }
 
-        const entries = [...(ledger || []),...engagementEntries]
+        if(eventRewardsResult.error)throw eventRewardsResult.error;
+        const eventRewardEntries=(eventRewardsResult.data||[]).map(entry=>({
+            wallpaper_id:null,
+            points:Number(entry.points||0),
+            reason:"event_reward:"+String(entry.source_type||"event")+":"+String(entry.reason||""),
+            reward_type:entry.source_type||"event_reward",
+            event_id:entry.event_id||null,
+            challenge_id:entry.challenge_id||null,
+            created_at:entry.created_at
+        }));
+
+        const entries = [...(ledger || []),...engagementEntries,...eventRewardEntries]
             .sort((a,b)=>new Date(b.created_at || 0)-new Date(a.created_at || 0))
-            .slice(0,100);
+            .slice(0,150);
         const legacyTotal = Number(balance?.total_points || 0);
 
         return res.set("Cache-Control","no-store").json({
