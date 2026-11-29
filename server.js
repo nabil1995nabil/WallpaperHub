@@ -10009,29 +10009,77 @@ app.get("/api/events/:id/challenge",async(req,res)=>{
     if(!Number.isSafeInteger(eventId)||eventId<=0)return res.status(400).json({success:false,message:"معرّف الفعالية غير صالح."});
     const {data:challenge,error}=await supabase.from("wh_challenges").select("*").eq("event_id",eventId).maybeSingle();
     if(error)throw error;
-    if(!challenge)return res.status(404).json({success:false,message:"لا يوجد تحدٍّ مرتبط بهذه الفعالية."});
-    const [{data:tasks,error:tasksError},{data:entries,error:entriesError}]=await Promise.all([
-      supabase.from("wh_challenge_tasks").select("id,task_type,title,description,points,max_per_user,max_per_day,active").eq("challenge_id",challenge.id).eq("active",true).order("id"),
-      supabase.from("wh_challenge_entries").select("id,user_id,task_id,source_type,source_id,score,created_at").eq("challenge_id",challenge.id).eq("status","approved").order("score",{ascending:false}).order("created_at",{ascending:true}).limit(150)
+    if(!challenge||!["active","completed"].includes(challenge.status))
+      return res.status(404).json({success:false,message:"لا يوجد تحدٍّ منشور لهذه الفعالية."});
+    const [{data:tasks,error:tasksError},{data:entryRows,error:entriesError}]=await Promise.all([
+      supabase.from("wh_challenge_tasks").select("id,task_type,title,description,points,max_per_user,max_per_day,active")
+        .eq("challenge_id",challenge.id).eq("active",true).order("id"),
+      supabase.from("wh_challenge_entries").select("id,user_id,task_id,source_type,source_id,score,points_awarded,created_at")
+        .eq("challenge_id",challenge.id).eq("status","approved").order("created_at",{ascending:false}).limit(200)
     ]);
     if(tasksError)throw tasksError;if(entriesError)throw entriesError;
-    const votes={};const entryIds=(entries||[]).map(e=>e.id);
+    const rows=entryRows||[];
+    const entryIds=rows.map(entry=>entry.id);
+    const userIds=[...new Set(rows.map(entry=>String(entry.user_id)))];
+    let voteRows=[],profiles=[],wallpapers=[];
     if(entryIds.length){
-      const {data:voteRows,error:voteError}=await supabase.from("wh_challenge_votes").select("entry_id").in("entry_id",entryIds);
-      if(voteError)throw voteError;(voteRows||[]).forEach(v=>votes[v.entry_id]=(votes[v.entry_id]||0)+1);
+      const {data,error:voteError}=await supabase.from("wh_challenge_votes")
+        .select("entry_id,voter_id").in("entry_id",entryIds);
+      if(voteError)throw voteError;
+      voteRows=data||[];
     }
-    const aggregate=new Map();
-    for(const entry of entries||[]){
-      const key=String(entry.user_id),item=aggregate.get(key)||{user_id:key,score:0,entries:0,votes:0};
-      item.score+=Number(entry.score||0);item.entries+=1;item.votes+=votes[entry.id]||0;aggregate.set(key,item);
+    if(userIds.length){
+      const {data,error:profileError}=await supabase.from("user_profile_sync")
+        .select("user_id,full_name,username,avatar_url").in("user_id",userIds);
+      if(profileError)throw profileError;
+      profiles=data||[];
     }
-    const leaderboard=[...aggregate.values()].sort((a,b)=>b.score-a.score||b.votes-a.votes).slice(0,50);
-    return res.json({success:true,challenge,tasks:tasks||[],entries:entries||[],leaderboard});
+    const wallpaperIds=[...new Set(rows.filter(entry=>entry.source_type==="wallpaper")
+      .map(entry=>Number(entry.source_id)).filter(Number.isSafeInteger))];
+    if(wallpaperIds.length){
+      const {data,error:wallpaperError}=await supabase.from("wallpapers")
+        .select("id,title,image,thumbnail,category,device").in("id",wallpaperIds);
+      if(wallpaperError)throw wallpaperError;
+      wallpapers=data||[];
+    }
+    const profileMap=new Map(profiles.map(profile=>[String(profile.user_id),profile]));
+    const wallpaperMap=new Map(wallpapers.map(wallpaper=>[String(wallpaper.id),wallpaper]));
+    const votersByEntry=new Map();
+    for(const vote of voteRows){
+      const key=String(vote.entry_id),items=votersByEntry.get(key)||[];
+      items.push(String(vote.voter_id));votersByEntry.set(key,items);
+    }
+    const user=await getAuthenticatedUser(req),currentUserId=String(user?.id||"");
+    const entries=rows.map(entry=>{
+      const profile=profileMap.get(String(entry.user_id))||{};
+      const voters=votersByEntry.get(String(entry.id))||[];
+      const wallpaper=entry.source_type==="wallpaper"?wallpaperMap.get(String(entry.source_id))||null:null;
+      return {
+        id:entry.id,task_id:entry.task_id,source_type:entry.source_type,
+        created_at:entry.created_at,score:Number(entry.score||0),
+        points_awarded:Number(entry.points_awarded||0),
+        display_name:profile.full_name||profile.username||"عضو من المجتمع",
+        avatar_url:profile.avatar_url||"",
+        wallpaper:wallpaper?{id:wallpaper.id,title:wallpaper.title,image:wallpaper.image,thumbnail:wallpaper.thumbnail,category:wallpaper.category,device:wallpaper.device}:null,
+        votes:voters.length,user_voted:Boolean(currentUserId&&voters.includes(currentUserId))
+      };
+    });
+    const totals=new Map();
+    for(const entry of entries){
+      const source=rows.find(row=>String(row.id)===String(entry.id));
+      const key=String(source?.user_id||"");if(!key)continue;
+      const item=totals.get(key)||{display_name:entry.display_name,avatar_url:entry.avatar_url,score:0,points:0,entries:0,votes:0};
+      item.score+=entry.score;item.points+=entry.points_awarded;item.entries++;item.votes+=entry.votes;totals.set(key,item);
+    }
+    const leaderboard=[...totals.values()].sort((a,b)=>(b.score+b.points)-(a.score+a.points)||b.votes-a.votes)
+      .slice(0,50).map((item,index)=>({...item,rank:index+1}));
+    return res.set("Cache-Control","no-store").json({success:true,challenge,tasks:tasks||[],entries,leaderboard});
   }catch(error){
     console.error("EVENT CHALLENGE LOAD:",error?.message||error);
     return res.status(500).json({success:false,message:"تعذر تحميل التحدي."});
   }
 });
+
 app.post("/api/challenges/:id/vote",async(req,res)=>{
   try{
     const user=await getAuthenticatedUser(req);
