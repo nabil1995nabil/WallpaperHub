@@ -427,23 +427,25 @@ img,video,canvas{max-width:100%}
 .download-primary-copy small{color:rgba(255,255,255,.75);font-size:10px}
 .download-primary-arrow{font-size:19px;color:rgba(255,255,255,.82)}
 .download-primary{
+  position:relative;
   isolation:isolate;
   overflow:visible;
+  z-index:0;
 }
 .download-primary::before{
   content:"";
   position:absolute;
   z-index:0;
-  inset:-3px;
+  inset:-2px;
   padding:2px;
-  border-radius:18px;
+  border-radius:inherit;
   background:conic-gradient(
-    from 0deg,
+    from var(--download-angle,0deg),
     transparent 0 24%,
-    rgba(40,225,246,.28) 26%,
+    rgba(40,225,246,.22) 26%,
     #25dff3 30%,
     transparent 34% 66%,
-    rgba(234,70,220,.25) 68%,
+    rgba(234,70,220,.20) 68%,
     #e83fda 72%,
     transparent 76% 100%
   );
@@ -451,12 +453,21 @@ img,video,canvas{max-width:100%}
   -webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   mask-composite:exclude;
-  filter:drop-shadow(0 0 4px rgba(34,218,242,.28));
-  animation:downloadPrimaryOrbit 3s linear infinite;
   pointer-events:none;
+  filter:drop-shadow(0 0 3px rgba(34,218,242,.24));
+  animation:downloadPrimaryOrbit 3s linear infinite;
 }
 .download-primary>*{position:relative;z-index:1}
-@keyframes downloadPrimaryOrbit{to{transform:rotate(1turn)}}
+
+/* Rotate only the colour field; the border geometry never moves. */
+@property --download-angle{
+  syntax:"<angle>";
+  inherits:false;
+  initial-value:0deg;
+}
+@keyframes downloadPrimaryOrbit{
+  to{--download-angle:360deg}
+}
 .download-primary:focus-visible{outline:2px solid #29ddec;outline-offset:5px}
 
 .detail-action-caption{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:11px;color:var(--muted-2);font-size:10px}
