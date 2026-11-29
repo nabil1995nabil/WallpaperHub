@@ -32,6 +32,20 @@ const imageStats = document.getElementById("imageStats");
 const resultResolution = document.getElementById("resultResolution");
 const resultStatus = document.getElementById("resultStatus");
 
+function getSupabaseAccessToken(){
+    try{
+        for(let index=0;index<localStorage.length;index++){
+            const key=localStorage.key(index);
+            if(!key || !key.includes("auth-token")) continue;
+            const value=JSON.parse(localStorage.getItem(key) || "{}");
+            if(value?.access_token) return String(value.access_token);
+        }
+    }catch(error){
+        console.warn("Artguru session lookup failed:",error);
+    }
+    return "";
+}
+
 let selectedImageBase64 = "";
 let selectedFile = null;
 let sourceDimensions = { width:0, height:0 };
@@ -314,6 +328,11 @@ enhanceBtn?.addEventListener("click", async () => {
         return;
     }
     if (isEnhancing) return;
+    const accessToken=getSupabaseAccessToken();
+    if(!accessToken){
+        showToast("سجّل الدخول إلى حسابك أولاً لاستخدام خدمة تحسين الصور.");
+        return;
+    }
 
     const runId = ++enhancementRunId;
     const sourceImage = selectedImageBase64;
@@ -338,7 +357,8 @@ enhanceBtn?.addEventListener("click", async () => {
         const response = await fetch("/api/artguru/enhance", {
             method: "POST",
             headers: {
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + accessToken
             },
             body: JSON.stringify({ image: sourceImage }),
             signal: controller.signal
@@ -542,7 +562,8 @@ async function checkApiStatus() {
         const data = await response.json().catch(() => ({}));
         const state = String(data.status || (response.ok ? "unknown" : "unreachable"));
 
-        apiReady = response.ok && state === "ready";
+        const signedIn=Boolean(getSupabaseAccessToken());
+        apiReady = response.ok && state === "ready" && signedIn;
 
         if (statusPill) {
             statusPill.classList.remove("status-ready", "status-error", "status-loading");
@@ -557,7 +578,9 @@ async function checkApiStatus() {
             unreachable: "خدمة AI غير متاحة"
         };
         if (statusText) {
-            statusText.textContent = statusMessages[state] || "تعذر الاتصال";
+            statusText.textContent = !signedIn
+                ? "سجّل الدخول أولاً"
+                : (statusMessages[state] || "تعذر الاتصال");
         }
 
         updateEnhanceButton();
