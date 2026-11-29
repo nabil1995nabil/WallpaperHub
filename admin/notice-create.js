@@ -291,6 +291,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   function renderPreview() {
     $("preview-title").textContent = titleInput.value.trim() || "عنوان الإعلان سيظهر هنا";
     $("preview-category").textContent = categoryLabels[categoryInput.value] || "إعلان عام";
+    if (categoryInput.value === "event" && eventInputs.start.value) {
+      $("preview-date").textContent = formatDate(new Date(eventInputs.start.value).toISOString());
+    }
     $("preview-content").textContent = contentInput.value.trim() || "اكتب نص الإعلان ليظهر هنا داخل معاينة الجريدة. يمكنك مراجعة العنوان والصورة والنص قبل النشر.";
     $("preview-date").textContent = "الآن";
     const image = safeImage(uploadedImage || imageInput.value);
@@ -449,13 +452,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     reader.readAsDataURL(file);
   });
 
-  [titleInput, contentInput, categoryInput, imageInput].forEach(input => {
-    input.addEventListener("input", renderPreview);
-    input.addEventListener("change", renderPreview);
+  [titleInput, contentInput, categoryInput, imageInput, ...Object.values(eventInputs).filter(input => input && input.type !== "checkbox")].forEach(input => {
+    input.addEventListener("input", () => { setEventFieldsVisible(); renderPreview(); });
+    input.addEventListener("change", () => { setEventFieldsVisible(); renderPreview(); });
   });
+  eventInputs.registrationOpen.addEventListener("change", renderPreview);
+  eventInputs.featured.addEventListener("change", renderPreview);
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    setEventFieldsVisible();
     if (!form.reportValidity()) return;
     const title = titleInput.value.trim();
     const category = categoryInput.value;
@@ -471,30 +477,67 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     const editing = editingAnnouncementId !== null;
+    const isEvent = editing ? editingAnnouncementKind === "event" : category === "event";
+    let payload;
+    if (isEvent) {
+      const startsAt = new Date(eventInputs.start.value);
+      const endsAt = eventInputs.end.value ? new Date(eventInputs.end.value) : null;
+      if (!Number.isFinite(startsAt.getTime())) return message("حدد تاريخ ووقت بداية الفعالية.",true);
+      if (endsAt && (!Number.isFinite(endsAt.getTime()) || endsAt < startsAt)) return message("تاريخ النهاية يجب أن يكون بعد البداية.",true);
+      const lat = eventInputs.latitude.value.trim();
+      const lng = eventInputs.longitude.value.trim();
+      if ((lat && !lng) || (!lat && lng)) return message("أدخل إحداثيي الخريطة معاً.",true);
+      payload = {
+        title,
+        description:content,
+        summary:content.slice(0,260),
+        cover_image:image,
+        event_type:eventInputs.type.value,
+        format:eventInputs.format.value,
+        starts_at:startsAt.toISOString(),
+        ends_at:endsAt ? endsAt.toISOString() : null,
+        timezone:"Africa/Casablanca",
+        venue_name:eventInputs.venue.value.trim(),
+        city:eventInputs.city.value.trim(),
+        country:eventInputs.country.value.trim() || "المغرب",
+        latitude:lat ? Number(lat) : null,
+        longitude:lng ? Number(lng) : null,
+        capacity:eventInputs.capacity.value.trim() ? Number(eventInputs.capacity.value) : null,
+        online_url:eventInputs.onlineUrl.value.trim(),
+        registration_url:eventInputs.registrationUrl.value.trim(),
+        status:eventInputs.status.value,
+        registration_open:Boolean(eventInputs.registrationOpen.checked),
+        featured:Boolean(eventInputs.featured.checked),
+        sendPush:Boolean(sendPushInput.checked)
+      };
+    } else {
+      payload = { title, category, content, image, sendPush:Boolean(sendPushInput.checked) };
+    }
+
     publishBtn.disabled = true;
-    publishBtn.textContent = editing ? "جارٍ حفظ التعديلات…" : "جارٍ نشر الإعلان…";
+    publishBtn.textContent = isEvent
+      ? (editing ? "جارٍ حفظ الفعالية…" : "جارٍ نشر الفعالية…")
+      : (editing ? "جارٍ حفظ التعديلات…" : "جارٍ نشر الإعلان…");
     try {
-      const url = editing
-        ? "/api/admin/notifications/" + encodeURIComponent(editingAnnouncementId)
-        : "/api/admin/announcements";
+      const url = isEvent
+        ? (editing ? "/api/admin/events/" + encodeURIComponent(editingAnnouncementId) : "/api/admin/events")
+        : (editing ? "/api/admin/notifications/" + encodeURIComponent(editingAnnouncementId) : "/api/admin/announcements");
       await api(url, {
         method: editing ? "PUT" : "POST",
-        body: JSON.stringify({
-          title,
-          category,
-          content,
-          image,
-          sendPush: Boolean(sendPushInput.checked)
-        })
+        body: JSON.stringify(payload)
       });
-      message(editing ? "تم حفظ تعديلات الإعلان." : "تم نشر الإعلان وحفظه.");
+      message(isEvent
+        ? (editing ? "تم حفظ تعديلات الفعالية." : (payload.status === "draft" ? "تم حفظ الفعالية كمسودة." : "تم نشر الفعالية في أطلس العالم."))
+        : (editing ? "تم حفظ تعديلات الإعلان." : "تم نشر الإعلان وحفظه."));
       resetEditor();
       await loadAds();
     } catch (error) {
-      console.error("ANNOUNCEMENT SAVE ERROR:", error);
-      message(error.message || "تعذر حفظ الإعلان", true);
+      console.error("ANNOUNCEMENT / EVENT SAVE ERROR:", error);
+      message(error.message || "تعذر حفظ المحتوى", true);
       publishBtn.disabled = false;
-      publishBtn.innerHTML = editing ? 'حفظ التعديل <span>✓</span>' : 'نشر الإعلان <span>↗</span>';
+      publishBtn.innerHTML = editing
+        ? (isEvent ? 'حفظ تعديل الفعالية <span>✓</span>' : 'حفظ التعديل <span>✓</span>')
+        : (isEvent ? 'نشر الفعالية <span>↗</span>' : 'نشر الإعلان <span>↗</span>');
     }
   });
 
@@ -508,5 +551,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   session = await requireAdminSession();
   if (!session) return;
   resetEditor();
+  if (new URLSearchParams(location.search).get("type") === "event") {
+    categoryInput.value = "event";
+    setEventFieldsVisible();
+    renderPreview();
+  }
   await loadAds();
 });
