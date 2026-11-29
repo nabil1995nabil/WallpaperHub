@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/notice-create.css?v=newspaper-20261123-1">
+  <link rel="stylesheet" href="/admin/notice-create.css?v=events-atlas-20261129">
 </head>
 <body class="notice-newspaper">
   <main class="newspaper-shell">
@@ -46,10 +46,38 @@
               <option value="update">🚀 تحديث جديد</option>
               <option value="event">🎉 فعالية</option>
             </select>
-            <small class="field-hint">سيظهر التصنيف نفسه في الإعلان المنشور.</small>
+            <small class="field-hint">عند اختيار «فعالية» ستظهر حقول التاريخ والمكان والمقاعد والتسجيل، وتُنشر في صفحة الفعاليات المستقلة.</small>
           </div>
+          <section class="event-editor-fields" id="event-fields" hidden aria-labelledby="event-fields-title">
+            <header class="event-fields-heading">
+              <span class="event-fields-stamp">EVENT / ATLAS</span>
+              <div><b id="event-fields-title">بطاقة بيانات الفعالية</b><small>كل البيانات التي يحتاجها الزائر ليخطط لحضوره</small></div>
+            </header>
+            <div class="event-fields-grid">
+              <div class="form-group"><label for="event-type">نوع الفعالية</label><select id="event-type"><option value="community">لقاء مجتمعي</option><option value="workshop">ورشة عمل</option><option value="challenge">تحدٍّ</option><option value="contest">مسابقة</option><option value="launch">إطلاق / إعلان منتج</option><option value="meetup">لقاء حضوري</option><option value="other">أخرى</option></select></div>
+              <div class="form-group"><label for="event-format">صيغة الفعالية</label><select id="event-format"><option value="in_person">حضورية</option><option value="online">عن بُعد</option><option value="hybrid">حضورية وعن بُعد</option></select></div>
+              <div class="form-group"><label for="event-start">تاريخ ووقت البداية</label><input type="datetime-local" id="event-start" required disabled></div>
+              <div class="form-group"><label for="event-end">تاريخ ووقت النهاية <span>اختياري</span></label><input type="datetime-local" id="event-end" disabled></div>
+              <div class="form-group">
+                <label for="event-city">المدينة</label><input type="text" id="event-city" list="event-city-options" placeholder="مثلاً: فاس">
+                <datalist id="event-city-options"><option value="الدار البيضاء"><option value="الرباط"><option value="فاس"><option value="مراكش"><option value="طنجة"><option value="أكادير"><option value="مكناس"><option value="وجدة"><option value="تطوان"><option value="القنيطرة"><option value="بني ملال"><option value="العيون"><option value="الناظور"><option value="الصويرة"><option value="شفشاون"></datalist>
+              </div>
+              <div class="form-group"><label for="event-country">الدولة</label><input type="text" id="event-country" value="المغرب" maxlength="120"></div>
+              <div class="form-group event-field-wide"><label for="event-venue">المكان أو القاعة</label><input type="text" id="event-venue" maxlength="180" placeholder="اسم القاعة، العنوان أو رابط المنصة"></div>
+              <div class="form-group"><label for="event-latitude">خط العرض <span>للوضع على الخريطة</span></label><input type="number" id="event-latitude" min="-90" max="90" step="0.000001" placeholder="33.5731"></div>
+              <div class="form-group"><label for="event-longitude">خط الطول</label><input type="number" id="event-longitude" min="-180" max="180" step="0.000001" placeholder="-7.5898"></div>
+              <div class="form-group"><label for="event-capacity">عدد المقاعد</label><input type="number" id="event-capacity" min="1" max="1000000" placeholder="اتركه فارغاً لعدد غير محدود"></div>
+              <div class="form-group"><label for="event-online-url">رابط الانضمام عن بُعد</label><input type="url" id="event-online-url" placeholder="https://..."></div>
+              <div class="form-group event-field-wide"><label for="event-registration-url">رابط تسجيل خارجي <span>اختياري</span></label><input type="url" id="event-registration-url" placeholder="يُستخدم عند وجود منصة تسجيل خارجية"></div>
+              <div class="form-group"><label for="event-status">حالة النشر</label><select id="event-status"><option value="published">نشر الفعالية</option><option value="draft">حفظ كمسودة</option><option value="cancelled">إلغاء الفعالية</option></select></div>
+            </div>
+            <div class="event-switches">
+              <label class="push-option" for="event-registration-open"><input type="checkbox" id="event-registration-open" checked><span class="push-copy"><b>فتح التسجيل للمشاركين</b><small>يمكنك إغلاقه لاحقاً دون حذف الفعالية.</small></span><span class="push-check">✓</span></label>
+              <label class="push-option" for="event-featured"><input type="checkbox" id="event-featured"><span class="push-copy"><b>تمييز الفعالية على خريطة العالم</b><small>تعطيها أولوية في الواجهة العامة وبطاقة الرئيسية.</small></span><span class="push-check">✦</span></label>
+            </div>
+          </section>
           <div class="form-group">
-            <label for="ad-content">نص الإعلان</label>
+            <label for="ad-content">نص الإعلان / وصف الفعالية</label>
             <textarea id="ad-content" rows="7" maxlength="6000" placeholder="اكتب تفاصيل الإعلان هنا..." required></textarea>
             <small class="field-meta"><span>محتوى الخبر</span><span id="content-count">0 / 6000</span></small>
           </div>
@@ -115,6 +143,6 @@
     <footer class="paper-footer"><span>WALLPAPERHUB PRESS ROOM</span><span>إدارة الإعلانات الرسمية</span><a href="/admin/admin.html">العودة للوحة القيادة ↑</a></footer>
   </main>
   <script type="module" src="/admin/admin-auth.js"></script>
-  <script type="module" src="/admin/notice-create.js?v=newspaper-20261123-1"></script>
+  <script type="module" src="/admin/notice-create.js?v=events-atlas-20261129"></script>
 </body>
 </html>
