@@ -4321,11 +4321,11 @@ app.use((req,res,next)=>{
     }
 
     requested=requested.split(String.fromCharCode(92)).join("/");
-    if(requested.includes("\\0") || /%[0-9a-f]{2}/i.test(requested)){
+    if(requested.includes(String.fromCharCode(0)) || /%[0-9a-f]{2}/i.test(requested)){
         return res.status(404).type("text/plain").send("Not found");
     }
 
-    const canonicalPath=path.posix.normalize("/"+requested.replace(/^\\/+/, ""));
+    const canonicalPath=path.posix.normalize("/"+requested.replace(new RegExp("^/+"), ""));
     const normalized=canonicalPath.toLowerCase();
     const segments=normalized.split("/").filter(Boolean);
     const firstSegment=String(segments[0] || "").toLowerCase();
