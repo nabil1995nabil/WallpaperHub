@@ -10289,6 +10289,12 @@ app.post("/api/admin/challenges/:id/entries/:entryId/score",async(req,res)=>{
     if(!Number.isSafeInteger(challengeId)||challengeId<=0||!Number.isSafeInteger(entryId)||entryId<=0||!Number.isFinite(score)||score<0||score>10000)
       return res.status(400).json({success:false,message:"قيمة التقييم غير صالحة (0 إلى 10000)."});
     const note=String(req.body?.review_note||"").trim().slice(0,1000);
+    const {data:challenge,error:challengeError}=await supabase.from("wh_challenges")
+      .select("id,scoring_method").eq("id",challengeId).maybeSingle();
+    if(challengeError)throw challengeError;
+    if(!challenge)return res.status(404).json({success:false,message:"التحدي غير موجود."});
+    if(!["judges","hybrid"].includes(challenge.scoring_method))
+      return res.status(409).json({success:false,message:"التقييم اليدوي غير مفعّل لهذا التحدي."});
     const {data,error}=await supabase.from("wh_challenge_entries")
       .update({score,review_note:note,reviewed_by:String(admin.id),reviewed_at:new Date().toISOString()})
       .eq("id",entryId).eq("challenge_id",challengeId).eq("status","approved")
