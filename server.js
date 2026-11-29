@@ -4314,10 +4314,13 @@ app.use((req,res,next)=>{
         "/server.js",
         "/package.json",
         "/package-lock.json",
+        "/package.android.json",
         "/vercel.json",
         "/wallpaperhub-mcp.js",
         "/SERVER_JS_INSERTION.txt",
-        "/data/tokens.json"
+        "/data/tokens.json",
+        "/migrate-cloudinary-to-imagekit.js",
+        "/project_context.json"
     ].includes(requested) || isPrivateEnv || requested.toLowerCase().endsWith(".sql");
     const privateDirectory=firstSegment==="supabase" || firstSegment==="src";
     if(privateFile || privateDirectory){
