@@ -10270,36 +10270,54 @@ app.get("/api/admin/events/overview",async(req,res)=>{
 app.get("/api/events", async (req, res) => {
   try {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 60, 1), 120);
-    const { data, error } = await supabase
-      .from("wh_events")
-      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at,organizer_type,community_room_id,waitlist_enabled,registration_questions,reminder_hours")
-      .eq("status", "published")
-      .order("featured", { ascending: false })
-      .order("starts_at", { ascending: true })
-      .limit(limit);
-    if (error) throw error;
-
-    const user = await getAuthenticatedUser(req);
-    const ids = (data || []).map(event => event.id);
-    let registeredIds = new Set();
-    if (user && ids.length) {
-      const { data: registrations, error: registrationError } = await supabase
-        .from("wh_event_registrations")
-        .select("event_id")
-        .eq("user_id", String(user.id))
-        .eq("status", "registered")
-        .in("event_id", ids);
-      if (registrationError) throw registrationError;
-      registeredIds = new Set((registrations || []).map(row => String(row.event_id)));
+    const {data,error}=await supabase.from("wh_events")
+      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at,organizer_type,community_room_id,waitlist_enabled,registration_questions,reminder_hours,created_by")
+      .eq("status","published").order("featured",{ascending:false}).order("starts_at",{ascending:true}).limit(limit);
+    if(error)throw error;
+    const user=await getAuthenticatedUser(req);
+    const ids=(data||[]).map(event=>event.id);
+    const roomIds=[...new Set((data||[]).map(event=>event.community_room_id).filter(Boolean))];
+    let registrations=[];
+    let memberships=[];
+    let challengeRows=[];
+    if(user&&ids.length){
+      const [registrationResult,membershipResult]=await Promise.all([
+        supabase.from("wh_event_registrations").select("event_id,status")
+          .eq("user_id",String(user.id)).in("event_id",ids),
+        roomIds.length
+          ? supabase.from("community_room_members").select("room_id,status")
+              .eq("user_id",String(user.id)).eq("status","active").in("room_id",roomIds)
+          : Promise.resolve({data:[],error:null})
+      ]);
+      if(registrationResult.error)throw registrationResult.error;
+      if(membershipResult.error)throw membershipResult.error;
+      registrations=registrationResult.data||[];
+      memberships=membershipResult.data||[];
     }
-    return res.json((data || []).map(event => ({
-      ...event,
-      is_registered: registeredIds.has(String(event.id)),
-      seats_left: event.capacity === null ? null : Math.max(0, Number(event.capacity) - Number(event.registered_count || 0))
-    })));
-  } catch (error) {
-    console.error("PUBLIC EVENTS LOAD ERROR:", error?.message || error);
-    return res.status(500).json({ success:false, message:"تعذر تحميل الفعاليات حالياً." });
+    if(ids.length){
+      const {data:challenges,error:challengeError}=await supabase.from("wh_challenges")
+        .select("event_id,status").in("event_id",ids).in("status",["active","completed"]);
+      if(challengeError)throw challengeError;
+      challengeRows=challenges||[];
+    }
+    const registeredIds=new Set(registrations.filter(row=>row.status==="registered").map(row=>String(row.event_id)));
+    const attendedIds=new Set(registrations.filter(row=>row.status==="attended").map(row=>String(row.event_id)));
+    const accessibleRooms=new Set(memberships.map(row=>String(row.room_id)));
+    const challengeIds=new Set(challengeRows.map(row=>String(row.event_id)));
+    return res.set("Cache-Control","no-store").json((data||[]).map(event=>{
+      const {created_by,...publicEvent}=event;
+      return {
+        ...publicEvent,
+        is_registered:registeredIds.has(String(event.id)),
+        has_attended:attendedIds.has(String(event.id)),
+        has_challenge:challengeIds.has(String(event.id)),
+        has_community_access:Boolean(user&&event.community_room_id&&accessibleRooms.has(String(event.community_room_id))),
+        seats_left:event.capacity===null?null:Math.max(0,Number(event.capacity)-Number(event.registered_count||0))
+      };
+    }));
+  } catch(error) {
+    console.error("PUBLIC EVENTS LOAD ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل الفعاليات حالياً."});
   }
 });
 
