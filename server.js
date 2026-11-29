@@ -6671,6 +6671,10 @@ app.post("/api/rewards/activity-heartbeat", async(req,res)=>{
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"activity-heartbeat",ipPerMinute:8,ipPerDay:500,
+            userId:user.id,userPerMinute:3,userPerDay:300
+        })) return;
         const {data,error} = await supabase.rpc("record_wallpaperhub_active_time_reward",{p_user_id:String(user.id)});
         if(error) throw error;
         const row = Array.isArray(data) ? data[0] : data;
@@ -6700,6 +6704,10 @@ app.post("/api/wallpapers/:id/download", async (req, res) => {
         }
 
         const userId = String(authenticatedUser.id).trim();
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"wallpaper-download",ipPerMinute:20,ipPerDay:200,
+            userId:userId,userPerMinute:12,userPerDay:120
+        })) return;
         const wall = await getWallpaperFromSupabase(wallpaperId);
         if(!wall){
             return res.status(404).json({ success:false, message:"Wallpaper not found" });
@@ -6809,6 +6817,10 @@ app.post(
             }
 
             const userId = String(authenticatedUser.id).trim();
+            if(!await enforceApiRateLimit(req,res,{
+                scope:"wallpaper-like",ipPerMinute:30,ipPerDay:300,
+                userId:userId,userPerMinute:20,userPerDay:200
+            })) return;
             const userProfile = await getPublisherProfile(authenticatedUser);
             const userName = userProfile.fullName || "مستخدم";
 
@@ -6993,6 +7005,10 @@ app.post(
             }
 
             const userId = String(authenticatedUser.id).trim();
+            if(!await enforceApiRateLimit(req,res,{
+                scope:"wallpaper-rating",ipPerMinute:12,ipPerDay:80,
+                userId:userId,userPerMinute:6,userPerDay:40
+            })) return;
 
             const { error: ratingInsertError } = await supabase
                 .from("wallpaper_ratings")
@@ -7768,6 +7784,10 @@ app.post("/api/tokens/create", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"developer-token-create",ipPerMinute:8,ipPerDay:30,
+            userId:user.id,userPerMinute:4,userPerDay:15
+        })) return;
 
         const appName = String(req.body?.appName || "").trim();
         const domainInput = String(req.body?.domain || "").trim();
@@ -10302,6 +10322,10 @@ app.post("/api/events/:id/register", async (req, res) => {
   try {
     const user = await getAuthenticatedUser(req);
     if (!user) return res.status(401).json({ success:false, message:"سجّل الدخول أولاً حتى نثبت حضورك." });
+    if(!await enforceApiRateLimit(req,res,{
+      scope:"event-registration",ipPerMinute:12,ipPerDay:80,
+      userId:user.id,userPerMinute:6,userPerDay:40
+    })) return;
     const eventId = Number(req.params.id);
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
     const metadata = user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
