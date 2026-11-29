@@ -2923,6 +2923,10 @@ app.post("/api/publish/dbbyte-upload-url", async (req, res) => {
     try {
         const user = await getAuthenticatedUser(req);
         if (!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"wallpaper-upload-signature",ipPerMinute:20,ipPerDay:160,
+            userId:user.id,userPerMinute:8,userPerDay:60
+        })) return;
 
         const featureBan = await getActiveFeatureBan(user.id, "publish_ban");
         if (featureBan.active) {
@@ -3016,6 +3020,10 @@ app.post("/api/admin/roadmap/media-url", async(req,res)=>{
   try{
     const admin=await requireAdmin(req,res);
     if(!admin) return;
+    if(!await enforceApiRateLimit(req,res,{
+      scope:"admin-roadmap-upload",ipPerMinute:15,ipPerDay:100,
+      userId:admin.id,userPerMinute:10,userPerDay:80
+    })) return;
     const accessKeyId=String(process.env.DBBYTE_ACCESS_KEY_ID||"").trim();
     const secretAccessKey=String(process.env.DBBYTE_SECRET_ACCESS_KEY||"").trim();
     const bucket=String(process.env.DBBYTE_BUCKET||"wallpaperhub-assets").trim();
@@ -3051,6 +3059,10 @@ app.post("/api/publish/media-signature", async (req, res) => {
     try {
         const user = await getAuthenticatedUser(req);
         if (!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"imagekit-publish-signature",ipPerMinute:20,ipPerDay:160,
+            userId:user.id,userPerMinute:8,userPerDay:60
+        })) return;
         const publicKey=String(process.env.IMAGEKIT_PUBLIC_KEY || "public_RT5L53A/FLvRvHfxtbtcmrq4lTw=").trim();
         const privateKey=String(process.env.IMAGEKIT_PRIVATE_KEY || "").trim();
         const urlEndpoint=String(process.env.IMAGEKIT_URL_ENDPOINT || "https://ik.imagekit.io/2xcgjj3oe").trim().replace(/\/+$/,"");
@@ -3074,6 +3086,10 @@ app.post("/api/social/media-signature", async (req, res) => {
         if (!user) {
             return res.status(401).json({ success:false, message:"سجّل الدخول أولاً" });
         }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"social-media-signature",ipPerMinute:15,ipPerDay:100,
+            userId:user.id,userPerMinute:6,userPerDay:40
+        })) return;
 
         const mimeType = String(req.body?.mimeType || "").trim().toLowerCase();
         const isImage = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(mimeType);
@@ -9425,6 +9441,10 @@ app.post(
                     message:"يجب تسجيل الدخول قبل التعليق"
                 });
             }
+            if(!await enforceApiRateLimit(req,res,{
+                scope:"wallpaper-comment",ipPerMinute:30,ipPerDay:200,
+                userId:authenticatedUser.id,userPerMinute:10,userPerDay:60
+            })) return;
 
             const featureBan=await getActiveFeatureBan(authenticatedUser.id,"comments_ban");
             if(featureBan.active) return res.status(403).json({success:false,code:"COMMENTS_RESTRICTED",message:"تم منعك من إضافة التعليقات",permanent:Boolean(featureBan.permanent),until:featureBan.until,reason:featureBan.reason});
@@ -11276,6 +11296,10 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"private-message",ipPerMinute:30,ipPerDay:300,
+            userId:user.id,userPerMinute:10,userPerDay:100
+        })) return;
 
         const conversationId = String(req.params.conversationId || "").trim();
         const content = String(req.body?.content || "").trim();
@@ -11853,6 +11877,10 @@ app.post("/api/community/messages", async (req, res) => {
                 message: "يجب تسجيل الدخول للمشاركة"
             });
         }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"community-message",ipPerMinute:30,ipPerDay:300,
+            userId:user.id,userPerMinute:12,userPerDay:120
+        })) return;
 
         const moderation = await getCommunityModerationForUser(user.id);
         if(!moderation.canWrite){
