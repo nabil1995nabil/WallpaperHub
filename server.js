@@ -10139,6 +10139,95 @@ app.post("/api/admin/challenges/:id/winners",async(req,res)=>{
     return res.status(201).json({success:true,...result});
   }catch(error){return res.status(400).json({success:false,message:error.message||"تعذر توزيع الجائزة."});}
 });
+app.post("/api/admin/events/:id/challenge",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const eventId=Number(req.params.id);
+    if(!Number.isSafeInteger(eventId)||eventId<=0)return res.status(400).json({success:false,message:"رقم الفعالية غير صالح."});
+    const {data:event,error}=await supabase.from("wh_events").select("*").eq("id",eventId).maybeSingle();
+    if(error)throw error;if(!event)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
+    const challenge=await whEnsureEventChallenge(event,req.body?.challenge||req.body||true);
+    return res.status(201).json({success:true,challenge});
+  }catch(error){return res.status(400).json({success:false,message:error.message||"تعذر إعداد التحدي."});}
+});
+app.get("/api/admin/events/:id/waitlist",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const eventId=Number(req.params.id);
+    const {data,error}=await supabase.from("wh_event_waitlist").select("id,user_id,display_name,status,joined_at,promoted_at")
+      .eq("event_id",eventId).order("joined_at",{ascending:true});
+    if(error)throw error;return res.json(data||[]);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل قائمة الانتظار."});}
+});
+app.get("/api/admin/events/:id/tickets",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const eventId=Number(req.params.id);
+    const {data,error}=await supabase.from("wh_event_tickets").select("id,user_id,status,issued_at,checked_in_at,checkin_method")
+      .eq("event_id",eventId).order("issued_at",{ascending:true});
+    if(error)throw error;return res.json(data||[]);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل سجل التذاكر."});}
+});
+app.get("/api/events/:id/certificate",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول لتحميل الشهادة."});
+    const eventId=Number(req.params.id);
+    const [{data:event,error:eventError},{data:registration,error:registrationError}]=await Promise.all([
+      supabase.from("wh_events").select("id,title,starts_at,city,country,organizer").eq("id",eventId).maybeSingle(),
+      supabase.from("wh_event_registrations").select("status").eq("event_id",eventId).eq("user_id",String(user.id)).maybeSingle()
+    ]);
+    if(eventError)throw eventError;if(registrationError)throw registrationError;
+    if(!event||registration?.status!=="attended")return res.status(403).json({success:false,message:"تتاح الشهادة بعد تأكيد حضورك."});
+    const displayName=whEventPublicName(user).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+    const eventTitle=String(event.title||"فعالية WallpaperHub").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+    const dateText=new Intl.DateTimeFormat("ar-MA",{dateStyle:"long",timeZone:"Africa/Casablanca"}).format(new Date(event.starts_at));
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850"><rect width="1200" height="850" fill="#f7f3e8"/><rect x="28" y="28" width="1144" height="794" rx="14" fill="none" stroke="#a58a5d" stroke-width="3"/><rect x="48" y="48" width="1104" height="754" rx="9" fill="none" stroke="#d8c8a7" stroke-width="1"/><text x="600" y="155" font-family="Arial,sans-serif" font-size="28" text-anchor="middle" fill="#8a7149" letter-spacing="7">WALLPAPERHUB MOROCCO</text><text x="600" y="275" font-family="Arial,sans-serif" font-size="54" text-anchor="middle" fill="#273548">شهادة مشاركة</text><text x="600" y="345" font-family="Arial,sans-serif" font-size="28" text-anchor="middle" fill="#6f6a60">تشهد WallpaperHub بأن</text><text x="600" y="445" font-family="Arial,sans-serif" font-size="52" font-weight="bold" text-anchor="middle" fill="#987646">'+displayName+'</text><text x="600" y="530" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" fill="#6f6a60">قد شارك وأتم حضور فعالية</text><text x="600" y="590" font-family="Arial,sans-serif" font-size="34" font-weight="bold" text-anchor="middle" fill="#273548">'+eventTitle+'</text><text x="600" y="665" font-family="Arial,sans-serif" font-size="21" text-anchor="middle" fill="#777064">'+dateText+'</text><path d="M430 730H770" stroke="#b49a6a" stroke-width="2"/><text x="600" y="770" font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#8a7149">CREATED WITH THE WALLPAPERHUB COMMUNITY</text></svg>';
+    res.set("Content-Type","image/svg+xml; charset=utf-8");
+    res.set("Content-Disposition",'attachment; filename="wallpaperhub-event-certificate-'+eventId+'.svg"');
+    return res.send(svg);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر إنشاء شهادة المشاركة."});}
+});
+app.get("/api/cron/events/reminders",async(req,res)=>{
+  try{
+    const secret=String(process.env.CRON_SECRET||"");
+    const authorization=String(req.headers.authorization||"");
+    if(!secret||authorization!=="Bearer "+secret)return res.status(401).json({success:false,message:"Unauthorized"});
+    const now=new Date(),nowIso=now.toISOString(),horizon=new Date(now.getTime()+7*86400000).toISOString();
+    const {data:upcoming,error:eventError}=await supabase.from("wh_events")
+      .select("id,title,summary,starts_at,reminder_hours").eq("status","published").gt("starts_at",nowIso).lte("starts_at",horizon);
+    if(eventError)throw eventError;
+    let sent=0,skipped=0;
+    for(const event of upcoming||[]){
+      const start=new Date(event.starts_at),hours=Math.max(1,Math.min(168,Number(event.reminder_hours)||24));
+      const diff=start.getTime()-now.getTime();
+      if(diff>hours*3600000||diff<0)continue;
+      const {data:registrations,error:registrationError}=await supabase.from("wh_event_registrations")
+        .select("user_id").eq("event_id",event.id).eq("status","registered");
+      if(registrationError)throw registrationError;
+      for(const registration of registrations||[]){
+        const {data:existing,error:logError}=await supabase.from("wh_event_reminder_log").select("id")
+          .eq("event_id",event.id).eq("user_id",registration.user_id).eq("reminder_type","before_start").maybeSingle();
+        if(logError)throw logError;if(existing){skipped++;continue;}
+        await sendPushToUser(registration.user_id,{
+          type:"event_reminder",title:"تذكير بموعد الفعالية",
+          body:cleanPushText(event.title+" · تبدأ "+start.toLocaleString("ar-MA",{dateStyle:"short",timeStyle:"short"}),180),
+          url:"/events.html?id="+event.id,tag:"wh-event-reminder-"+event.id
+        });
+        const {error:insertError}=await supabase.from("wh_event_reminder_log").insert({
+          event_id:event.id,user_id:registration.user_id,reminder_type:"before_start"
+        });
+        if(insertError&&insertError.code!=="23505")throw insertError;
+        sent++;
+      }
+    }
+    return res.json({success:true,sent,skipped,checked:(upcoming||[]).length});
+  }catch(error){
+    console.error("EVENT REMINDERS CRON:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر إرسال تذكيرات الفعاليات."});
+  }
+});
+
 app.get("/api/admin/events/overview",async(req,res)=>{
   try{
     const admin=await requireAdmin(req,res);if(!admin)return;
@@ -10374,7 +10463,7 @@ app.get("/api/admin/events/:id/registrations", async (req, res) => {
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
     const { data, error } = await supabase
       .from("wh_event_registrations")
-      .select("display_name,status,created_at,updated_at,cancelled_at")
+      .select("user_id,display_name,status,note,registration_answers,created_at,updated_at,cancelled_at")
       .eq("event_id", eventId)
       .order("created_at", { ascending:true });
     if (error) throw error;
