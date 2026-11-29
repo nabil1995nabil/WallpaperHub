@@ -3,7 +3,12 @@ import { supabase } from "./supabase.js";
 const $ = id => document.getElementById(id);
 const els = {
   map: $("eventWorldMap"),
-  pins: $("eventMapPins"),
+  globe: $("eventGlobeCanvas"),
+  globeStatus: $("eventGlobeStatus"),
+  globeFocus: $("globeFocusMorocco"),
+  globeZoomIn: $("globeZoomIn"),
+  globeZoomOut: $("globeZoomOut"),
+  globeRotate: $("globeRotate"),
   pinCount: $("mapPinCount"),
   mapFootnote: $("atlasMapFootnote"),
   eventCount: $("eventCount"),
@@ -34,7 +39,39 @@ const cityPoints = {
   "وجدة":[34.6814,-1.9086],"تطوان":[35.5889,-5.3626],"القنيطرة":[34.2610,-6.5802],
   "بني ملال":[32.3373,-6.3498],"العيون":[27.1536,-13.2033],"الناظور":[35.1681,-2.9335],
   "الصويرة":[31.5085,-9.7595],"شفشاون":[35.1688,-5.2636],"ورزازات":[30.9335,-6.9370],
-  "الجديدة":[33.2316,-8.5007],"آسفي":[32.2994,-9.2372],"الحسيمة":[35.2517,-3.9372]
+  "الجديدة":[33.2316,-8.5007],"آسفي":[32.2994,-9.2372],"الحسيمة":[35.2517,-3.9372],
+  "باريس":[48.8566,2.3522],"لندن":[51.5072,-0.1276],"مدريد":[40.4168,-3.7038],
+  "برشلونة":[41.3874,2.1686],"روما":[41.9028,12.4964],"برلين":[52.52,13.405],
+  "أمستردام":[52.3676,4.9041],"إسطنبول":[41.0082,28.9784],"القاهرة":[30.0444,31.2357],
+  "تونس":[36.8065,10.1815],"الجزائر":[36.7538,3.0588],"دبي":[25.2048,55.2708],
+  "أبوظبي":[24.4539,54.3773],"الرياض":[24.7136,46.6753],"جدة":[21.4858,39.1925],
+  "الدوحة":[25.2854,51.531],"بيروت":[33.8938,35.5018],"عمّان":[31.9539,35.9106],
+  "نيويورك":[40.7128,-74.006],"واشنطن":[38.9072,-77.0369],"لوس أنجلوس":[34.0522,-118.2437],
+  "سان فرانسيسكو":[37.7749,-122.4194],"تورونتو":[43.6532,-79.3832],"مونتريال":[45.5019,-73.5674],
+  "طوكيو":[35.6762,139.6503],"سيول":[37.5665,126.978],"بكين":[39.9042,116.4074],
+  "شنغهاي":[31.2304,121.4737],"هونغ كونغ":[22.3193,114.1694],"سنغافورة":[1.3521,103.8198],
+  "بانكوك":[13.7563,100.5018],"جاكرتا":[-6.2088,106.8456],"سيدني":[-33.8688,151.2093],
+  "ملبورن":[-37.8136,144.9631],"كيب تاون":[-33.9249,18.4241],"نيروبي":[-1.2921,36.8219],
+  "لاغوس":[6.5244,3.3792],"أكرا":[5.6037,-0.187],"ساو باولو":[-23.5505,-46.6333],
+  "ريو دي جانيرو":[-22.9068,-43.1729],"مكسيكو سيتي":[19.4326,-99.1332],
+  "بوينس آيرس":[-34.6037,-58.3816],"ليشبونة":[38.7223,-9.1393],"أثينا":[37.9838,23.7275],
+  "فيينا":[48.2082,16.3738],  "جنيف":[46.2044,6.1432],"زيورخ":[47.3769,8.5417],
+  "Casablanca":[33.5731,-7.5898],"Rabat":[34.0209,-6.8416],"Fez":[34.0331,-5.0003],"Fes":[34.0331,-5.0003],
+  "Marrakech":[31.6295,-7.9811],"Marrakesh":[31.6295,-7.9811],"Tangier":[35.7595,-5.8340],"Agadir":[30.4278,-9.5981],
+  "Meknes":[33.8935,-5.5473],"Oujda":[34.6814,-1.9086],"Tetouan":[35.5889,-5.3626],
+  "Paris":[48.8566,2.3522],"London":[51.5072,-0.1276],"Madrid":[40.4168,-3.7038],"Barcelona":[41.3874,2.1686],
+  "Rome":[41.9028,12.4964],"Berlin":[52.52,13.405],"Amsterdam":[52.3676,4.9041],"Istanbul":[41.0082,28.9784],
+  "Cairo":[30.0444,31.2357],"Tunis":[36.8065,10.1815],"Algiers":[36.7538,3.0588],"Dubai":[25.2048,55.2708],
+  "Abu Dhabi":[24.4539,54.3773],"Riyadh":[24.7136,46.6753],"Jeddah":[21.4858,39.1925],"Doha":[25.2854,51.531],
+  "Beirut":[33.8938,35.5018],"Amman":[31.9539,35.9106],"New York":[40.7128,-74.006],"Washington":[38.9072,-77.0369],
+  "Los Angeles":[34.0522,-118.2437],"San Francisco":[37.7749,-122.4194],"Toronto":[43.6532,-79.3832],
+  "Montreal":[45.5019,-73.5674],"Tokyo":[35.6762,139.6503],"Seoul":[37.5665,126.978],"Beijing":[39.9042,116.4074],
+  "Shanghai":[31.2304,121.4737],"Hong Kong":[22.3193,114.1694],"Singapore":[1.3521,103.8198],"Bangkok":[13.7563,100.5018],
+  "Jakarta":[-6.2088,106.8456],"Sydney":[-33.8688,151.2093],"Melbourne":[-37.8136,144.9631],"Cape Town":[-33.9249,18.4241],
+  "Nairobi":[-1.2921,36.8219],"Lagos":[6.5244,3.3792],"Accra":[5.6037,-0.187],"Sao Paulo":[-23.5505,-46.6333],
+  "Rio de Janeiro":[-22.9068,-43.1729],"Mexico City":[19.4326,-99.1332],"Buenos Aires":[-34.6037,-58.3816],
+  "Lisbon":[38.7223,-9.1393],"Athens":[37.9838,23.7275],"Vienna":[48.2082,16.3738],"Geneva":[46.2044,6.1432],
+  "Zurich":[47.3769,8.5417]
 };
 let events = [];
 let activeFilter = "upcoming";
@@ -43,6 +80,12 @@ let activeEventId = null;
 let session = null;
 let toastTimer = null;
 let countdownTimer = null;
+let globe = null;
+let globeScriptPromise = null;
+let globeResizeObserver = null;
+let globeVisibilityObserver = null;
+let globeRotating = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let globeStatusTimer = null;
 
 function showToast(message, isError = false) {
   els.toast.textContent = message;
@@ -94,15 +137,11 @@ function eventLocation(event) {
 function getCoordinates(event) {
   const lat = Number(event.latitude);
   const lng = Number(event.longitude);
-  if (event.latitude !== null && event.latitude !== "" && Number.isFinite(lat) &&
-      event.longitude !== null && event.longitude !== "" && Number.isFinite(lng)) return [lat,lng];
+  if (event.latitude !== null && event.latitude !== "" && Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+      event.longitude !== null && event.longitude !== "" && Number.isFinite(lng) && lng >= -180 && lng <= 180) return [lat,lng];
   const city = String(event.city || "").trim();
-  return cityPoints[city] || null;
-}
-function mapPosition(lat,lng) {
-  const x = Math.max(1,Math.min(99,((lng + 180) / 360) * 100));
-  const y = Math.max(3,Math.min(96,((90 - lat) / 180) * 100));
-  return {x,y};
+  const primaryCity = city.split(/[،,]/)[0].trim();
+  return cityPoints[city] || cityPoints[primaryCity] || null;
 }
 function createIcon(name) {
   const icon = document.createElement("span");
@@ -181,38 +220,184 @@ function renderOverview() {
   els.cityCount.textContent = String(cities.size).padStart(2,"0");
   els.nextLabel.textContent = upcoming.length ? new Intl.DateTimeFormat("ar-MA",{day:"numeric",month:"short",timeZone:"Africa/Casablanca"}).format(new Date(upcoming[0].starts_at)) : "قريباً";
   els.pinCount.textContent = "نقاط على الخريطة: " + String(events.filter(event=>getCoordinates(event)).length).padStart(2,"0");
-  els.mapFootnote.textContent = events.length ? "W.H / "+events.length+" EVENTS" : "WALLPAPERHUB · MOROCCO";
+  els.mapFootnote.textContent = "NASA BLUE MARBLE · "+events.length+" EVENTS";
 }
-function renderMapPins() {
-  els.pins.replaceChildren();
-  const mapped = events.filter(event => getCoordinates(event));
-  mapped.forEach((event,index) => {
-    const coordinates = getCoordinates(event);
-    if (!coordinates) return;
-    const point = mapPosition(coordinates[0],coordinates[1]);
-    const wrapper = document.createElement("div");
-    wrapper.className = "event-map-pin"+(event.featured ? " is-featured" : "");
-    wrapper.style.setProperty("--pin-x",point.x+"%");
-    wrapper.style.setProperty("--pin-y",point.y+"%");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.title = event.title || "فعالية";
-    button.setAttribute("aria-label","فتح فعالية "+(event.title || ""));
-    button.appendChild(createIcon(typeIcons[event.event_type] || "event"));
-    button.addEventListener("click",()=>openEvent(event.id));
-    wrapper.appendChild(button);
-    const label = document.createElement("span");
-    label.textContent = event.city || event.country || ("موقع "+(index+1));
-    wrapper.appendChild(label);
-    els.pins.appendChild(wrapper);
-  });
-  if (!mapped.length) {
-    const note = document.createElement("div");
-    note.className = "map-no-pins";
-    note.textContent = "ستظهر العلامات هنا عند نشر أول فعالية بموقع محدد";
-    els.pins.appendChild(note);
+const GLOBE_LIBRARY_URL = "https://cdn.jsdelivr.net/npm/globe.gl@2.46.2";
+const EARTH_TEXTURE_URL = "https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/earth-blue-marble.jpg";
+const EARTH_BUMP_URL = "https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/earth-topology.png";
+const EARTH_SKY_URL = "https://cdn.jsdelivr.net/npm/three-globe@2.45.2/example/img/night-sky.png";
+
+function setGlobeStatus(message, state = "info", hideAfter = 0) {
+  if (!els.globeStatus) return;
+  clearTimeout(globeStatusTimer);
+  els.globeStatus.textContent = message;
+  els.globeStatus.classList.toggle("is-error",state === "error");
+  els.globeStatus.classList.toggle("is-hidden",false);
+  if (hideAfter > 0) {
+    globeStatusTimer = setTimeout(() => els.globeStatus?.classList.add("is-hidden"),hideAfter);
   }
+}
+function loadGlobeLibrary() {
+  if (typeof window.Globe === "function") return Promise.resolve(window.Globe);
+  if (globeScriptPromise) return globeScriptPromise;
+  globeScriptPromise = new Promise((resolve,reject) => {
+    const script = document.createElement("script");
+    script.src = GLOBE_LIBRARY_URL;
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.onload = () => {
+      if (typeof window.Globe === "function") resolve(window.Globe);
+      else reject(new Error("لم يتم تحميل محرك الكرة الأرضية."));
+    };
+    script.onerror = () => {
+      script.remove();
+      globeScriptPromise = null;
+      reject(new Error("تعذر تحميل محرك الخريطة ثلاثية الأبعاد. تحقق من الاتصال بالإنترنت."));
+    };
+    document.head.appendChild(script);
+  });
+  return globeScriptPromise;
+}
+function mappedEvents() {
+  return events.flatMap(event => {
+    const coordinates = getCoordinates(event);
+    if (!coordinates) return [];
+    return [{
+      id:String(event.id),
+      eventId:event.id,
+      title:event.title || "فعالية WallpaperHub",
+      city:event.city || event.country || "موقع الفعالية",
+      locationLabel:eventLocation(event),
+      lat:coordinates[0],
+      lng:coordinates[1],
+      featured:Boolean(event.featured),
+      starts_at:event.starts_at
+    }];
+  });
+}
+function resizeGlobe() {
+  if (!globe || !els.globe) return;
+  const width = Math.max(260,Math.round(els.globe.clientWidth || 0));
+  const height = Math.max(240,Math.round(els.globe.clientHeight || 0));
+  globe.width(width).height(height);
+}
+function updateGlobePoints() {
+  if (!globe) return;
+  const points = mappedEvents();
+  const ripples = points.filter((point,index)=>point.featured || index < 10).slice(0,18);
+  globe
+    .pointsData(points)
+    .ringsData(ripples);
+  if (!points.length) {
+    setGlobeStatus("الكرة الأرضية جاهزة. ستظهر عليها علامات المواقع عند نشر فعاليات بإحداثيات أو مدن معروفة.");
+  } else {
+    setGlobeStatus("تم تحديد "+points.length.toLocaleString("ar")+" موقعاً للفعاليات. المس العلامة لفتح التفاصيل.","info",4200);
+  }
+}
+async function ensureGlobe() {
+  if (globe) return globe;
+  if (!els.globe) return null;
+  setGlobeStatus("جارٍ تحميل صور الأرض وتجهيز المجسم ثلاثي الأبعاد…");
+  try {
+    if (!window.WebGLRenderingContext) throw new Error("هذا المتصفح لا يدعم WebGL اللازم لعرض الكرة الأرضية.");
+    const GlobeConstructor = await loadGlobeLibrary();
+    globe = new GlobeConstructor(els.globe,{
+      animateIn:true,
+      waitForGlobeReady:true,
+      rendererConfig:{antialias:true,alpha:true,powerPreference:"high-performance"}
+    });
+    globe
+      .globeImageUrl(EARTH_TEXTURE_URL)
+      .bumpImageUrl(EARTH_BUMP_URL)
+      .backgroundImageUrl(EARTH_SKY_URL)
+      .backgroundColor("rgba(0,0,0,0)")
+      .showAtmosphere(true)
+      .atmosphereColor("#8fc9e9")
+      .atmosphereAltitude(0.17)
+      .showGraticules(true)
+      .globeCurvatureResolution(3)
+      .pointLat("lat")
+      .pointLng("lng")
+      .pointLabel(point=>"<b>"+esc(point.title)+"</b><br/>"+esc(point.locationLabel))
+      .pointColor(point=>point.featured ? "#ffbd73" : "#61ddc4")
+      .pointAltitude(point=>point.featured ? 0.038 : 0.027)
+      .pointRadius(point=>point.featured ? 0.42 : 0.34)
+      .pointResolution(10)
+      .pointsMerge(false)
+      .pointsTransitionDuration(650)
+      .ringLat("lat")
+      .ringLng("lng")
+      .ringAltitude(0.006)
+      .ringColor(point=>point.featured ? "rgba(255,189,115,0.82)" : "rgba(97,221,196,0.5)")
+      .ringMaxRadius(point=>point.featured ? 3.2 : 2.1)
+      .ringPropagationSpeed(1.05)
+      .ringRepeatPeriod(2100)
+      .onPointClick(point=>openEvent(point.id))
+      .onPointHover(point=>{ if (els.globe) els.globe.style.cursor = point ? "pointer" : "grab"; })
+      .pointOfView({lat:29,lng:-12,altitude:2.15},0);
+    globe.controls().autoRotate = globeRotating;
+    globe.controls().autoRotateSpeed = 0.24;
+    globe.controls().enableDamping = true;
+    globe.controls().dampingFactor = 0.08;
+    globe.controls().zoomSpeed = 0.7;
+    if (globe.renderer?.()) globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1,1.5));
+    resizeGlobe();
+    if ("ResizeObserver" in window) {
+      globeResizeObserver = new ResizeObserver(resizeGlobe);
+      globeResizeObserver.observe(els.globe);
+    } else {
+      window.addEventListener("resize",resizeGlobe,{passive:true});
+    }
+    if ("IntersectionObserver" in window) {
+      globeVisibilityObserver = new IntersectionObserver(entries => {
+        const visible = entries.some(entry=>entry.isIntersecting);
+        if (!globe) return;
+        if (visible) globe.resumeAnimation();
+        else globe.pauseAnimation();
+      },{rootMargin:"180px"});
+      globeVisibilityObserver.observe(els.globe);
+    }
+    updateGlobeRotationButton();
+    updateGlobePoints();
+    return globe;
+  } catch (error) {
+    console.error("EVENT GLOBE:",error);
+    globe = null;
+    setGlobeStatus(error.message || "تعذر تشغيل الكرة الأرضية ثلاثية الأبعاد.", "error");
+    throw error;
+  }
+}
+async function renderGlobe() {
   renderOverview();
+  try {
+    await ensureGlobe();
+    updateGlobePoints();
+  } catch (_error) {
+    // A clear in-page error state is shown; the events list remains usable.
+  }
+}
+function updateGlobeRotationButton() {
+  if (!els.globeRotate) return;
+  els.globeRotate.setAttribute("aria-pressed",String(globeRotating));
+  els.globeRotate.replaceChildren();
+  els.globeRotate.appendChild(createIcon(globeRotating ? "pause_circle" : "play_circle"));
+  appendText(els.globeRotate,"span","",globeRotating ? "إيقاف الدوران" : "تشغيل الدوران");
+}
+function setGlobeRotation(enabled) {
+  globeRotating = Boolean(enabled);
+  if (globe) globe.controls().autoRotate = globeRotating;
+  updateGlobeRotationButton();
+}
+function focusMorocco() {
+  if (!globe) return;
+  globe.pointOfView({lat:31.7917,lng:-7.0926,altitude:1.75},950);
+}
+function zoomGlobe(direction) {
+  if (!globe) return;
+  const current = globe.pointOfView();
+  const altitude = Number(current?.altitude) || 2.15;
+  const nextAltitude = direction < 0 ? Math.min(5.2,altitude*1.22) : Math.max(1.15,altitude*0.82);
+  globe.pointOfView({altitude:nextAltitude},280);
 }
 function makeEventCard(event) {
   const card = document.createElement("article");
@@ -469,7 +654,7 @@ async function loadEvents() {
     await getSession();
     const data = await api("/api/events?limit=120",{method:"GET"});
     events = Array.isArray(data) ? data : [];
-    renderMapPins();
+    renderGlobe();
     renderEvents();
     const id = new URLSearchParams(window.location.search).get("id");
     if (id) openEvent(id);
@@ -500,5 +685,17 @@ els.dialog.addEventListener("click",event=>{
   if (event.target === els.dialog) els.dialog.close();
 });
 els.dialog.addEventListener("close",()=>{activeEventId=null});
-window.addEventListener("pagehide",()=>clearInterval(countdownTimer));
+els.globeFocus?.addEventListener("click",focusMorocco);
+els.globeZoomIn?.addEventListener("click",()=>zoomGlobe(1));
+els.globeZoomOut?.addEventListener("click",()=>zoomGlobe(-1));
+els.globeRotate?.addEventListener("click",()=>setGlobeRotation(!globeRotating));
+els.globe?.addEventListener("pointerdown",()=>{ if (globeRotating) setGlobeRotation(false); },{passive:true});
+window.addEventListener("resize",resizeGlobe,{passive:true});
+window.addEventListener("pagehide",()=>{
+  clearInterval(countdownTimer);
+  clearTimeout(globeStatusTimer);
+  globeResizeObserver?.disconnect();
+  globeVisibilityObserver?.disconnect();
+  if (globe) globe.pauseAnimation();
+});
 loadEvents();
