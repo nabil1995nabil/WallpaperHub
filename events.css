@@ -490,3 +490,84 @@ body.wh-events-page .material-icons{
 @media(prefers-reduced-motion:reduce){
   .event-card,.event-map-pin button,.events-refresh,.atlas-primary-link{transition:none!important}
 }
+
+
+/* Real 3D Earth atlas */
+.atlas-world-map.atlas-real-globe{
+  position:relative;
+  width:100%;
+  height:clamp(330px,43vw,510px);
+  min-height:0;
+  margin:8px auto 0;
+  overflow:hidden;
+  border:1px solid rgba(177,151,111,.52);
+  border-radius:8px;
+  background:radial-gradient(ellipse at 50% 48%,#183149 0%,#0a1a2a 56%,#050e18 100%);
+  box-shadow:inset 0 0 60px rgba(3,11,19,.75),0 8px 25px rgba(33,42,45,.11);
+  isolation:isolate;
+}
+.atlas-real-globe:before{
+  position:absolute;inset:0;z-index:1;pointer-events:none;content:"";
+  background:linear-gradient(180deg,rgba(3,13,23,.36),transparent 19%,transparent 73%,rgba(3,13,23,.48));
+}
+.event-globe-canvas{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.event-globe-canvas canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.event-globe-overlay-top{
+  position:absolute;top:13px;left:15px;right:15px;z-index:3;
+  display:flex;justify-content:space-between;gap:10px;pointer-events:none;
+  color:rgba(226,222,203,.78);font:700 9px "Segoe UI",Tahoma,Arial,sans-serif;letter-spacing:1.2px;
+}
+.event-globe-overlay-top span+span{color:rgba(235,197,137,.8)}
+.event-globe-status{
+  position:absolute;top:42px;left:50%;z-index:4;max-width:min(86%,460px);
+  padding:8px 13px;transform:translateX(-50%);
+  border:1px solid rgba(225,204,159,.24);border-radius:6px;
+  color:#eee4cd;background:rgba(5,17,28,.78);backdrop-filter:blur(9px);
+  font-size:11px;line-height:1.7;text-align:center;pointer-events:none;
+  transition:opacity .25s,transform .25s;
+}
+.event-globe-status.is-hidden{opacity:0;transform:translate(-50%,-6px)}
+.event-globe-status.is-error{border-color:rgba(255,160,141,.42);color:#ffe1d9}
+.event-globe-controls{
+  position:absolute;right:13px;bottom:14px;z-index:5;
+  display:flex;align-items:center;gap:6px;
+}
+.event-globe-controls button{
+  display:flex;min-width:37px;height:37px;align-items:center;justify-content:center;gap:6px;
+  padding:0 10px;border:1px solid rgba(229,211,172,.28);border-radius:6px;
+  color:#f4ead7;background:rgba(7,19,30,.8);backdrop-filter:blur(8px);
+  box-shadow:0 3px 12px rgba(0,0,0,.18);font-size:10px;font-weight:800;
+  transition:background .18s,border-color .18s,transform .18s;
+}
+.event-globe-controls button:hover{background:rgba(45,72,86,.9);border-color:rgba(237,204,146,.6);transform:translateY(-1px)}
+.event-globe-controls button:focus-visible{outline:3px solid rgba(237,204,146,.7);outline-offset:3px}
+.event-globe-controls .material-icons{font-size:18px}
+.event-globe-controls .globe-rotate-button{min-width:122px}
+.event-globe-guide{
+  position:absolute;left:14px;bottom:20px;z-index:4;
+  display:flex;align-items:center;gap:6px;max-width:48%;
+  color:rgba(238,232,214,.75);font-size:9px;line-height:1.7;
+  pointer-events:none;
+}
+.event-globe-guide .material-icons{font-size:15px}
+.atlas-map-footer span:last-child{direction:ltr}
+@media(max-width:640px){
+  .atlas-world-map.atlas-real-globe{height:320px;min-height:320px;margin-top:6px;border-radius:7px}
+  .event-globe-overlay-top{top:10px;left:10px;right:10px;font-size:7px;letter-spacing:.8px}
+  .event-globe-status{top:34px;width:max-content;max-width:90%;padding:7px 9px;font-size:9px}
+  .event-globe-controls{right:8px;bottom:10px;gap:4px}
+  .event-globe-controls button{min-width:32px;height:33px;padding:0 7px}
+  .event-globe-controls .material-icons{font-size:16px}
+  .event-globe-controls .globe-rotate-button{min-width:104px;font-size:8px}
+  .event-globe-guide{left:9px;bottom:15px;max-width:46%;font-size:7px;gap:4px}
+  .event-globe-guide .material-icons{font-size:12px}
+}
+@media(max-width:370px){
+  .atlas-world-map.atlas-real-globe{height:290px;min-height:290px}
+  .event-globe-controls .globe-rotate-button{min-width:34px;width:34px;padding:0}
+  .event-globe-controls .globe-rotate-button span:last-child{display:none}
+  .event-globe-guide{max-width:52%;font-size:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .event-globe-status,.event-globe-controls button{transition:none!important}
+}
