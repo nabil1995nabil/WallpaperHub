@@ -4401,7 +4401,12 @@ app.use((req,res,next)=>{
     const normalized=canonicalPath.toLowerCase();
     const segments=normalized.split("/").filter(Boolean);
     const firstSegment=String(segments[0] || "").toLowerCase();
-    const isPrivateEnv=segments.some(segment=>segment.startsWith(".env"));
+    // Dotfiles and hidden folders are configuration/source-control surfaces,
+    // not public website assets. Keep only the conventional .well-known
+    // directory available for domain and app-verification files.
+    const hasPrivateHiddenSegment=segments.some(segment=>
+        segment.startsWith(".") && segment!==".well-known"
+    );
     const privateFiles=new Set([
         "/server.js",
         "/package.json",
@@ -4415,7 +4420,7 @@ app.use((req,res,next)=>{
         "/project_context.json"
     ]);
     const privateFile=privateFiles.has(normalized) ||
-        isPrivateEnv ||
+        hasPrivateHiddenSegment ||
         normalized.endsWith(".sql");
     const privateDirectory=[
         "supabase","src","node_modules",".git",".github",".vercel"
