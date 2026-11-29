@@ -213,7 +213,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     remove.className = "action-btn delete";
     remove.type = "button";
     remove.textContent = "⌫ حذف الإعلان";
-    remove.addEventListener("click", () => deleteAdvertisement(ad.id, ad.title, remove));
+    remove.addEventListener("click", () => deleteAdvertisement(ad.id, ad.title, remove, ad.__kind || "announcement"));
     actions.append(edit, remove);
     if (ad.__kind === "event") {
       const attendees = document.createElement("button");
@@ -328,38 +328,91 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function editAdvertisement(ad) {
     editingAnnouncementId = ad.id;
+    editingAnnouncementKind = ad.__kind === "event" ? "event" : "announcement";
     titleInput.value = ad.title || "";
-    categoryInput.value = ad.type || ad.category || "admin";
-    contentInput.value = ad.content || "";
-    imageInput.value = safeImage(ad.image).startsWith("http") ? safeImage(ad.image) : "";
-    uploadedImage = safeImage(ad.image).startsWith("data:image/") ? safeImage(ad.image) : "";
+    categoryInput.value = editingAnnouncementKind === "event" ? "event" : (ad.type || ad.category || "admin");
+    categoryInput.disabled = true;
+    contentInput.value = editingAnnouncementKind === "event" ? (ad.description || ad.summary || "") : (ad.content || "");
+    const currentImage = safeImage(editingAnnouncementKind === "event" ? ad.cover_image : ad.image);
+    imageInput.value = currentImage.startsWith("http") ? currentImage : "";
+    uploadedImage = currentImage.startsWith("data:image/") ? currentImage : "";
     fileInput.value = "";
-    fileNamePreview.textContent = uploadedImage ? "الصورة الحالية محفوظة مع الإعلان" : (imageInput.value ? "سيُستخدم رابط الصورة الحالي" : "لا توجد صورة مرفقة");
+    fileNamePreview.textContent = uploadedImage ? "الصورة الحالية محفوظة مع المحتوى" : (imageInput.value ? "سيُستخدم رابط الصورة الحالي" : "لا توجد صورة مرفقة");
     sendPushInput.checked = false;
-    publishBtn.innerHTML = 'حفظ التعديل <span>✓</span>';
+    if (editingAnnouncementKind === "event") {
+      eventInputs.type.value = ad.event_type || "community";
+      eventInputs.format.value = ad.format || "in_person";
+      eventInputs.start.value = localDateTimeInput(ad.starts_at);
+      eventInputs.end.value = localDateTimeInput(ad.ends_at);
+      eventInputs.venue.value = ad.venue_name || "";
+      eventInputs.city.value = ad.city || "";
+      eventInputs.country.value = ad.country || "المغرب";
+      eventInputs.latitude.value = ad.latitude ?? "";
+      eventInputs.longitude.value = ad.longitude ?? "";
+      eventInputs.capacity.value = ad.capacity ?? "";
+      eventInputs.onlineUrl.value = ad.online_url || "";
+      eventInputs.registrationUrl.value = ad.registration_url || "";
+      eventInputs.status.value = ad.status || "draft";
+      eventInputs.registrationOpen.checked = ad.registration_open !== false;
+      eventInputs.featured.checked = ad.featured === true;
+    }
+    publishBtn.innerHTML = editingAnnouncementKind === "event" ? 'حفظ تعديل الفعالية <span>✓</span>' : 'حفظ تعديل الإعلان <span>✓</span>';
     $("ad-cancel-edit").hidden = false;
-    $("ad-editor-state").innerHTML = '<span class="editor-state-dot"></span> وضع التعديل — الإعلان رقم ' + esc(ad.id);
+    $("ad-editor-state").innerHTML = '<span class="editor-state-dot"></span> وضع التعديل — ' + (editingAnnouncementKind === "event" ? "الفعالية رقم " : "الإعلان رقم ") + esc(ad.id);
+    setEventFieldsVisible();
     renderPreview();
     $("create-ad-form").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  async function deleteAdvertisement(id, title, button) {
+  async function deleteAdvertisement(id, title, button, kind = "announcement") {
     const label = title ? ' "' + title + '"' : "";
-    if (!window.confirm("حذف الإعلان" + label + " نهائياً؟ لن يتم حذف أي خلفية أو إشعار آخر.")) return;
+    const isEvent = kind === "event";
+    if (!window.confirm((isEvent ? "حذف الفعالية" : "حذف الإعلان") + label + " نهائياً؟" + (isEvent ? " سيتم حذف سجلات التسجيل معها." : ""))) return;
     button.disabled = true;
     const original = button.textContent;
     button.textContent = "جارٍ الحذف…";
     try {
-      await api("/api/admin/announcements/" + encodeURIComponent(id), { method: "DELETE" });
-      announcements = announcements.filter(ad => String(ad.id) !== String(id));
+      const endpoint = (isEvent ? "/api/admin/events/" : "/api/admin/announcements/") + encodeURIComponent(id);
+      await api(endpoint, { method: "DELETE" });
+      announcements = announcements.filter(ad => !(String(ad.id) === String(id) && (ad.__kind || "announcement") === kind));
       if (String(editingAnnouncementId) === String(id)) resetEditor();
       renderAds();
-      message("تم حذف الإعلان من قاعدة البيانات.");
+      message(isEvent ? "تم حذف الفعالية وسجلاتها." : "تم حذف الإعلان من قاعدة البيانات.");
     } catch (error) {
-      console.error("ANNOUNCEMENT DELETE ERROR:", error);
-      message(error.message || "تعذر حذف الإعلان", true);
+      console.error("CONTENT DELETE ERROR:", error);
+      message(error.message || "تعذر حذف المحتوى", true);
       button.disabled = false;
       button.textContent = original;
+    }
+  }
+
+  async function downloadEventAttendees(event) {
+    if (!event?.id) return;
+    message("جارٍ تجهيز قائمة الحضور…");
+    try {
+      const rows = await api("/api/admin/events/" + encodeURIComponent(event.id) + "/registrations", { method:"GET" });
+      const safeCell = value => {
+        let text = String(value ?? "");
+        if (text && "=+-@\t\r".includes(text[0])) text = "'" + text;
+        return '"' + text.replace(/"/g,'""') + '"';
+      };
+      const statusLabel = { registered:"مسجل", cancelled:"ملغى", attended:"حضر" };
+      const csv = [
+        ["الاسم","حالة التسجيل","تاريخ التسجيل"].map(safeCell).join(","),
+        ...(rows || []).map(row => [row.display_name,statusLabel[row.status] || row.status,formatDate(row.created_at)].map(safeCell).join(","))
+      ].join("\r\n");
+      const blob = new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "wallpaperhub-event-" + event.id + "-attendees.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url),1500);
+      message("تم تجهيز قائمة الحضور: " + Number(rows?.length || 0).toLocaleString("ar") + " سجل.");
+    } catch (error) {
+      message(error.message || "تعذر تحميل قائمة الحضور.",true);
     }
   }
 
