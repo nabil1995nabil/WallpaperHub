@@ -4317,7 +4317,7 @@ const WH_CLEAN_PAGE_ROUTES = Object.freeze({
     "all-wallpapers":"all-wallpapers.html",
     "artguru":"artguru.html",
     "categories":"categories.html",
-    "community":"community/community.html",
+    "community":"community.html",
     "community-appeal":"community-appeal.html",
     "community-creation":"community-creation.html",
     "developers":"developers.html",
@@ -4412,7 +4412,7 @@ app.get(
 app.get(
     "/community",
     (req,res)=>{
-        res.sendFile(path.join(__dirname, "community", "community.html"));
+        res.sendFile(path.join(__dirname, "community.html"));
     }
 );
 
