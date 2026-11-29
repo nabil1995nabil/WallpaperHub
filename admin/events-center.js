@@ -56,7 +56,11 @@
       const details=[data.event_type,data.format,data.city,data.venue_name,data.starts_at?dateLabel(data.starts_at):"",data.description].filter(Boolean).join(" · ");
       card.append(node("p","proposal-data",details||"لم يضف العضو تفاصيل إضافية."));
       if(item.review_note)card.append(node("p","proposal-meta","ملاحظة المراجعة: "+item.review_note));
-      if(item.resulting_event_id)card.append(node("a","outline-btn","فتح الفعالية "+item.resulting_event_id));
+      if(item.resulting_event_id){
+        const link=node("a","outline-btn","فتح الفعالية "+item.resulting_event_id);
+        link.href="/events.html?id="+encodeURIComponent(item.resulting_event_id);link.target="_blank";link.rel="noopener";
+        card.append(link);
+      }
       if(["pending","changes_requested"].includes(item.status)){
         const note=node("textarea","proposal-note");note.placeholder="ملاحظة للإدارة أو للعضو (اختياري)";
         const actions=node("div","proposal-actions");
@@ -118,25 +122,45 @@
       const card=node("article","challenge-card"),head=node("div","challenge-card-head"),copy=node("div");
       copy.append(node("h3","",challenge.title),node("div","challenge-meta","فعالية #"+challenge.event_id+" · "+dateLabel(challenge.starts_at)+" → "+dateLabel(challenge.ends_at)));
       head.append(copy,node("span","status-pill status-"+challenge.status,statusLabel(challenge.status)));card.append(head);
-      const action=node("div","challenge-actions");
-      const open=node("a","outline-btn","فتح صفحة التحدي");open.href="/events.html?id="+challenge.event_id;open.target="_blank";open.rel="noopener";
-      const award=node("button","action-btn approve","إضافة فائز وجائزة");award.type="button";
-      award.addEventListener("click",()=>awardWinner(challenge.id,challenge.event_id,award));
-      action.append(open,award);card.append(action);
-      host.append(card);
+      const action=node("div","challenge-actions"),open=node("a","outline-btn","فتح صفحة التحدي");
+      open.href="/events.html?id="+challenge.event_id;open.target="_blank";open.rel="noopener";
+      const participants=node("button","action-btn","عرض المشاركين والفائزين");participants.type="button";
+      const list=node("div","challenge-participants");list.hidden=true;
+      participants.addEventListener("click",()=>loadChallengeParticipants(challenge.id,list,participants));
+      action.append(open,participants);card.append(action,list);host.append(card);
     });
   }
-  async function awardWinner(challengeId,eventId,button){
-    const userId=window.prompt("أدخل معرف حساب الفائز (User ID) كما يظهر في بيانات المشارك:");
-    if(!userId)return;
-    const rank=Number(window.prompt("ترتيب الفائز؟","1"));
+  async function loadChallengeParticipants(challengeId,host,button){
+    if(!host.hidden){host.hidden=true;return;}
+    host.hidden=false;host.replaceChildren(node("p","loading","جارٍ تحميل المشاركين…"));button.disabled=true;
+    try{
+      const result=await api("/api/admin/challenges/"+challengeId+"/entries");
+      host.replaceChildren();
+      if(!(result.participants||[]).length){host.append(node("p","empty-state","لا توجد مشاركات مقبولة في هذا التحدي بعد."));return;}
+      result.participants.forEach((participant,index)=>{
+        const row=node("div","challenge-participant-row"),copy=node("div");
+        copy.append(node("strong","",participant.display_name||"عضو"),node("small","",participant.entries+" مشاركة · "+(Number(participant.points||0)+Number(participant.score||0))+" نقطة"));
+        const actions=node("div","challenge-participant-actions");
+        const copyId=node("button","copy-id-btn","نسخ معرف الحساب");copyId.type="button";
+        copyId.addEventListener("click",()=>navigator.clipboard?.writeText(participant.user_id).then(()=>toast("تم نسخ معرف الحساب.")).catch(()=>toast(participant.user_id)));
+        const award=node("button","action-btn approve","منح جائزة");award.type="button";
+        award.addEventListener("click",()=>awardWinner(challengeId,participant.user_id,award,index+1));
+        actions.append(copyId,award);row.append(copy,actions);host.append(row);
+      });
+    }catch(error){host.replaceChildren(node("p","empty-state",error.message||"تعذر تحميل المشاركين."));}
+    finally{button.disabled=false;}
+  }
+  async function awardWinner(challengeId,userId,button,suggestedRank){
+    const rank=Number(window.prompt("ترتيب الفائز؟",String(suggestedRank||1)));
     if(!Number.isInteger(rank)||rank<1)return toast("ترتيب الفوز غير صالح.");
-    const prize=window.prompt("اسم الجائزة؟","المركز الأول");
-    const points=Number(window.prompt("كم نقطة تُضاف إلى رصيد الفائز؟","20"));
+    const prize=window.prompt("اسم الجائزة؟","المركز "+rank);
+    const points=Number(window.prompt("كم نقطة تُضاف إلى رصيد الفائز؟",rank===1?"20":rank===2?"10":"5"));
     if(!Number.isFinite(points)||points<0)return toast("قيمة النقاط غير صالحة.");
     button.disabled=true;
-    try{await api("/api/admin/challenges/"+challengeId+"/winners",{method:"POST",body:JSON.stringify({user_id:userId,rank,prize_label:prize,points})});toast("تم تسجيل الجائزة وإضافة نقاطها.");await loadAll();}
-    catch(error){toast(error.message||"تعذرت إضافة الجائزة.");button.disabled=false;}
+    try{
+      await api("/api/admin/challenges/"+challengeId+"/winners",{method:"POST",body:JSON.stringify({user_id:userId,rank,prize_label:prize,points})});
+      toast("تم تسجيل الجائزة وإضافة نقاطها.");await loadAll();
+    }catch(error){toast(error.message||"تعذرت إضافة الجائزة.");button.disabled=false;}
   }
   async function checkIn(event){
     event.preventDefault();const submit=$("checkInSubmit");submit.disabled=true;
