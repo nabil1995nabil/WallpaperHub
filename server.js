@@ -43,7 +43,8 @@ function validateWallpaperDevice(value){
 function isAllowedWallpaperImageUrl(value){
     try{
         const url = new URL(String(value || "").trim());
-        if(url.protocol !== "https:") return false;
+        if(url.protocol !== "https:" || url.username || url.password) return false;
+        if(url.port && url.port !== "443") return false;
         const host = url.hostname.toLowerCase();
         return host === "res.cloudinary.com" ||
                host === "ik.imagekit.io" ||
@@ -4304,25 +4305,49 @@ const STATIC_DIR = __dirname;
 // package metadata, deployment configuration, migrations, or token stores.
 app.use((req,res,next)=>{
     if(req.method!=="GET" && req.method!=="HEAD") return next();
-    let requested=String(req.path || "");
-    try{requested=decodeURIComponent(requested);}catch(_error){}
+
+    // Normalize the URL exactly once for every later static handler. Repeated
+    // decoding prevents encoded and double-encoded paths from bypassing the
+    // private-file denylist before serve-static performs its own decoding.
+    let requested=String(req.path || "/");
+    try{
+        for(let pass=0;pass<5;pass++){
+            const decoded=decodeURIComponent(requested);
+            if(decoded===requested) break;
+            requested=decoded;
+        }
+    }catch(_error){
+        return res.status(404).type("text/plain").send("Not found");
+    }
+
     requested=requested.split(String.fromCharCode(92)).join("/");
-    const segments=requested.split("/").filter(Boolean);
+    if(requested.includes("\\0") || /%[0-9a-f]{2}/i.test(requested)){
+        return res.status(404).type("text/plain").send("Not found");
+    }
+
+    const canonicalPath=path.posix.normalize("/"+requested.replace(/^\\/+/, ""));
+    const normalized=canonicalPath.toLowerCase();
+    const segments=normalized.split("/").filter(Boolean);
     const firstSegment=String(segments[0] || "").toLowerCase();
-    const isPrivateEnv=segments.some(segment=>String(segment).toLowerCase().startsWith(".env"));
-    const privateFile=[
+    const isPrivateEnv=segments.some(segment=>segment.startsWith(".env"));
+    const privateFiles=new Set([
         "/server.js",
         "/package.json",
         "/package-lock.json",
         "/package.android.json",
         "/vercel.json",
         "/wallpaperhub-mcp.js",
-        "/SERVER_JS_INSERTION.txt",
+        "/server_js_insertion.txt",
         "/data/tokens.json",
         "/migrate-cloudinary-to-imagekit.js",
         "/project_context.json"
-    ].includes(requested) || isPrivateEnv || requested.toLowerCase().endsWith(".sql");
-    const privateDirectory=firstSegment==="supabase" || firstSegment==="src";
+    ]);
+    const privateFile=privateFiles.has(normalized) ||
+        isPrivateEnv ||
+        normalized.endsWith(".sql");
+    const privateDirectory=[
+        "supabase","src","node_modules",".git",".github",".vercel"
+    ].includes(firstSegment);
     if(privateFile || privateDirectory){
         return res.status(404).type("text/plain").send("Not found");
     }
@@ -7201,6 +7226,10 @@ app.post("/api/publish/submissions", async(req,res)=>{
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,message:"سجّل الدخول لإرسال الخلفيات"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"wallpaper-submission",ipPerMinute:12,ipPerDay:60,
+            userId:user.id,userPerMinute:5,userPerDay:20
+        })) return;
         if(isAdminUser(user) || isSiteOwnerUser(user)){
             return res.status(400).json({success:false,message:"حسابك يملك صلاحية النشر المباشر؛ استخدم مسار النشر المباشر"});
         }
@@ -7208,6 +7237,7 @@ app.post("/api/publish/submissions", async(req,res)=>{
         if(featureBan.active) return res.status(403).json({success:false,code:"PUBLISH_RESTRICTED",message:"تم منعك من نشر الخلفيات",until:featureBan.until,reason:featureBan.reason});
         const body = req.body || {};
         const image = String(body.image || "").trim();
+        const thumbnail = String(body.thumbnail || image).trim();
         const title = String(body.title || "").trim();
         const category = validateWallpaperCategory(body.category);
         const device = validateWallpaperDevice(body.device);
@@ -7219,6 +7249,9 @@ app.post("/api/publish/submissions", async(req,res)=>{
         }
         if(!image || !isAllowedWallpaperImageUrl(image)){
             return res.status(400).json({success:false,message:"رابط الصورة غير صالح"});
+        }
+        if(!isAllowedWallpaperImageUrl(thumbnail)){
+            return res.status(400).json({success:false,message:"رابط الصورة المصغّرة غير صالح"});
         }
         if(!title) return res.status(400).json({success:false,message:"عنوان الخلفية مطلوب"});
         const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
@@ -7235,7 +7268,7 @@ app.post("/api/publish/submissions", async(req,res)=>{
             category,
 
             image_url:image,
-            thumbnail_url:String(body.thumbnail || image).trim(),
+            thumbnail_url:thumbnail,
             resolution:String(body.resolution || "").slice(0,40),
             file_size:String(body.size || "").slice(0,40),
             tags, colors,
@@ -7276,11 +7309,16 @@ app.post(
                     message:"حسابك يرسل الخلفيات للمراجعة ولا يملك صلاحية النشر المباشر"
                 });
             }
+            if(!await enforceApiRateLimit(req,res,{
+                scope:"wallpaper-direct-publish",ipPerMinute:20,ipPerDay:120,
+                userId:publisher.id,userPerMinute:10,userPerDay:80
+            })) return;
 
             const featureBan=await getActiveFeatureBan(publisher.id,"publish_ban");
             if(featureBan.active) return res.status(403).json({success:false,code:"PUBLISH_RESTRICTED",message:"تم منعك من نشر الخلفيات",until:featureBan.until,reason:featureBan.reason});
             const body = req.body || {};
             const image = String(body.image || "").trim();
+            const thumbnail = String(body.thumbnail || image).trim();
             const title = String(body.title || "").trim();
             const category = validateWallpaperCategory(body.category);
             const device = validateWallpaperDevice(body.device);
@@ -7292,6 +7330,9 @@ app.post(
             }
             if (!image || !isAllowedWallpaperImageUrl(image)) {
                 return res.status(400).json({success:false,message:"رابط الصورة غير صالح"});
+            }
+            if (!isAllowedWallpaperImageUrl(thumbnail)) {
+                return res.status(400).json({success:false,message:"رابط الصورة المصغّرة غير صالح"});
             }
             if (!title) {
                 return res.status(400).json({success:false,message:"عنوان الخلفية مطلوب"});
@@ -7327,7 +7368,7 @@ app.post(
                 category,
                 device,
                 image: image,
-                thumbnail: body.thumbnail || image,
+                thumbnail: thumbnail,
                 resolution: body.resolution || "",
                 size: body.size || "",
                 downloads: Number(body.downloads || 0),
