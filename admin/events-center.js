@@ -147,6 +147,37 @@
         award.addEventListener("click",()=>awardWinner(challengeId,participant.user_id,award,index+1));
         actions.append(copyId,award);row.append(copy,actions);host.append(row);
       });
+      const challenge=challenges.find(item=>Number(item.id)===Number(challengeId));
+      if(["judges","hybrid"].includes(challenge?.scoring_method)){
+        const section=node("section","challenge-scoring-section");
+        section.append(node("h4","","تقييم المشاركات"));
+        (result.entries||[]).forEach(entry=>{
+          const row=node("div","challenge-score-row"),copy=node("div");
+          copy.append(node("strong","",entry.display_name+" · "+entry.task_title),
+            node("small","",entry.source_type+" · "+dateLabel(entry.created_at)+" · "+Number(entry.points_awarded||0)+" نقطة تلقائية"));
+          const actions=node("div","challenge-score-actions");
+          const score=node("span","challenge-score-value",Number(entry.score||0)+" درجة");
+          const button=node("button","action-btn","تقييم");button.type="button";
+          button.addEventListener("click",async()=>{
+            const value=window.prompt("الدرجة من 0 إلى 10000:",String(entry.score||0));
+            if(value===null)return;
+            const scoreValue=Number(value);
+            if(!Number.isFinite(scoreValue)||scoreValue<0||scoreValue>10000)return toast("الدرجة غير صالحة.");
+            const note=window.prompt("ملاحظة للمراجعة (اختياري):",entry.review_note||"")||"";
+            button.disabled=true;
+            try{
+              await api("/api/admin/challenges/"+challengeId+"/entries/"+entry.id+"/score",{
+                method:"POST",body:JSON.stringify({score:scoreValue,review_note:note})
+              });
+              entry.score=scoreValue;entry.review_note=note;score.textContent=scoreValue+" درجة";
+              toast("تم حفظ تقييم المشاركة.");
+            }catch(error){toast(error.message||"تعذر حفظ التقييم.");}
+            finally{button.disabled=false;}
+          });
+          actions.append(score,button);row.append(copy,actions);section.append(row);
+        });
+        host.append(section);
+      }
     }catch(error){host.replaceChildren(node("p","empty-state",error.message||"تعذر تحميل المشاركين."));}
     finally{button.disabled=false;}
   }
