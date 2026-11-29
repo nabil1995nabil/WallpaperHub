@@ -443,3 +443,9 @@ footer span{padding:0 5px;color:#c4cbd6}
 .dropzone:focus-within{border-color:var(--blue);box-shadow:var(--focus)}
 .dropzone.is-busy{opacity:.58;cursor:not-allowed;pointer-events:none}
 #publishForm[aria-busy="true"] .preview-card .remove-file{pointer-events:none;opacity:.4}
+
+.challenge-publish-field{margin-top:14px;padding:14px;border:1px solid rgba(116,145,128,.22);border-radius:12px;background:linear-gradient(135deg,rgba(91,151,120,.055),rgba(91,151,120,.015))}
+.challenge-publish-field[hidden]{display:none!important}
+.challenge-publish-field label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.challenge-publish-field select{width:100%;min-height:44px;margin-top:8px}
+.challenge-publish-field .helper{margin:7px 0 0;line-height:1.7}

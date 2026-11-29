@@ -47,6 +47,12 @@ function formatDate(value) {
 
 function labelForReason(reason) {
   const value = String(reason || "").toLowerCase();
+  if (value.includes("event_reward")) {
+    if (value.includes("winner_prize")) return "جائزة فائز في تحدٍّ";
+    if (value.includes("challenge_task")) return "مكافأة مشاركة في فعالية";
+    if (value.includes("event_attendance")) return "مكافأة حضور فعالية";
+    return "مكافأة فعالية مجتمعية";
+  }
   if (value.includes("wallpaper_like")) return "إعجاب جديد بخلفية";
   if (value.includes("wallpaper_comment")) return "تعليق على خلفية";
   if (value.includes("active_time")) return "نشاط فعلي لمدة 10 دقائق";
@@ -61,6 +67,7 @@ function labelForReason(reason) {
 
 function categoryFor(entry) {
   const reason = String(entry.reason || "").toLowerCase();
+  if (reason.includes("event_reward")) return "reward";
   if (reason.includes("wallpaper_like") || reason.includes("wallpaper_comment") ||
       reason.includes("active_time") || reason.includes("daily") ||
       reason.includes("goal") || reason.includes("reward") || reason.includes("redeem")) return "reward";

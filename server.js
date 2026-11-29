@@ -4254,7 +4254,8 @@ function wallpaperFromDb(row){
         // صاحب الخلفية الحقيقي محفوظ في wallpapers.user_id
         // ونستخدم ownerUID كاسم توافق مع الكود القديم.
         ownerUID: row.user_id ?? "",
-        userId: row.user_id ?? ""
+        userId: row.user_id ?? "",
+        challengeId: row.challenge_id ?? null
     };
 }
 
@@ -4288,7 +4289,8 @@ function wallpaperToDb(w){
         animated: Boolean(w.animated),
         is_360: Boolean(w.is360),
         source: w.source ?? null,
-        user_id: w.userId ?? w.user_id ?? null
+        user_id: w.userId ?? w.user_id ?? null,
+        challenge_id: w.challengeId ?? w.challenge_id ?? null
     };
 }
 
@@ -6140,7 +6142,8 @@ app.post("/api/admin/review/:id", async (req, res) => {
         type: submission.is_360 ? "360" : "image",
         is_360: Boolean(submission.is_360),
         author: "community",
-        source_submission_id: submission.id
+        source_submission_id: submission.id,
+        challenge_id: submission.challenge_id || null
       };
 
       // المرجع الفريد في قاعدة البيانات يمنع تكرار النشر.
@@ -6173,6 +6176,9 @@ app.post("/api/admin/review/:id", async (req, res) => {
         throw new Error("تعذر التحقق من صاحب الخلفية المنشورة قبل احتساب النقاط");
       }
       await awardWallpaperPoints(submission.user_id, publishedForPoints.id);
+      if(submission.challenge_id){
+        await whRecordChallengeWallpaper(submission.user_id,submission.challenge_id,publishedForPoints.id);
+      }
     }
 
     // لا نحدّث الحالة إلا بعد نجاح النشر، في حالة الموافقة.
@@ -6816,13 +6822,18 @@ app.get("/api/points/me", async(req,res)=>{
         let engagementTotal = 0;
         let engagementEntries = [];
         let engagementHistoryWarning = "";
-        const [totalResult, entriesResult] = await Promise.all([
+        const [totalResult, entriesResult, eventRewardsResult] = await Promise.all([
             supabase.rpc("get_wallpaperhub_reward_points_total",{p_user_id:uid}),
             supabase.from("user_points_reward_events")
                 .select("points,reason,created_at,reward_type,reference_id")
                 .eq("user_id",uid)
-                 .order("created_at",{ascending:false})
-                .limit(500)
+                .order("created_at",{ascending:false})
+                .limit(500),
+            supabase.from("wh_event_rewards")
+                .select("points,reason,created_at,source_type,event_id,challenge_id")
+                .eq("user_id",uid)
+                .order("created_at",{ascending:false})
+                .limit(300)
         ]);
         if(totalResult.error){
             console.error("ENGAGEMENT POINTS TOTAL LOAD ERROR:",totalResult.error.code,totalResult.error.message);
@@ -6845,9 +6856,20 @@ app.get("/api/points/me", async(req,res)=>{
             }));
         }
 
-        const entries = [...(ledger || []),...engagementEntries]
+        if(eventRewardsResult.error)throw eventRewardsResult.error;
+        const eventRewardEntries=(eventRewardsResult.data||[]).map(entry=>({
+            wallpaper_id:null,
+            points:Number(entry.points||0),
+            reason:"event_reward:"+String(entry.source_type||"event")+":"+String(entry.reason||""),
+            reward_type:entry.source_type||"event_reward",
+            event_id:entry.event_id||null,
+            challenge_id:entry.challenge_id||null,
+            created_at:entry.created_at
+        }));
+
+        const entries = [...(ledger || []),...engagementEntries,...eventRewardEntries]
             .sort((a,b)=>new Date(b.created_at || 0)-new Date(a.created_at || 0))
-            .slice(0,100);
+            .slice(0,150);
         const legacyTotal = Number(balance?.total_points || 0);
 
         return res.set("Cache-Control","no-store").json({
@@ -6901,6 +6923,11 @@ app.post("/api/publish/submissions", async(req,res)=>{
             return res.status(400).json({success:false,message:"رابط الصورة غير صالح"});
         }
         if(!title) return res.status(400).json({success:false,message:"عنوان الخلفية مطلوب"});
+        let challengeId = null;
+        if(body.challengeId){
+            const selectedChallenge = await whGetRegisteredActiveChallenge(user.id,body.challengeId,"wallpaper_publish");
+            challengeId = selectedChallenge.challenge.id;
+        }
         const scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null;
         if (scheduledAt && Number.isNaN(scheduledAt.getTime())) {
             return res.status(400).json({success:false,message:"تاريخ الجدولة غير صالح"});
@@ -6922,7 +6949,8 @@ app.post("/api/publish/submissions", async(req,res)=>{
             device,
             is_360:is360,
             status:"pending",
-            scheduled_at:scheduledAt ? scheduledAt.toISOString() : null
+            scheduled_at:scheduledAt ? scheduledAt.toISOString() : null,
+            challenge_id:challengeId
         }]).select("id,status,created_at").single();
         if(error) throw error;
         return res.status(201).json({success:true,submission:data,message:"تم إرسال الخلفية للمراجعة"});
@@ -6960,6 +6988,11 @@ app.post(
             const featureBan=await getActiveFeatureBan(publisher.id,"publish_ban");
             if(featureBan.active) return res.status(403).json({success:false,code:"PUBLISH_RESTRICTED",message:"تم منعك من نشر الخلفيات",until:featureBan.until,reason:featureBan.reason});
             const body = req.body || {};
+            let challengeId = null;
+            if(body.challengeId){
+                const selectedChallenge = await whGetRegisteredActiveChallenge(publisher.id,body.challengeId,"wallpaper_publish");
+                challengeId = selectedChallenge.challenge.id;
+            }
             const image = String(body.image || "").trim();
             const title = String(body.title || "").trim();
             const category = validateWallpaperCategory(body.category);
@@ -7021,6 +7054,7 @@ app.post(
                 author: publisherProfile.fullName,
                 // UID صاحب الخلفية يأتي من Supabase Auth وليس من body.
                 userId: String(publisher.id).trim(),
+                challengeId,
                 date: body.date || new Date().toLocaleString("ar-MA"),
                 // بيانات التشابه البصري والمضموني المستخدمة في محرك التوصيات.
                 colors: mergedColors,
@@ -7052,6 +7086,7 @@ app.post(
             const publishedWallpaper = wallpaperFromDb(data);
             // نقاط النشر تُحسب من السيرفر فقط بعد نجاح إدخال الخلفية.
             const pointsAward = await awardWallpaperPoints(publisher.id, data.id);
+            const challengeAward = data.challenge_id ? await whRecordChallengeWallpaper(publisher.id,data.challenge_id,data.id) : null;
 
             await notifyUsersAboutNewWallpaper({
                 wallpaperId: publishedWallpaper.id,
@@ -7059,7 +7094,7 @@ app.post(
                 publisherUID: String(publisher.id).trim()
             });
 
-            res.json({ success:true, wallpaper: publishedWallpaper, points: pointsAward });
+            res.json({ success:true, wallpaper: publishedWallpaper, points: pointsAward, challenge:challengeAward });
         }catch(error){
             console.log("ADD WALLPAPER ERROR:", error);
             res.status(500).json({ success:false, message:error.message });
@@ -9757,45 +9792,750 @@ function whEventBuildPayload(body, adminUser, partial = false) {
     registration_open: input.registration_open !== false,
     featured: input.featured === true,
     organizer: String(input.organizer || "WallpaperHub").trim().slice(0, 100) || "WallpaperHub",
+    organizer_type: input.organizer_type === "member" ? "member" : "platform",
+    waitlist_enabled: input.waitlist_enabled !== false,
+    registration_questions: Array.isArray(input.registration_questions) ? input.registration_questions.slice(0,12) : [],
+    reminder_hours: Math.max(36,Math.min(168,Number(input.reminder_hours)||36)),
     updated_at: new Date().toISOString()
   };
   if (!partial && adminUser?.id) payload.created_by = String(adminUser.id);
   return payload;
 }
 
+
+function whSafeJsonObject(value){return value&&typeof value==="object"&&!Array.isArray(value)?value:{};}
+function whEventPublicName(user){
+  const meta=user?.user_metadata&&typeof user.user_metadata==="object"?user.user_metadata:{};
+  return String(meta.full_name||meta.name||meta.username||user?.email?.split("@")[0]||"عضو").trim().slice(0,100)||"عضو";
+}
+async function whEnsureEventCommunityRoom(eventRow,ownerId){
+  if(eventRow?.community_room_id)return String(eventRow.community_room_id);
+  if(!eventRow?.id||!ownerId)return null;
+  const {data:room,error:roomError}=await supabase.from("community_rooms").insert({
+    owner_id:String(ownerId),
+    name:("فعالية: "+String(eventRow.title||"مجتمع WallpaperHub")).slice(0,48),
+    description:("المساحة الرسمية للنقاش والمشاركة في فعالية "+String(eventRow.title||"")).slice(0,240),
+    is_private:true
+  }).select("id").single();
+  if(roomError)throw roomError;
+  const {error:memberError}=await supabase.from("community_room_members").upsert({
+    room_id:room.id,user_id:String(ownerId),role:"owner",status:"active",display_name:"منظم الفعالية"
+  },{onConflict:"room_id,user_id"});
+  if(memberError)throw memberError;
+  const {error:updateError}=await supabase.from("wh_events").update({community_room_id:room.id,updated_at:new Date().toISOString()}).eq("id",eventRow.id);
+  if(updateError)throw updateError;
+  return String(room.id);
+}
+async function whEnsureEventChallenge(eventRow,challengeInput){
+  const input=whSafeJsonObject(challengeInput);
+  const explicitInput=challengeInput!==undefined&&challengeInput!==null;
+  const explicitToggle=Boolean(challengeInput&&typeof challengeInput==="object"&&Object.prototype.hasOwnProperty.call(input,"enabled"));
+  const enabled=explicitToggle
+    ? input.enabled===true
+    : (challengeInput===true||input.enabled===true||["challenge","contest"].includes(String(eventRow?.event_type||"")));
+  const {data:existing,error:existingError}=await supabase.from("wh_challenges").select("id").eq("event_id",eventRow.id).maybeSingle();
+  if(existingError)throw existingError;
+  if(!enabled&&!explicitInput&&existing)return null;
+  if(!enabled){
+    if(existing){
+      const {error}=await supabase.from("wh_challenges").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",existing.id);
+      if(error)throw error;
+    }
+    return null;
+  }
+  const startAt=new Date(input.starts_at||eventRow.starts_at);
+  const endAt=new Date(input.ends_at||eventRow.ends_at||new Date(startAt.getTime()+7*86400000).toISOString());
+  if(!Number.isFinite(startAt.getTime())||!Number.isFinite(endAt.getTime())||endAt<=startAt)throw new Error("تاريخ بداية ونهاية التحدي غير صالح.");
+  const payload={
+    event_id:eventRow.id,status:input.status||(eventRow.status==="published"?"active":eventRow.status==="cancelled"?"cancelled":"draft"),
+    title:String(input.title||eventRow.title).trim().slice(0,140),
+    description:String(input.description||eventRow.summary||"").slice(0,6000),
+    rules:String(input.rules||eventRow.description||"").slice(0,12000),
+    starts_at:startAt.toISOString(),ends_at:endAt.toISOString(),
+    max_submissions_per_user:Math.max(1,Math.min(50,Number(input.max_submissions_per_user)||3)),
+    leaderboard_visible:input.leaderboard_visible!==false,
+    scoring_method:["points","judges","votes","hybrid"].includes(input.scoring_method)?input.scoring_method:"hybrid",
+    winner_count:Math.max(1,Math.min(50,Number(input.winner_count)||3)),updated_at:new Date().toISOString()
+  };
+  let challenge;
+  if(existing){
+    const {data,error}=await supabase.from("wh_challenges").update(payload).eq("id",existing.id).select("*").single();
+    if(error)throw error;challenge=data;
+  }else{
+    const {data,error}=await supabase.from("wh_challenges").insert(payload).select("*").single();
+    if(error)throw error;challenge=data;
+  }
+  const defaults=[
+    {task_type:"wallpaper_publish",title:"انشر عملاً في التحدي",points:3,max_per_user:3,max_per_day:3},
+    {task_type:"forum_message",title:"ساهم بمشاركة مفيدة في مجتمع الفعالية",points:0.5,max_per_user:5,max_per_day:2},
+    {task_type:"event_attendance",title:"احضر الفعالية",points:2,max_per_user:1,max_per_day:1},
+    {task_type:"wallpaper_like",title:"تفاعل مع عمل مشارك في التحدي",points:0.25,max_per_user:10,max_per_day:5},
+    {task_type:"wallpaper_comment",title:"اكتب تعليقاً مفيداً على عمل مشارك",points:0.1,max_per_user:10,max_per_day:3}
+  ];
+  const supplied=Array.isArray(input.tasks)&&input.tasks.length?input.tasks.slice(0,8):defaults;
+  const valid=new Set(["wallpaper_publish","forum_message","event_attendance","wallpaper_like","wallpaper_comment","manual"]);
+  for(const task of supplied){
+    if(!valid.has(task.task_type))continue;
+    const {error}=await supabase.from("wh_challenge_tasks").upsert({
+      challenge_id:challenge.id,task_type:task.task_type,
+      title:String(task.title||task.task_type).trim().slice(0,140),
+      description:String(task.description||"").slice(0,1000),
+      points:Math.max(0,Math.min(1000,Number(task.points)||0)),
+      max_per_user:Math.max(1,Math.min(100,Number(task.max_per_user)||1)),
+      max_per_day:Math.max(1,Math.min(20,Number(task.max_per_day)||1)),active:task.active!==false
+    },{onConflict:"challenge_id,task_type"});
+    if(error)throw error;
+  }
+  return challenge;
+}
+async function whGetRegisteredActiveChallenge(userId,challengeId,taskType){
+  const id=Number(challengeId);
+  if(!Number.isSafeInteger(id)||id<=0)throw new Error("اختر تحدياً صالحاً.");
+  const {data:challenge,error:challengeError}=await supabase.from("wh_challenges").select("id,event_id,status,starts_at,ends_at,title").eq("id",id).maybeSingle();
+  if(challengeError)throw challengeError;
+  if(!challenge||challenge.status!=="active"||Date.now()<new Date(challenge.starts_at).getTime()||Date.now()>new Date(challenge.ends_at).getTime())throw new Error("هذا التحدي غير مفتوح للمشاركة حالياً.");
+  const {data:event,error:eventError}=await supabase.from("wh_events").select("id,title,status,community_room_id").eq("id",challenge.event_id).maybeSingle();
+  if(eventError)throw eventError;
+  if(!event||event.status!=="published")throw new Error("الفعالية المرتبطة بالتحدي غير متاحة.");
+  const {data:registration,error:registrationError}=await supabase.from("wh_event_registrations").select("id").eq("event_id",event.id).eq("user_id",String(userId)).eq("status","registered").maybeSingle();
+  if(registrationError)throw registrationError;
+  if(!registration)throw new Error("انضم إلى الفعالية أولاً حتى تشارك في تحديها.");
+  const {data:task,error:taskError}=await supabase.from("wh_challenge_tasks").select("id,title,points,max_per_user,max_per_day").eq("challenge_id",id).eq("task_type",taskType).eq("active",true).maybeSingle();
+  if(taskError)throw taskError;if(!task)throw new Error("مهمة هذا النشاط غير مفعلة في التحدي.");
+  return {challenge,event,task};
+}
+async function whRecordChallengeWallpaper(userId,challengeId,wallpaperId){
+  if(!challengeId)return {success:true,awarded:false,points_awarded:0};
+  const {data:task,error:taskError}=await supabase.from("wh_challenge_tasks")
+    .select("id").eq("challenge_id",challengeId).eq("task_type","wallpaper_publish").eq("active",true).maybeSingle();
+  if(taskError)throw taskError;
+  if(!task)return {success:true,awarded:false,points_awarded:0};
+  // The database checks the original submission timestamp, including after the challenge closes.
+  const {data,error}=await supabase.rpc("wh_record_challenge_entry",{
+    p_user_id:String(userId),p_challenge_id:Number(challengeId),p_task_id:task.id,
+    p_source_type:"wallpaper",p_source_id:String(wallpaperId)
+  });
+  if(error)throw error;return data||{success:true};
+}
+async function whCreateEventTicket(eventId,userId){
+  const rawToken=crypto.randomBytes(24).toString("hex");
+  const tokenHash=crypto.createHash("sha256").update(rawToken).digest("hex");
+  const {data,error}=await supabase.from("wh_event_tickets").upsert({
+    event_id:eventId,user_id:String(userId),token_hash:tokenHash,status:"issued",
+    issued_at:new Date().toISOString(),checked_in_at:null,checked_in_by:null,checkin_method:"qr"
+  },{onConflict:"event_id,user_id"}).select("id,status,issued_at").single();
+  if(error)throw error;return {ticket:{id:data.id,status:data.status,issued_at:data.issued_at},token:rawToken};
+}
+function whNormalizeRegistrationAnswers(questions,answers){
+  const source=whSafeJsonObject(answers),normalized={};
+  for(const question of (Array.isArray(questions)?questions:[]).slice(0,12)){
+    const key=String(question.id||"").trim();if(!key)continue;
+    const value=String(source[key]??"").trim().slice(0,500);
+    if(question.required&&!value)throw new Error("أجب عن السؤال: "+String(question.label||"المطلوب"));
+    normalized[key]=value;
+  }
+  return normalized;
+}
+async function whAwardEventWinner(eventId,challengeId,userId,rank,prizeLabel,points,adminId){
+  const n=Number(points||0);
+  if(!Number.isFinite(n)||n<0||n>100000)throw new Error("قيمة الجائزة غير صالحة.");
+  const {data,error}=await supabase.rpc("wh_award_challenge_winner",{
+    p_challenge_id:Number(challengeId),
+    p_user_id:String(userId),
+    p_rank:Number(rank),
+    p_prize_label:String(prizeLabel||"جائزة التحدي").slice(0,180),
+    p_points:n,
+    p_admin_id:String(adminId)
+  });
+  if(error)throw error;
+  return data||{success:true};
+}
+
+
+// ======================================
+// Member event proposals, challenge APIs, waitlist, QR attendance and admin operations
+// ======================================
+app.post("/api/events/proposals",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const body=whSafeJsonObject(req.body),title=String(body.title||"").trim();
+    const proposalData=whSafeJsonObject(body.proposal_data||body.event);
+    if(title.length<3||title.length>140)return res.status(400).json({success:false,message:"عنوان الاقتراح مطلوب."});
+    const {count,error:countError}=await supabase.from("wh_event_proposals").select("id",{count:"exact",head:true})
+      .eq("user_id",String(user.id)).in("status",["pending","changes_requested"]);
+    if(countError)throw countError;
+    if(Number(count||0)>=3)return res.status(429).json({success:false,message:"لديك ثلاثة اقتراحات قيد المراجعة كحد أقصى."});
+    const {data,error}=await supabase.from("wh_event_proposals").insert({
+      user_id:String(user.id),title,proposal_data:proposalData,status:"pending"
+    }).select("id,title,status,created_at").single();
+    if(error)throw error;
+    return res.status(201).json({success:true,proposal:data});
+  }catch(error){
+    console.error("EVENT PROPOSAL CREATE:",error?.message||error);
+    return res.status(400).json({success:false,message:error.message||"تعذر إرسال الاقتراح."});
+  }
+});
+app.patch("/api/events/proposals/:id",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,message:"رقم الاقتراح غير صالح."});
+    const body=whSafeJsonObject(req.body),title=String(body.title||"").trim();
+    const proposalData=whSafeJsonObject(body.proposal_data||body.event);
+    if(title.length<3||title.length>140)return res.status(400).json({success:false,message:"العنوان مطلوب (3 إلى 140 حرفاً)."});
+    if(String(proposalData.description||"").trim().length<1)return res.status(400).json({success:false,message:"أضف وصفاً للفعالية."});
+    const {data,error}=await supabase.from("wh_event_proposals").update({
+      title,proposal_data:proposalData,status:"pending",review_note:"",
+      reviewed_by:null,reviewed_at:null,updated_at:new Date().toISOString()
+    }).eq("id",id).eq("user_id",String(user.id)).eq("status","changes_requested")
+      .select("id,title,status,created_at,updated_at").maybeSingle();
+    if(error)throw error;
+    if(!data)return res.status(409).json({success:false,message:"لا يمكن تعديل هذا الاقتراح؛ يُسمح بالتعديل بعد طلب الإدارة فقط."});
+    return res.json({success:true,proposal:data});
+  }catch(error){
+    console.error("EVENT PROPOSAL UPDATE:",error?.message||error);
+    return res.status(400).json({success:false,message:error.message||"تعذر تحديث الاقتراح."});
+  }
+});
+app.get("/api/events/my-proposals",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const {data,error}=await supabase.from("wh_event_proposals")
+      .select("id,title,status,proposal_data,review_note,resulting_event_id,created_at,updated_at")
+      .eq("user_id",String(user.id)).order("created_at",{ascending:false}).limit(30);
+    if(error)throw error;
+    return res.json({success:true,proposals:data||[]});
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل اقتراحاتك."});}
+});
+app.get("/api/publish/active-challenges",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const now=new Date().toISOString();
+    const {data:challenges,error}=await supabase.from("wh_challenges")
+      .select("id,event_id,title,description,starts_at,ends_at,max_submissions_per_user")
+      .eq("status","active").lte("starts_at",now).gte("ends_at",now).order("ends_at",{ascending:true}).limit(50);
+    if(error)throw error;
+    const ids=(challenges||[]).map(c=>c.event_id);
+    if(!ids.length)return res.json({success:true,challenges:[]});
+    const challengeIds=(challenges||[]).map(c=>c.id);
+    const [{data:events,error:eventError},{data:registrations,error:registrationError},{data:tasks,error:taskError}]=await Promise.all([
+      supabase.from("wh_events").select("id,title,starts_at,ends_at,status").in("id",ids).eq("status","published"),
+      supabase.from("wh_event_registrations").select("event_id").eq("user_id",String(user.id)).eq("status","registered").in("event_id",ids),
+      supabase.from("wh_challenge_tasks").select("id,challenge_id,title,points,max_per_user").eq("task_type","wallpaper_publish").eq("active",true).in("challenge_id",challengeIds)
+    ]);
+    if(eventError)throw eventError;if(registrationError)throw registrationError;if(taskError)throw taskError;
+    const eventMap=new Map((events||[]).map(e=>[String(e.id),e]));
+    const registered=new Set((registrations||[]).map(r=>String(r.event_id)));
+    const taskMap=new Map((tasks||[]).map(t=>[String(t.challenge_id),t]));
+    const output=(challenges||[]).filter(c=>eventMap.has(String(c.event_id))&&registered.has(String(c.event_id))&&taskMap.has(String(c.id)))
+      .map(c=>({...c,event:eventMap.get(String(c.event_id)),task:taskMap.get(String(c.id))}));
+    return res.set("Cache-Control","no-store").json({success:true,challenges:output});
+  }catch(error){
+    console.error("PUBLISH CHALLENGE LIST:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل التحديات النشطة."});
+  }
+});
+app.get("/api/events/:id/challenge",async(req,res)=>{
+  try{
+    const eventId=Number(req.params.id);
+    if(!Number.isSafeInteger(eventId)||eventId<=0)return res.status(400).json({success:false,message:"معرّف الفعالية غير صالح."});
+    const {data:challenge,error}=await supabase.from("wh_challenges").select("*").eq("event_id",eventId).maybeSingle();
+    if(error)throw error;
+    if(!challenge||!["active","completed"].includes(challenge.status))
+      return res.status(404).json({success:false,message:"لا يوجد تحدٍّ منشور لهذه الفعالية."});
+    const [{data:tasks,error:tasksError},{data:entryRows,error:entriesError}]=await Promise.all([
+      supabase.from("wh_challenge_tasks").select("id,task_type,title,description,points,max_per_user,max_per_day,active")
+        .eq("challenge_id",challenge.id).eq("active",true).order("id"),
+      supabase.from("wh_challenge_entries").select("id,user_id,task_id,source_type,source_id,score,points_awarded,created_at")
+        .eq("challenge_id",challenge.id).eq("status","approved").order("created_at",{ascending:false}).limit(200)
+    ]);
+    if(tasksError)throw tasksError;if(entriesError)throw entriesError;
+    const rows=entryRows||[];
+    const entryIds=rows.map(entry=>entry.id);
+    const userIds=[...new Set(rows.map(entry=>String(entry.user_id)))];
+    let voteRows=[],profiles=[],wallpapers=[];
+    if(entryIds.length){
+      const {data,error:voteError}=await supabase.from("wh_challenge_votes")
+        .select("entry_id,voter_id").in("entry_id",entryIds);
+      if(voteError)throw voteError;
+      voteRows=data||[];
+    }
+    if(userIds.length){
+      const {data,error:profileError}=await supabase.from("user_profile_sync")
+        .select("user_id,full_name,username,avatar_url").in("user_id",userIds);
+      if(profileError)throw profileError;
+      profiles=data||[];
+    }
+    const wallpaperIds=[...new Set(rows.filter(entry=>entry.source_type==="wallpaper")
+      .map(entry=>Number(entry.source_id)).filter(Number.isSafeInteger))];
+    if(wallpaperIds.length){
+      const {data,error:wallpaperError}=await supabase.from("wallpapers")
+        .select("id,title,image,thumbnail,category,device").in("id",wallpaperIds);
+      if(wallpaperError)throw wallpaperError;
+      wallpapers=data||[];
+    }
+    const profileMap=new Map(profiles.map(profile=>[String(profile.user_id),profile]));
+    const wallpaperMap=new Map(wallpapers.map(wallpaper=>[String(wallpaper.id),wallpaper]));
+    const votersByEntry=new Map();
+    for(const vote of voteRows){
+      const key=String(vote.entry_id),items=votersByEntry.get(key)||[];
+      items.push(String(vote.voter_id));votersByEntry.set(key,items);
+    }
+    const user=await getAuthenticatedUser(req),currentUserId=String(user?.id||"");
+    const entries=rows.map(entry=>{
+      const profile=profileMap.get(String(entry.user_id))||{};
+      const voters=votersByEntry.get(String(entry.id))||[];
+      const wallpaper=entry.source_type==="wallpaper"?wallpaperMap.get(String(entry.source_id))||null:null;
+      return {
+        id:entry.id,task_id:entry.task_id,source_type:entry.source_type,
+        created_at:entry.created_at,score:Number(entry.score||0),
+        points_awarded:Number(entry.points_awarded||0),
+        display_name:profile.full_name||profile.username||"عضو من المجتمع",
+        avatar_url:profile.avatar_url||"",
+        wallpaper:wallpaper?{id:wallpaper.id,title:wallpaper.title,image:wallpaper.image,thumbnail:wallpaper.thumbnail,category:wallpaper.category,device:wallpaper.device}:null,
+        votes:voters.length,user_voted:Boolean(currentUserId&&voters.includes(currentUserId))
+      };
+    });
+    const totals=new Map();
+    for(const entry of entries){
+      const source=rows.find(row=>String(row.id)===String(entry.id));
+      const key=String(source?.user_id||"");if(!key)continue;
+      const item=totals.get(key)||{display_name:entry.display_name,avatar_url:entry.avatar_url,score:0,points:0,entries:0,votes:0};
+      item.score+=entry.score;item.points+=entry.points_awarded;item.entries++;item.votes+=entry.votes;totals.set(key,item);
+    }
+    const leaderboard=[...totals.values()].map(item=>{
+      const voteScore=Number(item.votes||0);
+      const rankingScore=challenge.scoring_method==="votes"
+        ? voteScore
+        : challenge.scoring_method==="hybrid"
+          ? Number(item.score||0)+Number(item.points||0)+voteScore
+          : Number(item.score||0)+Number(item.points||0);
+      return {...item,ranking_score:rankingScore};
+    }).sort((a,b)=>b.ranking_score-a.ranking_score||b.votes-a.votes)
+      .slice(0,50).map((item,index)=>({...item,rank:index+1}));
+    return res.set("Cache-Control","no-store").json({success:true,challenge,tasks:tasks||[],entries,leaderboard});
+  }catch(error){
+    console.error("EVENT CHALLENGE LOAD:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل التحدي."});
+  }
+});
+
+app.post("/api/challenges/:id/vote",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول للتصويت."});
+    const challengeId=Number(req.params.id),entryId=Number(req.body?.entry_id);
+    if(!Number.isSafeInteger(challengeId)||!Number.isSafeInteger(entryId)||entryId<=0)return res.status(400).json({success:false,message:"المشاركة غير صالحة."});
+    const {data:entry,error:entryError}=await supabase.from("wh_challenge_entries").select("id,challenge_id").eq("id",entryId).eq("challenge_id",challengeId).maybeSingle();
+    if(entryError)throw entryError;if(!entry)return res.status(404).json({success:false,message:"المشاركة غير موجودة في هذا التحدي."});
+    const {data,error}=await supabase.rpc("wh_vote_for_challenge_entry",{p_user_id:String(user.id),p_entry_id:entryId});
+    if(error)throw error;
+    return res.json(data||{success:true});
+  }catch(error){return res.status(400).json({success:false,message:error.message||"تعذر تسجيل التصويت."});}
+});
+app.post("/api/events/:id/waitlist",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const eventId=Number(req.params.id);
+    if(!Number.isSafeInteger(eventId)||eventId<=0)return res.status(400).json({success:false,message:"الفعالية غير صالحة."});
+    const {data,error}=await supabase.rpc("wh_join_event_waitlist",{p_event_id:eventId,p_user_id:String(user.id),p_display_name:whEventPublicName(user)});
+    if(error)throw error;
+    return res.json(data||{success:true});
+  }catch(error){return res.status(409).json({success:false,message:error.message||"تعذر الانضمام إلى قائمة الانتظار."});}
+});
+app.post("/api/events/:id/ticket",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+    const eventId=Number(req.params.id);
+    if(!Number.isSafeInteger(eventId)||eventId<=0)return res.status(400).json({success:false,message:"الفعالية غير صالحة."});
+    const {data:registration,error}=await supabase.from("wh_event_registrations").select("id")
+      .eq("event_id",eventId).eq("user_id",String(user.id)).eq("status","registered").maybeSingle();
+    if(error)throw error;if(!registration)return res.status(403).json({success:false,message:"يجب أن تكون مسجلاً في الفعالية أولاً."});
+    const issued=await whCreateEventTicket(eventId,user.id);
+    return res.set("Cache-Control","no-store").json({success:true,...issued});
+  }catch(error){return res.status(400).json({success:false,message:error.message||"تعذر إنشاء تذكرة الحضور."});}
+});
+app.post("/api/admin/events/:id/check-in",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول."});
+    const eventId=Number(req.params.id),rawToken=String(req.body?.token||"").trim();
+    if(!Number.isSafeInteger(eventId)||eventId<=0||rawToken.length<24)
+      return res.status(400).json({success:false,message:"رمز الحضور غير صالح."});
+    const {data:event,error:eventError}=await supabase.from("wh_events")
+      .select("id,created_by,community_room_id").eq("id",eventId).maybeSingle();
+    if(eventError)throw eventError;
+    if(!event)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
+    let authorized=await isAdminUser(user)||await isSiteOwnerUser(user)||String(event.created_by||"")===String(user.id);
+    if(!authorized&&event.community_room_id){
+      const {data:membership,error:membershipError}=await supabase.from("community_room_members")
+        .select("role,status").eq("room_id",event.community_room_id).eq("user_id",String(user.id)).maybeSingle();
+      if(membershipError)throw membershipError;
+      authorized=membership?.status==="active"&&["owner","admin","moderator"].includes(membership.role);
+    }
+    if(!authorized)return res.status(403).json({success:false,message:"ليست لديك صلاحية تأكيد الحضور."});
+    const tokenHash=crypto.createHash("sha256").update(rawToken).digest("hex");
+    const {data:result,error:checkinError}=await supabase.rpc("wh_checkin_event_ticket",{
+      p_event_id:eventId,p_token_hash:tokenHash,p_actor_id:String(user.id)
+    });
+    if(checkinError)throw checkinError;
+    return res.json({
+      success:true,checked_in_user_id:result.user_id,
+      checked_in_at:result.checked_in_at,challenge:result.challenge||null,
+      message:"تم تأكيد الحضور بنجاح."
+    });
+  }catch(error){
+    console.error("EVENT CHECK IN:",error?.message||error);
+    const status=error.code==="42501"?403:error.code==="P0002"?404:error.code==="P0001"?409:400;
+    return res.status(status).json({success:false,message:error.message||"تعذر تأكيد الحضور."});
+  }
+});
+
+app.get("/api/admin/event-proposals",async(req,res)=>{
+  try{const admin=await requireAdmin(req,res);if(!admin)return;
+    const {data,error}=await supabase.from("wh_event_proposals").select("*").order("created_at",{ascending:false}).limit(300);
+    if(error)throw error;return res.json(data||[]);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل اقتراحات الفعاليات."});}
+});
+app.post("/api/admin/event-proposals/:id/review",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const proposalId=Number(req.params.id),action=String(req.body?.action||""),note=String(req.body?.review_note||"").trim().slice(0,1200);
+    if(!Number.isSafeInteger(proposalId)||proposalId<=0||!["approve","reject","changes_requested"].includes(action))
+      return res.status(400).json({success:false,message:"طلب المراجعة غير صالح."});
+    const {data:proposal,error:readError}=await supabase.from("wh_event_proposals").select("*").eq("id",proposalId).in("status",["pending","changes_requested"]).maybeSingle();
+    if(readError)throw readError;if(!proposal)return res.status(404).json({success:false,message:"الاقتراح غير موجود أو تمت مراجعته."});
+    if(action!=="approve"){
+      const status=action==="reject"?"rejected":"changes_requested";
+      const {data,error}=await supabase.from("wh_event_proposals").update({status,review_note:note,reviewed_by:String(admin.id),reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",proposalId).select("*").single();
+      if(error)throw error;return res.json({success:true,proposal:data});
+    }
+    const body=whSafeJsonObject(proposal.proposal_data);body.title=body.title||proposal.title;
+    body.organizer_type="member";body.status="published";body.organizer=String(body.organizer||"عضو WallpaperHub");
+    const payload=whEventBuildPayload(body,admin,false);payload.organizer_type="member";payload.proposal_id=proposal.id;
+    const {data:event,error:eventError}=await supabase.from("wh_events").insert(payload).select("*").single();
+    if(eventError)throw eventError;
+    const roomId=await whEnsureEventCommunityRoom(event,proposal.user_id);
+    const challenge=await whEnsureEventChallenge(event,body.challenge||body.challenge_enabled===true);
+    const {data:updated,error:updateError}=await supabase.from("wh_event_proposals").update({
+      status:"approved",review_note:note,reviewed_by:String(admin.id),reviewed_at:new Date().toISOString(),resulting_event_id:event.id,updated_at:new Date().toISOString()
+    }).eq("id",proposalId).select("*").single();
+    if(updateError)throw updateError;
+    sendPushToAll({type:"announcement",title:"تمت الموافقة على فعالية جديدة",body:cleanPushText(event.title,180),url:"/events.html?id="+event.id,tag:"wh-event-proposal-"+proposal.id}).catch(()=>{});
+    return res.json({success:true,proposal:updated,event:{...event,community_room_id:roomId},challenge});
+  }catch(error){
+    console.error("EVENT PROPOSAL REVIEW:",error?.message||error);
+    return res.status(400).json({success:false,message:error.message||"تعذرت مراجعة الاقتراح."});
+  }
+});
+app.get("/api/admin/challenges",async(req,res)=>{
+  try{const admin=await requireAdmin(req,res);if(!admin)return;
+    const {data,error}=await supabase.from("wh_challenges").select("*,wh_events(id,title,status,starts_at,ends_at,registered_count)").order("created_at",{ascending:false}).limit(200);
+    if(error)throw error;return res.json(data||[]);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل التحديات."});}
+});
+app.get("/api/admin/challenges/:id/entries",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id);
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0)return res.status(400).json({success:false,message:"رقم التحدي غير صالح."});
+    const [{data:rows,error},{data:tasks,error:taskError}]=await Promise.all([
+      supabase.from("wh_challenge_entries")
+        .select("id,user_id,task_id,source_type,source_id,score,points_awarded,created_at,review_note")
+        .eq("challenge_id",challengeId).eq("status","approved").order("created_at",{ascending:false}).limit(300),
+      supabase.from("wh_challenge_tasks").select("id,title,task_type").eq("challenge_id",challengeId)
+    ]);
+    if(error)throw error;if(taskError)throw taskError;
+    const ids=[...new Set((rows||[]).map(row=>String(row.user_id)))];
+    let profiles=[];
+    if(ids.length){
+      const {data,error:profileError}=await supabase.from("user_profile_sync")
+        .select("user_id,full_name,username,avatar_url").in("user_id",ids);
+      if(profileError)throw profileError;profiles=data||[];
+    }
+    const profileMap=new Map(profiles.map(row=>[String(row.user_id),row]));
+    const taskMap=new Map((tasks||[]).map(row=>[String(row.id),row]));
+    const participants=new Map();
+    const entries=(rows||[]).map(row=>{
+      const profile=profileMap.get(String(row.user_id))||{},task=taskMap.get(String(row.task_id))||{};
+      const displayName=profile.full_name||profile.username||"عضو";
+      const item=participants.get(String(row.user_id))||{
+        user_id:String(row.user_id),display_name:displayName,avatar_url:profile.avatar_url||"",
+        entries:0,points:0,score:0
+      };
+      item.entries++;item.points+=Number(row.points_awarded||0);item.score+=Number(row.score||0);
+      participants.set(String(row.user_id),item);
+      return {
+        id:row.id,user_id:String(row.user_id),display_name:displayName,
+        source_type:row.source_type,source_id:row.source_id,
+        task_title:task.title||task.task_type||"مهمة",
+        score:Number(row.score||0),points_awarded:Number(row.points_awarded||0),
+        created_at:row.created_at,review_note:row.review_note||""
+      };
+    });
+    return res.json({
+      success:true,
+      participants:[...participants.values()].sort((a,b)=>(b.points+b.score)-(a.points+a.score)),
+      entries
+    });
+  }catch(error){
+    console.error("ADMIN CHALLENGE ENTRIES:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل المشاركين في التحدي."});
+  }
+});
+app.post("/api/admin/challenges/:id/entries/:entryId/score",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id),entryId=Number(req.params.entryId),score=Number(req.body?.score);
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0||!Number.isSafeInteger(entryId)||entryId<=0||!Number.isFinite(score)||score<0||score>10000)
+      return res.status(400).json({success:false,message:"قيمة التقييم غير صالحة (0 إلى 10000)."});
+    const note=String(req.body?.review_note||"").trim().slice(0,1000);
+    const {data:challenge,error:challengeError}=await supabase.from("wh_challenges")
+      .select("id,scoring_method").eq("id",challengeId).maybeSingle();
+    if(challengeError)throw challengeError;
+    if(!challenge)return res.status(404).json({success:false,message:"التحدي غير موجود."});
+    if(!["judges","hybrid"].includes(challenge.scoring_method))
+      return res.status(409).json({success:false,message:"التقييم اليدوي غير مفعّل لهذا التحدي."});
+    const {data,error}=await supabase.from("wh_challenge_entries")
+      .update({score,review_note:note,reviewed_by:String(admin.id),reviewed_at:new Date().toISOString()})
+      .eq("id",entryId).eq("challenge_id",challengeId).eq("status","approved")
+      .select("id,score,review_note,reviewed_at").maybeSingle();
+    if(error)throw error;
+    if(!data)return res.status(404).json({success:false,message:"المشاركة غير موجودة أو غير مقبولة."});
+    return res.json({success:true,entry:data});
+  }catch(error){
+    console.error("ADMIN CHALLENGE SCORE:",error?.message||error);
+    return res.status(400).json({success:false,message:error.message||"تعذر حفظ تقييم المشاركة."});
+  }
+});
+app.get("/api/admin/challenges/:id/participants",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id);
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0)return res.status(400).json({success:false,message:"معرّف التحدي غير صالح."});
+    const [{data:challenge,error:challengeError},{data:entryRows,error:entryError}]=await Promise.all([
+      supabase.from("wh_challenges").select("id,event_id,winner_count,scoring_method").eq("id",challengeId).maybeSingle(),
+      supabase.from("wh_challenge_entries").select("user_id,score,points_awarded").eq("challenge_id",challengeId).eq("status","approved")
+    ]);
+    if(challengeError)throw challengeError;if(entryError)throw entryError;
+    if(!challenge)return res.status(404).json({success:false,message:"التحدي غير موجود."});
+    const ids=[...new Set((entryRows||[]).map(row=>String(row.user_id)))];
+    let profiles=[];
+    if(ids.length){
+      const {data,error}=await supabase.from("user_profile_sync")
+        .select("user_id,full_name,username,avatar_url").in("user_id",ids);
+      if(error)throw error;profiles=data||[];
+    }
+    const {data:winners,error:winnersError}=await supabase.from("wh_challenge_winners")
+      .select("user_id,rank,prize_label,points_awarded").eq("challenge_id",challengeId);
+    if(winnersError)throw winnersError;
+    const profileMap=new Map(profiles.map(row=>[String(row.user_id),row]));
+    const winnerMap=new Map((winners||[]).map(row=>[String(row.user_id),row]));
+    const aggregate=new Map();
+    for(const row of entryRows||[]){
+      const key=String(row.user_id),item=aggregate.get(key)||{user_id:key,score:0,points:0,entries:0};
+      item.score+=Number(row.score||0);item.points+=Number(row.points_awarded||0);item.entries++;
+      aggregate.set(key,item);
+    }
+    const participants=[...aggregate.values()].map(row=>{
+      const profile=profileMap.get(row.user_id)||{},winner=winnerMap.get(row.user_id)||null;
+      return {
+        ...row,display_name:profile.full_name||profile.username||"عضو",
+        avatar_url:profile.avatar_url||"",winner_rank:winner?.rank||null,
+        winner_prize:winner?.prize_label||null
+      };
+    }).sort((a,b)=>(b.points+b.score)-(a.points+a.score));
+    return res.json({success:true,challenge,participants});
+  }catch(error){
+    console.error("ADMIN CHALLENGE PARTICIPANTS:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل مشاركي التحدي."});
+  }
+});
+app.post("/api/admin/challenges/:id/winners",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const challengeId=Number(req.params.id),rank=Number(req.body?.rank),userId=String(req.body?.user_id||"");
+    if(!Number.isSafeInteger(challengeId)||challengeId<=0||!Number.isInteger(rank)||rank<1||rank>50||!userId)
+      return res.status(400).json({success:false,message:"بيانات الجائزة غير صالحة."});
+    const {data:challenge,error}=await supabase.from("wh_challenges").select("id,event_id").eq("id",challengeId).maybeSingle();
+    if(error)throw error;if(!challenge)return res.status(404).json({success:false,message:"التحدي غير موجود."});
+    const result=await whAwardEventWinner(challenge.event_id,challengeId,userId,rank,req.body?.prize_label,req.body?.points,admin.id);
+    return res.status(201).json({success:true,...result});
+  }catch(error){return res.status(400).json({success:false,message:error.message||"تعذر توزيع الجائزة."});}
+});
+app.post("/api/admin/events/:id/challenge",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const eventId=Number(req.params.id);
+    if(!Number.isSafeInteger(eventId)||eventId<=0)return res.status(400).json({success:false,message:"رقم الفعالية غير صالح."});
+    const {data:event,error}=await supabase.from("wh_events").select("*").eq("id",eventId).maybeSingle();
+    if(error)throw error;if(!event)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
+    const challenge=await whEnsureEventChallenge(event,req.body?.challenge||req.body||true);
+    return res.status(201).json({success:true,challenge});
+  }catch(error){return res.status(400).json({success:false,message:error.message||"تعذر إعداد التحدي."});}
+});
+app.get("/api/admin/events/:id/waitlist",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const eventId=Number(req.params.id);
+    const {data,error}=await supabase.from("wh_event_waitlist").select("id,user_id,display_name,status,joined_at,promoted_at")
+      .eq("event_id",eventId).order("joined_at",{ascending:true});
+    if(error)throw error;return res.json(data||[]);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل قائمة الانتظار."});}
+});
+app.get("/api/admin/events/:id/tickets",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const eventId=Number(req.params.id);
+    const {data,error}=await supabase.from("wh_event_tickets").select("id,user_id,status,issued_at,checked_in_at,checkin_method")
+      .eq("event_id",eventId).order("issued_at",{ascending:true});
+    if(error)throw error;return res.json(data||[]);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل سجل التذاكر."});}
+});
+app.get("/api/events/:id/certificate",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"سجّل الدخول لتحميل الشهادة."});
+    const eventId=Number(req.params.id);
+    const [{data:event,error:eventError},{data:registration,error:registrationError}]=await Promise.all([
+      supabase.from("wh_events").select("id,title,starts_at,city,country,organizer").eq("id",eventId).maybeSingle(),
+      supabase.from("wh_event_registrations").select("status").eq("event_id",eventId).eq("user_id",String(user.id)).maybeSingle()
+    ]);
+    if(eventError)throw eventError;if(registrationError)throw registrationError;
+    if(!event||registration?.status!=="attended")return res.status(403).json({success:false,message:"تتاح الشهادة بعد تأكيد حضورك."});
+    const displayName=whEventPublicName(user).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+    const eventTitle=String(event.title||"فعالية WallpaperHub").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+    const dateText=new Intl.DateTimeFormat("ar-MA",{dateStyle:"long",timeZone:"Africa/Casablanca"}).format(new Date(event.starts_at));
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="850" viewBox="0 0 1200 850"><rect width="1200" height="850" fill="#f7f3e8"/><rect x="28" y="28" width="1144" height="794" rx="14" fill="none" stroke="#a58a5d" stroke-width="3"/><rect x="48" y="48" width="1104" height="754" rx="9" fill="none" stroke="#d8c8a7" stroke-width="1"/><text x="600" y="155" font-family="Arial,sans-serif" font-size="28" text-anchor="middle" fill="#8a7149" letter-spacing="7">WALLPAPERHUB MOROCCO</text><text x="600" y="275" font-family="Arial,sans-serif" font-size="54" text-anchor="middle" fill="#273548">شهادة مشاركة</text><text x="600" y="345" font-family="Arial,sans-serif" font-size="28" text-anchor="middle" fill="#6f6a60">تشهد WallpaperHub بأن</text><text x="600" y="445" font-family="Arial,sans-serif" font-size="52" font-weight="bold" text-anchor="middle" fill="#987646">'+displayName+'</text><text x="600" y="530" font-family="Arial,sans-serif" font-size="25" text-anchor="middle" fill="#6f6a60">قد شارك وأتم حضور فعالية</text><text x="600" y="590" font-family="Arial,sans-serif" font-size="34" font-weight="bold" text-anchor="middle" fill="#273548">'+eventTitle+'</text><text x="600" y="665" font-family="Arial,sans-serif" font-size="21" text-anchor="middle" fill="#777064">'+dateText+'</text><path d="M430 730H770" stroke="#b49a6a" stroke-width="2"/><text x="600" y="770" font-family="Arial,sans-serif" font-size="17" text-anchor="middle" fill="#8a7149">CREATED WITH THE WALLPAPERHUB COMMUNITY</text></svg>';
+    res.set("Content-Type","image/svg+xml; charset=utf-8");
+    res.set("Content-Disposition",'attachment; filename="wallpaperhub-event-certificate-'+eventId+'.svg"');
+    return res.send(svg);
+  }catch(error){return res.status(500).json({success:false,message:"تعذر إنشاء شهادة المشاركة."});}
+});
+app.get("/api/cron/events/reminders",async(req,res)=>{
+  try{
+    const secret=String(process.env.CRON_SECRET||"");
+    const authorization=String(req.headers.authorization||"");
+    if(!secret||authorization!=="Bearer "+secret)return res.status(401).json({success:false,message:"Unauthorized"});
+    const now=new Date(),nowIso=now.toISOString(),horizon=new Date(now.getTime()+8*86400000).toISOString();
+    const {data:upcoming,error:eventError}=await supabase.from("wh_events")
+      .select("id,title,summary,starts_at,reminder_hours").eq("status","published").gt("starts_at",nowIso).lte("starts_at",horizon);
+    if(eventError)throw eventError;
+    let sent=0,skipped=0;
+    for(const event of upcoming||[]){
+      const start=new Date(event.starts_at),hours=Math.max(24,Math.min(168,Number(event.reminder_hours)||24));
+      const diff=start.getTime()-now.getTime();
+      // The cron runs once daily on all Vercel plans. Send at the first daily run
+      // within a 13-hour tolerance around the requested reminder time.
+      const targetMs=hours*3600000,toleranceMs=13*3600000;
+      if(diff>targetMs+toleranceMs||diff<Math.max(0,targetMs-toleranceMs))continue;
+      const {data:registrations,error:registrationError}=await supabase.from("wh_event_registrations")
+        .select("user_id").eq("event_id",event.id).eq("status","registered");
+      if(registrationError)throw registrationError;
+      for(const registration of registrations||[]){
+        const {data:existing,error:logError}=await supabase.from("wh_event_reminder_log").select("id")
+          .eq("event_id",event.id).eq("user_id",registration.user_id).eq("reminder_type","before_start").maybeSingle();
+        if(logError)throw logError;if(existing){skipped++;continue;}
+        const {data:claim,error:claimError}=await supabase.from("wh_event_reminder_log").insert({
+          event_id:event.id,user_id:registration.user_id,reminder_type:"before_start"
+        }).select("id").maybeSingle();
+        if(claimError?.code==="23505"){skipped++;continue;}
+        if(claimError)throw claimError;
+        if(!claim)continue;
+        const result=await sendPushToUser(registration.user_id,{
+          type:"event_reminder",title:"تذكير بموعد الفعالية",
+          body:cleanPushText(event.title+" · تبدأ "+start.toLocaleString("ar-MA",{dateStyle:"short",timeStyle:"short"}),180),
+          url:"/events.html?id="+event.id,tag:"wh-event-reminder-"+event.id
+        });
+        sent+=Number(result?.sent||0);
+      }
+    }
+    return res.json({success:true,sent,skipped,checked:(upcoming||[]).length});
+  }catch(error){
+    console.error("EVENT REMINDERS CRON:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر إرسال تذكيرات الفعاليات."});
+  }
+});
+
+app.get("/api/admin/events/overview",async(req,res)=>{
+  try{
+    const admin=await requireAdmin(req,res);if(!admin)return;
+    const [{data:events,error:eventError},{data:proposals,error:proposalError},{data:challenges,error:challengeError},{data:rewards,error:rewardError}]=await Promise.all([
+      supabase.from("wh_events").select("id,status,registered_count,views,organizer_type"),
+      supabase.from("wh_event_proposals").select("id,status"),
+      supabase.from("wh_challenges").select("id,status"),
+      supabase.from("wh_event_rewards").select("id,points")
+    ]);
+    if(eventError)throw eventError;if(proposalError)throw proposalError;if(challengeError)throw challengeError;if(rewardError)throw rewardError;
+    return res.json({
+      events:(events||[]).length,published:(events||[]).filter(e=>e.status==="published").length,
+      registrations:(events||[]).reduce((n,e)=>n+Number(e.registered_count||0),0),
+      views:(events||[]).reduce((n,e)=>n+Number(e.views||0),0),
+      memberEvents:(events||[]).filter(e=>e.organizer_type==="member").length,
+      pendingProposals:(proposals||[]).filter(p=>p.status==="pending").length,
+      challenges:(challenges||[]).length,activeChallenges:(challenges||[]).filter(c=>c.status==="active").length,
+      rewards:(rewards||[]).length,pointsAwarded:(rewards||[]).reduce((n,r)=>n+Number(r.points||0),0)
+    });
+  }catch(error){return res.status(500).json({success:false,message:"تعذر تحميل إحصائيات الفعاليات."});}
+});
+
 app.get("/api/events", async (req, res) => {
   try {
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 60, 1), 120);
-    const { data, error } = await supabase
-      .from("wh_events")
-      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at")
-      .eq("status", "published")
-      .order("featured", { ascending: false })
-      .order("starts_at", { ascending: true })
-      .limit(limit);
-    if (error) throw error;
-
-    const user = await getAuthenticatedUser(req);
-    const ids = (data || []).map(event => event.id);
-    let registeredIds = new Set();
-    if (user && ids.length) {
-      const { data: registrations, error: registrationError } = await supabase
-        .from("wh_event_registrations")
-        .select("event_id")
-        .eq("user_id", String(user.id))
-        .eq("status", "registered")
-        .in("event_id", ids);
-      if (registrationError) throw registrationError;
-      registeredIds = new Set((registrations || []).map(row => String(row.event_id)));
+    const {data,error}=await supabase.from("wh_events")
+      .select("id,title,summary,description,event_type,cover_image,starts_at,ends_at,timezone,format,venue_name,city,country,latitude,longitude,online_url,registration_url,capacity,registered_count,registration_open,featured,views,organizer,created_at,organizer_type,community_room_id,waitlist_enabled,registration_questions,reminder_hours,created_by")
+      .eq("status","published").order("featured",{ascending:false}).order("starts_at",{ascending:true}).limit(limit);
+    if(error)throw error;
+    const user=await getAuthenticatedUser(req);
+    const ids=(data||[]).map(event=>event.id);
+    const roomIds=[...new Set((data||[]).map(event=>event.community_room_id).filter(Boolean))];
+    let registrations=[];
+    let memberships=[];
+    let challengeRows=[];
+    if(user&&ids.length){
+      const [registrationResult,membershipResult]=await Promise.all([
+        supabase.from("wh_event_registrations").select("event_id,status")
+          .eq("user_id",String(user.id)).in("event_id",ids),
+        roomIds.length
+          ? supabase.from("community_room_members").select("room_id,status")
+              .eq("user_id",String(user.id)).eq("status","active").in("room_id",roomIds)
+          : Promise.resolve({data:[],error:null})
+      ]);
+      if(registrationResult.error)throw registrationResult.error;
+      if(membershipResult.error)throw membershipResult.error;
+      registrations=registrationResult.data||[];
+      memberships=membershipResult.data||[];
     }
-    return res.json((data || []).map(event => ({
-      ...event,
-      is_registered: registeredIds.has(String(event.id)),
-      seats_left: event.capacity === null ? null : Math.max(0, Number(event.capacity) - Number(event.registered_count || 0))
-    })));
-  } catch (error) {
-    console.error("PUBLIC EVENTS LOAD ERROR:", error?.message || error);
-    return res.status(500).json({ success:false, message:"تعذر تحميل الفعاليات حالياً." });
+    if(ids.length){
+      const {data:challenges,error:challengeError}=await supabase.from("wh_challenges")
+        .select("event_id,status").in("event_id",ids).in("status",["active","completed"]);
+      if(challengeError)throw challengeError;
+      challengeRows=challenges||[];
+    }
+    const registeredIds=new Set(registrations.filter(row=>row.status==="registered").map(row=>String(row.event_id)));
+    const attendedIds=new Set(registrations.filter(row=>row.status==="attended").map(row=>String(row.event_id)));
+    const accessibleRooms=new Set(memberships.map(row=>String(row.room_id)));
+    const challengeIds=new Set(challengeRows.map(row=>String(row.event_id)));
+    return res.set("Cache-Control","no-store").json((data||[]).map(event=>{
+      const {created_by,...publicEvent}=event;
+      return {
+        ...publicEvent,
+        is_registered:registeredIds.has(String(event.id)),
+        has_attended:attendedIds.has(String(event.id)),
+        has_challenge:challengeIds.has(String(event.id)),
+        has_community_access:Boolean(user&&event.community_room_id&&accessibleRooms.has(String(event.community_room_id))),
+        seats_left:event.capacity===null?null:Math.max(0,Number(event.capacity)-Number(event.registered_count||0))
+      };
+    }));
+  } catch(error) {
+    console.error("PUBLIC EVENTS LOAD ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل الفعاليات حالياً."});
   }
 });
 
@@ -9807,18 +10547,45 @@ app.post("/api/events/:id/register", async (req, res) => {
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
     const metadata = user.user_metadata && typeof user.user_metadata === "object" ? user.user_metadata : {};
     const displayName = metadata.full_name || metadata.name || metadata.username || String(user.email || "").split("@")[0] || "عضو";
-    const { data, error } = await supabase.rpc("wh_register_for_event", {
-      p_event_id: eventId,
-      p_user_id: String(user.id),
-      p_display_name: String(displayName).slice(0, 100)
+    const {data:eventRow,error:eventReadError}=await supabase.from("wh_events")
+      .select("id,status,registration_open,starts_at,registration_questions,waitlist_enabled")
+      .eq("id",eventId).maybeSingle();
+    if(eventReadError)throw eventReadError;
+    if(!eventRow)return res.status(404).json({success:false,message:"الفعالية غير موجودة."});
+    const answers=whNormalizeRegistrationAnswers(eventRow.registration_questions,req.body?.answers);
+    const {data,error}=await supabase.rpc("wh_register_for_event_v2",{
+      p_event_id:eventId,p_user_id:String(user.id),
+      p_display_name:String(displayName).slice(0,100),p_answers:answers
     });
     if (error) {
       const message = String(error.message || "");
+      if(error.code==="P0001" && /اكتملت المقاعد|السعة/.test(message) && eventRow.waitlist_enabled){
+        const {data:queued,error:queueError}=await supabase.rpc("wh_join_event_waitlist",{
+          p_event_id:eventId,p_user_id:String(user.id),p_display_name:whEventPublicName(user)
+        });
+        if(!queueError)return res.status(202).json({...queued,waitlisted:true});
+      }
       const status = error.code === "P0002" ? 404 : (error.code === "P0001" ? 409 : 400);
       return res.status(status).json({ success:false, message:message || "تعذر إتمام التسجيل." });
     }
-    return res.json(data || { success:true });
+    const issued=await whCreateEventTicket(eventId,user.id);
+    return res.json({...data,ticket:issued});
   } catch (error) {
+    if(error.code==="P0001" && /مقاعد|السعة/.test(String(error.message||""))){
+      try{
+        const currentUser=await getAuthenticatedUser(req);
+        if(currentUser){
+          const eventId=Number(req.params.id);
+          const {data:eventRow}=await supabase.from("wh_events").select("waitlist_enabled").eq("id",eventId).maybeSingle();
+          if(eventRow?.waitlist_enabled){
+            const {data:queued,error:queueError}=await supabase.rpc("wh_join_event_waitlist",{
+              p_event_id:eventId,p_user_id:String(currentUser.id),p_display_name:whEventPublicName(currentUser)
+            });
+            if(!queueError)return res.status(202).json({...queued,waitlisted:true});
+          }
+        }
+      }catch(_queueError){}
+    }
     console.error("EVENT REGISTRATION ERROR:", error?.message || error);
     return res.status(500).json({ success:false, message:"تعذر إتمام التسجيل حالياً." });
   }
@@ -9830,13 +10597,32 @@ app.delete("/api/events/:id/register", async (req, res) => {
     if (!user) return res.status(401).json({ success:false, message:"سجّل الدخول أولاً." });
     const eventId = Number(req.params.id);
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
-    const { data, error } = await supabase.rpc("wh_cancel_event_registration", {
+    const { data, error } = await supabase.rpc("wh_cancel_event_registration_v2", {
       p_event_id: eventId,
       p_user_id: String(user.id)
     });
     if (error) {
       const status = error.code === "P0002" ? 404 : 400;
       return res.status(status).json({ success:false, message:error.message || "تعذر إلغاء التسجيل." });
+    }
+    if(data?.already_cancelled!==true){
+      const {error:ticketError}=await supabase.from("wh_event_tickets").update({status:"revoked"})
+        .eq("event_id",eventId).eq("user_id",String(user.id)).eq("status","issued");
+      if(ticketError)console.warn("EVENT TICKET REVOKE:",ticketError.message);
+    }
+    if(data?.promoted_user_id){
+      sendPushToUser(data.promoted_user_id,{
+        type:"event_reminder",title:"توفر مقعد في الفعالية",
+        body:"تمت ترقيتك من قائمة الانتظار. أصبح مقعدك محجوزاً الآن.",
+        url:"/events.html?id="+eventId,tag:"wh-event-waitlist-promotion-"+eventId
+      }).catch(()=>{});
+    }
+    if(data?.promoted_user_id){
+      sendPushToUser(data.promoted_user_id,{
+        type:"event_reminder",title:"أصبح لك مقعد في الفعالية",
+        body:"تمت ترقيتك تلقائياً من قائمة الانتظار. افتح الفعالية لإصدار تذكرة الدخول.",
+        url:"/events.html?id="+eventId,tag:"wh-event-waitlist-promotion-"+eventId
+      }).catch(()=>{});
     }
     return res.json(data || { success:true });
   } catch (error) {
@@ -9850,12 +10636,30 @@ app.get("/api/admin/events", async (req, res) => {
   try {
     const admin = await requireAdmin(req, res);
     if (!admin) return;
-    const { data, error } = await supabase
-      .from("wh_events")
-      .select("*")
-      .order("starts_at", { ascending:false });
-    if (error) throw error;
-    return res.json(data || []);
+    const {data,error}=await supabase.from("wh_events").select("*").order("starts_at",{ascending:false});
+    if(error)throw error;
+    const ids=(data||[]).map(event=>event.id);
+    let challenges=[],tasks=[];
+    if(ids.length){
+      const {data:challengeRows,error:challengeError}=await supabase.from("wh_challenges").select("*").in("event_id",ids);
+      if(challengeError)throw challengeError;
+      challenges=challengeRows||[];
+      const challengeIds=challenges.map(item=>item.id);
+      if(challengeIds.length){
+        const {data:taskRows,error:taskError}=await supabase.from("wh_challenge_tasks")
+          .select("id,challenge_id,task_type,title,description,points,max_per_user,max_per_day,active")
+          .in("challenge_id",challengeIds);
+        if(taskError)throw taskError;
+        tasks=taskRows||[];
+      }
+    }
+    const challengeMap=new Map(challenges.map(item=>[
+      String(item.event_id),
+      {...item,tasks:tasks.filter(task=>String(task.challenge_id)===String(item.id))}
+    ]));
+    return res.set("Cache-Control","no-store").json((data||[]).map(event=>({
+      ...event,challenge:challengeMap.get(String(event.id))||null
+    })));
   } catch (error) {
     console.error("ADMIN EVENTS LOAD ERROR:", error?.message || error);
     return res.status(500).json({ success:false, message:"تعذر تحميل أرشيف الفعاليات." });
@@ -9874,6 +10678,8 @@ app.post("/api/admin/events", async (req, res) => {
       .single();
     if (error) throw error;
 
+    const roomId=await whEnsureEventCommunityRoom(data,data.created_by||admin.id);
+    const challenge=await whEnsureEventChallenge(data,req.body?.challenge||req.body?.challenge_enabled===true);
     if (data.status === "published" && req.body?.sendPush === true) {
       sendPushToAll({
         type:"announcement",
@@ -9883,7 +10689,7 @@ app.post("/api/admin/events", async (req, res) => {
         tag:"wh-event-" + data.id
       }).catch(()=>{});
     }
-    return res.status(201).json({ success:true, event:data });
+    return res.status(201).json({success:true,event:{...data,community_room_id:roomId},challenge});
   } catch (error) {
     console.error("CREATE EVENT ERROR:", error?.message || error);
     return res.status(400).json({ success:false, message:error.message || "تعذر إنشاء الفعالية." });
@@ -9915,7 +10721,9 @@ app.put("/api/admin/events/:id", async (req, res) => {
         tag:"wh-event-update-" + data.id
       }).catch(()=>{});
     }
-    return res.json({ success:true, event:data });
+        const roomId=await whEnsureEventCommunityRoom(data,data.created_by||admin.id);
+    const challenge=await whEnsureEventChallenge(data,req.body?.challenge||req.body?.challenge_enabled===true);
+    return res.json({success:true,event:{...data,community_room_id:roomId},challenge});
   } catch (error) {
     console.error("UPDATE EVENT ERROR:", error?.message || error);
     return res.status(400).json({ success:false, message:error.message || "تعذر تحديث الفعالية." });
@@ -9951,7 +10759,7 @@ app.get("/api/admin/events/:id/registrations", async (req, res) => {
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return res.status(400).json({ success:false, message:"رقم الفعالية غير صالح." });
     const { data, error } = await supabase
       .from("wh_event_registrations")
-      .select("display_name,status,created_at,updated_at,cancelled_at")
+      .select("user_id,display_name,status,note,registration_answers,created_at,updated_at,cancelled_at")
       .eq("event_id", eventId)
       .order("created_at", { ascending:true });
     if (error) throw error;

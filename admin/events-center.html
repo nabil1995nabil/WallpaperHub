@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f1e9">
+<title>مركز الفعاليات والتحديات | WallpaperHub Admin</title>
+<link rel="stylesheet" href="/admin/events-center.css?v=20261129-1">
+</head>
+<body>
+<header class="events-admin-top">
+  <div><span class="eyebrow">WALLPAPERHUB / COMMUNITY OPERATIONS</span><h1>مركز الفعاليات والتحديات</h1><p>من مكان واحد: الاقتراحات، التسجيل، المجتمع، الجوائز والحضور.</p></div>
+  <nav><a href="/admin/admin.html">لوحة الإدارة</a><a href="/admin/notice-create.html">إنشاء فعالية</a><a href="/events.html" target="_blank" rel="noopener">عرض الصفحة ↗</a></nav>
+</header>
+<main class="events-admin-main">
+  <div class="toolbar"><div><b>مركز العمليات</b><small id="lastUpdated">جارٍ تحميل البيانات...</small></div><button id="refreshAll" class="primary-btn">↻ تحديث البيانات</button></div>
+  <section class="stats-grid" aria-label="إحصائيات الفعاليات">
+    <article><small>إجمالي الفعاليات</small><strong id="statEvents">—</strong></article>
+    <article><small>فعاليات منشورة</small><strong id="statPublished">—</strong></article>
+    <article><small>تسجيلات المشاركين</small><strong id="statRegistrations">—</strong></article>
+    <article><small>اقتراحات تنتظر المراجعة</small><strong id="statPending">—</strong></article>
+    <article><small>تحديات نشطة</small><strong id="statChallenges">—</strong></article>
+    <article><small>نقاط جوائز الفعاليات</small><strong id="statPoints">—</strong></article>
+  </section>
+  <nav class="center-tabs" aria-label="أقسام مركز الفعاليات">
+    <button class="active" data-panel="proposals">اقتراحات الأعضاء <b id="proposalBadge">0</b></button>
+    <button data-panel="events">الفعاليات والمشاركون</button>
+    <button data-panel="challenges">التحديات والجوائز</button>
+    <button data-panel="attendance">تأكيد الحضور</button>
+  </nav>
+  <section class="workspace-panel active" id="panel-proposals">
+    <div class="section-heading"><div><span class="eyebrow">MEMBER SUBMISSIONS</span><h2>اقتراحات الأعضاء</h2><p>كل اقتراح يحتاج موافقة الإدارة قبل ظهوره في الأطلس.</p></div><span class="counter" id="proposalCount">0 اقتراح</span></div>
+    <div id="proposalList" class="proposal-list"><div class="loading">جارٍ تحميل الاقتراحات…</div></div>
+  </section>
+  <section class="workspace-panel" id="panel-events">
+    <div class="section-heading"><div><span class="eyebrow">EVENTS REGISTRY</span><h2>الفعاليات والمشاركون</h2><p>افتح قائمة المشاركين، نزّل ملف التسجيلات، وراجع حالة الفعالية.</p></div><a class="outline-btn" href="/admin/notice-create.html">+ فعالية جديدة</a></div>
+    <div id="eventList" class="event-list"><div class="loading">جارٍ تحميل الفعاليات…</div></div>
+    <section class="attendees-panel" id="attendeesPanel" hidden>
+      <div class="section-heading"><div><h3 id="attendeesTitle">المشاركون</h3><p id="attendeesSubtitle">قائمة التسجيلات والإجابات.</p></div><div class="inline-actions"><button id="downloadAttendees" class="outline-btn">تنزيل CSV</button><button id="closeAttendees" class="ghost-btn">إغلاق</button></div></div>
+      <div id="attendeesList" class="attendees-list"></div>
+    </section>
+  </section>
+  <section class="workspace-panel" id="panel-challenges">
+    <div class="section-heading"><div><span class="eyebrow">CHALLENGE CONTROL</span><h2>التحديات والجوائز</h2><p>راقب حالة كل تحدٍّ، واختَر الفائزين وأضف نقاط الجوائز إلى أرصدتهم.</p></div><button id="refreshChallenges" class="outline-btn">تحديث التحديات</button></div>
+    <div id="challengeList" class="challenge-list"><div class="loading">جارٍ تحميل التحديات…</div></div>
+  </section>
+  <section class="workspace-panel" id="panel-attendance">
+    <div class="section-heading"><div><span class="eyebrow">CHECK-IN DESK</span><h2>تأكيد الحضور</h2><p>امسح QR من تذكرة العضو أو انسخ قيمة الرمز ثم أكد الحضور.</p></div></div>
+    <form id="checkInForm" class="checkin-form">
+      <label>رقم الفعالية<input id="checkInEventId" type="number" min="1" required placeholder="رقم الفعالية"></label>
+      <label>رمز QR / التذكرة<input id="checkInToken" required autocomplete="off" placeholder="ألصق الرمز الذي قرأه ماسح QR"></label>
+      <button class="primary-btn" type="submit" id="checkInSubmit">تأكيد الحضور</button>
+      <button class="outline-btn" type="button" id="startQrCamera">مسح بالكاميرا</button>
+    </form>
+    <div class="qr-scanner-panel" id="qrScannerPanel" hidden>
+      <div id="qrScannerViewport"></div>
+      <button type="button" class="ghost-btn" id="stopQrCamera">إيقاف الكاميرا</button>
+    </div>
+    <p class="helper-note">عند نجاح التحقق تتحول حالة التسجيل إلى «حضر»، وتُحتسب مهمة الحضور في التحدي المرتبط إن كانت مفعلة. الرمز صالح لاستخدام واحد فقط.</p>
+    <div id="checkInResult" class="inline-result" role="status"></div>
+  </section>
+  <footer class="events-admin-footer">WALLPAPERHUB · EVENT OPERATIONS <span>كل جائزة تسجل في سجل مستقل لمنع تكرارها.</span></footer>
+</main>
+<div id="adminToast" class="admin-toast" role="status" aria-live="polite"></div>
+<script src="/admin/admin-auth.js"></script>
+<script src="/admin/events-center.js?v=20261129-1"></script>
+</body>
+</html>

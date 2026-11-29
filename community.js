@@ -282,7 +282,7 @@ async function initSupabase(){
     loadCommunityModeration({silent:true}).catch(()=>{});
     loadMembers().then(updateProfileCard).catch(()=>{});
     if(currentUser) loadPrivateConversations().then(()=>openPrivateConversationFromUrl()).catch(()=>{});
-    if(currentUser) processCommunityRoomInviteFromUrl().catch(()=>{});
+    if(currentUser) processEventCommunityRoomFromUrl().then(opened=>{if(!opened)processCommunityRoomInviteFromUrl().catch(()=>{});}).catch(()=>{});
     else { clearRoomMessagesRealtime(); activeCommunityRoom=null; activeCommunityRoomRole='member'; }
   });
 
@@ -292,6 +292,8 @@ async function initSupabase(){
   if(currentUser){
     await loadPrivateConversations();
     await openPrivateConversationFromUrl();
+    const openedEventRoom=await processEventCommunityRoomFromUrl();
+    if(!openedEventRoom)await processCommunityRoomInviteFromUrl();
   }
 }
 
@@ -2465,6 +2467,29 @@ async function getCommunityRoomInviteCode(){
   if(!data?.invite_code) throw new Error('لا يوجد رمز دعوة نشط');
   return data.invite_code;
 }
+
+async function processEventCommunityRoomFromUrl(){
+  const params=new URLSearchParams(window.location.search);
+  const roomId=String(params.get('room')||'').trim();
+  if(!roomId||!currentUser||!supabaseClient)return false;
+  try{
+    await loadCommunityRooms();
+    const membership=communityRoomMemberships.get(String(roomId));
+    if(!membership||membership.status!=='active'){
+      showToast('مجتمع هذه الفعالية متاح للمشاركين المسجلين فقط');
+      return false;
+    }
+    await openCommunityRoom(roomId);
+    params.delete('room');
+    const query=params.toString();
+    history.replaceState({},'',window.location.pathname+(query?'?'+query:'')+window.location.hash);
+    return true;
+  }catch(error){
+    showToast(error.message||'تعذر فتح مجتمع الفعالية');
+    return false;
+  }
+}
+
 async function processCommunityRoomInviteFromUrl(){
   if(processingRoomInvite) return;
   const params=new URLSearchParams(window.location.search);

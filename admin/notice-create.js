@@ -18,7 +18,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     venue:$("event-venue"), city:$("event-city"), country:$("event-country"),
     latitude:$("event-latitude"), longitude:$("event-longitude"), capacity:$("event-capacity"),
     onlineUrl:$("event-online-url"), registrationUrl:$("event-registration-url"),
-    status:$("event-status"), registrationOpen:$("event-registration-open"), featured:$("event-featured")
+    status:$("event-status"), registrationOpen:$("event-registration-open"), featured:$("event-featured"),
+    waitlistEnabled:$("event-waitlist-enabled"), reminderHours:$("event-reminder-hours"), questions:$("event-registration-questions"),
+    challengeEnabled:$("event-challenge-enabled"), challengeEnd:$("event-challenge-end"), challengePoints:$("event-challenge-points"), challengeMax:$("event-challenge-max")
   };
 
   let session = null;
@@ -358,6 +360,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       eventInputs.status.value = ad.status || "draft";
       eventInputs.registrationOpen.checked = ad.registration_open !== false;
       eventInputs.featured.checked = ad.featured === true;
+      eventInputs.waitlistEnabled.checked = ad.waitlist_enabled !== false;
+      eventInputs.reminderHours.value = ad.reminder_hours || 36;
+      eventInputs.questions.value = JSON.stringify(ad.registration_questions || [],null,2);
+      eventInputs.challengeEnabled.checked = ad.event_type === "challenge" || ad.event_type === "contest" || Boolean(ad.challenge);
+      eventInputs.challengeEnd.value = localDateTimeInput(ad.challenge?.ends_at || ad.ends_at || "");
+      eventInputs.challengePoints.value = ad.challenge?.tasks?.find(task=>task.task_type==="wallpaper_publish")?.points ?? 3;
+      eventInputs.challengeMax.value = ad.challenge?.max_submissions_per_user || 3;
     }
     publishBtn.innerHTML = editingAnnouncementKind === "event" ? 'حفظ تعديل الفعالية <span>✓</span>' : 'حفظ تعديل الإعلان <span>✓</span>';
     $("ad-cancel-edit").hidden = false;
@@ -508,6 +517,29 @@ document.addEventListener("DOMContentLoaded", async () => {
         status:eventInputs.status.value,
         registration_open:Boolean(eventInputs.registrationOpen.checked),
         featured:Boolean(eventInputs.featured.checked),
+        waitlist_enabled:Boolean(eventInputs.waitlistEnabled.checked),
+        reminder_hours:Number(eventInputs.reminderHours.value||36),
+        registration_questions:(()=>{
+          const raw=eventInputs.questions.value.trim();
+          if(!raw)return [];
+          let questions;
+          try{questions=JSON.parse(raw);}catch(_error){throw new Error("صيغة أسئلة التسجيل JSON غير صحيحة.");}
+          if(!Array.isArray(questions)||questions.length>12)throw new Error("أسئلة التسجيل يجب أن تكون قائمة لا تتجاوز 12 سؤالاً.");
+          return questions;
+        })(),
+        challenge:{
+          enabled:Boolean(eventInputs.challengeEnabled.checked),
+          ends_at:eventInputs.challengeEnd.value?new Date(eventInputs.challengeEnd.value).toISOString():null,
+          max_submissions_per_user:Number(eventInputs.challengeMax.value||3),
+          scoring_method:"hybrid",
+          tasks:[
+            {task_type:"wallpaper_publish",title:"نشر خلفية مقبولة",points:Number(eventInputs.challengePoints.value||0),max_per_user:Number(eventInputs.challengeMax.value||3),max_per_day:Number(eventInputs.challengeMax.value||3)},
+            {task_type:"forum_message",title:"مساهمة مفيدة في مجتمع الفعالية",points:0.5,max_per_user:5,max_per_day:2},
+            {task_type:"event_attendance",title:"حضور الفعالية",points:2,max_per_user:1,max_per_day:1},
+            {task_type:"wallpaper_like",title:"التفاعل مع أعمال المشاركين",points:0.25,max_per_user:10,max_per_day:5},
+            {task_type:"wallpaper_comment",title:"التعليق المفيد على أعمال المشاركين",points:0.1,max_per_user:10,max_per_day:3}
+          ]
+        },
         sendPush:Boolean(sendPushInput.checked)
       };
     } else {

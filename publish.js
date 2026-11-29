@@ -636,6 +636,7 @@ async function loadPublisherSession(){
         ?"مرحباً بك، يمكنك نشر الخلفيات مباشرة بصلاحيات حسابك."
         :"ستُرسل الخلفيات إلى قائمة المراجعة، ولن تظهر في الموقع حتى يوافق عليها المشرف.";
       renderPublisherCard(data.user);
+      await loadPublisherChallenges();
       // تعذّر تحميل النقاط لا يجب أن يُحوّل المستخدم إلى شاشة تسجيل الدخول.
       await loadPublisherPoints();
       return true;
@@ -676,6 +677,36 @@ function renderPublisherCard(user){
   $("publisherEmail").textContent=user.email||"";
   $("publisherRole").textContent=publisherSession.permissions.canPublishDirectly?"نشر مباشر":"إرسال للمراجعة";
 }
+
+async function loadPublisherChallenges(){
+  const select=$("challengeSelect"),field=$("challengePublishField");
+  if(!select)return;
+  select.replaceChildren(new Option("جارٍ تحميل التحديات النشطة…",""));
+  try{
+    const token=await getAccessToken();
+    if(!token)throw new Error("missing_session");
+    const response=await fetch("/api/publish/active-challenges",{
+      headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||!result.success)throw new Error(result.message||"تعذر تحميل التحديات");
+    select.replaceChildren(new Option("بدون مشاركة في تحدٍّ",""));
+    (result.challenges||[]).forEach(challenge=>{
+      const title=challenge.event?.title||challenge.title||"تحدٍّ";
+      const end=new Date(challenge.ends_at);
+      const ending=Number.isFinite(end.getTime())?end.toLocaleDateString("ar-MA",{day:"numeric",month:"short"}):"";
+      select.add(new Option(title+(ending?" · ينتهي "+ending:""),String(challenge.id)));
+    });
+    select.disabled=!(result.challenges||[]).length;
+    if(field)field.hidden=!(result.challenges||[]).length;
+  }catch(error){
+    select.replaceChildren(new Option("التحديات غير متاحة حالياً",""));
+    select.disabled=true;
+    if(field)field.hidden=true;
+    console.warn("PUBLISH CHALLENGES:",error.message||error);
+  }
+}
+
 async function loadPublisherPoints(){
   const value=$("publisherPointsValue"), count=$("publisherPublishedCount");
   if(!value||!count)return;
@@ -830,6 +861,7 @@ form.addEventListener("submit",async e=>{
           tags,colors,
           device:$("wallDevice").value,
           is360:$("is360").checked,
+          challengeId:$("challengeSelect")?.value||null,
           scheduledAt:$("scheduleAt").value||null
         };
         const endpoint=publisherSession.permissions.canPublishDirectly?"/api/wallpapers":"/api/publish/submissions";

@@ -21,7 +21,13 @@ const els = {
   refresh: $("eventsRefresh"),
   dialog: $("eventDialog"),
   dialogContent: $("eventDialogContent"),
-  toast: $("eventsToast")
+  toast: $("eventsToast"),
+  proposalDialog:$("eventProposalDialog"),
+  proposalForm:$("eventProposalForm"),
+  myProposalsDialog:$("eventMyProposalsDialog"),
+  myProposalsList:$("eventMyProposalsList"),
+  ticketDialog:$("eventTicketDialog"),
+  ticketCanvas:$("eventTicketQr")
 };
 
 const typeLabels = {
@@ -553,10 +559,21 @@ async function setRegistration(event,button) {
   const original = button.textContent;
   button.textContent = registered ? "جارٍ إلغاء التسجيل…" : "جارٍ تثبيت مقعدك…";
   try {
-    const result = await api("/api/events/"+encodeURIComponent(event.id)+"/register",{
-      method:registered ? "DELETE" : "POST"
+    const answers={};
+    els.dialogContent.querySelectorAll("[data-registration-question]").forEach(field=>{
+      answers[field.dataset.registrationQuestion]=field.value.trim();
     });
+    const result=await api("/api/events/"+encodeURIComponent(event.id)+"/register",{
+      method:registered?"DELETE":"POST",
+      body:registered?undefined:JSON.stringify({answers})
+    });
+    if(result.waitlisted){
+      showToast("أُضيف اسمك إلى قائمة الانتظار. ترتيبك: "+(result.position||"—"));
+      button.disabled=false;button.textContent=original;
+      return;
+    }
     event.is_registered = !registered && result.success !== false;
+    event.has_community_access = event.is_registered && Boolean(event.community_room_id);
     if (Number.isFinite(Number(result.registered_count))) event.registered_count = Number(result.registered_count);
     renderEvents();
     openEvent(event.id);
@@ -566,6 +583,74 @@ async function setRegistration(event,button) {
     button.disabled = false;
     button.textContent = original;
   }
+}
+
+async function loadEventChallenge(eventId,root){
+  root.querySelectorAll(".event-challenge-panel").forEach(panel=>panel.remove());
+  const result=await api("/api/events/"+encodeURIComponent(eventId)+"/challenge",{method:"GET"});
+  const panel=document.createElement("section");panel.className="event-challenge-panel";
+  const heading=document.createElement("div");heading.className="event-challenge-heading";
+  appendText(heading,"span","events-kicker","CHALLENGE / COMMUNITY");
+  appendText(heading,"h3","",result.challenge.title||"تحدي الفعالية");
+  appendText(heading,"p","",result.challenge.description||result.challenge.rules||"");
+  panel.appendChild(heading);
+  const tasks=document.createElement("div");tasks.className="event-challenge-tasks";
+  (result.tasks||[]).forEach(task=>{
+    const item=document.createElement("article");item.className="event-challenge-task";
+    appendText(item,"strong","",task.title);
+    appendText(item,"small","",Number(task.points||0)+" نقطة · حد "+Number(task.max_per_user||1)+" مشاركة");
+    tasks.appendChild(item);
+  });
+  panel.appendChild(tasks);
+  const gallery=document.createElement("div");gallery.className="event-challenge-gallery";
+  appendText(gallery,"h4","","معرض المشاركات");
+  const canVote=["votes","hybrid"].includes(result.challenge.scoring_method);
+  const wallpaperEntries=(result.entries||[]).filter(entry=>entry.source_type==="wallpaper"&&entry.wallpaper);
+  if(!wallpaperEntries.length)appendText(gallery,"p","event-challenge-empty","لم تُقبل خلفيات للمسابقة بعد. شارك بعملك ليظهر هنا.");
+  wallpaperEntries.forEach(entry=>{
+    const card=document.createElement("article");card.className="event-challenge-entry";
+    const image=document.createElement("img");image.src=entry.wallpaper.thumbnail||entry.wallpaper.image||"";
+    image.alt=entry.wallpaper.title||"مشاركة في التحدي";image.loading="lazy";image.onerror=()=>image.remove();card.appendChild(image);
+    const body=document.createElement("div");body.className="event-challenge-entry-copy";
+    appendText(body,"strong","",entry.wallpaper.title||"عمل مشارك");
+    appendText(body,"small","",entry.display_name+" · "+Number(entry.points_awarded||0)+" نقطة مشاركة");
+    const actions=document.createElement("div");actions.className="event-challenge-entry-actions";
+    appendText(actions,"span","","♥ "+Number(entry.votes||0)+" تصويت");
+    if(canVote){
+      const vote=document.createElement("button");vote.type="button";vote.className="event-challenge-vote";
+      vote.disabled=entry.user_voted;vote.textContent=entry.user_voted?"تم التصويت":"تصويت";
+      vote.addEventListener("click",async()=>{
+        vote.disabled=true;
+        try{
+          await api("/api/challenges/"+encodeURIComponent(result.challenge.id)+"/vote",{method:"POST",body:JSON.stringify({entry_id:entry.id})});
+          showToast("تم تسجيل تصويتك.");
+          await loadEventChallenge(eventId,root);
+        }catch(error){showToast(error.message||"تعذر التصويت.",true);vote.disabled=false;}
+      });
+      actions.appendChild(vote);
+    }
+    body.appendChild(actions);card.appendChild(body);gallery.appendChild(card);
+  });
+  panel.appendChild(gallery);
+  if(result.challenge.leaderboard_visible!==false){
+  const board=document.createElement("div");board.className="event-challenge-board";
+  appendText(board,"h4","","ترتيب المشاركين");
+  if(!(result.leaderboard||[]).length)appendText(board,"p","event-challenge-empty","لم تُسجل مشاركات بعد. كن أول من يشارك.");
+  (result.leaderboard||[]).slice(0,10).forEach(item=>{
+    const row=document.createElement("div");row.className="event-challenge-rank";
+    appendText(row,"span","rank-no",String(item.rank||"").padStart(2,"0"));
+    appendText(row,"span","rank-user",item.display_name||"عضو");
+    const metric=result.challenge.scoring_method==="votes"
+      ? Number(item.votes||0)+" تصويت"
+      : result.challenge.scoring_method==="hybrid"
+        ? (Number(item.points||0)+Number(item.score||0))+" نقطة · "+Number(item.votes||0)+" تصويت"
+        : (Number(item.points||0)+Number(item.score||0))+" نقطة";
+    appendText(row,"b","",metric);
+    board.appendChild(row);
+  });
+  panel.appendChild(board);
+  }
+  root.appendChild(panel);
 }
 function openEvent(id) {
   const event = events.find(item=>String(item.id)===String(id));
@@ -644,8 +729,181 @@ function openEvent(id) {
     ? "مقعدك محفوظ. يمكنك إلغاء التسجيل من هنا عند الحاجة."
     : (event.registration_open === false ? "أغلق المنظم التسجيل لهذه الفعالية." : (full ? "اكتملت السعة المحددة من المنظم." : "يتم تثبيت المقاعد مباشرة، ويُحدّث العدد عند نجاح التسجيل."));
   appendText(root,"p","event-dialog-registration-note",note);
+  const questions=Array.isArray(event.registration_questions)?event.registration_questions:[];
+  if(questions.length){
+    const questionBox=document.createElement("section");questionBox.className="event-registration-questions";
+    appendText(questionBox,"h3","","بيانات التسجيل");
+    questions.slice(0,12).forEach(question=>{
+      const label=document.createElement("label");label.textContent=String(question.label||"سؤال");
+      if(question.required)appendText(label,"small",""," · مطلوب");
+      const field=document.createElement(question.multiline?"textarea":"input");
+      if(field.tagName==="INPUT")field.type="text";
+      field.maxLength=500;field.dataset.registrationQuestion=String(question.id||"");
+      if(question.required)field.required=true;
+      label.appendChild(field);questionBox.appendChild(label);
+    });
+    root.insertBefore(questionBox,actions);
+  }
+  if(event.community_room_id&&event.has_community_access){
+    const community=document.createElement("a");community.className="event-community-link";
+    community.href="/community.html?room="+encodeURIComponent(event.community_room_id);
+    community.appendChild(createIcon("forum"));appendText(community,"span","","فتح مجتمع الفعالية");root.appendChild(community);
+  }
+  if(event.is_registered&&!eventIsPast(event)){
+    const ticketButton=document.createElement("button");ticketButton.type="button";ticketButton.className="event-ticket-open";
+    ticketButton.appendChild(createIcon("qr_code_2"));appendText(ticketButton,"span","","تذكرة الحضور QR");
+    ticketButton.addEventListener("click",()=>showEventTicket(event.id));root.appendChild(ticketButton);
+  }
+  if(event.has_attended){
+    const certificateButton=document.createElement("button");certificateButton.type="button";certificateButton.className="event-certificate-open";
+    certificateButton.appendChild(createIcon("workspace_premium"));
+    appendText(certificateButton,"span","","تنزيل شهادة المشاركة");
+    certificateButton.addEventListener("click",()=>downloadEventCertificate(event.id));
+    root.appendChild(certificateButton);
+  }
+  if(event.capacity!==null&&Number(event.registered_count||0)>=Number(event.capacity)&&!event.is_registered&&event.waitlist_enabled!==false){
+    const waitButton=document.createElement("button");waitButton.type="button";waitButton.className="event-waitlist-button";
+    appendText(waitButton,"span","","انضم إلى قائمة الانتظار");
+    waitButton.addEventListener("click",async()=>{
+      try{const result=await api("/api/events/"+encodeURIComponent(event.id)+"/waitlist",{method:"POST",body:"{}"});showToast("أُضيف اسمك إلى قائمة الانتظار. ترتيبك: "+(result.position||"—"));waitButton.disabled=true;waitButton.textContent="أنت في قائمة الانتظار";}
+      catch(error){showToast(error.message||"تعذر الانضمام لقائمة الانتظار.",true);}
+    });root.appendChild(waitButton);
+  }
+  if(event.has_challenge||["challenge","contest"].includes(event.event_type)){
+    loadEventChallenge(event.id,root).catch(error=>console.warn("EVENT CHALLENGE UI:",error));
+  }
   if (!els.dialog.open) els.dialog.showModal();
 }
+
+let editingEventProposalId=null;
+function localDateTimeValue(value){
+  const date=new Date(value||"");
+  if(!Number.isFinite(date.getTime()))return "";
+  const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);
+  return local.toISOString().slice(0,16);
+}
+function closeEventProposal(){
+  if(els.proposalDialog?.open)els.proposalDialog.close();
+  editingEventProposalId=null;
+  $("eventProposalTitle").textContent="اقترح فعالية للمجتمع";
+  $("eventProposalSubmit").textContent="إرسال الاقتراح للمراجعة";
+}
+async function submitEventProposal(event){
+  event.preventDefault();
+  const submit=$("eventProposalSubmit"),title=$("proposalTitle").value.trim(),description=$("proposalDescription").value.trim();
+  const startsAt=new Date($("proposalStart").value),endsAt=$("proposalEnd").value?new Date($("proposalEnd").value):null;
+  if(!title||!description||!Number.isFinite(startsAt.getTime()))return showToast("أكمل العنوان والوصف وموعد البداية.",true);
+  if(endsAt&&(!Number.isFinite(endsAt.getTime())||endsAt<=startsAt))return showToast("موعد النهاية يجب أن يكون بعد البداية.",true);
+  submit.disabled=true;submit.textContent=editingEventProposalId?"جارٍ حفظ التعديلات…":"جارٍ إرسال الاقتراح…";
+  try{
+    const payload={title,proposal_data:{
+      title,description,summary:description.slice(0,260),event_type:$("proposalType").value,format:$("proposalFormat").value,
+      starts_at:startsAt.toISOString(),ends_at:endsAt?endsAt.toISOString():null,timezone:"Africa/Casablanca",
+      city:$("proposalCity").value.trim(),country:"المغرب",venue_name:$("proposalVenue").value.trim(),online_url:$("proposalOnlineUrl").value.trim(),
+      capacity:$("proposalCapacity").value?Number($("proposalCapacity").value):null,
+      status:"published",registration_open:true,waitlist_enabled:true,challenge_enabled:$("proposalChallenge").checked
+    }};
+    const wasEditing=Boolean(editingEventProposalId);
+    await api(editingEventProposalId
+      ? "/api/events/proposals/"+encodeURIComponent(editingEventProposalId)
+      : "/api/events/proposals",{
+      method:editingEventProposalId?"PATCH":"POST",body:JSON.stringify(payload)
+    });
+    closeEventProposal();els.proposalForm.reset();showToast(wasEditing?"تم تحديث الاقتراح وإعادته للمراجعة.":"وصل اقتراحك للإدارة. ستجد حالته في «اقتراحاتي».");
+  }catch(error){showToast(error.message||"تعذر إرسال الاقتراح.",true);}
+  finally{submit.disabled=false;submit.textContent=editingEventProposalId?"حفظ التعديلات وإعادة الإرسال":"إرسال الاقتراح للمراجعة";}
+}
+async function loadMyEventProposals(){
+  try{
+    await getSession();if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html");return;}
+    const result=await api("/api/events/my-proposals",{method:"GET"});
+    els.myProposalsList.replaceChildren();
+    if(!(result.proposals||[]).length)appendText(els.myProposalsList,"p","event-proposals-empty","لم ترسل أي اقتراح بعد.");
+    (result.proposals||[]).forEach(item=>{
+      const row=document.createElement("article");row.className="event-proposal-status";
+      appendText(row,"strong","",item.title);
+      const labels={pending:"قيد المراجعة",changes_requested:"يحتاج تعديلاً",approved:"تمت الموافقة",rejected:"مرفوض"};
+      appendText(row,"span","proposal-status-"+item.status,labels[item.status]||item.status);
+      if(item.review_note)appendText(row,"p","",item.review_note);
+      if(item.status==="changes_requested"){
+        const edit=document.createElement("button");edit.type="button";edit.className="event-proposal-edit";
+        edit.textContent="تعديل وإعادة الإرسال";
+        edit.addEventListener("click",()=>{
+          const data=item.proposal_data||{};
+          editingEventProposalId=item.id;
+          $("proposalTitle").value=item.title||data.title||"";
+          $("proposalDescription").value=data.description||"";
+          $("proposalType").value=data.event_type||"community";
+          $("proposalFormat").value=data.format||"in_person";
+          $("proposalStart").value=localDateTimeValue(data.starts_at);
+          $("proposalEnd").value=localDateTimeValue(data.ends_at);
+          $("proposalCity").value=data.city||"";
+          $("proposalVenue").value=data.venue_name||"";
+          $("proposalOnlineUrl").value=data.online_url||"";
+          $("proposalCapacity").value=data.capacity??"";
+          $("proposalChallenge").checked=data.challenge_enabled===true;
+          els.myProposalsDialog.close();
+          $("eventProposalTitle").textContent="تعديل الاقتراح";
+          $("eventProposalSubmit").textContent="حفظ التعديلات وإعادة الإرسال";
+          els.proposalDialog.showModal();
+        });
+        row.appendChild(edit);
+      }
+      if(item.resulting_event_id){const link=document.createElement("a");link.href="/events.html?id="+encodeURIComponent(item.resulting_event_id);link.textContent="فتح الفعالية";row.appendChild(link);}
+      els.myProposalsList.appendChild(row);
+    });
+    if(!els.myProposalsDialog.open)els.myProposalsDialog.showModal();
+  }catch(error){showToast(error.message||"تعذر تحميل اقتراحاتك.",true);}
+}
+function closeEventTicket(){els.ticketDialog.hidden=true;}
+async function downloadEventCertificate(eventId){
+  try{
+    const current=await getSession();
+    if(!current?.access_token){
+      window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+eventId);
+      return;
+    }
+    const response=await fetch("/api/events/"+encodeURIComponent(eventId)+"/certificate",{
+      headers:{Authorization:"Bearer "+current.access_token,Accept:"image/svg+xml"},
+      cache:"no-store"
+    });
+    if(!response.ok){
+      const error=await response.json().catch(()=>({}));
+      throw new Error(error.message||"تعذر تحميل شهادة المشاركة.");
+    }
+    const blob=await response.blob(),url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;link.download="wallpaperhub-event-certificate-"+eventId+".svg";
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    showToast("تم تنزيل شهادة مشاركتك.");
+  }catch(error){showToast(error.message||"تعذر تحميل الشهادة.",true);}
+}
+
+async function showEventTicket(eventId){
+  try{
+    await getSession();if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html?id="+eventId);return;}
+    const ticket=await api("/api/events/"+encodeURIComponent(eventId)+"/ticket",{method:"POST",body:"{}"});
+    await loadQrLibrary();
+    if(!window.QRCode?.toCanvas)throw new Error("تعذر تجهيز رمز QR على هذا الجهاز.");
+    els.ticketDialog.hidden=false;
+    await window.QRCode.toCanvas(els.ticketCanvas,ticket.token,{width:240,margin:2,errorCorrectionLevel:"M"});
+    els.ticketDialog.dataset.token=ticket.token;
+  }catch(error){showToast(error.message||"تعذر إنشاء تذكرة الحضور.",true);}
+}
+let qrLibraryPromise=null;
+function loadQrLibrary(){
+  if(window.QRCode?.toCanvas)return Promise.resolve(window.QRCode);
+  if(qrLibraryPromise)return qrLibraryPromise;
+  qrLibraryPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js";script.async=true;
+    script.onload=()=>window.QRCode?resolve(window.QRCode):reject(new Error("مكتبة QR غير متاحة."));
+    script.onerror=()=>{qrLibraryPromise=null;reject(new Error("تعذر تحميل مكتبة QR."));};
+    document.head.appendChild(script);
+  });
+  return qrLibraryPromise;
+}
+
 async function loadEvents() {
   els.refresh.disabled = true;
   els.refresh.textContent = "جارٍ تحديث الأطلس…";
@@ -697,5 +955,21 @@ window.addEventListener("pagehide",()=>{
   globeResizeObserver?.disconnect();
   globeVisibilityObserver?.disconnect();
   if (globe) globe.pauseAnimation();
+});
+$("eventProposalOpen")?.addEventListener("click",async()=>{
+  await getSession();
+  if(!session){window.location.href="/profile.html?returnTo="+encodeURIComponent("/events.html");return;}
+  editingEventProposalId=null;els.proposalForm?.reset();
+  $("eventProposalTitle").textContent="اقترح فعالية للمجتمع";
+  $("eventProposalSubmit").textContent="إرسال الاقتراح للمراجعة";
+  els.proposalDialog?.showModal();
+});
+$("eventMyProposalsOpen")?.addEventListener("click",loadMyEventProposals);
+$("eventProposalForm")?.addEventListener("submit",submitEventProposal);
+document.querySelectorAll("[data-close-event-proposal]").forEach(button=>button.addEventListener("click",closeEventProposal));
+$("eventTicketClose")?.addEventListener("click",closeEventTicket);
+$("eventTicketDownload")?.addEventListener("click",()=>{
+  const canvas=els.ticketCanvas;if(!canvas)return;
+  const link=document.createElement("a");link.download="wallpaperhub-event-ticket.png";link.href=canvas.toDataURL("image/png");link.click();
 });
 loadEvents();

@@ -78,7 +78,11 @@
   <section class="events-discovery" id="eventListing">
     <header class="events-section-heading">
       <div><span class="events-kicker">THE EVENT JOURNAL / 03</span><h2>اختر <em>وجهتك القادمة</em></h2><p>ابحث عن ورشة أو لقاء أو تحدٍّ، واعرف تفاصيله قبل أن تحجز مقعدك.</p></div>
-      <button type="button" id="eventsRefresh" class="events-refresh"><span class="material-icons" aria-hidden="true">refresh</span> تحديث الخريطة</button>
+      <div class="events-heading-actions">
+        <button type="button" id="eventProposalOpen" class="events-propose-button"><span class="material-icons" aria-hidden="true">add_circle</span> اقترح فعالية</button>
+        <button type="button" id="eventMyProposalsOpen" class="events-proposals-button">اقتراحاتي</button>
+        <button type="button" id="eventsRefresh" class="events-refresh"><span class="material-icons" aria-hidden="true">refresh</span> تحديث الخريطة</button>
+      </div>
     </header>
     <div class="events-toolbar">
       <label class="events-search"><span class="material-icons" aria-hidden="true">search</span><input id="eventsSearch" type="search" placeholder="ابحث باسم الفعالية أو المدينة..." autocomplete="off"></label>
@@ -112,6 +116,32 @@
   <form method="dialog" class="event-dialog-close-row"><span class="events-kicker">EVENT DOSSIER</span><button class="event-dialog-close" aria-label="إغلاق التفاصيل"><span class="material-icons">close</span></button></form>
   <div id="eventDialogContent"></div>
 </dialog>
+<dialog class="event-proposal-dialog" id="eventProposalDialog" aria-labelledby="eventProposalTitle">
+  <form id="eventProposalForm" class="event-proposal-form">
+    <div class="event-proposal-head"><div><span class="events-kicker">COMMUNITY PROPOSAL</span><h2 id="eventProposalTitle">اقترح فعالية للمجتمع</h2><p>اقتراحك يصل للإدارة للمراجعة، ولا يظهر للعموم إلا بعد الموافقة.</p></div><button type="button" class="event-proposal-close" data-close-event-proposal aria-label="إغلاق">×</button></div>
+    <label>اسم الفعالية<input id="proposalTitle" maxlength="140" required placeholder="مثلاً: تحدي أفضل خلفية مغربية"></label>
+    <label>وصف الفعالية<textarea id="proposalDescription" maxlength="6000" rows="4" required placeholder="ما الهدف؟ وكيف سيشارك الأعضاء؟"></textarea></label>
+    <div class="event-proposal-grid">
+      <label>نوع الفعالية<select id="proposalType"><option value="community">لقاء مجتمعي</option><option value="workshop">ورشة عمل</option><option value="meetup">لقاء اجتماعي</option><option value="challenge">تحدٍّ</option><option value="contest">مسابقة</option><option value="other">أخرى</option></select></label>
+      <label>طريقة المشاركة<select id="proposalFormat"><option value="in_person">حضورية</option><option value="online">عن بُعد</option><option value="hybrid">حضورية وعن بُعد</option></select></label>
+      <label>تاريخ البداية<input id="proposalStart" type="datetime-local" required></label>
+      <label>تاريخ النهاية<input id="proposalEnd" type="datetime-local"></label>
+      <label>المدينة<input id="proposalCity" maxlength="120" placeholder="المدينة"></label>
+      <label>المكان أو رابط المنصة<input id="proposalVenue" maxlength="180" placeholder="اسم القاعة أو المنصة"></label>
+      <label>رابط اللقاء عن بُعد (اختياري)<input id="proposalOnlineUrl" type="url" maxlength="2000" placeholder="https://..."></label>
+      <label>عدد المقاعد<input id="proposalCapacity" type="number" min="1" max="1000000" placeholder="اتركه فارغاً لعدد غير محدود"></label>
+    </div>
+    <label class="event-proposal-check"><input id="proposalChallenge" type="checkbox"> أريد ربط اقتراحي بتحدٍّ ونقاط للمشاركين</label>
+    <div class="event-proposal-footer"><span>يمكنك متابعة حالة الاقتراح من «اقتراحاتي».</span><button type="submit" id="eventProposalSubmit">إرسال الاقتراح للمراجعة</button></div>
+  </form>
+</dialog>
+<dialog class="event-my-proposals-dialog" id="eventMyProposalsDialog">
+  <form method="dialog" class="event-proposal-head"><div><span class="events-kicker">MY SUBMISSIONS</span><h2>اقتراحاتي</h2></div><button class="event-proposal-close" aria-label="إغلاق">×</button></form>
+  <div id="eventMyProposalsList" class="event-my-proposals-list"><p>سجّل الدخول لعرض اقتراحاتك.</p></div>
+</dialog>
+<div id="eventTicketDialog" class="event-ticket-dialog" hidden>
+  <div class="event-ticket-card"><button type="button" id="eventTicketClose" class="event-ticket-close" aria-label="إغلاق">×</button><span class="events-kicker">WALLPAPERHUB · EVENT PASS</span><h3>تذكرة حضورك</h3><canvas id="eventTicketQr" width="240" height="240"></canvas><p>أظهر هذا الرمز لمنظم الفعالية عند الوصول. الرمز شخصي ويُستخدم مرة واحدة.</p><button id="eventTicketDownload" type="button">تنزيل التذكرة</button></div>
+</div>
 <div class="events-toast" id="eventsToast" role="status" aria-live="polite"></div>
 <div id="bottomNav"></div>
 <script src="/js/components.js"></script>
