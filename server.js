@@ -9795,7 +9795,7 @@ function whEventBuildPayload(body, adminUser, partial = false) {
     organizer_type: input.organizer_type === "member" ? "member" : "platform",
     waitlist_enabled: input.waitlist_enabled !== false,
     registration_questions: Array.isArray(input.registration_questions) ? input.registration_questions.slice(0,12) : [],
-    reminder_hours: Math.max(24,Math.min(168,Number(input.reminder_hours)||24)),
+    reminder_hours: Math.max(36,Math.min(168,Number(input.reminder_hours)||36)),
     updated_at: new Date().toISOString()
   };
   if (!partial && adminUser?.id) payload.created_by = String(adminUser.id);
@@ -9829,7 +9829,10 @@ async function whEnsureEventCommunityRoom(eventRow,ownerId){
 async function whEnsureEventChallenge(eventRow,challengeInput){
   const input=whSafeJsonObject(challengeInput);
   const explicitInput=challengeInput!==undefined&&challengeInput!==null;
-  const enabled=challengeInput===true||input.enabled===true||["challenge","contest"].includes(String(eventRow?.event_type||""));
+  const explicitToggle=Boolean(challengeInput&&typeof challengeInput==="object"&&Object.prototype.hasOwnProperty.call(input,"enabled"));
+  const enabled=explicitToggle
+    ? input.enabled===true
+    : (challengeInput===true||input.enabled===true||["challenge","contest"].includes(String(eventRow?.event_type||"")));
   const {data:existing,error:existingError}=await supabase.from("wh_challenges").select("id").eq("event_id",eventRow.id).maybeSingle();
   if(existingError)throw existingError;
   if(!enabled&&!explicitInput&&existing)return null;
