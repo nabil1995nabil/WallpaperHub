@@ -25,7 +25,7 @@
   function node(tag,cls,text){
     const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=String(text);return el;
   }
-  function statusLabel(status){return ({published:"منشورة",draft:"مسودة",cancelled:"ملغاة",pending:"قيد المراجعة",changes_requested:"تحتاج تعديلاً",approved:"مقبولة",rejected:"مرفوضة",active:"نشطة",completed:"منتهية"})[status]||status;}
+  function statusLabel(status){return ({published:"منشورة",draft:"مسودة",cancelled:"ملغاة",pending:"قيد المراجعة",changes_requested:"تحتاج تعديلاً",approved:"مقبولة",rejected:"مرفوضة",active:"نشطة",completed:"منتهية",attended:"حضر",registered:"مسجّل",waiting:"قائمة الانتظار",promoted:"تمت الترقية"})[status]||status;}
   function dateLabel(value){const d=new Date(value);return Number.isNaN(d.getTime())?"—":d.toLocaleString("ar-MA",{dateStyle:"medium",timeStyle:"short"});}
   async function loadAll(){
     $("refreshAll").disabled=true;
