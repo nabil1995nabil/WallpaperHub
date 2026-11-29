@@ -5041,185 +5041,139 @@ async function createNotification({
 }
 
 // ======================================
-// Read Image EXIF Metadata
+// Trusted wallpaper-image retrieval
+// Only approved HTTPS storage hosts are fetched. Redirects are disabled so
+// a trusted CDN URL cannot bounce the server to an arbitrary destination.
+// The response body is bounded to protect server memory and function time.
 // ======================================
-
-async function getImageMetadata(imageUrl){
+async function fetchTrustedWallpaperImage(imageUrl, maxBytes = 15 * 1024 * 1024){
+    const rawUrl=String(imageUrl || "").trim();
+    if(!isAllowedWallpaperImageUrl(rawUrl)) return null;
 
     try{
+        const response=await fetch(rawUrl,{
+            method:"GET",
+            redirect:"manual",
+            timeout:12000,
+            size:maxBytes,
+            headers:{
+                "Accept":"image/jpeg,image/png,image/webp,image/gif,image/avif",
+                "User-Agent":"WallpaperHub-Image-Processor/1.0"
+            }
+        });
 
-        if(!imageUrl)
-            return {};
+        if(!response.ok || (response.status>=300 && response.status<400)){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            return null;
+        }
 
+        const contentType=String(response.headers.get("content-type") || "")
+            .split(";")[0].trim().toLowerCase();
+        const allowedMimeTypes=new Set([
+            "image/jpeg","image/png","image/webp","image/gif","image/avif"
+        ]);
+        if(!allowedMimeTypes.has(contentType)){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            return null;
+        }
 
-        const {buffer} = await fetchAllowedWallpaperImage(imageUrl);
-        const result = exifParser.create(buffer).parse();
+        const declaredLength=Number(response.headers.get("content-length") || 0);
+        if(Number.isFinite(declaredLength) && declaredLength>maxBytes){
+            if(response.body && typeof response.body.destroy==="function") response.body.destroy();
+            return null;
+        }
 
+        const buffer=await response.buffer();
+        if(!buffer.length || buffer.length>maxBytes) return null;
+        return {buffer,contentType};
+    }catch(error){
+        console.warn("TRUSTED WALLPAPER FETCH:",error?.message || error);
+        return null;
+    }
+}
 
+// ======================================
+// Read Image EXIF Metadata
+// ======================================
+async function getImageMetadata(imageUrl){
+    try{
+        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        if(!fetched) return {};
 
-        const captureTimestamp =
+        const result=exifParser.create(fetched.buffer).parse();
+        const captureTimestamp=
             result.tags.DateTimeOriginal ||
             result.tags.CreateDate ||
             result.tags.ModifyDate ||
             null;
 
-        let captureDate = null;
-        let captureTime = null;
-
+        let captureDate=null;
+        let captureTime=null;
         if(captureTimestamp){
-            const captured = new Date(Number(captureTimestamp) * 1000);
-
+            const captured=new Date(Number(captureTimestamp)*1000);
             if(!Number.isNaN(captured.getTime())){
-                captureDate = captured.toISOString().split("T")[0];
-                captureTime = captured.toISOString().split("T")[1].slice(0, 8);
+                captureDate=captured.toISOString().split("T")[0];
+                captureTime=captured.toISOString().split("T")[1].slice(0,8);
             }
         }
 
         return {
-
-            // GPS هو المصدر الحقيقي للموقع إذا كان موجودًا في EXIF.
-            location:
-            result.tags.GPSLatitude !== undefined &&
-            result.tags.GPSLongitude !== undefined
-            ?
-            `${result.tags.GPSLatitude}, ${result.tags.GPSLongitude}`
-            :
-            "غير معروف",
-
+            location:result.tags.GPSLatitude!==undefined && result.tags.GPSLongitude!==undefined
+                ? String(result.tags.GPSLatitude) + ", " + String(result.tags.GPSLongitude)
+                : "غير معروف",
             captureDate,
             captureTime,
-
-            // وجود موديل كاميرا حقيقي يساعد على إثبات أن الصورة التقطت بكاميرا.
-            camera: result.tags.Model || null,
-
-            // قد يحتوي هذا الحقل على اسم البرنامج الذي أنشأ/عدل الصورة.
-            software: result.tags.Software || null
-
+            camera:result.tags.Model || null,
+            software:result.tags.Software || null
         };
-
-
     }catch(error){
-
-
-        console.log(
-            "EXIF ERROR:",
-            error.message
-        );
-
-
+        console.log("EXIF ERROR:",error?.message || error);
         return {};
-
     }
-
 }
-
-
 
 // ======================================
 // Detect AI Image Or Camera
 // ======================================
-
 async function detectImageSource(imageUrl){
-
     try{
+        if(!GEMINI_API_KEY) return "unknown";
+        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        if(!fetched) return "unknown";
 
-
-        if(!GEMINI_API_KEY)
-            return "unknown";
-
-
-
-        const {buffer,mimeType} = await fetchAllowedWallpaperImage(imageUrl);
-        const base64 = buffer.toString("base64");
-
-
-
-const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" 
-    + GEMINI_MODEL 
-    + ":generateContent?key=" 
-    + GEMINI_API_KEY,
-    {
-        method: "POST",
-
-        headers:{
-            "Content-Type":"application/json"
-        },
-
-        body: JSON.stringify({
-            contents:[
-                {
-                    parts:[
-                        {
-                            text:"Analyze image. Reply only ai or camera."
-                        },
-                        {
-                            inlineData:{
-                                mimeType,
-                                data:base64
-                            }
-                        }
-                    ]
-                }
-            ]
-        })
-    }
-);
-
-
-
-        const data =
-        await response.json();
-
-
-
-        const result =
-        data
-        ?.candidates?.[0]
-        ?.content?.parts?.[0]
-        ?.text
-        ?.toLowerCase()
-        ||
-        "";
-
-
-
-        if(result.includes("ai"))
-            return "ai";
-
-
-        if(result.includes("camera"))
-            return "camera";
-
-
-        return "unknown";
-
-
-
-    }catch(error){
-
-
-        console.log(
-            "AI DETECT ERROR:",
-            error.message
+        const base64=fetched.buffer.toString("base64");
+        const response=await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            + GEMINI_MODEL
+            + ":generateContent?key="
+            + encodeURIComponent(GEMINI_API_KEY),
+            {
+                method:"POST",
+                timeout:35000,
+                size:2 * 1024 * 1024,
+                headers:{"Content-Type":"application/json","Accept":"application/json"},
+                body:JSON.stringify({
+                    contents:[{
+                        parts:[
+                            {text:"Analyze image. Reply only ai or camera."},
+                            {inlineData:{mimeType:fetched.contentType,data:base64}}
+                        ]
+                    }]
+                })
+            }
         );
 
-
+        if(!response.ok) return "unknown";
+        const data=await response.json().catch(()=>null);
+        const result=String(data?.candidates?.[0]?.content?.parts?.[0]?.text || "").toLowerCase();
+        if(result.includes("ai")) return "ai";
+        if(result.includes("camera")) return "camera";
         return "unknown";
-
+    }catch(error){
+        console.log("AI DETECT ERROR:",error?.message || error);
+        return "unknown";
     }
-
 }
-
-
-
-
-// ======================================
-// Full AI Wallpaper Analysis
-// الوصف + الموقع الظاهر + مصدر الصورة.
-// التاريخ والوقت الحقيقيان لا نخمنهما من الصورة؛ يتم أخذهما من EXIF.
-// ======================================
-
 
 // ======================================
 // Full AI Wallpaper Analysis
@@ -5228,45 +5182,52 @@ const response = await fetch(
 async function analyzeImageWithGemini(imageUrl){
     try{
         if(!GEMINI_API_KEY) return {};
+        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        if(!fetched) return {};
 
-        const {buffer,mimeType} = await fetchAllowedWallpaperImage(imageUrl);
-        const base64 = buffer.toString("base64");
+        const allowedGeminiMimeTypes=new Set([
+            "image/jpeg","image/png","image/webp","image/gif"
+        ]);
+        if(!allowedGeminiMimeTypes.has(fetched.contentType)) return {};
 
-        const prompt = `
-Analyze this wallpaper image and return ONLY valid JSON.
-Do not use Markdown fences or any text outside JSON.
+        const base64=fetched.buffer.toString("base64");
+        const prompt=[
+            "Analyze this wallpaper image and return ONLY valid JSON.",
+            "Do not use Markdown fences or any text outside JSON.",
+            "",
+            "{",
+            '  "description": "short Arabic description",',
+            '  "location": "visible/likely location, otherwise غير معروف",',
+            '  "source": "ai or camera or unknown",',
+            '  "colors": ["#RRGGBB", "#RRGGBB"],',
+            '  "tags": ["tag1", "tag2"]',
+            "}",
+            "",
+            "Rules:",
+            "- colors: 5 to 8 dominant visually important colors.",
+            "- Every color must be a valid six-digit HEX beginning with #.",
+            "- tags: 6 to 12 concise Arabic search tags describing actual visible content.",
+            "- Include subjects, environment, style and useful search concepts.",
+            '- Do not invent a precise location when unsupported; use "غير معروف".',
+            '- source must be exactly "ai", "camera", or "unknown".',
+            "- Keep colors and tags unique."
+        ].join("\n");
 
-{
-  "description": "short Arabic description",
-  "location": "visible/likely location, otherwise غير معروف",
-  "source": "ai or camera or unknown",
-  "colors": ["#RRGGBB", "#RRGGBB"],
-  "tags": ["tag1", "tag2"]
-}
-
-Rules:
-- colors: 5 to 8 dominant visually important colors.
-- Every color must be a valid six-digit HEX beginning with #.
-- tags: 6 to 12 concise Arabic search tags describing actual visible content.
-- Include subjects, environment, style and useful search concepts.
-- Do not invent a precise location when unsupported; use "غير معروف".
-- source must be exactly "ai", "camera", or "unknown".
-- Keep colors and tags unique.
-`;
-
-        const response = await fetch(
+        const response=await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/"
             + GEMINI_MODEL
             + ":generateContent?key="
-            + GEMINI_API_KEY,
+            + encodeURIComponent(GEMINI_API_KEY),
             {
                 method:"POST",
-                headers:{"Content-Type":"application/json"},
+                timeout:35000,
+                size:2 * 1024 * 1024,
+                headers:{"Content-Type":"application/json","Accept":"application/json"},
                 body:JSON.stringify({
                     contents:[{
                         parts:[
                             {text:prompt},
-                            {inlineData:{mimeType,data:base64}}
+                            {inlineData:{mimeType:fetched.contentType,data:base64}}
                         ]
                     }],
                     generationConfig:{
@@ -5277,62 +5238,59 @@ Rules:
             }
         );
 
-        const data = await response.json();
+        const data=await response.json().catch(()=>null);
         if(!response.ok){
-            console.log("GEMINI ANALYSIS HTTP ERROR:", data);
+            console.log("GEMINI ANALYSIS HTTP ERROR:",response.status);
             return {};
         }
 
-        const rawText = data?.candidates?.[0]?.content?.parts
-            ?.map(part => part?.text || "").join("").trim() || "";
+        const rawText=data?.candidates?.[0]?.content?.parts
+            ?.map(part=>part?.text || "").join("").trim() || "";
         if(!rawText) return {};
 
-        let parsed = null;
+        let parsed=null;
         try{
-            parsed = JSON.parse(rawText);
+            parsed=JSON.parse(rawText);
         }catch(_error){
-            const cleaned = rawText
-                .replace(/^```json\s*/i,"")
-                .replace(/^```\s*/i,"")
-                .replace(/\s*```$/i,"").trim();
+            const cleaned=rawText
+                .replace(/^\x60{3}json\s*/i,"")
+                .replace(/^\x60{3}\s*/i,"")
+                .replace(/\s*\x60{3}$/i,"").trim();
             try{
-                parsed = JSON.parse(cleaned);
+                parsed=JSON.parse(cleaned);
             }catch(_error2){
-                const start = cleaned.indexOf("{");
-                const end = cleaned.lastIndexOf("}");
-                if(start !== -1 && end > start){
-                    try{ parsed = JSON.parse(cleaned.slice(start,end+1)); }
-                    catch(_error3){ parsed = null; }
+                const first=cleaned.indexOf("{");
+                const last=cleaned.lastIndexOf("}");
+                if(first!==-1 && last>first){
+                    try{parsed=JSON.parse(cleaned.slice(first,last+1));}
+                    catch(_error3){parsed=null;}
                 }
             }
         }
 
-        if(!parsed || typeof parsed !== "object") return {};
+        if(!parsed || typeof parsed!=="object" || Array.isArray(parsed)) return {};
 
-        const cleanHex = value => {
-            const match = String(value || "").trim().match(/^#?([0-9a-fA-F]{6})$/);
-            return match ? `#${match[1].toUpperCase()}` : null;
+        const cleanHex=value=>{
+            const match=String(value || "").trim().match(/^#?([0-9a-fA-F]{6})$/);
+            return match ? "#" + match[1].toUpperCase() : null;
         };
-
-        const colors = Array.isArray(parsed.colors)
+        const colors=Array.isArray(parsed.colors)
             ? [...new Set(parsed.colors.map(cleanHex).filter(Boolean))].slice(0,12)
             : [];
-
-        const tags = Array.isArray(parsed.tags)
-            ? [...new Set(parsed.tags.map(v => String(v || "").trim()).filter(Boolean))].slice(0,15)
+        const tags=Array.isArray(parsed.tags)
+            ? [...new Set(parsed.tags.map(value=>String(value || "").trim().slice(0,60)).filter(Boolean))].slice(0,15)
             : [];
-
-        const source = String(parsed.source || "").trim().toLowerCase();
+        const source=String(parsed.source || "").trim().toLowerCase();
 
         return {
-            description:String(parsed.description || "").trim(),
-            location:String(parsed.location || "غير معروف").trim() || "غير معروف",
+            description:String(parsed.description || "").trim().slice(0,1200),
+            location:String(parsed.location || "غير معروف").trim().slice(0,160) || "غير معروف",
             source:["ai","camera","unknown"].includes(source) ? source : "unknown",
             colors,
             tags
         };
     }catch(error){
-        console.log("GEMINI IMAGE ANALYSIS ERROR:", error?.message || error);
+        console.log("GEMINI IMAGE ANALYSIS ERROR:",error?.message || error);
         return {};
     }
 }
