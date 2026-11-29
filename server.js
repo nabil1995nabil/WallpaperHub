@@ -523,6 +523,19 @@ async function getActiveFeatureBan(userId, prefix){
 }
 
 const app = express();
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
+// Baseline response hardening without a restrictive CSP that could break
+// existing inline UI scripts, Google sign-in popups, or community calling.
+app.use((req,res,next)=>{
+    res.setHeader("X-Content-Type-Options","nosniff");
+    res.setHeader("X-Frame-Options","DENY");
+    res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self)");
+    res.setHeader("Cross-Origin-Opener-Policy","same-origin-allow-popups");
+    next();
+});
 
 const WALLPAPERHUB_GOOGLE_ANALYTICS_ID = "G-YE6V0P7R13";
 const WALLPAPERHUB_ADSENSE_CLIENT = "ca-pub-8383296220423056";
@@ -680,6 +693,12 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         }
     }
 
+        if(!html.includes("data-wh-clean-urls")){
+            const cleanUrlScript='<script defer src="/clean-urls.js?v=20261129-security-1" data-wh-clean-urls="1"></script>';
+            const cleanUrlBodyEnd=html.toLowerCase().indexOf("</body>");
+            if(cleanUrlBodyEnd>=0) html=html.slice(0,cleanUrlBodyEnd)+cleanUrlScript+"\n"+html.slice(cleanUrlBodyEnd);
+            else html+="\n"+cleanUrlScript;
+        }
     return html;
 }
 app.use((req,res,next)=>{
@@ -784,15 +803,104 @@ async function sendPushToAll(notification,excludeUserId=""){
 // إلى PATCH/POST الخاصة بإدارة المستخدمين.
 // ======================================
 
-app.use(cors());
+const WH_ALLOWED_API_ORIGINS = new Set([
+    "https://wallpaperhub-morocco.vercel.app",
+    "https://wallpaper-hub-7niz-nabil1995nabil.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "capacitor://localhost",
+    "ionic://localhost",
+    String(process.env.SITE_ORIGIN || "").trim()
+].filter(Boolean));
+
+function whIsAllowedApiOrigin(origin){
+    if(!origin) return true;
+    if(WH_ALLOWED_API_ORIGINS.has(origin)) return true;
+    const deploymentHost=String(process.env.VERCEL_URL || "").trim().replace(/^https?:\/\//i,"");
+    return Boolean(deploymentHost && origin === "https://" + deploymentHost);
+}
+
+app.use(cors({
+    origin:(origin,callback)=>callback(null,whIsAllowedApiOrigin(origin)),
+    credentials:false,
+    methods:["GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"],
+    allowedHeaders:["Content-Type","Authorization","X-AI-Publish-Secret"],
+    maxAge:600
+}));
 
 app.use(express.json({
     limit:"20mb"
 }));
 
 app.use(express.urlencoded({
-    extended:true
+    extended:true,
+    limit:"1mb"
 }));
+
+function whRateLimitHash(scope,actor){
+    return crypto.createHash("sha256")
+        .update(String(process.env.SUPABASE_URL || "wallpaperhub") + ":" + scope + ":" + actor)
+        .digest("hex");
+}
+
+async function whConsumeRateLimit(scope,actor,windowSeconds,maxRequests){
+    const {data,error}=await supabase.rpc("wh_consume_api_rate_limit",{
+        p_bucket_key:whRateLimitHash(scope,actor),
+        p_window_seconds:windowSeconds,
+        p_max_requests:maxRequests
+    });
+    if(error) throw error;
+    return data === true;
+}
+
+// This database-backed limiter is shared across Vercel serverless instances.
+// Client IPs and user IDs are hashed before being stored.
+async function enforceApiRateLimit(req,res,policy){
+    const scope=String(policy?.scope || "api").slice(0,64);
+    const ip=String(req.ip || "unknown").slice(0,120);
+    const targets=[];
+
+    if(Number.isFinite(policy?.ipPerMinute)){
+        targets.push({actor:"ip-minute:"+ip,seconds:60,max:policy.ipPerMinute});
+    }
+    if(Number.isFinite(policy?.ipPerDay)){
+        targets.push({actor:"ip-day:"+ip,seconds:86400,max:policy.ipPerDay});
+    }
+
+    const uid=String(policy?.userId || "").trim();
+    if(uid && Number.isFinite(policy?.userPerMinute)){
+        targets.push({actor:"user-minute:"+uid,seconds:60,max:policy.userPerMinute});
+    }
+    if(uid && Number.isFinite(policy?.userPerDay)){
+        targets.push({actor:"user-day:"+uid,seconds:86400,max:policy.userPerDay});
+    }
+
+    try{
+        for(const target of targets){
+            const allowed=await whConsumeRateLimit(scope,target.actor,target.seconds,target.max);
+            if(!allowed){
+                res.set("Retry-After",String(target.seconds));
+                res.set("Cache-Control","no-store");
+                res.status(429).json({
+                    success:false,
+                    code:"RATE_LIMITED",
+                    message:"وصلت إلى الحد الآمن للطلبات. انتظر قليلاً ثم حاول مرة أخرى."
+                });
+                return false;
+            }
+        }
+        return true;
+    }catch(error){
+        console.error("RATE LIMIT SERVICE ERROR:",error?.message || error);
+        res.set("Cache-Control","no-store");
+        res.status(503).json({
+            success:false,
+            code:"RATE_LIMIT_UNAVAILABLE",
+            message:"تعذر التحقق من حد الاستخدام الآمن. حاول مرة أخرى بعد قليل."
+        });
+        return false;
+    }
+}
 
 // Account settings API: verified account only; never accept a client-supplied user_id.
 app.get("/api/user/settings",async(req,res)=>{
@@ -1086,6 +1194,7 @@ async function whTranslateWithSupabaseCache(texts,target){
 }
 
 app.post("/api/translate",async(req,res)=>{
+    if(!await enforceApiRateLimit(req,res,{scope:"translation",ipPerMinute:10,ipPerDay:180})) return;
     if(!whTranslationRateAllowed(req)){
         return res.status(429).json({success:false,message:"طلبات الترجمة كثيرة. حاول مجدداً بعد دقيقة."});
     }
@@ -3637,6 +3746,7 @@ app.delete("/api/admin/community-reports/:id/message", async (req,res) => {
 // PIXABAY_API_KEY stays on the server; never send it to the browser.
 // ======================================
 app.get("/api/pixabay-wallpapers", async (req, res) => {
+    if(!await enforceApiRateLimit(req,res,{scope:"pixabay-search",ipPerMinute:20,ipPerDay:300})) return;
     const apiKey = String(process.env.PIXABAY_API_KEY || "").trim();
     if (!apiKey) {
         return res.status(503).json({
@@ -3831,7 +3941,7 @@ app.get("/sitemap.xml", async (req, res) => {
 // ======================================
 
 // Premium page hard gate: direct URL visits are checked before static HTML can be served.
-app.get("/premium-user.html", async(req,res)=>{
+app.get(/^\\/premium-user(?:\\.html)?$/, async(req,res)=>{
     try{
         let uid=String(req.query.uid||"").trim();
         if(!uid){
@@ -3866,7 +3976,7 @@ app.get("/premium-user.html", async(req,res)=>{
 
 // Server-render wallpaper detail metadata so search engines receive real content
 // before wallpaper.js hydrates the interactive experience.
-app.get("/wallpaper.html", async (req, res, next) => {
+app.get(/^\\/wallpaper(?:\\.html)?$/, async (req, res, next) => {
     const rawId = String(req.query.id || "").trim();
     const source = String(req.query.source || "").trim().toLowerCase();
 
@@ -3981,7 +4091,7 @@ app.get("/wallpaper.html", async (req, res, next) => {
         const thumbnailUrl = !isVideo && isAllowedWallpaperImageUrl(wallpaper.thumbnail)
             ? String(wallpaper.thumbnail).trim()
             : imageUrl;
-        const canonicalUrl = "https://wallpaperhub-morocco.vercel.app/wallpaper.html?id=" + encodeURIComponent(id);
+        const canonicalUrl = "https://wallpaperhub-morocco.vercel.app/wallpaper?id=" + encodeURIComponent(id);
 
         const htmlPath = path.join(__dirname, "wallpaper.html");
         let html = await fs.promises.readFile(htmlPath, "utf8");
@@ -4063,6 +4173,29 @@ app.use((req,res,next)=>{
 const STATIC_ROOT = process.cwd();
 const STATIC_DIR = __dirname;
 
+// Do not let Express or the GitHub static fallback serve server code,
+// package metadata, deployment configuration, migrations, or token stores.
+app.use((req,res,next)=>{
+    if(req.method!=="GET" && req.method!=="HEAD") return next();
+    let requested=String(req.path || "").replace(/\\/g,"/");
+    try{requested=decodeURIComponent(requested);}catch(_error){}
+    const privateFile =
+        requested === "/server.js" ||
+        requested === "/package.json" ||
+        requested === "/package-lock.json" ||
+        requested === "/vercel.json" ||
+        requested === "/wallpaperhub-mcp.js" ||
+        requested === "/SERVER_JS_INSERTION.txt" ||
+        requested === "/data/tokens.json" ||
+        /(^|\\/)\\.env(?:\\.[^/]*)?$/i.test(requested) ||
+        /\\.sql$/i.test(requested);
+    const privateDirectory = /^\\/(?:supabase|src)(?:\\/|$)/i.test(requested);
+    if(privateFile || privateDirectory){
+        return res.status(404).type("text/plain").send("Not found");
+    }
+    next();
+});
+
 app.use(express.static(STATIC_ROOT, {
     index: false,
     fallthrough: true
@@ -4079,8 +4212,10 @@ if (STATIC_DIR !== STATIC_ROOT) {
 // server.js without copying every frontend asset. When a static asset is not
 // present in the serverless bundle, fetch the exact file from the project's
 // GitHub main branch. This keeps the fix entirely inside server.js.
+const GITHUB_STATIC_REF = String(process.env.VERCEL_GIT_COMMIT_SHA || "main").trim();
 const GITHUB_STATIC_BASE =
-    "https://raw.githubusercontent.com/nabil1995nabil/WallpaperHub/main/";
+    "https://raw.githubusercontent.com/nabil1995nabil/WallpaperHub/" +
+    encodeURIComponent(GITHUB_STATIC_REF) + "/";
 
 
 const STATIC_EXTENSIONS = new Set([
@@ -4123,6 +4258,58 @@ app.get(/^\/(.+)$/, async (req, res, next) => {
     }
 });
 
+const WH_CLEAN_PAGE_ROUTES = Object.freeze({
+    "about":"about.html",
+    "ai":"ai.html",
+    "all-wallpapers":"all-wallpapers.html",
+    "artguru":"artguru.html",
+    "categories":"categories.html",
+    "community":"community/community.html",
+    "community-appeal":"community-appeal.html",
+    "community-creation":"community-creation.html",
+    "developers":"developers.html",
+    "events":"events.html",
+    "explore":"explore.html",
+    "favorites":"favorites.html",
+    "home":"home.html",
+    "home-categories":"home-categories.html",
+    "islamic":"islamic.html",
+    "login":"login.html",
+    "monthly-book":"monthly-book.html",
+    "notice":"notice.html",
+    "notifications":"notifications.html",
+    "photo-editor":"photo-editor.html",
+    "points":"points.html",
+    "points-earn":"points-earn.html",
+    "premium-user":"premium-user.html",
+    "privacy":"privacy.html",
+    "profile":"profile.html",
+    "publish":"publish.html",
+    "publish-telegram":"publish-telegram.html",
+    "roadmap":"roadmap.html",
+    "settings":"settings.html",
+    "social":"social.html",
+    "studio":"studio.html",
+    "support":"support.html",
+    "today":"today.html",
+    "virtual-gallery":"virtual-gallery.html",
+    "wallhaven":"wallhaven.html"
+});
+
+app.get(/^\\/([a-z0-9-]+)$/, (req,res,next)=>{
+    const slug=String(req.params[0] || "").toLowerCase();
+    const relative=WH_CLEAN_PAGE_ROUTES[slug];
+    if(!relative) return next();
+    const root=path.resolve(STATIC_DIR);
+    const absolute=path.resolve(root,relative);
+    if(!absolute.startsWith(root+path.sep) || !fs.existsSync(absolute)) return next();
+    res.set("Cache-Control","no-store, no-cache, must-revalidate");
+    return res.sendFile(absolute,error=>{
+        if(error && !res.headersSent) next(error);
+    });
+});
+
+//
 // Fallback for frontend files when running as a Vercel serverless function.
 app.get(/^\/(.+)$/, (req, res, next) => {
     const requested = req.params[0];
@@ -4318,7 +4505,6 @@ function commentFromDb(row, mention = null){
         id: Number(row.id),
         created_at: row.created_at ?? null,
         user: row.user ?? "مستخدم",
-        email: row.email ?? "",
         avatar: row.avatar ?? "",
         text: row.text ?? "",
         wallpaperId: row.wallpaperId ?? "",
@@ -7725,6 +7911,10 @@ app.post("/api/chat",async(req,res)=>{
     const sendStreamDone=()=>res.write("data: "+JSON.stringify({done:true,model:activeModel})+"\\n\\n");
 
     try{
+        if(!await enforceApiRateLimit(req,res,{scope:"gemini-chat",ipPerMinute:12,ipPerDay:120})){
+            clearTimeout(requestTimeout);
+            return;
+        }
         if(!GEMINI_API_KEY){
             return res.status(503).json({success:false,message:"خدمة المساعد غير مهيأة حاليًا. راجع إعداد مفتاح Gemini على الخادم."});
         }
@@ -8628,6 +8818,11 @@ app.post(
                 });
             }
 
+            if(GEMINI_API_KEY && !await enforceApiRateLimit(req,res,{
+                scope:"wallpaper-analysis",ipPerMinute:5,ipPerDay:40,
+                userId:authenticatedUser.id,userPerMinute:3,userPerDay:25
+            })) return;
+
             // =========================================================
             // التحليل مطلوب فقط إذا كانت بيانات Gemini ناقصة.
             // EXIF يتم قراءته محليًا/من الصورة لأنه ليس استدعاء Gemini.
@@ -8862,6 +9057,15 @@ app.post("/api/artguru/enhance", async (req, res) => {
     let source = null;
 
     try{
+        const authenticatedUser=await getAuthenticatedUser(req);
+        if(!authenticatedUser){
+            return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول لاستخدام خدمة تحسين الصور."});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"artguru-enhance",ipPerMinute:4,ipPerDay:18,
+            userId:authenticatedUser.id,userPerMinute:2,userPerDay:12
+        })) return;
+
         if(!ARTGURU_API_KEY){
             return res.status(503).json({
                 success:false,
@@ -8910,6 +9114,7 @@ app.post("/api/artguru/enhance", async (req, res) => {
 // Never expose the API key to the browser.
 // ==========================================
 app.get("/api/artguru/status", async (req, res) => {
+    if(!await enforceApiRateLimit(req,res,{scope:"artguru-status",ipPerMinute:8,ipPerDay:80})) return;
     const configured = Boolean(ARTGURU_API_KEY);
 
     if(!configured){
@@ -9188,7 +9393,6 @@ app.post(
             const commenterUID = String(authenticatedUser.id).trim();
             const commenterProfile = await getPublisherProfile(authenticatedUser);
             const commenterName = commenterProfile.fullName || "مستخدم";
-            const commenterEmail = String(authenticatedUser.email || "").trim();
             const commenterAvatar = commenterProfile.avatar || "";
 
             let mentionedUserId =
@@ -9250,7 +9454,6 @@ app.post(
             const newComment = {
                 wallpaperId: String(wallpaperId),
                 user: commenterName,
-                email: commenterEmail,
                 avatar: commenterAvatar,
                 userId: commenterUID,
                 parentId,
