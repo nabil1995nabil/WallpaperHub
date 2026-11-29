@@ -9779,7 +9779,7 @@ function whEventBuildPayload(body, adminUser, partial = false) {
     organizer_type: input.organizer_type === "member" ? "member" : "platform",
     waitlist_enabled: input.waitlist_enabled !== false,
     registration_questions: Array.isArray(input.registration_questions) ? input.registration_questions.slice(0,12) : [],
-    reminder_hours: Math.max(1,Math.min(168,Number(input.reminder_hours)||24)),
+    reminder_hours: Math.max(24,Math.min(168,Number(input.reminder_hours)||24)),
     updated_at: new Date().toISOString()
   };
   if (!partial && adminUser?.id) payload.created_by = String(adminUser.id);
@@ -9812,9 +9812,11 @@ async function whEnsureEventCommunityRoom(eventRow,ownerId){
 }
 async function whEnsureEventChallenge(eventRow,challengeInput){
   const input=whSafeJsonObject(challengeInput);
+  const explicitInput=challengeInput!==undefined&&challengeInput!==null;
   const enabled=challengeInput===true||input.enabled===true||["challenge","contest"].includes(String(eventRow?.event_type||""));
   const {data:existing,error:existingError}=await supabase.from("wh_challenges").select("id").eq("event_id",eventRow.id).maybeSingle();
   if(existingError)throw existingError;
+  if(!enabled&&!explicitInput&&existing)return null;
   if(!enabled){
     if(existing){
       const {error}=await supabase.from("wh_challenges").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",existing.id);
@@ -10308,15 +10310,18 @@ app.get("/api/cron/events/reminders",async(req,res)=>{
     const secret=String(process.env.CRON_SECRET||"");
     const authorization=String(req.headers.authorization||"");
     if(!secret||authorization!=="Bearer "+secret)return res.status(401).json({success:false,message:"Unauthorized"});
-    const now=new Date(),nowIso=now.toISOString(),horizon=new Date(now.getTime()+7*86400000).toISOString();
+    const now=new Date(),nowIso=now.toISOString(),horizon=new Date(now.getTime()+8*86400000).toISOString();
     const {data:upcoming,error:eventError}=await supabase.from("wh_events")
       .select("id,title,summary,starts_at,reminder_hours").eq("status","published").gt("starts_at",nowIso).lte("starts_at",horizon);
     if(eventError)throw eventError;
     let sent=0,skipped=0;
     for(const event of upcoming||[]){
-      const start=new Date(event.starts_at),hours=Math.max(1,Math.min(168,Number(event.reminder_hours)||24));
+      const start=new Date(event.starts_at),hours=Math.max(24,Math.min(168,Number(event.reminder_hours)||24));
       const diff=start.getTime()-now.getTime();
-      if(diff>hours*3600000||diff<0)continue;
+      // The cron runs once daily on all Vercel plans. Send at the first daily run
+      // within a 13-hour tolerance around the requested reminder time.
+      const targetMs=hours*3600000,toleranceMs=13*3600000;
+      if(diff>targetMs+toleranceMs||diff<Math.max(0,targetMs-toleranceMs))continue;
       const {data:registrations,error:registrationError}=await supabase.from("wh_event_registrations")
         .select("user_id").eq("event_id",event.id).eq("status","registered");
       if(registrationError)throw registrationError;
@@ -10324,16 +10329,18 @@ app.get("/api/cron/events/reminders",async(req,res)=>{
         const {data:existing,error:logError}=await supabase.from("wh_event_reminder_log").select("id")
           .eq("event_id",event.id).eq("user_id",registration.user_id).eq("reminder_type","before_start").maybeSingle();
         if(logError)throw logError;if(existing){skipped++;continue;}
-        await sendPushToUser(registration.user_id,{
+        const {data:claim,error:claimError}=await supabase.from("wh_event_reminder_log").insert({
+          event_id:event.id,user_id:registration.user_id,reminder_type:"before_start"
+        }).select("id").maybeSingle();
+        if(claimError?.code==="23505"){skipped++;continue;}
+        if(claimError)throw claimError;
+        if(!claim)continue;
+        const result=await sendPushToUser(registration.user_id,{
           type:"event_reminder",title:"تذكير بموعد الفعالية",
           body:cleanPushText(event.title+" · تبدأ "+start.toLocaleString("ar-MA",{dateStyle:"short",timeStyle:"short"}),180),
           url:"/events.html?id="+event.id,tag:"wh-event-reminder-"+event.id
         });
-        const {error:insertError}=await supabase.from("wh_event_reminder_log").insert({
-          event_id:event.id,user_id:registration.user_id,reminder_type:"before_start"
-        });
-        if(insertError&&insertError.code!=="23505")throw insertError;
-        sent++;
+        sent+=Number(result?.sent||0);
       }
     }
     return res.json({success:true,sent,skipped,checked:(upcoming||[]).length});
@@ -10489,6 +10496,13 @@ app.delete("/api/events/:id/register", async (req, res) => {
       const {error:ticketError}=await supabase.from("wh_event_tickets").update({status:"revoked"})
         .eq("event_id",eventId).eq("user_id",String(user.id)).eq("status","issued");
       if(ticketError)console.warn("EVENT TICKET REVOKE:",ticketError.message);
+    }
+    if(data?.promoted_user_id){
+      sendPushToUser(data.promoted_user_id,{
+        type:"event_reminder",title:"توفر مقعد في الفعالية",
+        body:"تمت ترقيتك من قائمة الانتظار. أصبح مقعدك محجوزاً الآن.",
+        url:"/events.html?id="+eventId,tag:"wh-event-waitlist-promotion-"+eventId
+      }).catch(()=>{});
     }
     return res.json(data || { success:true });
   } catch (error) {
