@@ -2772,61 +2772,128 @@ async function deleteArtguruSource(objectPath){
 async function artguruRequest(url, options = {}){
     if(!ARTGURU_API_KEY) throw new Error("ARTGURU_API_KEY غير مضبوط على الخادم.");
 
-    const response = await fetch(url, {
-        ...options,
-        timeout:30000,
-        headers:{
-            ...(options.headers || {}),
-            "x-api-key": ARTGURU_API_KEY,
-            "Accept":"application/json"
-        }
-    });
-
-    const text = await response.text();
-    let data = {};
-    try{ data = text ? JSON.parse(text) : {}; }catch(_error){ data = { raw:text }; }
-
-    if(!response.ok){
-        const message = data?.message || data?.msg || `Artguru API error (${response.status})`;
-        const error = new Error(message);
-        error.status = response.status;
-        error.payload = data;
-        throw error;
+    const timeoutValue=Number(options.timeout);
+    const timeoutMs=Number.isFinite(timeoutValue) && timeoutValue>0
+        ? Math.min(timeoutValue,120000)
+        : 30000;
+    const {timeout:_ignoredTimeout,signal:externalSignal,...requestOptions}=options;
+    const controller=new AbortController();
+    const timeoutHandle=setTimeout(()=>controller.abort(),timeoutMs);
+    const abortExternal=()=>{
+        try{controller.abort(externalSignal?.reason);}catch(_error){controller.abort();}
+    };
+    if(externalSignal){
+        if(externalSignal.aborted) abortExternal();
+        else externalSignal.addEventListener("abort",abortExternal,{once:true});
     }
 
-    return data;
+    try{
+        const response=await fetch(url,{
+            ...requestOptions,
+            signal:controller.signal,
+            headers:{
+                ...(requestOptions.headers || {}),
+                "x-api-key":ARTGURU_API_KEY,
+                "Accept":"application/json"
+            }
+        });
+
+        const responseText=await response.text();
+        let data={};
+        try{data=responseText?JSON.parse(responseText):{};}catch(_error){data={raw:responseText};}
+
+        if(!response.ok){
+            const error=new Error(data?.message||data?.msg||`Artguru API error (${response.status})`);
+            error.status=response.status;
+            error.payload=data;
+            error.requestId=String(data?.requestId||response.headers.get("x-request-id")||"");
+            error.retryAfter=String(response.headers.get("retry-after")||"");
+            throw error;
+        }
+
+        return data;
+    }catch(error){
+        if(controller.signal.aborted && !error?.status){
+            const timeoutError=new Error("انتهت مهلة الاتصال بخدمة Artguru.");
+            timeoutError.code="ARTGURU_TIMEOUT";
+            throw timeoutError;
+        }
+        throw error;
+    }finally{
+        clearTimeout(timeoutHandle);
+        if(externalSignal) externalSignal.removeEventListener("abort",abortExternal);
+    }
+}
+
+function artguruBusinessError(data,fallbackMessage){
+    const error=new Error(data?.message||data?.msg||fallbackMessage);
+    error.payload=data||{};
+    error.requestId=String(data?.requestId||"");
+    error.businessCode=Number(data?.code);
+    return error;
 }
 
 async function createArtguruEnhanceTask(imageUrl){
-    const data = await artguruRequest(`${ARTGURU_API_BASE}/api/v1/enhance/generate`, {
+    const data=await artguruRequest(`${ARTGURU_API_BASE}/api/v1/enhance/generate`,{
         method:"POST",
+        timeout:30000,
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({ image:imageUrl })
+        body:JSON.stringify({image:imageUrl})
     });
 
-    if(Number(data?.code) !== 0){
-        throw new Error(data?.message || data?.msg || "تعذر إنشاء مهمة التحسين.");
+    if(Number(data?.code)!==0){
+        throw artguruBusinessError(data,"تعذر إنشاء مهمة التحسين.");
     }
 
-    const taskId = data?.data?.tasks?.[0]?.taskId;
-    if(!taskId) throw new Error("Artguru لم يرجع رقم المهمة.");
-    return { taskId, queueStatus:data?.data?.queueStatus || "PENDING" };
+    // Current Artguru responses expose data.taskId + data.businessType.
+    // Keep the previous tasks[] shape as a backwards-compatible fallback.
+    const taskData=data?.data||{};
+    const firstTask=Array.isArray(taskData.tasks)?taskData.tasks[0]:null;
+    const taskId=String(taskData.taskId||firstTask?.taskId||"").trim();
+    const rawBusinessType=String(taskData.businessType||firstTask?.businessType||"ENHANCE").trim().toUpperCase();
+    const businessType=/^[A-Z][A-Z0-9_]{1,39}$/.test(rawBusinessType)
+        ? rawBusinessType
+        : "ENHANCE";
+
+    if(!taskId) throw artguruBusinessError(data,"Artguru لم يرجع رقم المهمة.");
+    return {
+        taskId,
+        businessType,
+        queueStatus:taskData.status||taskData.queueStatus||firstTask?.status||"PENDING",
+        requestId:String(data?.requestId||"")
+    };
 }
 
-async function waitForArtguruTask(taskId){
-    const startedAt = Date.now();
+async function waitForArtguruTask(taskId,businessType="ENHANCE"){
+    const safeTaskId=String(taskId||"").trim();
+    const safeBusinessType=/^[A-Z][A-Z0-9_]{1,39}$/.test(String(businessType||"").toUpperCase())
+        ? String(businessType).toUpperCase()
+        : "ENHANCE";
+    if(!safeTaskId) throw new Error("رقم مهمة Artguru غير صالح.");
 
-    while(Date.now() - startedAt < ARTGURU_TASK_TIMEOUT_MS){
-        const data = await artguruRequest(`${ARTGURU_API_BASE}/api/v1/tasks/ENHANCE/${encodeURIComponent(taskId)}`);
-        const status = String(data?.data?.status || "").toUpperCase();
-        const image = data?.data?.generateImage || data?.data?.image || data?.data?.url || "";
-
-        if(status === "SUCCESS" && image) return { image, status };
-        if(["FAILED","FAIL","ERROR","CANCELED","CANCELLED"].includes(status)){
-            throw new Error(data?.message || data?.data?.message || "فشلت معالجة Artguru للصورة.");
+    const startedAt=Date.now();
+    while(Date.now()-startedAt<ARTGURU_TASK_TIMEOUT_MS){
+        const data=await artguruRequest(
+            `${ARTGURU_API_BASE}/api/v1/tasks/${safeBusinessType}/${encodeURIComponent(safeTaskId)}`,
+            {method:"GET",timeout:15000}
+        );
+        if(Number(data?.code)!==0){
+            throw artguruBusinessError(data,"تعذر قراءة حالة مهمة Artguru.");
         }
 
-        await new Promise(resolve => setTimeout(resolve, ARTGURU_POLL_MS));
+        const taskData=data?.data||{};
+        const status=String(taskData.status||"").toUpperCase();
+        const image=taskData.generateUrl||taskData.generateImage||taskData.image||taskData.url||"";
+        if(status==="SUCCESS" && image){
+            return {image:String(image),status,requestId:String(data?.requestId||"")};
+        }
+        if(["FAIL","FAILED","ERROR","OTHER","CANCELED","CANCELLED"].includes(status)){
+            const error=artguruBusinessError(data,"فشلت معالجة Artguru للصورة.");
+            error.status=status;
+            throw error;
+        }
+
+        await new Promise(resolve=>setTimeout(resolve,ARTGURU_POLL_MS));
     }
 
     throw new Error("انتهت مهلة انتظار Artguru. حاول مرة أخرى.");
@@ -9145,7 +9212,7 @@ app.post("/api/artguru/enhance", async (req, res) => {
 
         source = await uploadArtguruSource(image);
         const task = await createArtguruEnhanceTask(source.signedUrl);
-        const result = await waitForArtguruTask(task.taskId);
+        const result = await waitForArtguruTask(task.taskId,task.businessType);
 
         return res.json({
             success:true,
@@ -9177,9 +9244,9 @@ app.post("/api/artguru/enhance", async (req, res) => {
 // Artguru Status
 // Never expose the API key to the browser.
 // ==========================================
-app.get("/api/artguru/status", async (req, res) => {
+app.get("/api/artguru/status", async (req,res)=>{
     if(!await enforceApiRateLimit(req,res,{scope:"artguru-status",ipPerMinute:8,ipPerDay:80})) return;
-    const configured = Boolean(ARTGURU_API_KEY);
+    const configured=Boolean(ARTGURU_API_KEY);
 
     if(!configured){
         return res.json({
@@ -9192,25 +9259,29 @@ app.get("/api/artguru/status", async (req, res) => {
     }
 
     try{
-        // A lightweight authenticated request validates the key without starting a paid task.
-        const response = await fetch(`${ARTGURU_API_BASE}/api/v1/tasks/ENHANCE/__status_check__`, {
+        // Artguru's documented usage endpoint validates the key without starting
+        // a generation task or consuming image credits. The call is still subject
+        // to the provider's ordinary API request-rate quota.
+        const usage=await artguruRequest(`${ARTGURU_API_BASE}/api/v1/usage`,{
             method:"GET",
-            timeout:10000,
-            headers:{"x-api-key":ARTGURU_API_KEY,"Accept":"application/json"}
+            timeout:10000
         });
 
-        // A 404 for the intentionally fake task ID is expected and confirms API access.
-        if(response.status === 401 || response.status === 403){
-            return res.status(502).json({
-                success:false,provider:"artguru",configured:true,status:"invalid_key"
+        if(Number(usage?.code)!==0){
+            const providerCode=Number(usage?.code);
+            if(providerCode===-1){
+                return res.status(502).json({
+                    success:false,provider:"artguru",configured:true,status:"invalid_key"
+                });
+            }
+            if(providerCode===-1000){
+                return res.status(503).json({
+                    success:false,provider:"artguru",configured:true,status:"rate_limited"
+                });
+            }
+            console.warn("ARTGURU STATUS BUSINESS ERROR:",{
+                code:providerCode,requestId:String(usage?.requestId||"")
             });
-        }
-        if(response.status === 429){
-            return res.status(503).json({
-                success:false,provider:"artguru",configured:true,status:"rate_limited"
-            });
-        }
-        if(response.status >= 500 || (!response.ok && response.status !== 404)){
             return res.status(503).json({
                 success:false,provider:"artguru",configured:true,status:"unreachable"
             });
@@ -9224,6 +9295,27 @@ app.get("/api/artguru/status", async (req, res) => {
             serverTime:new Date().toISOString()
         });
     }catch(error){
+        const status=Number(error?.status);
+        const providerCode=Number(error?.payload?.code);
+        const requestId=String(error?.requestId||error?.payload?.requestId||"");
+        if(status===401 || status===403 || providerCode===-1){
+            return res.status(502).json({
+                success:false,provider:"artguru",configured:true,status:"invalid_key"
+            });
+        }
+        if(status===429 || providerCode===-1000){
+            const retryAfter=String(error?.retryAfter||"").trim();
+            if(retryAfter) res.set("Retry-After",retryAfter);
+            return res.status(503).json({
+                success:false,provider:"artguru",configured:true,status:"rate_limited"
+            });
+        }
+        console.warn("ARTGURU STATUS CHECK FAILED:",{
+            status:status||null,
+            code:providerCode||null,
+            requestId,
+            timeout:error?.code==="ARTGURU_TIMEOUT"
+        });
         return res.status(503).json({
             success:false,
             provider:"artguru",
