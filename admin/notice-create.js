@@ -212,7 +212,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const remove = document.createElement("button");
     remove.className = "action-btn delete";
     remove.type = "button";
-    remove.textContent = "⌫ حذف الإعلان";
+    remove.textContent = ad.__kind === "event" ? "⌫ حذف الفعالية" : "⌫ حذف الإعلان";
     remove.addEventListener("click", () => deleteAdvertisement(ad.id, ad.title, remove, ad.__kind || "announcement"));
     actions.append(edit, remove);
     if (ad.__kind === "event") {
