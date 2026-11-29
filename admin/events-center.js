@@ -162,6 +162,45 @@
       toast("تم تسجيل الجائزة وإضافة نقاطها.");await loadAll();
     }catch(error){toast(error.message||"تعذرت إضافة الجائزة.");button.disabled=false;}
   }
+  let html5QrCode=null,qrScannerPromise=null;
+  function loadHtml5QrCode(){
+    if(window.Html5Qrcode)return Promise.resolve(window.Html5Qrcode);
+    if(qrScannerPromise)return qrScannerPromise;
+    qrScannerPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
+      script.async=true;
+      script.onload=()=>window.Html5Qrcode?resolve(window.Html5Qrcode):reject(new Error("مكتبة قراءة QR غير متاحة."));
+      script.onerror=()=>{qrScannerPromise=null;reject(new Error("تعذر تحميل قارئ QR."));};
+      document.head.appendChild(script);
+    });
+    return qrScannerPromise;
+  }
+  async function startQrCamera(){
+    const panel=$("qrScannerPanel");panel.hidden=false;
+    try{
+      const Reader=await loadHtml5QrCode();
+      html5QrCode=new Reader("qrScannerViewport",{verbose:false});
+      await html5QrCode.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},
+        async decoded=>{
+          $("checkInToken").value=decoded;
+          await stopQrCamera();
+          toast("تمت قراءة رمز التذكرة. اضغط تأكيد الحضور.");
+          $("checkInToken").focus();
+        });
+    }catch(error){
+      await stopQrCamera();
+      toast(error.message||"تعذر تشغيل الكاميرا. يمكنك لصق رمز التذكرة يدوياً.");
+    }
+  }
+  async function stopQrCamera(){
+    $("qrScannerPanel").hidden=true;
+    if(html5QrCode){
+      try{if(html5QrCode.isScanning)await html5QrCode.stop();await html5QrCode.clear();}catch(_error){}
+      html5QrCode=null;
+    }
+  }
+
   async function checkIn(event){
     event.preventDefault();const submit=$("checkInSubmit");submit.disabled=true;
     $("checkInResult").textContent="جارٍ التحقق من التذكرة…";
@@ -180,5 +219,8 @@
   $("refreshAll").addEventListener("click",loadAll);$("refreshChallenges").addEventListener("click",loadAll);
   $("closeAttendees").addEventListener("click",()=>{$("attendeesPanel").hidden=true;activeAttendeeEvent=null;});
   $("checkInForm").addEventListener("submit",checkIn);
+  $("startQrCamera").addEventListener("click",startQrCamera);
+  $("stopQrCamera").addEventListener("click",stopQrCamera);
+  window.addEventListener("pagehide",()=>{stopQrCamera().catch(()=>{});});
   loadAll();
 })();
