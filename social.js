@@ -583,6 +583,7 @@
       await loadSocialFollowStates(S.posts);
       await loadPollStats(S.posts);
       renderFeed();
+      scrollToRequestedPost();
     } catch (error) {
       console.error("LOAD SOCIAL FEED:", error);
       feed.setAttribute("aria-busy", "false");
@@ -641,18 +642,25 @@
   }
 
   let sharedPostLoaded = false;
+  let sharedPostScrollPending = false;
+  function scrollToRequestedPost() {
+    if (!sharedPostScrollPending) return;
+    sharedPostScrollPending = false;
+    const postId = new URLSearchParams(window.location.search).get("post");
+    if (!postId) return;
+    window.setTimeout(() => {
+      const card = $("#post-" + CSS.escape(String(postId)));
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 90);
+  }
+
   async function loadSharedPostFromUrl() {
     if (sharedPostLoaded || !S.db) return;
     const postId = new URLSearchParams(window.location.search).get("post");
     if (!postId) return;
     sharedPostLoaded = true;
-    if (S.posts.some(post => String(post.id) === String(postId))) {
-      window.setTimeout(() => {
-        const card = $("#post-" + CSS.escape(String(postId)));
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 220);
-      return;
-    }
+    sharedPostScrollPending = true;
+    if (S.posts.some(post => String(post.id) === String(postId))) return;
     try {
       const result = await S.db.from("social_posts")
         .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question")
@@ -668,10 +676,6 @@
           if (like.data) S.likes.add(String(postId));
           if (save.data) S.saves.add(String(postId));
         }
-        window.setTimeout(() => {
-          const card = $("#post-" + CSS.escape(String(postId)));
-          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 180);
       }
     } catch (error) {
       console.warn("SHARED POST LOAD:", error);
