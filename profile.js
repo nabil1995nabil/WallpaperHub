@@ -812,7 +812,8 @@ async function loadPublicProfile(uid){
         const socialCard=document.getElementById("profileSocialCard");
         if(socialCard)socialCard.hidden=!privacy.showSocialLinks||!Object.keys(profile.social_links||{}).length;
         if(uidText)uidText.textContent="••••••••••••••";
-        userUID=targetUID;uidVisible=false;
+        userUID="";uidVisible=false;
+        syncUidCardVisibility();
 
         const stats=document.querySelector(".profile-stats");
         if(stats)stats.hidden=!privacy.showStats;
@@ -1623,28 +1624,51 @@ document.addEventListener("keydown",event=>{
 let userUID = "";
 let uidVisible = false;
 
+const uidCard = document.getElementById("profileUidCard");
 const uidText = document.getElementById("userUid");
 const toggleUid = document.getElementById("toggleUid");
 const copyUid = document.getElementById("copyUid");
 
+// لا يمكن عرض UID إلا لصاحب الحساب نفسه وبعد التحقق من جلسة Supabase.
+function canViewUid(){
+    return Boolean(currentUser?.id) && isOwnProfile();
+}
+
+function syncUidCardVisibility(){
+    const allowed = canViewUid();
+    if(uidCard){
+        uidCard.hidden = !allowed;
+        uidCard.setAttribute("aria-hidden", String(!allowed));
+    }
+    if(!allowed){
+        uidVisible = false;
+        if(uidText) uidText.textContent = "••••••••••••••";
+    }
+    if(toggleUid) toggleUid.disabled = !allowed;
+    if(copyUid) copyUid.disabled = !allowed;
+}
+
+// أبقِ البطاقة مخفية حتى تصل جلسة المالك الموثقة.
+syncUidCardVisibility();
+
 // تحديث UID عند تغيير حالة المستخدم
 supabase.auth.onAuthStateChange((event, session) => {
     const user = session?.user ?? null;
+    currentUser = user;
 
-    // في البروفايل العام، UID المطلوب يأتي من الرابط وليس من الزائر.
-    if (isPublicProfile && !isOwnProfile()) {
-        userUID = profileTargetUID;
-        if (uidText) uidText.textContent = "••••••••••••••";
+    if(!canViewUid()){
+        // لا نحتفظ بمعرّف الحساب الذي يزوره المستخدم داخل متغير عرض UID.
+        userUID = "";
+        uidVisible = false;
+        if(uidText) uidText.textContent = "••••••••••••••";
+        syncUidCardVisibility();
         return;
     }
 
-    if (user) {
-        userUID = user.id;
-        if (uidText) uidText.textContent = "••••••••••••••";
-    } else {
-        userUID = "";
-        if (uidText) uidText.textContent = "••••••••••••••";
-    }
+    userUID = String(user.id);
+    uidVisible = false;
+    if(uidText) uidText.textContent = "••••••••••••••";
+    syncUidCardVisibility();
 });
 
 // ============================
@@ -1652,6 +1676,7 @@ supabase.auth.onAuthStateChange((event, session) => {
 // ============================
 if (toggleUid) {
     toggleUid.onclick = () => {
+        if(!canViewUid()) return;
         uidVisible = !uidVisible;
         
         if (uidVisible) {
@@ -1683,6 +1708,7 @@ if (toggleUid) {
 // ============================
 if (copyUid) {
     copyUid.onclick = async () => {
+        if(!canViewUid()) return;
         if (!userUID) {
             // رسالة خطأ أنيقة
             const toast = document.createElement("div");
