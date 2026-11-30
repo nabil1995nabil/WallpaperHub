@@ -5142,7 +5142,7 @@ async function createNotification({
 
     if(error) throw error;
     const saved = notificationFromDb(data);
-    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",comment:"تعليق جديد",like:"إعجاب جديد"};
+    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
     sendPushToUser(recipientUID,{
         type:String(type||""),
         preferences:recipientPreferences,
@@ -5188,7 +5188,7 @@ async function notifyUsersAboutNewSocialPoll({postId,authorId,authorName,questio
         const cleanQuestion=String(question||"").trim().slice(0,180);
         const cleanAuthor=String(authorName||"عضو WallpaperHub").trim().slice(0,80);
         const message=cleanAuthor+" نشر تصويتاً جديداً: "+cleanQuestion;
-        const baseId=Date.now();
+        const baseId=Date.now()*1000;
         let inserted=0;
         for(let offset=0;offset<recipients.length;offset+=500){
             const batch=recipients.slice(offset,offset+500);
