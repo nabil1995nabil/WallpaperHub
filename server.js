@@ -4866,6 +4866,7 @@ function notificationTitle(type){
     if(type === "community_message_reply") return "رد جديد في المجتمع 💬";
     if(type === "community_mention") return "تمت الإشارة إليك في المجتمع 💙";
     if(type === "community_message_reaction") return "تفاعل جديد مع رسالتك ✨";
+    if(type === "social_poll_new") return "تصويت جديد من المجتمع 🗳️";
     return "إشعار جديد";
 }
 
@@ -4886,6 +4887,8 @@ function notificationFromDb(row, extra = {}){
         wallpaperTitle: row.wallpaper_title ?? extra.wallpaperTitle ?? "",
         commentId: row.comment_id ?? extra.commentId ?? "",
         commentText: row.comment_text ?? extra.commentText ?? "",
+        socialPostId: row.social_post_id ?? extra.socialPostId ?? "",
+        socialPostImageUrl: extra.socialPostImageUrl ?? "",
 
         // هوية مرسل الإشعار. يتم إثراؤها من profiles/comments بدلاً من
         // الاعتماد على اسم يرسله المتصفح.
@@ -4925,9 +4928,13 @@ async function enrichNotifications(rows){
                 .filter(Number.isFinite)
         )
     ];
+    const socialPostIds = [
+        ...new Set(notifications.map(n => String(n.social_post_id || "").trim()).filter(id => /^[0-9a-f-]{36}$/i.test(id)))
+    ];
 
     const wallpaperMap = new Map();
     const commentMap = new Map();
+    const socialPostMap = new Map();
     const profileMap = new Map();
 
     if(wallpaperIds.length){
@@ -4956,6 +4963,15 @@ async function enrichNotifications(rows){
         });
     }
 
+    if(socialPostIds.length){
+        const { data, error } = await supabase
+            .from("social_posts")
+            .select("id,media_url,poll_question")
+            .in("id", socialPostIds);
+        if(error) throw error;
+        (data || []).forEach(post => socialPostMap.set(String(post.id), post));
+    }
+
     const senderIds = [
         ...new Set(
             notifications
@@ -4982,11 +4998,14 @@ async function enrichNotifications(rows){
     return notifications.map(row => {
         const wallpaper = wallpaperMap.get(Number(row.wallpaper_id));
         const comment = commentMap.get(Number(row.comment_id));
+        const socialPost = socialPostMap.get(String(row.social_post_id || ""));
         const profile = profileMap.get(String(row.from_user || ""));
 
         return notificationFromDb(row, {
             wallpaperTitle: wallpaper?.title || "",
             commentText: comment?.text || "",
+            socialPostId: socialPost?.id || "",
+            socialPostImageUrl: socialPost?.media_url || "",
             avatar: row.avatar || comment?.avatar || profile?.avatar_url || "",
             userName:
                 row.user_name ||
@@ -5095,6 +5114,7 @@ async function createNotification({
     wallpaperId = null,
     commentId = null,
     communityMessageId = null,
+    socialPostId = null,
     message = ""
 }){
     if(!recipientUID) return null;
@@ -5109,6 +5129,7 @@ async function createNotification({
         wallpaper_id: wallpaperId == null ? null : String(wallpaperId),
         comment_id: commentId == null ? null : String(commentId),
         community_message_id: communityMessageId == null ? null : String(communityMessageId),
+        social_post_id: socialPostId == null ? null : String(socialPostId),
         message: String(message || ""),
         is_read: false
     };
@@ -5127,11 +5148,182 @@ async function createNotification({
         preferences:recipientPreferences,
         title:pushTitles[String(type||"")]||"إشعار جديد في WallpaperHub",
         body:message||"لديك إشعار جديد",
-        url:type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:"/notifications.html",
+        url:type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:type==="social_poll_new"&&socialPostId?`/social.html?post=${encodeURIComponent(socialPostId)}`:"/notifications.html",
         tag:`wh-${String(type||"notification")}-${String(data?.id||Date.now())}`
     }).catch(()=>{});
     return saved;
 }
+
+// Broadcast a newly published public poll to active accounts in the in-app Notice center.
+// This is intentionally an in-app notice; it does not send a mass push notification.
+async function notifyUsersAboutNewSocialPoll({postId,authorId,authorName,question}){
+    try{
+        const users=await listAllAuthUsers();
+        const candidates=(users||[]).filter(user=>{
+            const id=String(user?.id||"").trim(),meta=user?.app_metadata||{};
+            const status=String(meta.account_status||"active").toLowerCase();
+            const bannedUntil=user?.banned_until?new Date(user.banned_until).getTime():0;
+            return id&&id!==String(authorId)&&status==="active"&&(!Number.isFinite(bannedUntil)||bannedUntil<=Date.now());
+        });
+        const ids=candidates.map(user=>String(user.id));
+        if(!ids.length)return {inserted:0};
+        const blocked=new Set();
+        for(let offset=0;offset<ids.length;offset+=500){
+            const batch=ids.slice(offset,offset+500);
+            const {data,error}=await supabase.from("user_admin_controls").select("user_id,status").in("user_id",batch);
+            if(error)throw error;
+            (data||[]).filter(row=>String(row.status||"active").toLowerCase()!=="active").forEach(row=>blocked.add(String(row.user_id)));
+        }
+        const allowedIds=ids.filter(id=>!blocked.has(id));
+        if(!allowedIds.length)return {inserted:0};
+        const preferences=new Map();
+        for(let offset=0;offset<allowedIds.length;offset+=500){
+            const batch=allowedIds.slice(offset,offset+500);
+            const {data,error}=await supabase.from("user_settings").select("user_id,preferences").in("user_id",batch);
+            if(error)throw error;
+            (data||[]).forEach(row=>preferences.set(String(row.user_id),cleanUserSettingsPreferences(row.preferences||{})));
+        }
+        const recipients=allowedIds.filter(id=>notificationPreferenceAllows(preferences.get(id)||{},"social_poll_new"));
+        if(!recipients.length)return {inserted:0};
+        const cleanQuestion=String(question||"").trim().slice(0,180);
+        const cleanAuthor=String(authorName||"عضو WallpaperHub").trim().slice(0,80);
+        const message=cleanAuthor+" نشر تصويتاً جديداً: "+cleanQuestion;
+        const baseId=Date.now();
+        let inserted=0;
+        for(let offset=0;offset<recipients.length;offset+=500){
+            const batch=recipients.slice(offset,offset+500);
+            const rows=batch.map((recipientUID,index)=>({
+                id:baseId+offset+index,user_id:recipientUID,from_user:String(authorId),
+                type:"social_poll_new",wallpaper_id:null,comment_id:null,community_message_id:null,
+                social_post_id:String(postId),message,is_read:false
+            }));
+            const {error}=await supabase.from("notifications").insert(rows);
+            if(error)throw error;
+            inserted+=rows.length;
+        }
+        return {inserted};
+    }catch(error){
+        console.log("SOCIAL POLL NOTIFICATION ERROR:",error?.message||error);
+        return {inserted:0,error:error?.message||String(error)};
+    }
+}
+
+function socialPollIdValid(value){
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||"").trim());
+}
+
+async function getSocialPollStats(postIds,viewerId=""){
+    const ids=[...new Set((postIds||[]).map(value=>String(value||"").trim()).filter(socialPollIdValid))].slice(0,50);
+    const resultMap=new Map(ids.map(id=>[id,{postId:id,likes:0,dislikes:0,total:0,myVote:null}]));
+    if(!ids.length)return [];
+    const {data:rows,error}=await supabase.from("social_post_votes").select("post_id,user_id,vote").in("post_id",ids);
+    if(error)throw error;
+    (rows||[]).forEach(row=>{
+        const item=resultMap.get(String(row.post_id));
+        if(!item)return;
+        if(row.vote==="like")item.likes++;
+        else if(row.vote==="dislike")item.dislikes++;
+        item.total++;
+        if(viewerId&&String(row.user_id)===String(viewerId))item.myVote=row.vote;
+    });
+    return [...resultMap.values()];
+}
+
+app.post("/api/social/polls",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول لإنشاء تصويت"});
+        const control=await getUserAdminControl(user.id);
+        if(String(control.status||"active").toLowerCase()!=="active" ||
+           String(user.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+            return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك لا يملك صلاحية النشر حالياً"});
+        }
+        if(communityModerationState(control).communityBanned){
+            return res.status(403).json({success:false,code:"COMMUNITY_BANNED",message:"لا يمكنك نشر تصويت أثناء استبعادك من المجتمع"});
+        }
+        const question=String(req.body?.pollQuestion||"").trim();
+        const body=String(req.body?.body||"").trim();
+        const mediaUrl=String(req.body?.mediaUrl||"").trim();
+        const mediaType=String(req.body?.mediaType||"").trim().toLowerCase();
+        const allowedTypes=new Set(["image/jpeg","image/png","image/webp","image/avif"]);
+        if(question.length<6||question.length>180)return res.status(400).json({success:false,message:"اكتب سؤالاً واضحاً من 6 إلى 180 حرفاً"});
+        if(body.length>3000)return res.status(400).json({success:false,message:"الحد الأقصى للنص 3000 حرف"});
+        if(!mediaUrl||mediaUrl.length>2000||!isAllowedWallpaperImageUrl(mediaUrl)||!allowedTypes.has(mediaType)){
+            return res.status(400).json({success:false,message:"أرفق صورة خلفية صالحة قبل نشر التصويت"});
+        }
+        const [profileResult,syncResult]=await Promise.all([
+            supabase.from("profiles").select("full_name,username,avatar_url").eq("id",String(user.id)).maybeSingle(),
+            supabase.from("user_profile_sync").select("full_name,username,avatar_url").eq("user_id",String(user.id)).maybeSingle()
+        ]);
+        if(profileResult.error)console.warn("SOCIAL POLL PROFILE ERROR:",profileResult.error.message);
+        if(syncResult.error)console.warn("SOCIAL POLL SYNC PROFILE ERROR:",syncResult.error.message);
+        const profile=profileResult.data||{},sync=syncResult.data||{},metadata=user.user_metadata||{};
+        const authorName=String(profile.full_name||sync.full_name||metadata.full_name||metadata.name||metadata.username||user.email?.split("@")[0]||"عضو WallpaperHub").trim().slice(0,80);
+        const authorAvatar=String(profile.avatar_url||sync.avatar_url||metadata.avatar_url||metadata.picture||"").trim()||null;
+        const {data:post,error}=await supabase.from("social_posts").insert({
+            user_id:String(user.id),author_name:authorName,author_avatar:authorAvatar,
+            body,media_url:mediaUrl,media_type:mediaType,post_type:"poll",poll_question:question
+        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question").single();
+        if(error)throw error;
+        const noticeResult=await notifyUsersAboutNewSocialPoll({postId:post.id,authorId:user.id,authorName,question});
+        return res.status(201).json({success:true,post,pollStats:{postId:String(post.id),likes:0,dislikes:0,total:0,myVote:null},noticeCount:noticeResult.inserted||0});
+    }catch(error){
+        console.error("SOCIAL POLL CREATE ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر نشر التصويت حالياً"});
+    }
+});
+
+app.get("/api/social/polls/stats",async(req,res)=>{
+    try{
+        const viewer=await getAuthenticatedUser(req);
+        const ids=String(req.query.ids||"").split(",").map(value=>value.trim()).filter(Boolean);
+        if(!ids.length||ids.length>50||ids.some(id=>!socialPollIdValid(id)))return res.status(400).json({success:false,message:"قائمة التصويتات غير صالحة"});
+        const {data:posts,error:postsError}=await supabase.from("social_posts").select("id")
+            .in("id",ids).eq("post_type","poll").eq("is_deleted",false);
+        if(postsError)throw postsError;
+        const validIds=(posts||[]).map(row=>String(row.id));
+        return res.set("Cache-Control","no-store").json({success:true,polls:await getSocialPollStats(validIds,viewer?.id||"")});
+    }catch(error){
+        console.error("SOCIAL POLL STATS ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تحميل نتائج التصويت"});
+    }
+});
+
+app.post("/api/social/polls/:id/vote",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول للمشاركة في التصويت"});
+        const control=await getUserAdminControl(user.id);
+        if(String(control.status||"active").toLowerCase()!=="active" ||
+           String(user.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+            return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك لا يملك صلاحية التصويت حالياً"});
+        }
+        const postId=String(req.params.id||"").trim();
+        const vote=String(req.body?.vote||"").trim().toLowerCase();
+        if(!socialPollIdValid(postId)||!["like","dislike"].includes(vote))return res.status(400).json({success:false,message:"اختيار التصويت غير صالح"});
+        const {data:post,error:postError}=await supabase.from("social_posts").select("id")
+            .eq("id",postId).eq("post_type","poll").eq("is_deleted",false).maybeSingle();
+        if(postError)throw postError;
+        if(!post)return res.status(404).json({success:false,message:"هذا التصويت غير موجود أو لم يعد متاحاً"});
+        const {data:existing,error:existingError}=await supabase.from("social_post_votes")
+            .select("vote").eq("post_id",postId).eq("user_id",String(user.id)).maybeSingle();
+        if(existingError)throw existingError;
+        if(existing?.vote===vote){
+            const {error}=await supabase.from("social_post_votes").delete().eq("post_id",postId).eq("user_id",String(user.id));
+            if(error)throw error;
+        }else{
+            const {error}=await supabase.from("social_post_votes").upsert({
+                post_id:postId,user_id:String(user.id),vote,updated_at:new Date().toISOString()
+            },{onConflict:"post_id,user_id"});
+            if(error)throw error;
+        }
+        const stats=(await getSocialPollStats([postId],String(user.id)))[0]||{postId,likes:0,dislikes:0,total:0,myVote:null};
+        return res.json({success:true,pollStats:stats});
+    }catch(error){
+        console.error("SOCIAL POLL VOTE ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر حفظ صوتك، حاول مرة أخرى"});
+    }
+});
 
 // ======================================
 // Trusted wallpaper-image retrieval
