@@ -443,3 +443,6 @@ body.profile-page [hidden]{display:none!important}
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important;animation:none!important}
 }
+
+/* لا تعرض بطاقة UID مطلقاً عندما تكون مخفية عن زوار الملف الشخصي. */
+.uid-box[hidden]{display:none!important}
