@@ -5245,9 +5245,22 @@ app.post("/api/social/polls",async(req,res)=>{
         const body=String(req.body?.body||"").trim();
         const mediaUrl=String(req.body?.mediaUrl||"").trim();
         const mediaType=String(req.body?.mediaType||"").trim().toLowerCase();
+        const pollStartsAtRaw=String(req.body?.pollStartsAt||"").trim();
+        const pollEndsAtRaw=String(req.body?.pollEndsAt||"").trim();
+        const pollStartsAt=new Date(pollStartsAtRaw);
+        const pollEndsAt=new Date(pollEndsAtRaw);
         const allowedTypes=new Set(["image/jpeg","image/png","image/webp","image/avif"]);
         if(question.length<6||question.length>180)return res.status(400).json({success:false,message:"اكتب سؤالاً واضحاً من 6 إلى 180 حرفاً"});
         if(body.length>3000)return res.status(400).json({success:false,message:"الحد الأقصى للنص 3000 حرف"});
+        if(!pollStartsAtRaw||!pollEndsAtRaw||!Number.isFinite(pollStartsAt.getTime())||!Number.isFinite(pollEndsAt.getTime())){
+            return res.status(400).json({success:false,message:"حدد تاريخ ووقت بداية التصويت ونهايته بشكل صحيح"});
+        }
+        if(pollEndsAt.getTime()<=pollStartsAt.getTime()){
+            return res.status(400).json({success:false,message:"يجب أن يكون وقت نهاية التصويت بعد وقت البداية"});
+        }
+        if(pollEndsAt.getTime()<=Date.now()){
+            return res.status(400).json({success:false,message:"اختر وقت نهاية ما زال في المستقبل"});
+        }
         if(!mediaUrl||mediaUrl.length>2000||!isAllowedWallpaperImageUrl(mediaUrl)||!allowedTypes.has(mediaType)){
             return res.status(400).json({success:false,message:"أرفق صورة خلفية صالحة قبل نشر التصويت"});
         }
@@ -5262,8 +5275,9 @@ app.post("/api/social/polls",async(req,res)=>{
         const authorAvatar=String(profile.avatar_url||sync.avatar_url||metadata.avatar_url||metadata.picture||"").trim()||null;
         const {data:post,error}=await supabase.from("social_posts").insert({
             user_id:String(user.id),author_name:authorName,author_avatar:authorAvatar,
-            body,media_url:mediaUrl,media_type:mediaType,post_type:"poll",poll_question:question
-        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question").single();
+            body,media_url:mediaUrl,media_type:mediaType,post_type:"poll",poll_question:question,
+            poll_starts_at:pollStartsAt.toISOString(),poll_ends_at:pollEndsAt.toISOString()
+        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at").single();
         if(error)throw error;
         const noticeResult=await notifyUsersAboutNewSocialPoll({postId:post.id,authorId:user.id,authorName,question});
         return res.status(201).json({success:true,post,pollStats:{postId:String(post.id),likes:0,dislikes:0,total:0,myVote:null},noticeCount:noticeResult.inserted||0});
@@ -5301,10 +5315,19 @@ app.post("/api/social/polls/:id/vote",async(req,res)=>{
         const postId=String(req.params.id||"").trim();
         const vote=String(req.body?.vote||"").trim().toLowerCase();
         if(!socialPollIdValid(postId)||!["like","dislike"].includes(vote))return res.status(400).json({success:false,message:"اختيار التصويت غير صالح"});
-        const {data:post,error:postError}=await supabase.from("social_posts").select("id")
+        const {data:post,error:postError}=await supabase.from("social_posts").select("id,poll_starts_at,poll_ends_at")
             .eq("id",postId).eq("post_type","poll").eq("is_deleted",false).maybeSingle();
         if(postError)throw postError;
         if(!post)return res.status(404).json({success:false,message:"هذا التصويت غير موجود أو لم يعد متاحاً"});
+        const voteNow=Date.now();
+        const pollStartMs=post.poll_starts_at?new Date(post.poll_starts_at).getTime():NaN;
+        const pollEndMs=post.poll_ends_at?new Date(post.poll_ends_at).getTime():NaN;
+        if(Number.isFinite(pollStartMs)&&voteNow<pollStartMs){
+            return res.status(409).json({success:false,code:"POLL_NOT_STARTED",message:"لم يبدأ التصويت بعد. يمكنك المشاركة عند وقت البداية المحدد"});
+        }
+        if(Number.isFinite(pollEndMs)&&voteNow>=pollEndMs){
+            return res.status(409).json({success:false,code:"POLL_CLOSED",message:"انتهى وقت التصويت وتم إغلاقه"});
+        }
         const {data:existing,error:existingError}=await supabase.from("social_post_votes")
             .select("vote").eq("post_id",postId).eq("user_id",String(user.id)).maybeSingle();
         if(existingError)throw existingError;
