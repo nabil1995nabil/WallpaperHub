@@ -335,8 +335,8 @@
       }
       S.posts.unshift(publishedPost);
       S.offset = S.posts.length;
-      S.likes.delete(String(result.data.id));
-      S.saves.delete(String(result.data.id));
+      S.likes.delete(String(publishedPost.id));
+      S.saves.delete(String(publishedPost.id));
       closeCreatePost();
       renderFeed();
       toast(isPoll ? "تم نشر التصويت وإرسال إشعار للأعضاء" : "تم نشر منشورك بنجاح");
@@ -545,6 +545,7 @@
       S.more = true;
       S.likes.clear();
       S.saves.clear();
+      S.pollStats.clear();
       S.commentCache.clear();
       S.commentsOpen.clear();
       feed.innerHTML = '<div class="feed-state loading-state"><span class="loader-dot"></span> يتم تجهيز الخلاصة…</div>';
@@ -645,7 +646,13 @@
     const postId = new URLSearchParams(window.location.search).get("post");
     if (!postId) return;
     sharedPostLoaded = true;
-    if (S.posts.some(post => String(post.id) === String(postId))) return;
+    if (S.posts.some(post => String(post.id) === String(postId))) {
+      window.setTimeout(() => {
+        const card = $("#post-" + CSS.escape(String(postId)));
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 220);
+      return;
+    }
     try {
       const result = await S.db.from("social_posts")
         .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question")
