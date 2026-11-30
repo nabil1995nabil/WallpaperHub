@@ -11,7 +11,7 @@
 <title>حسابي | WallpaperHub</title>
 
 
-<link rel="stylesheet" href="profile.css?v=20261129-follow-actions-2">
+<link rel="stylesheet" href="profile.css?v=20261130-private-uid-1">
 
 <link rel="stylesheet" href="css/theme.css">
 
@@ -349,12 +349,12 @@ alt="Avatar">
                 </div>
             </div>
 
-            <div class="info-card uid-box">
+            <div id="profileUidCard" class="info-card uid-box" hidden aria-hidden="true">
                 <div class="uid-title">🆔</div>
                 <div class="uid-content">
                     <span id="userUid">••••••••••••••</span>
-                    <button id="toggleUid"></button>
-                    <button id="copyUid">📎</button>
+                    <button id="toggleUid" type="button" aria-label="إظهار أو إخفاء UID"></button>
+                    <button id="copyUid" type="button" aria-label="نسخ UID">📎</button>
                 </div>
             </div>
 
@@ -674,7 +674,7 @@ alt="Avatar">
 ========================== -->
 
 
-<script type="module" src="profile.js?v=20261130-owned-profile-stats-2"></script>
+<script type="module" src="profile.js?v=20261130-private-uid-1"></script>
 <script src="founder-crown.js?v=20261120-premium-owner"></script>
 
 <script src="theme.js"></script>
