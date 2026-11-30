@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link rel="stylesheet" href="/social.css?v=20261130-social-polls-1">
+  <link rel="stylesheet" href="/social.css?v=20261130-poll-schedule-1">
   <link rel="stylesheet" href="/bottom-nav.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <title>المنشورات | WallpaperHub</title>
@@ -140,6 +140,19 @@
         <input id="pollQuestion" type="text" maxlength="180" placeholder="مثلاً: أي نمط من الخلفيات تفضّل؟" autocomplete="off">
         <small>اختر صورة خلفية واحدة ليصوّت الأعضاء عليها بالإعجاب أو عدم الإعجاب.</small>
       </div>
+      <div class="poll-schedule-fields hidden" id="pollScheduleBox">
+        <div class="poll-schedule-field">
+          <label for="pollStartAt">تاريخ ووقت بداية التصويت</label>
+          <input id="pollStartAt" type="datetime-local" required>
+          <small>من هذا الوقت يبدأ استقبال الأصوات.</small>
+        </div>
+        <div class="poll-schedule-field">
+          <label for="pollEndAt">تاريخ ووقت نهاية التصويت</label>
+          <input id="pollEndAt" type="datetime-local" required>
+          <small>عند هذا الوقت يُغلق التصويت تلقائياً.</small>
+        </div>
+        <p class="poll-schedule-hint">الأوقات حسب التوقيت المحلي لجهازك. يمكنك جدولة البداية أو جعلها فورية.</p>
+      </div>
       <textarea id="postText" maxlength="3000" placeholder="ما الذي تود مشاركته مع المجتمع؟" rows="4"></textarea>
       <div id="mediaPreview" class="media-preview hidden"></div>
       <div id="uploadStatus" class="upload-status hidden"><span class="loader-dot"></span><span id="uploadStatusText">جارٍ رفع الصورة ونشرها…</span></div>
@@ -242,7 +255,7 @@
 
   <div class="social-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/social.js?v=20261130-social-polls-3"></script>
+  <script src="/social.js?v=20261130-poll-schedule-1"></script>
   <script src="/js/components.js"></script>
   <script src="/bottom-nav-20d.js?v=20261128-social-nav-1"></script>
 </body>
