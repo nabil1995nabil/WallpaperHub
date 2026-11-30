@@ -296,7 +296,7 @@
     form.append("folder", "wallpaperhub/social/posts/" + safeUserId);
     form.append("useUniqueFileName", "true");
 
-    const status = $("#uploadStatus");
+    const status = $("#uploadStatusText") || $("#uploadStatus");
     if (status) status.textContent = "تم تأمين الرفع — جارٍ إرسال الصورة إلى ImageKit…";
 
     return await new Promise((resolve, reject) => {
