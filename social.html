@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link rel="stylesheet" href="/social.css?v=20261129-follow-actions-2">
+  <link rel="stylesheet" href="/social.css?v=20261130-social-polls-1">
   <link rel="stylesheet" href="/bottom-nav.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <title>المنشورات | WallpaperHub</title>
@@ -131,15 +131,24 @@
         <div class="avatar" id="modalAvatar">ع</div>
         <div><b id="modalName">عضو WallpaperHub</b><small><span class="material-icons-round">public</span> منشور عام</small></div>
       </div>
+      <div class="composer-kind-switch" id="composerKindSwitch" role="group" aria-label="نوع المشاركة">
+        <button type="button" class="composer-kind-button active" data-kind="post" aria-pressed="true"><span class="material-icons-round">post_add</span> منشور عادي</button>
+        <button type="button" class="composer-kind-button" data-kind="poll" aria-pressed="false"><span class="material-icons-round">how_to_vote</span> تصويت</button>
+      </div>
+      <div class="poll-question-field hidden" id="pollQuestionBox">
+        <label for="pollQuestion">سؤال التصويت</label>
+        <input id="pollQuestion" type="text" maxlength="180" placeholder="مثلاً: أي نمط من الخلفيات تفضّل؟" autocomplete="off">
+        <small>اختر صورة خلفية واحدة ليصوّت الأعضاء عليها بالإعجاب أو عدم الإعجاب.</small>
+      </div>
       <textarea id="postText" maxlength="3000" placeholder="ما الذي تود مشاركته مع المجتمع؟" rows="4"></textarea>
       <div id="mediaPreview" class="media-preview hidden"></div>
       <div id="uploadStatus" class="upload-status hidden"><span class="loader-dot"></span> جارٍ رفع الصورة ونشرها…</div>
       <input id="postMediaInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
       <div class="composer-attachments">
-        <span>أرفق شيئاً بمنشورك</span>
+        <span id="composerAttachmentsLabel">أرفق شيئاً بمنشورك</span>
         <div>
           <button id="chooseImage" type="button"><span class="material-icons-round image-icon">image</span> صورة</button>
-          <button id="chooseWallpaper" type="button"><span class="material-icons-round wallpaper-icon">wallpaper</span> خلفية</button>
+          <button id="chooseWallpaper" type="button"><span class="material-icons-round wallpaper-icon">wallpaper</span> <span id="chooseWallpaperLabel">خلفية</span></button>
         </div>
       </div>
       <p class="dialog-footnote">الصور متاحة للنشر حالياً. احرص على مشاركة محتوى تملك حق استخدامه.</p>
@@ -233,7 +242,7 @@
 
   <div class="social-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/social.js?v=20261129-follow-actions-2"></script>
+  <script src="/social.js?v=20261130-social-polls-1"></script>
   <script src="/js/components.js"></script>
   <script src="/bottom-nav-20d.js?v=20261128-social-nav-1"></script>
 </body>
