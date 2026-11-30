@@ -7068,12 +7068,13 @@ app.post(
             const userProfile = await getPublisherProfile(authenticatedUser);
             const userName = userProfile.fullName || "مستخدم";
 
-            const { data: existingLike, error: existingError } = await supabase
+            const { data: existingLikes, error: existingError } = await supabase
                 .from("likes")
                 .select("id")
                 .eq("wallpaper_id", wallpaperId)
                 .eq("user_id", userId)
-                .maybeSingle();
+                .order("id", { ascending:true })
+                .limit(1);
 
             if(existingError) throw existingError;
 
@@ -7081,12 +7082,12 @@ app.post(
             let actionData = null;
             let newlyLiked = false;
 
-            if(existingLike){
-                // الضغط على إعجاب موجود يلغي الإعجاب من Supabase.
+            if(Array.isArray(existingLikes) && existingLikes.length){
+                // إلغاء الإعجاب يزيل كل النسخ القديمة لنفس المستخدم والخلفية.
                 const { error: deleteError } = await supabase
                     .from("likes")
                     .delete()
-                    .eq("id", existingLike.id)
+                    .eq("wallpaper_id", wallpaperId)
                     .eq("user_id", userId);
 
                 if(deleteError) throw deleteError;
@@ -7116,16 +7117,16 @@ app.post(
             // إذا تعذر تحديث عمود wallpapers.likes، لا نرجع فشلاً كاذباً بعد حفظ الإعجاب.
 
             let totalLikes;
-            const { count, error: countError } = await supabase
-                .from("likes")
-                .select("id", { count:"exact", head:true })
-                .eq("wallpaper_id", wallpaperId);
+            const { data: uniqueCount, error: countError } = await supabase.rpc(
+                "get_wallpaper_like_count",
+                { p_wallpaper_id:wallpaperId }
+            );
 
             if(countError) {
                 // الإعجاب نفسه حُفظ/حُذف؛ فشل إحصاء العداد لا يجب أن يعرض العملية كفاشلة.
                 console.error("WALLPAPER LIKE COUNT ERROR:", countError.message || countError);
             } else {
-                totalLikes = Number(count || 0);
+                totalLikes = Number(uniqueCount || 0);
                 const { error: likesCountError } = await supabase
                     .from("wallpapers")
                     .update({ likes: totalLikes })
@@ -7205,10 +7206,10 @@ try{
         .select("id")
         .eq("wallpaper_id", wallpaperId)
         .eq("user_id", userId)
-        .maybeSingle();
+        .limit(1);
 
     if(error) throw error;
-    return res.json({liked:!!data});
+    return res.json({liked:Array.isArray(data)&&data.length>0});
 }catch(error){
     console.log("LIKE STATUS ERROR:", error);
     return res.status(500).json({liked:false});
