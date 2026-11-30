@@ -1120,12 +1120,6 @@ supabase.auth.onAuthStateChange(async (event, session) => {
         const downloads = await getActualDownloadIds();
         const views = getList("views");
 
-        const downloadCountEl = document.getElementById("downloadCount");
-        if (downloadCountEl) downloadCountEl.textContent = downloads.length;
-
-        const viewCountEl = document.getElementById("viewCount");
-        if (viewCountEl) viewCountEl.textContent = views.length;
-
         loadWallpapers();
 
         console.log("✅ تم تسجيل الدخول واستعادة البيانات:");

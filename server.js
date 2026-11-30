@@ -5944,20 +5944,16 @@ app.patch("/api/admin/user-profile-reports/:id",async(req,res)=>{
 async function getOwnedWallpaperStats(ownerUID){
  const uid=String(ownerUID||"").trim();
  if(!uid)return {wallpapers_published:0,total_views:0,total_downloads:0,total_likes:0};
- const rows=[],pageSize=500;let offset=0;
- while(true){
-  const {data,error}=await supabase.from("wallpapers").select("id,views,downloads").eq("user_id",uid).order("id",{ascending:true}).range(offset,offset+pageSize-1);
-  if(error)throw error;const page=Array.isArray(data)?data:[];
-  rows.push(...page);offset+=page.length;if(page.length<pageSize)break;
-  if(offset>=50000)throw new Error("Profile statistics exceed the safe aggregation limit.");
- }
- const ids=rows.map(row=>Number(row.id)).filter(id=>Number.isSafeInteger(id)&&id>0);
- let totalLikes=0;
- for(let start=0;start<ids.length;start+=250){
-  const {count,error}=await supabase.from("likes").select("id",{count:"exact",head:true}).in("wallpaper_id",ids.slice(start,start+250));
-  if(error)throw error;totalLikes+=Number(count||0);
- }
- return {wallpapers_published:rows.length,total_views:rows.reduce((n,r)=>n+Math.max(0,Number(r.views)||0),0),total_downloads:rows.reduce((n,r)=>n+Math.max(0,Number(r.downloads)||0),0),total_likes:totalLikes};
+ const {data,error}=await supabase.rpc("get_wallpaper_owner_stats",{p_owner_uid:uid});
+ if(error)throw error;
+ const row=Array.isArray(data)?data[0]:data;
+ if(!row)return {wallpapers_published:0,total_views:0,total_downloads:0,total_likes:0};
+ return {
+  wallpapers_published:Number(row.wallpapers_published)||0,
+  total_views:Number(row.total_views)||0,
+  total_downloads:Number(row.total_downloads)||0,
+  total_likes:Number(row.total_likes)||0
+ };
 }
 app.get("/api/users/:uid/statistics",async(req,res)=>{
  try{
