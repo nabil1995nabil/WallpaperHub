@@ -526,3 +526,78 @@ body.dialog-open{overflow:hidden}
 @media(max-width:390px){
   .restore-hidden-button{min-height:31px;padding:0 9px;font-size:8px}
 }
+
+
+/* Social polls — compact, native feed styling */
+.composer-kind-switch{
+  display:grid;grid-template-columns:1fr 1fr;gap:7px;
+  margin:14px 0 12px;padding:4px;border:1px solid #e8edf5;
+  border-radius:13px;background:#f7f9fc
+}
+.composer-kind-button{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:38px;border:0;border-radius:10px;background:transparent;
+  color:#71809b;font-family:inherit;font-size:10px;font-weight:800;cursor:pointer;
+  transition:background .18s ease,color .18s ease,box-shadow .18s ease
+}
+.composer-kind-button .material-icons-round{font-size:16px}
+.composer-kind-button.active{
+  color:#405ab1;background:#fff;box-shadow:0 2px 10px rgba(31,50,90,.08)
+}
+.poll-question-field{
+  display:grid;gap:7px;margin:0 0 12px;padding:12px;
+  border:1px solid #e4eafa;border-radius:13px;background:#fbfcff
+}
+.poll-question-field label{font-size:10px;font-weight:800;color:#53678e}
+.poll-question-field input{
+  width:100%;min-height:41px;border:1px solid #dfe6f2;border-radius:10px;
+  padding:0 11px;background:#fff;color:#26334d;font:600 12px inherit;outline:none
+}
+.poll-question-field input:focus{border-color:#8ea2e5;box-shadow:0 0 0 3px rgba(104,129,208,.1)}
+.poll-question-field small{font-size:9px;line-height:1.7;color:#8792a8}
+.social-poll-box{
+  margin:12px 0 8px;padding:12px;border:1px solid #e6ebf5;border-radius:15px;
+  background:linear-gradient(150deg,#fbfcff,#f7f9fd);direction:rtl
+}
+.social-poll-heading{display:flex;align-items:center;gap:7px;min-width:0;color:#33466f}
+.social-poll-heading>.material-icons-round{font-size:17px;color:#7188ce;flex:0 0 auto}
+.social-poll-heading b{font-size:11px;line-height:1.7;font-weight:800;flex:1;min-width:0}
+.poll-live-label,.poll-meta-tag{
+  display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+  padding:3px 7px;border-radius:20px;background:#edf1ff;color:#6177c2;
+  font-size:8px;font-weight:800
+}
+.poll-meta-tag{margin-inline-start:5px;vertical-align:middle}
+.social-poll-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}
+.poll-vote-button{
+  display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;
+  min-height:34px;padding:5px 8px;border:1px solid #e1e7f1;border-radius:10px;
+  background:#fff;color:#65738d;font-family:inherit;font-size:9px;font-weight:800;
+  cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease
+}
+.poll-vote-button .material-icons-round{font-size:15px}
+.poll-vote-button b{font-size:9px;font-variant-numeric:tabular-nums}
+.poll-vote-button:disabled{opacity:.55;cursor:wait}
+.poll-like.active{border-color:#c8d5ff;background:#edf1ff;color:#526cc1}
+.poll-dislike.active{border-color:#f0d0d0;background:#fff2f1;color:#bd6d6d}
+.poll-results{display:grid;gap:8px;margin-top:12px}
+.poll-result-line{display:grid;grid-template-columns:68px minmax(0,1fr) 32px;align-items:center;gap:7px}
+.poll-result-line>span{font-size:8px;color:#7a879d}
+.poll-result-line>b{font-size:8px;color:#61708b;text-align:left;font-variant-numeric:tabular-nums}
+.poll-track{height:5px;overflow:hidden;border-radius:20px;background:#e8edf6}
+.poll-track i{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#aab9f0,#627bce);transition:width .25s ease}
+.poll-track.dislike-track i{background:linear-gradient(90deg,#eccaca,#c98282)}
+.poll-total{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-top:9px;padding-top:8px;border-top:1px solid #e8edf4}
+.poll-total span{font-size:8px;color:#8691a5}
+.is-poll-post .post-media-image{border-radius:11px}
+.is-poll-post .post-actions{border-top:1px solid #eef1f6}
+@media(max-width:480px){
+  .composer-kind-switch{margin:11px 0}
+  .poll-question-field{padding:10px}
+  .social-poll-box{padding:10px;border-radius:13px}
+  .poll-vote-button{min-height:33px;font-size:8px}
+  .poll-result-line{grid-template-columns:58px minmax(0,1fr) 28px;gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  .composer-kind-button,.poll-vote-button,.poll-track i{transition:none}
+}
