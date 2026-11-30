@@ -20,6 +20,8 @@
     more: true,
     loading: false,
     publishing: false,
+    composerKind: "post",
+    pollStats: new Map(),
     file: null,
     previewUrl: "",
     likes: new Set(),
@@ -50,6 +52,7 @@
   const postText = $("#postText");
   const postMediaInput = $("#postMediaInput");
   const publishButton = $("#publishPost");
+  const pollQuestionInput = $("#pollQuestion");
 
   function readSet(key) {
     try {
@@ -171,6 +174,9 @@
       toast("سجّل الدخول أولاً حتى تتمكن من النشر");
       return;
     }
+    S.composerKind = "post";
+    if (pollQuestionInput) pollQuestionInput.value = "";
+    setComposerKind("post");
     S.file = null;
     if (S.previewUrl) URL.revokeObjectURL(S.previewUrl);
     S.previewUrl = "";
@@ -194,11 +200,36 @@
     $("#mediaPreview").innerHTML = "";
     $("#mediaPreview").classList.add("hidden");
     postText.value = "";
+    if (pollQuestionInput) pollQuestionInput.value = "";
+    setComposerKind("post");
+    updatePublishState();
+  }
+
+  function setComposerKind(kind) {
+    S.composerKind = kind === "poll" ? "poll" : "post";
+    const isPoll = S.composerKind === "poll";
+    const switcher = $("#composerKindSwitch");
+    if (switcher) {
+      $(".composer-kind-button", switcher).forEach(button => {
+        const active = button.dataset.kind === S.composerKind;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+    $("#pollQuestionBox").classList.toggle("hidden", !isPoll);
+    $("#composerTitle").textContent = isPoll ? "تصويت جديد" : "منشور جديد";
+    publishButton.textContent = isPoll ? "نشر التصويت" : "نشر";
+    $("#composerAttachmentsLabel").textContent = isPoll ? "الصورة المطلوبة للتصويت" : "أرفق شيئاً بمنشورك";
+    $("#chooseWallpaperLabel").textContent = isPoll ? "صورة التصويت" : "خلفية";
+    postText.placeholder = isPoll ? "أضف وصفاً قصيراً للتصويت (اختياري)…" : "ما الذي تود مشاركته مع المجتمع؟";
     updatePublishState();
   }
 
   function updatePublishState() {
-    publishButton.disabled = S.publishing || !S.user || !(postText.value.trim() || S.file);
+    const ready = S.composerKind === "poll"
+      ? Boolean(pollQuestionInput && pollQuestionInput.value.trim().length >= 6 && S.file)
+      : Boolean(postText.value.trim() || S.file);
+    publishButton.disabled = S.publishing || !S.user || !ready;
   }
 
   function previewPostMedia(file) {
@@ -250,7 +281,13 @@
     }
     const body = postText.value.trim();
     const file = S.file;
-    if (!body && !file) return;
+    const isPoll = S.composerKind === "poll";
+    const pollQuestion = pollQuestionInput ? pollQuestionInput.value.trim() : "";
+    if (isPoll && (pollQuestion.length < 6 || pollQuestion.length > 180 || !file)) {
+      toast("اكتب سؤال التصويت وأرفق صورة الخلفية");
+      return;
+    }
+    if (!isPoll && !body && !file) return;
     if (body.length > 3000) {
       toast("الحد الأقصى للنص 3000 حرف");
       return;
@@ -270,22 +307,39 @@
         mediaUrl = await uploadPostMedia(file);
         mediaType = file.type;
       }
-      const result = await S.db.from("social_posts").insert({
-        user_id: S.user.id,
-        author_name: S.profile.name,
-        author_avatar: S.profile.avatar || null,
-        body: body,
-        media_url: mediaUrl,
-        media_type: mediaType
-      }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted").single();
-      if (result.error) throw result.error;
-      S.posts.unshift(result.data);
+      let publishedPost;
+      if (isPoll) {
+        const sessionResult = await S.db.auth.getSession();
+        const token = sessionResult?.data?.session?.access_token;
+        if (!token) throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+        const response = await fetch("/api/social/polls", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ pollQuestion, body, mediaUrl, mediaType })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.success !== true || !payload.post) throw new Error(payload.message || "تعذر نشر التصويت");
+        publishedPost = payload.post;
+        S.pollStats.set(String(publishedPost.id), payload.pollStats || { postId: String(publishedPost.id), likes: 0, dislikes: 0, total: 0, myVote: null });
+      } else {
+        const result = await S.db.from("social_posts").insert({
+          user_id: S.user.id,
+          author_name: S.profile.name,
+          author_avatar: S.profile.avatar || null,
+          body: body,
+          media_url: mediaUrl,
+          media_type: mediaType
+        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question").single();
+        if (result.error) throw result.error;
+        publishedPost = result.data;
+      }
+      S.posts.unshift(publishedPost);
       S.offset = S.posts.length;
       S.likes.delete(String(result.data.id));
       S.saves.delete(String(result.data.id));
       closeCreatePost();
       renderFeed();
-      toast("تم نشر منشورك بنجاح");
+      toast(isPoll ? "تم نشر التصويت وإرسال إشعار للأعضاء" : "تم نشر منشورك بنجاح");
     } catch (error) {
       console.error("PUBLISH SOCIAL POST:", error);
       toast(error.message || "تعذر نشر المنشور حالياً");
@@ -388,6 +442,10 @@
     const liked = S.likes.has(id);
     const saved = S.saves.has(id);
     const commentsOpen = S.commentsOpen.has(id);
+    const isPoll = String(post.post_type || "post") === "poll";
+    const pollStats = S.pollStats.get(id) || { likes: 0, dislikes: 0, total: 0, myVote: null };
+    const likePercent = pollStats.total ? Math.round(pollStats.likes / pollStats.total * 100) : 0;
+    const dislikePercent = pollStats.total ? 100 - likePercent : 0;
     const text = String(post.body || "");
     const url = safeMediaUrl(post.media_url);
     const isVideo = String(post.media_type || "").toLowerCase().startsWith("video/");
@@ -399,12 +457,24 @@
         '" alt="صورة نشرها ' + escapeHtml(post.author_name || "عضو") +
         '" loading="lazy" decoding="async" referrerpolicy="no-referrer">';
     }
-
-    return '<article class="post-card" id="post-' + escapeHtml(id) + '" data-id="' + escapeHtml(id) + '">' +
+    const pollMarkup = isPoll
+      ? '<section class="social-poll-box" aria-label="التصويت">' +
+        '<div class="social-poll-heading"><span class="material-icons-round">how_to_vote</span><b>' + escapeHtml(post.poll_question || "تصويت المجتمع") + '</b><span class="poll-live-label">تصويت عام</span></div>' +
+        '<div class="social-poll-actions">' +
+          '<button type="button" class="poll-vote-button poll-like ' + (pollStats.myVote === "like" ? "active" : "") + '" data-act="poll-vote" data-vote="like" aria-pressed="' + (pollStats.myVote === "like" ? "true" : "false") + '"><span class="material-icons-round">thumb_up_alt</span><span>إعجاب</span><b>' + escapeHtml(pollStats.likes || 0) + '</b></button>' +
+          '<button type="button" class="poll-vote-button poll-dislike ' + (pollStats.myVote === "dislike" ? "active" : "") + '" data-act="poll-vote" data-vote="dislike" aria-pressed="' + (pollStats.myVote === "dislike" ? "true" : "false") + '"><span class="material-icons-round">thumb_down_alt</span><span>عدم إعجاب</span><b>' + escapeHtml(pollStats.dislikes || 0) + '</b></button>' +
+        '</div>' +
+        '<div class="poll-results"><div class="poll-result-line"><span>الإعجاب</span><div class="poll-track"><i style="width:' + likePercent + '%"></i></div><b>' + likePercent + '%</b></div>' +
+        '<div class="poll-result-line"><span>عدم الإعجاب</span><div class="poll-track dislike-track"><i style="width:' + dislikePercent + '%"></i></div><b>' + dislikePercent + '%</b></div></div>' +
+        '<div class="poll-total"><span>' + escapeHtml(pollStats.total || 0) + ' صوت</span>' +
+          (pollStats.myVote ? '<span>اختيارك: ' + (pollStats.myVote === "like" ? "إعجاب" : "عدم إعجاب") + ' · اضغط مجدداً لإلغاء الصوت</span>' : '<span>صوت واحد لكل حساب · يمكنك تغيير اختيارك</span>') +
+        '</div></section>'
+      : "";
+    return '<article class="post-card ' + (isPoll ? "is-poll-post" : "") + '" id="post-' + escapeHtml(id) + '" data-id="' + escapeHtml(id) + '">' +
       '<header class="post-head">' +
         avatarMarkup(post.author_avatar, post.author_name, "avatar") +
         '<div class="post-author"><div class="post-author-heading"><strong>' + escapeHtml(post.author_name || "عضو WallpaperHub") + "</strong>" + socialFollowButtonMarkup(post.user_id,own) + "</div>" +
-          '<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span><span class="material-icons-round">public</span><span>عام</span></span>' +
+          '<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span><span class="material-icons-round">public</span><span>عام</span>' + (isPoll ? '<span class="poll-meta-tag">تصويت</span>' : '') + '</span>' +
         "</div>" +
         '<div class="post-more-wrap">' +
           '<button class="post-more" type="button" data-act="more" aria-label="خيارات المنشور" aria-expanded="false"><span class="material-icons-round">more_horiz</span></button>' +
@@ -413,12 +483,14 @@
       "</header>" +
       (text.trim() ? '<div class="post-text">' + escapeHtml(text) + "</div>" : "") +
       media +
-      '<div class="post-stats"><span><span class="material-icons-round">favorite</span>' +
-        escapeHtml(Number(post.like_count || 0)) + " إعجاب</span><span>" +
-        escapeHtml(Number(post.comment_count || 0)) + " تعليق</span></div>" +
+      pollMarkup +
+      '<div class="post-stats">' + (isPoll
+        ? '<span><span class="material-icons-round">how_to_vote</span>' + escapeHtml(pollStats.total || 0) + ' تصويت</span>'
+        : '<span><span class="material-icons-round">favorite</span>' + escapeHtml(Number(post.like_count || 0)) + " إعجاب</span>") +
+        '<span>' + escapeHtml(Number(post.comment_count || 0)) + " تعليق</span></div>" +
       '<div class="post-actions">' +
-        '<button type="button" class="post-action ' + (liked ? "active" : "") + '" data-act="like" aria-pressed="' + (liked ? "true" : "false") + '">' +
-          '<span class="material-icons-round">' + (liked ? "favorite" : "favorite_border") + "</span><span>" + (liked ? "أعجبني" : "إعجاب") + "</span></button>" +
+        (isPoll ? "" : '<button type="button" class="post-action ' + (liked ? "active" : "") + '" data-act="like" aria-pressed="' + (liked ? "true" : "false") + '">' +
+          '<span class="material-icons-round">' + (liked ? "favorite" : "favorite_border") + "</span><span>" + (liked ? "أعجبني" : "إعجاب") + "</span></button>") +
         '<button type="button" class="post-action ' + (commentsOpen ? "active" : "") + '" data-act="comment" aria-expanded="' + (commentsOpen ? "true" : "false") + '">' +
           '<span class="material-icons-round">chat_bubble_outline</span><span>تعليق</span></button>' +
         '<button type="button" class="post-action ' + (saved ? "active" : "") + '" data-act="save" aria-pressed="' + (saved ? "true" : "false") + '">' +
@@ -431,7 +503,6 @@
       "</section>" +
     "</article>";
   }
-
   function renderFeed() {
     let posts = S.posts.filter(post =>
       !S.hiddenPosts.has(String(post.id)) &&
@@ -485,7 +556,7 @@
     $("#loadMore").classList.add("hidden");
     try {
       const result = await S.db.from("social_posts")
-        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted")
+        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question")
         .eq("is_deleted", false)
         .order("created_at", { ascending: false })
         .range(S.offset, S.offset + S.limit - 1);
@@ -509,6 +580,7 @@
 
       await loadSharedPostFromUrl();
       await loadSocialFollowStates(S.posts);
+      await loadPollStats(S.posts);
       renderFeed();
     } catch (error) {
       console.error("LOAD SOCIAL FEED:", error);
@@ -522,6 +594,51 @@
     }
   }
 
+  async function loadPollStats(posts) {
+    const ids = [...new Set((posts || []).filter(post => String(post.post_type || "post") === "poll").map(post => String(post.id)))];
+    if (!ids.length) return;
+    try {
+      const session = await S.db.auth.getSession();
+      const token = session?.data?.session?.access_token;
+      const headers = { Accept: "application/json" };
+      if (token) headers.Authorization = "Bearer " + token;
+      const response = await fetch("/api/social/polls/stats?ids=" + encodeURIComponent(ids.slice(0, 50).join(",")), { headers, cache: "no-store" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true) throw new Error(payload.message || "تعذر تحميل الأصوات");
+      (payload.polls || []).forEach(item => S.pollStats.set(String(item.postId), item));
+    } catch (error) {
+      console.warn("SOCIAL POLL STATS LOAD:", error?.message || error);
+    }
+  }
+
+  async function votePoll(post, choice, button) {
+    if (!S.user) {
+      toast("سجّل الدخول أولاً للمشاركة في التصويت");
+      return;
+    }
+    const id = String(post.id);
+    const card = button.closest("[data-id]");
+    const buttons = card ? $(".poll-vote-button", card) : [button];
+    buttons.forEach(node => { node.disabled = true; });
+    try {
+      const session = await S.db.auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+      const response = await fetch("/api/social/polls/" + encodeURIComponent(id) + "/vote", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ vote: choice })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true) throw new Error(payload.message || "تعذر حفظ صوتك");
+      S.pollStats.set(id, payload.pollStats);
+      renderFeed();
+    } catch (error) {
+      toast(error.message || "تعذر حفظ صوتك");
+      buttons.forEach(node => { node.disabled = false; });
+    }
+  }
+
   let sharedPostLoaded = false;
   async function loadSharedPostFromUrl() {
     if (sharedPostLoaded || !S.db) return;
@@ -531,7 +648,7 @@
     if (S.posts.some(post => String(post.id) === String(postId))) return;
     try {
       const result = await S.db.from("social_posts")
-        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted")
+        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question")
         .eq("id", postId).eq("is_deleted", false).maybeSingle();
       if (result.error) throw result.error;
       if (result.data) {
@@ -952,6 +1069,7 @@
     if (!post) return;
 
     const action = button.dataset.act;
+    if (action === "poll-vote") return votePoll(post, button.dataset.vote, button);
     if (action === "follow-user") return toggleSocialFollow(button.dataset.userId,button);
     if (action === "more") {
       togglePostMenu(card);
@@ -1246,6 +1364,8 @@
     $("#closeComposer").addEventListener("click", closeCreatePost);
     $("#publishPost").addEventListener("click", publishPost);
     postText.addEventListener("input", updatePublishState);
+    if (pollQuestionInput) pollQuestionInput.addEventListener("input", updatePublishState);
+    $(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
     $("#chooseImage").addEventListener("click", () => {
       postMediaInput.accept = "image/jpeg,image/png,image/webp,image/avif";
       postMediaInput.click();
@@ -1401,6 +1521,7 @@
         S.user = newSession ? newSession.user : null;
         S.likes.clear();
         S.saves.clear();
+        S.pollStats.clear();
         S.followStates.clear();
         S.commentCache.clear();
         S.commentsOpen.clear();
