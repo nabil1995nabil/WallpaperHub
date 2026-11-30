@@ -210,7 +210,7 @@
     const isPoll = S.composerKind === "poll";
     const switcher = $("#composerKindSwitch");
     if (switcher) {
-      $(".composer-kind-button", switcher).forEach(button => {
+      $$(".composer-kind-button", switcher).forEach(button => {
         const active = button.dataset.kind === S.composerKind;
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", active ? "true" : "false");
@@ -619,7 +619,7 @@
     }
     const id = String(post.id);
     const card = button.closest("[data-id]");
-    const buttons = card ? $(".poll-vote-button", card) : [button];
+    const buttons = card ? $$(".poll-vote-button", card) : [button];
     buttons.forEach(node => { node.disabled = true; });
     try {
       const session = await S.db.auth.getSession();
@@ -1372,7 +1372,7 @@
     $("#publishPost").addEventListener("click", publishPost);
     postText.addEventListener("input", updatePublishState);
     if (pollQuestionInput) pollQuestionInput.addEventListener("input", updatePublishState);
-    $(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
+    $$(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
     $("#chooseImage").addEventListener("click", () => {
       postMediaInput.accept = "image/jpeg,image/png,image/webp,image/avif";
       postMediaInput.click();
