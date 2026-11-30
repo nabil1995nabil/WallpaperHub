@@ -6,8 +6,6 @@
 
   const STORAGE_HIDDEN_POSTS = "wallpaperhub_social_hidden_posts_v1";
   const STORAGE_HIDDEN_USERS = "wallpaperhub_social_hidden_users_v1";
-  const CLOUDINARY_CLOUD = "ls9wdurp";
-  const CLOUDINARY_PRESET = "wallpaperhub_upload";
 
   const S = {
     db: null,
@@ -259,22 +257,84 @@
   }
 
   async function uploadPostMedia(file) {
-    const isVideo = String(file.type || "").startsWith("video/");
-    const resource = isVideo ? "video" : "image";
-    const body = new FormData();
-    body.append("file", file);
-    body.append("upload_preset", CLOUDINARY_PRESET);
-    const response = await fetch(
-      "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD + "/" + resource + "/upload",
-      { method: "POST", body: body }
-    );
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.secure_url) {
-      throw new Error(result.error && result.error.message ? result.error.message : "تعذر رفع الصورة");
+    if (!S.user) throw new Error("سجّل الدخول أولاً قبل رفع الصورة");
+    const mimeType = String(file && file.type || "").toLowerCase();
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(mimeType)) {
+      throw new Error("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو AVIF.");
     }
-    return result.secure_url;
-  }
 
+    const sessionResult = await S.db.auth.getSession();
+    const accessToken = sessionResult?.data?.session?.access_token;
+    if (!accessToken) throw new Error("انتهت جلسة الدخول. سجّل الدخول مجدداً.");
+
+    const signatureResponse = await fetch("/api/publish/media-signature", {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: JSON.stringify({ mimeType })
+    });
+    const auth = await signatureResponse.json().catch(() => ({}));
+    if (!signatureResponse.ok || !auth.success || !auth.signature || !auth.token || !auth.publicKey || !auth.expire) {
+      throw new Error(auth.message || "تعذر الحصول على تصريح رفع الصورة من الخادم.");
+    }
+
+    const extension = (String(file.name || "").split(".").pop() || "jpg")
+      .replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "jpg";
+    const fileName = "social-post-" + Date.now() + "." + extension;
+    const safeUserId = String(S.user.id).replace(/[^a-zA-Z0-9_-]/g, "");
+    const form = new FormData();
+    form.append("file", file, fileName);
+    form.append("fileName", fileName);
+    form.append("publicKey", auth.publicKey);
+    form.append("signature", auth.signature);
+    form.append("expire", String(auth.expire));
+    form.append("token", auth.token);
+    form.append("folder", "wallpaperhub/social/posts/" + safeUserId);
+    form.append("useUniqueFileName", "true");
+
+    const status = $("#uploadStatus");
+    if (status) status.textContent = "تم تأمين الرفع — جارٍ إرسال الصورة إلى ImageKit…";
+
+    return await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "https://upload.imagekit.io/api/v1/files/upload", true);
+      xhr.timeout = 120000;
+      xhr.upload.onprogress = event => {
+        if (event.lengthComputable && status) {
+          const percent = Math.min(100, Math.round(event.loaded / event.total * 100));
+          status.textContent = "جارٍ رفع الصورة إلى ImageKit… " + percent + "%";
+        }
+      };
+      xhr.onload = () => {
+        let result = {};
+        try { result = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300 && result.url) {
+          try {
+            const uploaded = new URL(result.url);
+            const expected = new URL(auth.urlEndpoint || "https://ik.imagekit.io");
+            if (uploaded.protocol !== "https:" || uploaded.hostname !== expected.hostname) {
+              reject(new Error("أعاد مخزن الصور رابطاً غير متوقع، لم يتم نشر المنشور."));
+              return;
+            }
+          } catch (_) {
+            reject(new Error("رابط الصورة الذي أعاده مخزن الصور غير صالح."));
+            return;
+          }
+          resolve(result.url);
+          return;
+        }
+        reject(new Error(result.message || result.help || "رفض ImageKit رفع الصورة (HTTP " + xhr.status + ")."));
+      };
+      xhr.onerror = () => reject(new Error("فشل الاتصال بخدمة رفع الصور. تحقق من الإنترنت ثم أعد المحاولة."));
+      xhr.ontimeout = () => reject(new Error("استغرق رفع الصورة وقتاً طويلاً. جرّب صورة أصغر أو أعد المحاولة."));
+      xhr.onabort = () => reject(new Error("تم إلغاء رفع الصورة."));
+      xhr.send(form);
+    });
+  }
   async function publishPost() {
     if (!S.user) {
       toast("سجّل الدخول أولاً");
