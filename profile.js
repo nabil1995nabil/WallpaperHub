@@ -844,12 +844,17 @@ async function loadPublicProfile(uid){
             return owner===targetUID;
         });
         updateWallpaperCount(ownerWalls.length);
-        const displayedCount=(value)=>Array.isArray(value)?value.length:"—";
+        let ownerStats=null;
+        try{
+            const statsResponse=await fetch("/api/users/"+encodeURIComponent(targetUID)+"/statistics",{method:"GET",headers:{Accept:"application/json"},cache:"no-store"});
+            const statsPayload=await statsResponse.json().catch(()=>({}));
+            if(statsResponse.ok&&statsPayload?.success===true&&statsPayload?.visible!==false&&statsPayload?.stats)ownerStats=statsPayload.stats;
+        }catch(statsError){console.warn("PUBLIC PROFILE STATISTICS LOAD ERROR:",statsError?.message||statsError);}
         const statValues={
-            wallpaperCount:ownerWalls.length,
-            downloadCount:privacy.showDownloads?displayedCount(profile.download_ids):"—",
-            viewCount:privacy.showViews?displayedCount(profile.view_ids):"—",
-            likeCount:"—"
+            wallpaperCount:Number(ownerStats?.wallpapers_published??ownerWalls.length)||0,
+            downloadCount:ownerStats?Number(ownerStats.total_downloads)||0:"—",
+            viewCount:ownerStats?Number(ownerStats.total_views)||0:"—",
+            likeCount:ownerStats?Number(ownerStats.total_likes)||0:"—"
         };
         Object.entries(statValues).forEach(([id,value])=>{
             const el=document.getElementById(id);if(el)el.textContent=String(value);
@@ -1144,10 +1149,10 @@ const initialLikeCount = document.getElementById("likeCount");
 const initialViewCount = document.getElementById("viewCount");
 
 if(initialWallpaperCount) initialWallpaperCount.textContent = "0";
-if(initialDownloadCount) initialDownloadCount.textContent = initialDownloads.length;
+if(initialDownloadCount) initialDownloadCount.textContent = "…";
 if(initialFavoriteCount) initialFavoriteCount.textContent = initialFavorites.length;
-if(initialLikeCount) initialLikeCount.textContent = currentUser?.id ? "…" : "0";
-if(initialViewCount) initialViewCount.textContent = initialViews.length;
+if(initialLikeCount) initialLikeCount.textContent = "…";
+if(initialViewCount) initialViewCount.textContent = "…";
 
 /* ==========================
    Reset Guest Profile - FULL RESET
@@ -2552,43 +2557,15 @@ async function getActualLikedIds(){
  * تحديث إحصائية الإعجابات بشكل مستقل عن تحميل الخلفيات والمحفوظات والتنزيلات.
  * يُستدعى عند تسجيل الدخول وعند تغيّر الإعجابات.
  */
-let likesRefreshSequence = 0;
+let likesRefreshSequence=0;
 async function refreshLikeStats(){
-    const sequence = ++likesRefreshSequence;
-    const countEl =
-        document.getElementById("likeCount") ||
-        document.getElementById("likesCount");
-
-    if(!countEl) return;
-
-    if(!currentUser?.id){
-        countEl.textContent = "0";
-        countEl.setAttribute("aria-label", "0 إعجابات");
-        if(likedContainer) renderWalls(likedContainer, []);
-        return;
-    }
-
-    countEl.textContent = "…";
-    countEl.setAttribute("aria-label", "جارٍ تحميل عدد الإعجابات");
-
-    const ids = await getActualLikedIds();
-    // تجاهل نتيجة طلب قديم إذا تغيّر المستخدم أو بدأ طلب أحدث.
-    if(sequence !== likesRefreshSequence) return;
-
-    if(!Array.isArray(ids)){
-        countEl.textContent = "—";
-        countEl.setAttribute("aria-label", "تعذر تحميل عدد الإعجابات");
-        return;
-    }
-
-    countEl.textContent = new Intl.NumberFormat("ar").format(ids.length);
-    countEl.setAttribute("aria-label", `${ids.length} إعجابات`);
-
-    // عرض بطاقات الإعجابات مستقل عن بقية الإحصائيات.
-    if(likedContainer) renderWalls(likedContainer, ids);
+ const sequence=++likesRefreshSequence;
+ if(!currentUser?.id){if(likedContainer)renderWalls(likedContainer,[]);return;}
+ const ids=await getActualLikedIds();
+ if(sequence!==likesRefreshSequence||!Array.isArray(ids))return;
+ if(likedContainer)renderWalls(likedContainer,ids);
 }
-
-// بدء تحميل الإعجابات مستقلاً بعد تهيئة عناصر الصفحة.
+// Personal liked items stay separate from likes received by this member's wallpapers.
 void refreshLikeStats();
 
 async function getActualDownloadIds(){
@@ -2716,6 +2693,28 @@ function updateWallpaperCount(count){
 }
 
 
+
+let ownedProfileStatsSequence=0;
+async function refreshOwnedProfileStats(uid=String(currentUser?.id||"")){
+ const targetUID=String(uid||"").trim(),sequence=++ownedProfileStatsSequence,ids=["downloadCount","likeCount","viewCount"];
+ if(!targetUID){ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="0";});return null;}
+ ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="…";});
+ try{
+  const {data:sessionData}=await supabase.auth.getSession(),headers={Accept:"application/json"};
+  if(sessionData?.session?.access_token)headers.Authorization="Bearer "+sessionData.session.access_token;
+  const response=await fetch("/api/users/"+encodeURIComponent(targetUID)+"/statistics",{method:"GET",headers,cache:"no-store"});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok||payload?.success!==true||payload?.visible===false||!payload?.stats)throw new Error(payload?.message||"تعذر تحميل إحصائيات صاحب الخلفيات");
+  if(sequence!==ownedProfileStatsSequence||String(currentUser?.id||"")!==targetUID)return null;
+  const s=payload.stats,values={downloadCount:Number(s.total_downloads)||0,likeCount:Number(s.total_likes)||0,viewCount:Number(s.total_views)||0};
+  Object.entries(values).forEach(([id,value])=>{const el=document.getElementById(id);if(el)el.textContent=new Intl.NumberFormat("ar").format(value);});
+  return s;
+ }catch(error){
+  if(sequence===ownedProfileStatsSequence&&String(currentUser?.id||"")===targetUID)ids.forEach(id=>{const el=document.getElementById(id);if(el)el.textContent="—";});
+  console.warn("OWNED PROFILE STATISTICS LOAD ERROR:",error?.message||error);return null;
+ }
+}
+
 /* ==========================
    Load Wallpapers
 ========================== */
@@ -2774,17 +2773,6 @@ async function renderProfile() {
         })
         : [];
 
-    const downloadCountEl = document.getElementById("downloadCount");
-    if(downloadCountEl) downloadCountEl.textContent = downloads.length;
-
-    const likeCountEl =
-        document.getElementById("likeCount") ||
-        document.getElementById("likesCount");
-    if(likeCountEl) likeCountEl.textContent = likesLoaded ? likes.length : (currentUser?.id ? "—" : "0");
-
-    const viewCountEl = document.getElementById("viewCount");
-    if(viewCountEl) viewCountEl.textContent = views.length;
-
     // يدعم أي نسخة من profile.html تستخدم أحد هذين المعرفين.
     const favoriteCountEl =
         document.getElementById("favoriteCount") ||
@@ -2792,6 +2780,7 @@ async function renderProfile() {
     if(favoriteCountEl) favoriteCountEl.textContent = saved.length;
 
     updateWallpaperCount(ownWalls.length);
+    void refreshOwnedProfileStats(ownUID);
 
     renderWalls(ownWallpapersContainer, ownWalls.map(w => w.id));
     renderWalls(downloadedContainer, downloads);
@@ -2832,18 +2821,9 @@ async function updateUserStats() {
     const likesLoaded = results[3].status === "fulfilled" && Array.isArray(results[3].value);
     const likes = likesLoaded ? results[3].value : [];
 
-    const downloadEl = document.getElementById("downloadCount");
-    const likeEl =
-        document.getElementById("likeCount") ||
-        document.getElementById("likesCount");
-    const viewEl = document.getElementById("viewCount");
     const favoriteEl =
         document.getElementById("favoriteCount") ||
         document.getElementById("favoritesCount");
-
-    if(downloadEl) downloadEl.textContent = downloads.length;
-    if(likeEl) likeEl.textContent = likesLoaded ? likes.length : (currentUser?.id ? "—" : "0");
-    if(viewEl) viewEl.textContent = views.length;
     if(favoriteEl) favoriteEl.textContent = saved.length;
 
     const ownUID = String(currentUser?.id || "").trim();
@@ -2854,6 +2834,7 @@ async function updateUserStats() {
         : [];
 
     updateWallpaperCount(ownWalls.length);
+    void refreshOwnedProfileStats(ownUID);
 }
 
 /* ==========================

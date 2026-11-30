@@ -5940,6 +5940,42 @@ app.patch("/api/admin/user-profile-reports/:id",async(req,res)=>{
 });
 
 
+
+async function getOwnedWallpaperStats(ownerUID){
+ const uid=String(ownerUID||"").trim();
+ if(!uid)return {wallpapers_published:0,total_views:0,total_downloads:0,total_likes:0};
+ const rows=[],pageSize=500;let offset=0;
+ while(true){
+  const {data,error}=await supabase.from("wallpapers").select("id,views,downloads").eq("user_id",uid).order("id",{ascending:true}).range(offset,offset+pageSize-1);
+  if(error)throw error;const page=Array.isArray(data)?data:[];
+  rows.push(...page);offset+=page.length;if(page.length<pageSize)break;
+  if(offset>=50000)throw new Error("Profile statistics exceed the safe aggregation limit.");
+ }
+ const ids=rows.map(row=>Number(row.id)).filter(id=>Number.isSafeInteger(id)&&id>0);
+ let totalLikes=0;
+ for(let start=0;start<ids.length;start+=250){
+  const {count,error}=await supabase.from("likes").select("id",{count:"exact",head:true}).in("wallpaper_id",ids.slice(start,start+250)).neq("user_id",uid);
+  if(error)throw error;totalLikes+=Number(count||0);
+ }
+ return {wallpapers_published:rows.length,total_views:rows.reduce((n,r)=>n+Math.max(0,Number(r.views)||0),0),total_downloads:rows.reduce((n,r)=>n+Math.max(0,Number(r.downloads)||0),0),total_likes:totalLikes};
+}
+app.get("/api/users/:uid/statistics",async(req,res)=>{
+ try{
+  res.set("Cache-Control","no-store");
+  const targetUID=String(req.params.uid||"").trim();
+  if(!targetUID)return res.status(400).json({success:false,message:"UID غير صالح"});
+  const viewer=await getAuthenticatedUser(req);
+  if(viewer&&String(viewer.id)!==targetUID&&await areUsersBlocked(viewer.id,targetUID))return res.status(403).json({success:false,blocked:true,message:"لا يمكن عرض إحصائيات هذا الحساب"});
+  if(!await enforceApiRateLimit(req,res,{scope:"profile-owned-statistics",ipPerMinute:40,ipPerDay:1200,userId:viewer?.id,userPerMinute:25,userPerDay:600}))return;
+  const privacy=await getProfilePrivacy(targetUID),isOwner=String(viewer?.id||"")===targetUID;
+  if(!privacy.showStats&&!isOwner)return res.json({success:true,userId:targetUID,visible:false,stats:null});
+  return res.json({success:true,userId:targetUID,visible:true,stats:await getOwnedWallpaperStats(targetUID)});
+ }catch(error){
+  console.error("GET OWNED PROFILE STATISTICS ERROR:",error?.message||error);
+  return res.status(500).json({success:false,message:"تعذر تحميل إحصائيات هذا الحساب",stats:null});
+ }
+});
+
 app.get(
  "/api/users/:uid/profile",
  async(req,res)=>{
@@ -6835,6 +6871,26 @@ app.post("/api/rewards/activity-heartbeat", async(req,res)=>{
 // Public wallpaper files are fetched only from the approved image CDNs above.
 // This keeps browser downloads same-origin and avoids fragile third-party CORS.
 // ======================================
+
+app.post("/api/wallpapers/:id/view",async(req,res)=>{
+ try{
+  res.set("Cache-Control","no-store");
+  const wallpaperId=Number(req.params.id);
+  if(!Number.isSafeInteger(wallpaperId)||wallpaperId<=0)return res.status(400).json({success:false,message:"معرّف الخلفية غير صالح"});
+  const viewer=await getAuthenticatedUser(req);
+  if(!await enforceApiRateLimit(req,res,{scope:"wallpaper-view",ipPerMinute:90,ipPerDay:5000,userId:viewer?.id,userPerMinute:40,userPerDay:1500}))return;
+  const visitorKey=String(req.get("x-wh-visitor-key")||"").trim().slice(0,128),userAgent=String(req.get("user-agent")||"").slice(0,300);
+  const identity=viewer?"account:"+String(viewer.id):"guest:"+(visitorKey||"no-browser-key")+":"+String(req.ip||"unknown")+":"+userAgent;
+  const secret=String(SUPABASE_SERVER_KEY||process.env.SUPABASE_KEY||"").trim();
+  if(!secret)throw new Error("Missing server-side statistics signing key.");
+  const visitorHash=crypto.createHmac("sha256",secret).update(identity).digest("hex");
+  const {data,error}=await supabase.rpc("record_wallpaper_view",{p_wallpaper_id:wallpaperId,p_visitor_hash:visitorHash});
+  if(error){if(error.code==="23503"||/wallpaper not found/i.test(String(error.message||"")))return res.status(404).json({success:false,message:"الخلفية غير موجودة"});throw error;}
+  const row=Array.isArray(data)?data[0]:data;
+  if(!row)return res.status(404).json({success:false,message:"الخلفية غير موجودة"});
+  return res.json({success:true,recorded:row.recorded===true,views:Number(row.total_views||0)});
+ }catch(error){console.error("RECORD WALLPAPER VIEW ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر تسجيل المشاهدة حالياً"});}
+});
 app.get("/api/wallpapers/:id/file", async (req,res)=>{
     try{
         const wallpaperId=Number(req.params.id);

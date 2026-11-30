@@ -830,25 +830,29 @@ async function loadWallpaper() {
 
 
 async function sendView(id){
-    const key = `wallpaper_view_${String(id)}`;
-    const now = Date.now();
-    const cooldown = 10 * 60 * 1000;
-
-    try {
-        const lastView = Number(sessionStorage.getItem(key) || 0);
-        if(lastView && now - lastView < cooldown) return;
-        sessionStorage.setItem(key, String(now));
-    } catch (error) {
-        // لا نمنع تسجيل المشاهدة إذا كان sessionStorage غير متاح.
-    }
-
-    try {
-        await fetch(`${API}/${encodeURIComponent(id)}/view`, {
-            method: "POST"
-        });
-    } catch(error) {
-        console.error("VIEW ERROR", error);
-    }
+ const key=`wallpaper_view_${String(id)}`,now=Date.now(),cooldown=10*60*1000;
+ try{const last=Number(sessionStorage.getItem(key)||0);if(last&&now-last<cooldown)return;}catch(_error){}
+ let visitorKey="";
+ try{
+  visitorKey=String(localStorage.getItem("wh_wallpaper_view_key")||"").trim();
+  if(!visitorKey){visitorKey=window.crypto?.randomUUID?window.crypto.randomUUID():"whv-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);localStorage.setItem("wh_wallpaper_view_key",visitorKey);}
+ }catch(_error){
+  try{visitorKey=String(sessionStorage.getItem("wh_wallpaper_view_key")||"").trim();}catch(__error){}
+  if(!visitorKey)visitorKey="whv-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+ }
+ try{
+  const headers={"X-WH-Visitor-Key":visitorKey,Accept:"application/json"};
+  try{const {data}=await supabase.auth.getSession();if(data?.session?.access_token)headers.Authorization="Bearer "+data.session.access_token;}
+  catch(sessionError){console.warn("VIEW SESSION LOOKUP:",sessionError?.message||sessionError);}
+  const response=await fetch(`${API}/${encodeURIComponent(id)}/view`,{method:"POST",headers,cache:"no-store"});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok||payload?.success!==true)throw new Error(payload?.message||"تعذر تسجيل المشاهدة ("+response.status+")");
+  try{sessionStorage.setItem(key,String(now));}catch(_error){}
+  if(currentWallpaper&&String(currentWallpaper.id)===String(id)){
+   currentWallpaper.views=Number(payload.views)||Number(currentWallpaper.views)||0;
+   if(wallViews)wallViews.textContent=new Intl.NumberFormat("ar").format(currentWallpaper.views);
+  }
+ }catch(error){console.error("VIEW ERROR",error?.message||error);}
 }
 
 
