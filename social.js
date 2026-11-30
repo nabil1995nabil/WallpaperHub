@@ -220,6 +220,7 @@
     $("#composerTitle").textContent = isPoll ? "تصويت جديد" : "منشور جديد";
     publishButton.textContent = isPoll ? "نشر التصويت" : "نشر";
     $("#composerAttachmentsLabel").textContent = isPoll ? "الصورة المطلوبة للتصويت" : "أرفق شيئاً بمنشورك";
+    $("#chooseImage").classList.toggle("hidden", isPoll);
     $("#chooseWallpaperLabel").textContent = isPoll ? "صورة التصويت" : "خلفية";
     postText.placeholder = isPoll ? "أضف وصفاً قصيراً للتصويت (اختياري)…" : "ما الذي تود مشاركته مع المجتمع؟";
     updatePublishState();
