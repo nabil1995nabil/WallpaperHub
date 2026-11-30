@@ -155,6 +155,27 @@
         return String(item && (item.wallpaperId || item.wallpaper_id) || "").trim();
     }
 
+    function getSocialPostId(item) {
+        return String(item && (item.socialPostId || item.social_post_id) || "").trim();
+    }
+
+    function getSocialPostImage(item) {
+        const raw = String(item && item.socialPostImageUrl || "").trim();
+        if (!raw) return FALLBACK_IMAGE;
+        try {
+            const url = new URL(raw);
+            if (url.protocol !== "https:" || !["res.cloudinary.com","ik.imagekit.io","cdn.dbbyte.com"].includes(url.hostname.toLowerCase())) return FALLBACK_IMAGE;
+            return url.href;
+        } catch (_) {
+            return FALLBACK_IMAGE;
+        }
+    }
+
+    function getNotificationImage(item) {
+        if (String(item && item.type || "").toLowerCase() === "social_poll_new") return getSocialPostImage(item);
+        return getWallpaperImage(getWallpaperId(item));
+    }
+
     function getWallpaperImage(id) {
         if (!id) return FALLBACK_IMAGE;
         const wallpaper = wallpapers.find(function (entry) {
@@ -180,7 +201,11 @@
         const communityMessageId = String(item && (
             item.communityMessageId || item.community_message_id || item.messageId
         ) || "").trim();
+        const socialPostId = getSocialPostId(item);
 
+        if (type === "social_poll_new" && /^[0-9a-f-]{36}$/i.test(socialPostId)) {
+            return "social.html?post=" + encodeURIComponent(socialPostId);
+        }
         if (type === "community_moderation" || type === "community_appeal_update") {
             return "community-appeal.html";
         }
@@ -265,8 +290,8 @@
         const thumb = document.createElement("div");
         thumb.className = "wallpaper-thumb";
         const image = document.createElement("img");
-        image.src = getWallpaperImage(getWallpaperId(item));
-        image.alt = "";
+        image.src = getNotificationImage(item);
+        image.alt = String(item && item.type || "").toLowerCase() === "social_poll_new" ? "صورة تصويت" : "";
         image.loading = "lazy";
         image.decoding = "async";
         image.addEventListener("error", function () {
