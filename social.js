@@ -324,6 +324,7 @@
             reject(new Error("رابط الصورة الذي أعاده مخزن الصور غير صالح."));
             return;
           }
+          if (status) status.textContent = "تم رفع الصورة بنجاح — جارٍ حفظ المنشور…";
           resolve(result.url);
           return;
         }
