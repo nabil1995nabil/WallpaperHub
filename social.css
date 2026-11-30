@@ -551,7 +551,7 @@ body.dialog-open{overflow:hidden}
 .poll-question-field label{font-size:10px;font-weight:800;color:#53678e}
 .poll-question-field input{
   width:100%;min-height:41px;border:1px solid #dfe6f2;border-radius:10px;
-  padding:0 11px;background:#fff;color:#26334d;font:600 12px inherit;outline:none
+  padding:0 11px;background:#fff;color:#26334d;font-size:12px;font-weight:600;font-family:inherit;outline:none
 }
 .poll-question-field input:focus{border-color:#8ea2e5;box-shadow:0 0 0 3px rgba(104,129,208,.1)}
 .poll-question-field small{font-size:9px;line-height:1.7;color:#8792a8}
