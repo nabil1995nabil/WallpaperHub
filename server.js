@@ -5954,7 +5954,7 @@ async function getOwnedWallpaperStats(ownerUID){
  const ids=rows.map(row=>Number(row.id)).filter(id=>Number.isSafeInteger(id)&&id>0);
  let totalLikes=0;
  for(let start=0;start<ids.length;start+=250){
-  const {count,error}=await supabase.from("likes").select("id",{count:"exact",head:true}).in("wallpaper_id",ids.slice(start,start+250)).neq("user_id",uid);
+  const {count,error}=await supabase.from("likes").select("id",{count:"exact",head:true}).in("wallpaper_id",ids.slice(start,start+250));
   if(error)throw error;totalLikes+=Number(count||0);
  }
  return {wallpapers_published:rows.length,total_views:rows.reduce((n,r)=>n+Math.max(0,Number(r.views)||0),0),total_downloads:rows.reduce((n,r)=>n+Math.max(0,Number(r.downloads)||0),0),total_likes:totalLikes};
