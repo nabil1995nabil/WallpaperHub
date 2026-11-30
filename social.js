@@ -540,6 +540,7 @@
     if (!S.db || S.loading) return;
     const shouldReset = Boolean(reset);
     if (shouldReset) {
+      if (new URLSearchParams(window.location.search).get("post")) sharedPostLoaded = false;
       S.posts = [];
       S.offset = 0;
       S.more = true;
