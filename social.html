@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link rel="stylesheet" href="/social.css?v=20261201-social-white-2">
+  <link rel="stylesheet" href="/social.css?v=20261201-social-balanced-3">
   <link rel="stylesheet" href="/bottom-nav.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <title>المنشورات | WallpaperHub</title>
@@ -29,8 +29,8 @@
         <span class="brand-copy"><b>Wallpaper<span>Hub</span></b><small>مجتمع المبدعين</small></span>
       </a>
       <div class="topbar-actions">
-        <button class="create-post-button" id="openComposer" type="button">
-          <span class="material-icons-round">add</span><span>إنشاء منشور</span>
+        <button class="create-post-button" id="openComposer" type="button" aria-label="إنشاء منشور" title="إنشاء منشور">
+          <span class="material-icons-round" aria-hidden="true">add</span>
         </button>
         <a class="profile-button" id="myAvatarButton" href="/profile.html" aria-label="الانتقال إلى حسابي">
           <span id="myAvatar">ع</span>
@@ -248,7 +248,7 @@
 
   <div class="social-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/social.js?v=20261201-social-clean-5"></script>
+  <script src="/social.js?v=20261201-social-links-6"></script>
   <script src="/js/components.js"></script>
   <script src="/bottom-nav-20d.js?v=20261128-social-nav-1"></script>
 </body>
