@@ -874,3 +874,19 @@ body.social-page.dark .composer-attachments button:hover{
 /* Keep the restore-hidden action available without the removed feed toolbar. */
 .feed-column > .restore-hidden-button{margin:0 0 9px auto}
 
+
+/* Active like/save states: color-only feedback, with no filled button background. */
+.social-page .post-action.active,
+.social-page .post-action.active:hover{
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  transform:none;
+}
+.social-page .post-action.active .material-icons-round{color:currentColor!important}
+.social-page .post-action.active[data-act="like"]{color:#d45f72!important}
+.social-page .post-action.active[data-act="save"]{color:#6575c7!important}
+html.dark body.social-page .post-action.active[data-act="like"],
+body.social-page.dark .post-action.active[data-act="like"]{color:#f08b9a!important}
+html.dark body.social-page .post-action.active[data-act="save"],
+body.social-page.dark .post-action.active[data-act="save"]{color:#b2bcff!important}
