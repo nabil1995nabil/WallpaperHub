@@ -1087,7 +1087,7 @@ function getTrendingCommunityTopics(){
       counts.set(key,existing);
     });
   });
-  return [...counts.values()].sort((a,b)=>b.count-a.count||b.lastActivity-a.lastActivity).slice(0,18);
+  return [...counts.values()].filter(item=>item.count>=2).sort((a,b)=>b.count-a.count||b.lastActivity-a.lastActivity).slice(0,18);
 }
 
 function messageMatchesCommunityTopic(message,topic){
