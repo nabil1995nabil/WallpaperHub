@@ -3015,19 +3015,90 @@ app.get("/api/admin/me", async (req, res) => {
         if(!user){
             return res.status(401).json({ success:false, isAdmin:false });
         }
-        return res.json({
+        const isAdmin = isAdminUser(user);
+        const isSiteOwner = isSiteOwnerUser(user);
+        return res.set("Cache-Control","private, no-store").json({
             success:true,
-            isAdmin:isAdminUser(user),
+            isAdmin,
+            isSiteOwner,
+            canModerateSocialPosts:isAdmin || isSiteOwner,
             userId:String(user.id)
         });
     }catch(error){
         console.log("ADMIN ME ERROR:", error);
-        return res.status(500).json({ success:false, isAdmin:false });
+        return res.status(500).json({ success:false, isAdmin:false, isSiteOwner:false, canModerateSocialPosts:false });
     }
 });
 
 
 
+
+// Site owner/admin moderation for social posts.
+// The caller identity is read only from the verified Supabase access token.
+app.delete("/api/social/posts/:id", async (req, res) => {
+    try {
+        const user = await getAuthenticatedUser(req);
+        if (!user) {
+            return res.status(401).json({ success:false, message:"يجب تسجيل الدخول أولاً" });
+        }
+
+        const postId = String(req.params.id || "").trim();
+        if (!socialPollIdValid(postId)) {
+            return res.status(400).json({ success:false, message:"معرّف المنشور غير صالح" });
+        }
+
+        if (!await enforceApiRateLimit(req, res, {
+            scope:"social-post-delete",
+            ipPerMinute:12,
+            ipPerDay:120,
+            userId:user.id,
+            userPerMinute:12,
+            userPerDay:120
+        })) return;
+
+        const { data:post, error:postError } = await supabase
+            .from("social_posts")
+            .select("id,user_id")
+            .eq("id", postId)
+            .maybeSingle();
+        if (postError) throw postError;
+        if (!post) {
+            return res.status(404).json({ success:false, message:"المنشور غير موجود أو سبق حذفه" });
+        }
+
+        const isAuthor = String(post.user_id) === String(user.id);
+        const isModerator = isSiteOwnerUser(user) || isAdminUser(user);
+        if (!isAuthor && !isModerator) {
+            return res.status(403).json({ success:false, message:"ليست لديك صلاحية حذف منشور عضو آخر" });
+        }
+
+        const { data:deleted, error:deleteError } = await supabase
+            .from("social_posts")
+            .delete()
+            .eq("id", postId)
+            .select("id,user_id")
+            .maybeSingle();
+        if (deleteError) throw deleteError;
+        if (!deleted) {
+            return res.status(409).json({ success:false, message:"لم يتم حذف المنشور؛ ربما تغيرت حالته" });
+        }
+
+        console.info("SOCIAL POST DELETED", {
+            postId:String(deleted.id),
+            authorId:String(deleted.user_id),
+            deletedBy:String(user.id),
+            moderation:Boolean(!isAuthor && isModerator)
+        });
+        return res.set("Cache-Control","private, no-store").json({
+            success:true,
+            postId:String(deleted.id),
+            deletedByModerator:Boolean(!isAuthor && isModerator)
+        });
+    } catch (error) {
+        console.error("SOCIAL POST DELETE ERROR:", error?.message || error);
+        return res.status(500).json({ success:false, message:"تعذر حذف المنشور حالياً" });
+    }
+});
 
 // ======================================
 // Public Supabase browser configuration
