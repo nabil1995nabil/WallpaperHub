@@ -674,7 +674,7 @@
       '<header class="post-head">' +
         avatarMarkup(post.author_avatar, post.author_name, "avatar") +
         '<div class="post-author"><div class="post-author-heading"><strong>' + escapeHtml(post.author_name || "عضو WallpaperHub") + "</strong>" + socialFollowButtonMarkup(post.user_id,own) + "</div>" +
-          ''<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span>' +
+          '<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span>' +
           (String(post.visibility || "public") === "followers"
             ? '<span class="post-visibility-tag"><span class="material-icons-round">group</span> للمتابعين</span>'
             : String(post.visibility || "public") === "private" && own
