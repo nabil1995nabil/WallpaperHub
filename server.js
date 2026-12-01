@@ -5180,34 +5180,32 @@ async function notifyUsersAboutNewSocialPoll({postId,authorId,authorName,questio
                 (!Number.isFinite(bannedUntil)||bannedUntil<=Date.now())&&
                 (mode!=="followers"||followerIds.has(id));
         });
-    try{
-        const users=await listAllAuthUsers();
-        const candidates=(users||[]).filter(user=>{
-            const id=String(user?.id||"").trim(),meta=user?.app_metadata||{};
-            const status=String(meta.account_status||"active").toLowerCase();
-            const bannedUntil=user?.banned_until?new Date(user.banned_until).getTime():0;
-            return id&&id!==String(authorId)&&status==="active"&&(!Number.isFinite(bannedUntil)||bannedUntil<=Date.now());
-        });
         const ids=candidates.map(user=>String(user.id));
         if(!ids.length)return {inserted:0};
+
         const blocked=new Set();
         for(let offset=0;offset<ids.length;offset+=500){
             const batch=ids.slice(offset,offset+500);
-            const {data,error}=await supabase.from("user_admin_controls").select("user_id,status").in("user_id",batch);
+            const {data,error}=await supabase.from("user_admin_controls")
+                .select("user_id,status").in("user_id",batch);
             if(error)throw error;
-            (data||[]).filter(row=>String(row.status||"active").toLowerCase()!=="active").forEach(row=>blocked.add(String(row.user_id)));
+            (data||[]).filter(row=>String(row.status||"active").toLowerCase()!=="active")
+                .forEach(row=>blocked.add(String(row.user_id)));
         }
         const allowedIds=ids.filter(id=>!blocked.has(id));
         if(!allowedIds.length)return {inserted:0};
+
         const preferences=new Map();
         for(let offset=0;offset<allowedIds.length;offset+=500){
             const batch=allowedIds.slice(offset,offset+500);
-            const {data,error}=await supabase.from("user_settings").select("user_id,preferences").in("user_id",batch);
+            const {data,error}=await supabase.from("user_settings")
+                .select("user_id,preferences").in("user_id",batch);
             if(error)throw error;
             (data||[]).forEach(row=>preferences.set(String(row.user_id),cleanUserSettingsPreferences(row.preferences||{})));
         }
         const recipients=allowedIds.filter(id=>notificationPreferenceAllows(preferences.get(id)||{},"social_poll_new"));
         if(!recipients.length)return {inserted:0};
+
         const cleanQuestion=String(question||"").trim().slice(0,180);
         const cleanAuthor=String(authorName||"عضو WallpaperHub").trim().slice(0,80);
         const message=cleanAuthor+" نشر تصويتاً جديداً: "+cleanQuestion;
