@@ -354,7 +354,7 @@
     };
     const mode = Object.prototype.hasOwnProperty.call(modes, value) ? value : "public";
     S.visibility = mode;
-    $(".visibility-option").forEach(button => {
+    $$(".visibility-option").forEach(button => {
       const active = button.dataset.visibility === mode;
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
@@ -1589,8 +1589,8 @@
       updatePublishState();
     });
     if (pollEndInput) pollEndInput.addEventListener("input", updatePublishState);
-    $(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
-    $(".visibility-option").forEach(button => button.addEventListener("click", () => setPostVisibility(button.dataset.visibility)));
+    $$(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
+    $$(".visibility-option").forEach(button => button.addEventListener("click", () => setPostVisibility(button.dataset.visibility)));
     $("#chooseImage").addEventListener("click", () => {
       postMediaInput.accept = "image/jpeg,image/png,image/webp,image/avif";
       postMediaInput.click();
