@@ -10,6 +10,7 @@
   const S = {
     db: null,
     user: null,
+    canModerateSocialPosts: false,
     profile: { name: "عضو WallpaperHub", avatar: "" },
     posts: [],
     offset: 0,
@@ -566,6 +567,26 @@
     }
   }
 
+  async function loadSocialModerationPermission(accessToken) {
+    S.canModerateSocialPosts = false;
+    if (!S.user || !accessToken) return false;
+    try {
+      const response = await fetch("/api/admin/me", {
+        headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true) return false;
+      S.canModerateSocialPosts = Boolean(
+        payload.canModerateSocialPosts || payload.isSiteOwner || payload.isAdmin
+      );
+      return S.canModerateSocialPosts;
+    } catch (error) {
+      console.warn("SOCIAL MODERATION PERMISSION:", error?.message || error);
+      return false;
+    }
+  }
+
   function menuButton(label, icon, action, danger) {
     return '<button type="button" role="menuitem" data-menu-action="' + action + '"' +
       (danger ? ' class="danger-menu-action"' : "") + '>' +
@@ -573,6 +594,7 @@
   }
 
   function postMenuMarkup(post, own, hasText) {
+    const canDelete = own || S.canModerateSocialPosts;
     let html = '<div class="post-menu hidden" role="menu">';
     if (own) html += menuButton("تعديل نص المنشور", "edit", "edit", false);
     html += menuButton("نسخ رابط المنشور", "link", "share", false);
@@ -581,9 +603,9 @@
     html += menuButton("إخفاء هذا المنشور", "visibility_off", "hide-post", false);
     if (!own) html += menuButton("إخفاء منشورات هذا العضو", "person_off", "hide-author", false);
     if (!own) html += menuButton("الإبلاغ عن المنشور", "flag", "report", false);
-    if (own) {
+    if (canDelete) {
       html += '<div class="post-menu-divider"></div>';
-      html += menuButton("حذف المنشور", "delete_outline", "delete", true);
+      html += menuButton(own ? "حذف المنشور" : "حذف منشور العضو", "delete_outline", "delete", true);
     }
     return html + "</div>";
   }
@@ -1097,19 +1119,29 @@
   }
 
   function askDeletePost(post) {
-    if (!S.user || String(post.user_id) !== String(S.user.id)) {
+    if (!S.user) {
+      toast("سجّل الدخول أولاً");
+      return;
+    }
+    const own = String(post.user_id) === String(S.user.id);
+    if (!own && !S.canModerateSocialPosts) {
       toast("يمكنك حذف منشوراتك فقط");
       return;
     }
     S.pendingDeleteId = String(post.id);
+    $("#deletePostTitle").textContent = own ? "حذف هذا المنشور؟" : "حذف منشور العضو؟";
+    $("#deletePostDescription").textContent = own
+      ? "سيُحذف المنشور من الخلاصة، وستُزال معه التفاعلات والتعليقات المرتبطة به. لا يمكن التراجع عن هذه الخطوة."
+      : "سيُحذف منشور هذا العضو نهائياً، مع تعليقاته وإعجاباته ومحفوظاته وأصوات التصويت المرتبطة به. لا يمكن التراجع عن هذه الخطوة.";
     closeAllPostMenus();
     openDialog("deletePostModal");
   }
 
   async function deletePost() {
     const post = findPost(S.pendingDeleteId);
-    if (!post || !S.user || String(post.user_id) !== String(S.user.id)) {
-      toast("تعذر التحقق من ملكية المنشور");
+    const own = Boolean(post && S.user && String(post.user_id) === String(S.user.id));
+    if (!post || !S.user || (!own && !S.canModerateSocialPosts)) {
+      toast("تعذر التحقق من صلاحية حذف هذا المنشور");
       closeDialog("deletePostModal");
       return;
     }
@@ -1117,11 +1149,21 @@
     button.disabled = true;
     button.textContent = "جارٍ الحذف…";
     try {
-      const result = await S.db.from("social_posts").delete()
-        .eq("id", post.id).eq("user_id", S.user.id)
-        .select("id").maybeSingle();
-      if (result.error) throw result.error;
-      if (!result.data) throw new Error("لم يتم حذف المنشور. ربما لم يعد متاحاً.");
+      const sessionResult = await S.db.auth.getSession();
+      const accessToken = sessionResult?.data?.session?.access_token;
+      if (!accessToken) throw new Error("انتهت جلسة تسجيل الدخول. سجّل الدخول مجدداً.");
+      const response = await fetch("/api/social/posts/" + encodeURIComponent(post.id), {
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer " + accessToken,
+          Accept: "application/json"
+        },
+        cache: "no-store"
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true) {
+        throw new Error(payload.message || "تعذر حذف المنشور");
+      }
       S.posts = S.posts.filter(item => String(item.id) !== String(post.id));
       S.likes.delete(String(post.id));
       S.saves.delete(String(post.id));
@@ -1130,7 +1172,7 @@
       closeDialog("deletePostModal");
       S.pendingDeleteId = null;
       renderFeed();
-      toast("تم حذف المنشور والتفاعلات المرتبطة به");
+      toast(own ? "تم حذف منشورك" : "تم حذف منشور العضو بنجاح");
     } catch (error) {
       console.error("DELETE SOCIAL POST:", error);
       toast(error.message || "تعذر حذف المنشور");
@@ -1820,12 +1862,15 @@
 
       S.db = window.supabase.createClient(config.url, config.anonKey);
       const session = await S.db.auth.getSession();
-      S.user = session.data && session.data.session ? session.data.session.user : null;
+      const activeSession = session.data && session.data.session ? session.data.session : null;
+      S.user = activeSession ? activeSession.user : null;
       updateProfile();
+      await loadSocialModerationPermission(activeSession?.access_token || "");
       await Promise.all([loadFeed(true), loadStories()]);
 
       S.db.auth.onAuthStateChange((_event, newSession) => {
         S.user = newSession ? newSession.user : null;
+        S.canModerateSocialPosts = false;
         S.likes.clear();
         S.saves.clear();
         S.pollStats.clear();
@@ -1833,7 +1878,7 @@
         S.commentCache.clear();
         S.commentsOpen.clear();
         updateProfile();
-        loadFeed(true);
+        loadSocialModerationPermission(newSession?.access_token || "").then(() => loadFeed(true));
         loadStories();
       });
     } catch (error) {
