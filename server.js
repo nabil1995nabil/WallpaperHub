@@ -12809,6 +12809,17 @@ app.post("/api/community/messages", async (req, res) => {
             req.body?.content || ""
         ).trim();
 
+        const VOICE_EVENT_PREFIX = "[[WH_VOICE_CALL_EVENT]]";
+        let communityVoiceEvent = null;
+        if(content.startsWith(VOICE_EVENT_PREFIX)){
+            try{
+                const parsed = JSON.parse(content.slice(VOICE_EVENT_PREFIX.length));
+                if(parsed && ["start","end"].includes(parsed.type) && /^[A-Za-z0-9_-]{3,100}$/.test(String(parsed.callId||""))){
+                    communityVoiceEvent = parsed;
+                }
+            }catch(_error){}
+        }
+
         const imageData = String(req.body?.imageData || "").trim();
         const externalImageUrl = String(req.body?.imageUrl || "").trim();
         if(externalImageUrl){
@@ -12868,7 +12879,16 @@ app.post("/api/community/messages", async (req, res) => {
             }
         }
 
-        const messageId = crypto.randomUUID();
+        let messageId = crypto.randomUUID();
+        if(communityVoiceEvent?.type === "end"){
+            const digest = crypto.createHash("sha1")
+                .update("wallpaperhub:voice-call-end:" + String(communityVoiceEvent.callId))
+                .digest();
+            digest[6] = (digest[6] & 0x0f) | 0x50;
+            digest[8] = (digest[8] & 0x3f) | 0x80;
+            const hex = digest.subarray(0,16).toString("hex");
+            messageId = hex.slice(0,8) + "-" + hex.slice(8,12) + "-" + hex.slice(12,16) + "-" + hex.slice(16,20) + "-" + hex.slice(20,32);
+        }
         const createdAt = new Date().toISOString();
 
         let media = null;
@@ -12900,6 +12920,9 @@ app.post("/api/community/messages", async (req, res) => {
                 });
 
             if (error) {
+                if(error.code === "23505" && communityVoiceEvent?.type === "end"){
+                    return res.json({success:true,duplicate:true,message:null});
+                }
                 console.log(
                     "COMMUNITY MESSAGE INSERT ERROR:",
                     error?.message || error,
