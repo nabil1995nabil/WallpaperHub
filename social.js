@@ -810,10 +810,28 @@
       scrollToRequestedPost();
     } catch (error) {
       console.error("LOAD SOCIAL FEED:", error);
-      feed.setAttribute("aria-busy", "false");
-      feed.innerHTML = '<div class="feed-state"><span class="empty-state-icon"><span class="material-icons-round">cloud_off</span></span><b>تعذر تحميل الخلاصة</b><p>' +
-        escapeHtml(error.message || "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.") +
-        '</p><button type="button" data-feed-action="reload">إعادة المحاولة</button></div>';
+      const requestedPostId = getRequestedPostId();
+      const requestedPost = requestedPostId
+        ? S.posts.find(post => String(post.id) === requestedPostId)
+        : null;
+      if (requestedPost) {
+        try {
+          await loadSocialPrivateMediaUrls([requestedPost]);
+          await loadSocialFollowStates([requestedPost]);
+          await loadPollStats([requestedPost]);
+          renderFeed();
+          scrollToRequestedPost();
+        } catch (sharedPostError) {
+          console.warn("SHARED POST FALLBACK:", sharedPostError);
+          feed.setAttribute("aria-busy", "false");
+          feed.innerHTML = '<div class="feed-state"><b>تم العثور على المنشور لكن تعذر تجهيز كل تفاصيله</b><p>تحقق من اتصالك ثم أعد تحميل الصفحة.</p><button type="button" data-feed-action="reload">إعادة المحاولة</button></div>';
+        }
+      } else {
+        feed.setAttribute("aria-busy", "false");
+        feed.innerHTML = '<div class="feed-state"><span class="empty-state-icon"><span class="material-icons-round">cloud_off</span></span><b>تعذر تحميل الخلاصة</b><p>' +
+          escapeHtml(error.message || "تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.") +
+          '</p><button type="button" data-feed-action="reload">إعادة المحاولة</button></div>';
+      }
     } finally {
       S.loading = false;
       $("#loadMore").classList.toggle("hidden", !S.more);
