@@ -5156,7 +5156,30 @@ async function createNotification({
 
 // Broadcast a newly published public poll to active accounts in the in-app Notice center.
 // This is intentionally an in-app notice; it does not send a mass push notification.
-async function notifyUsersAboutNewSocialPoll({postId,authorId,authorName,question}){
+async function notifyUsersAboutNewSocialPoll({postId,authorId,authorName,question,visibility="public"}){
+    try{
+        const mode=["public","followers","private"].includes(String(visibility||"").toLowerCase())
+            ? String(visibility).toLowerCase() : "public";
+        if(mode==="private")return {inserted:0};
+
+        let followerIds=null;
+        if(mode==="followers"){
+            const {data:relations,error:relationsError}=await supabase.from("user_follows")
+                .select("follower_id").eq("followed_id",String(authorId));
+            if(relationsError)throw relationsError;
+            followerIds=new Set((relations||[]).map(row=>String(row.follower_id)));
+            if(!followerIds.size)return {inserted:0};
+        }
+
+        const users=await listAllAuthUsers();
+        const candidates=(users||[]).filter(user=>{
+            const id=String(user?.id||"").trim(),meta=user?.app_metadata||{};
+            const status=String(meta.account_status||"active").toLowerCase();
+            const bannedUntil=user?.banned_until?new Date(user.banned_until).getTime():0;
+            return id&&id!==String(authorId)&&status==="active"&&
+                (!Number.isFinite(bannedUntil)||bannedUntil<=Date.now())&&
+                (mode!=="followers"||followerIds.has(id));
+        });
     try{
         const users=await listAllAuthUsers();
         const candidates=(users||[]).filter(user=>{
@@ -5208,6 +5231,30 @@ async function notifyUsersAboutNewSocialPoll({postId,authorId,authorName,questio
     }
 }
 
+async function filterVisibleSocialPosts(posts,viewerId=""){
+    const rows=Array.isArray(posts)?posts:[];
+    const viewer=String(viewerId||"").trim();
+    const ownerIds=[...new Set(rows
+        .filter(post=>String(post?.visibility||"public")==="followers"&&String(post?.user_id||"")!==viewer)
+        .map(post=>String(post.user_id||"")).filter(Boolean))];
+    const followedOwners=new Set();
+    if(viewer&&ownerIds.length){
+        const {data:relations,error}=await supabase.from("user_follows")
+            .select("followed_id").eq("follower_id",viewer).in("followed_id",ownerIds);
+        if(error)throw error;
+        (relations||[]).forEach(row=>followedOwners.add(String(row.followed_id)));
+    }
+    return rows.filter(post=>{
+        if(!post||post.is_deleted===true)return false;
+        const mode=["public","followers","private"].includes(String(post.visibility||"public"))
+            ? String(post.visibility||"public") : "private";
+        if(mode==="public")return true;
+        if(!viewer)return false;
+        if(String(post.user_id||"")===viewer)return true;
+        return mode==="followers"&&followedOwners.has(String(post.user_id||""));
+    });
+}
+
 function socialPollIdValid(value){
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value||"").trim());
 }
@@ -5245,6 +5292,10 @@ app.post("/api/social/polls",async(req,res)=>{
         const body=String(req.body?.body||"").trim();
         const mediaUrl=String(req.body?.mediaUrl||"").trim();
         const mediaType=String(req.body?.mediaType||"").trim().toLowerCase();
+        const visibility=String(req.body?.visibility||"public").trim().toLowerCase();
+        if(!["public","followers","private"].includes(visibility)){
+            return res.status(400).json({success:false,message:"اختر خصوصية صالحة للمنشور"});
+        }
         const pollStartsAtRaw=String(req.body?.pollStartsAt||"").trim();
         const pollEndsAtRaw=String(req.body?.pollEndsAt||"").trim();
         const pollStartsAt=new Date(pollStartsAtRaw);
@@ -5276,10 +5327,10 @@ app.post("/api/social/polls",async(req,res)=>{
         const {data:post,error}=await supabase.from("social_posts").insert({
             user_id:String(user.id),author_name:authorName,author_avatar:authorAvatar,
             body,media_url:mediaUrl,media_type:mediaType,post_type:"poll",poll_question:question,
-            poll_starts_at:pollStartsAt.toISOString(),poll_ends_at:pollEndsAt.toISOString()
-        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at").single();
+            poll_starts_at:pollStartsAt.toISOString(),poll_ends_at:pollEndsAt.toISOString(),visibility
+        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility").single();
         if(error)throw error;
-        const noticeResult=await notifyUsersAboutNewSocialPoll({postId:post.id,authorId:user.id,authorName,question});
+        const noticeResult=await notifyUsersAboutNewSocialPoll({postId:post.id,authorId:user.id,authorName,question,visibility});
         return res.status(201).json({success:true,post,pollStats:{postId:String(post.id),likes:0,dislikes:0,total:0,myVote:null},noticeCount:noticeResult.inserted||0});
     }catch(error){
         console.error("SOCIAL POLL CREATE ERROR:",error?.message||error);
@@ -5292,10 +5343,12 @@ app.get("/api/social/polls/stats",async(req,res)=>{
         const viewer=await getAuthenticatedUser(req);
         const ids=String(req.query.ids||"").split(",").map(value=>value.trim()).filter(Boolean);
         if(!ids.length||ids.length>50||ids.some(id=>!socialPollIdValid(id)))return res.status(400).json({success:false,message:"قائمة التصويتات غير صالحة"});
-        const {data:posts,error:postsError}=await supabase.from("social_posts").select("id")
+        const {data:posts,error:postsError}=await supabase.from("social_posts")
+            .select("id,user_id,visibility,is_deleted")
             .in("id",ids).eq("post_type","poll").eq("is_deleted",false);
         if(postsError)throw postsError;
-        const validIds=(posts||[]).map(row=>String(row.id));
+        const visiblePosts=await filterVisibleSocialPosts(posts,viewer?.id||"");
+        const validIds=visiblePosts.map(row=>String(row.id));
         return res.set("Cache-Control","no-store").json({success:true,polls:await getSocialPollStats(validIds,viewer?.id||"")});
     }catch(error){
         console.error("SOCIAL POLL STATS ERROR:",error?.message||error);
@@ -5315,10 +5368,13 @@ app.post("/api/social/polls/:id/vote",async(req,res)=>{
         const postId=String(req.params.id||"").trim();
         const vote=String(req.body?.vote||"").trim().toLowerCase();
         if(!socialPollIdValid(postId)||!["like","dislike"].includes(vote))return res.status(400).json({success:false,message:"اختيار التصويت غير صالح"});
-        const {data:post,error:postError}=await supabase.from("social_posts").select("id,poll_starts_at,poll_ends_at")
+        const {data:post,error:postError}=await supabase.from("social_posts")
+            .select("id,user_id,visibility,is_deleted,poll_starts_at,poll_ends_at")
             .eq("id",postId).eq("post_type","poll").eq("is_deleted",false).maybeSingle();
         if(postError)throw postError;
         if(!post)return res.status(404).json({success:false,message:"هذا التصويت غير موجود أو لم يعد متاحاً"});
+        const visiblePosts=await filterVisibleSocialPosts([post],user.id);
+        if(!visiblePosts.length)return res.status(404).json({success:false,message:"هذا التصويت غير متاح لحسابك"});
         const voteNow=Date.now();
         const pollStartMs=post.poll_starts_at?new Date(post.poll_starts_at).getTime():NaN;
         const pollEndMs=post.poll_ends_at?new Date(post.poll_ends_at).getTime():NaN;
