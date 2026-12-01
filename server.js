@@ -5274,6 +5274,59 @@ async function getSocialPollStats(postIds,viewerId=""){
     return [...resultMap.values()];
 }
 
+
+function buildSignedImageKitMediaUrl(value,expiresInSeconds=3600){
+    try{
+        if(!IMAGEKIT_PRIVATE_KEY)return "";
+        const media=new URL(String(value||"").trim());
+        const endpoint=new URL(IMAGEKIT_URL_ENDPOINT.endsWith("/")?IMAGEKIT_URL_ENDPOINT:IMAGEKIT_URL_ENDPOINT+"/");
+        if(media.protocol!=="https:"||media.origin!==endpoint.origin)return "";
+        const basePath=endpoint.pathname.replace(/\/+$/,"");
+        if(!media.pathname.startsWith(basePath+"/"))return "";
+        const relativePath=media.pathname.slice(basePath.length);
+        if(!relativePath.startsWith("/")||relativePath.length<2)return "";
+        const expiry=Math.floor(Date.now()/1000)+Math.max(60,Math.min(6*60*60,Number(expiresInSeconds)||3600));
+        const signature=crypto.createHmac("sha1",IMAGEKIT_PRIVATE_KEY)
+            .update(relativePath+expiry).digest("hex").toLowerCase();
+        return media.origin+media.pathname+"?ik-t="+expiry+"&ik-s="+signature;
+    }catch(_error){
+        return "";
+    }
+}
+
+app.post("/api/social/media-urls",async(req,res)=>{
+    try{
+        const viewer=await getAuthenticatedUser(req);
+        const rawIds=Array.isArray(req.body?.ids)?req.body.ids:[];
+        const ids=[...new Set(rawIds.map(value=>String(value||"").trim()).filter(socialPollIdValid))];
+        if(!ids.length||ids.length>50||ids.length!==rawIds.length){
+            return res.status(400).json({success:false,message:"قائمة المنشورات غير صالحة"});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"social-private-media-urls",ipPerMinute:40,ipPerDay:600,
+            userId:viewer?.id,userPerMinute:30,userPerDay:400
+        }))return;
+
+        const {data:posts,error}=await supabase.from("social_posts")
+            .select("id,user_id,visibility,is_deleted,media_url")
+            .in("id",ids).eq("is_deleted",false);
+        if(error)throw error;
+        const visiblePosts=await filterVisibleSocialPosts(posts,viewer?.id||"");
+        const mediaUrls={};
+        for(const post of visiblePosts){
+            const mode=String(post.visibility||"public");
+            if(mode==="public"||!post.media_url)continue;
+            const signedUrl=buildSignedImageKitMediaUrl(post.media_url,60*60);
+            if(signedUrl)mediaUrls[String(post.id)]=signedUrl;
+        }
+        return res.set("Cache-Control","private, no-store")
+            .json({success:true,mediaUrls,expiresIn:3600});
+    }catch(error){
+        console.error("SOCIAL PRIVATE MEDIA URL ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تجهيز صور المنشورات الخاصة"});
+    }
+});
+
 app.post("/api/social/polls",async(req,res)=>{
     try{
         const user=await getAuthenticatedUser(req);
