@@ -12,7 +12,6 @@
     user: null,
     profile: { name: "عضو WallpaperHub", avatar: "" },
     posts: [],
-    sort: "new",
     offset: 0,
     limit: 10,
     more: true,
@@ -718,13 +717,6 @@
       !S.hiddenPosts.has(String(post.id)) &&
       !S.hiddenUsers.has(String(post.user_id))
     );
-    if (S.sort === "popular") {
-      posts = posts.slice().sort((a, b) =>
-        (Number(b.like_count || 0) + Number(b.comment_count || 0)) -
-        (Number(a.like_count || 0) + Number(a.comment_count || 0))
-      );
-    }
-
     feed.setAttribute("aria-busy", "false");
     if (!posts.length) {
       if (S.posts.length && (S.hiddenPosts.size || S.hiddenUsers.size)) {
@@ -1677,18 +1669,6 @@
       renderFeed();
       toast("أُعيد إظهار المنشورات المخفية");
     });
-    $$(".filter-button").forEach(button => {
-      button.addEventListener("click", () => {
-        S.sort = button.dataset.sort;
-        $$(".filter-button").forEach(item => {
-          const active = item === button;
-          item.classList.toggle("active", active);
-          item.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-        renderFeed();
-      });
-    });
-
     $("#editPostForm").addEventListener("submit", savePostEdit);
     $("#confirmDeletePost").addEventListener("click", deletePost);
     $("#reportPostForm").addEventListener("submit", submitPostReport);
