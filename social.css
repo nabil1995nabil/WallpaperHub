@@ -793,3 +793,52 @@ body.social-page.dark .post-visibility-hint{color:#9eabbd}
   .visibility-option{flex-direction:column;gap:2px;min-height:51px}
   .visibility-option>span:last-child{align-items:center}
 }
+
+
+/* Strict white-only presentation for the Social page.
+   Photos and videos keep their original pixels; every UI surface is white
+   and every UI accent is neutral grayscale, including while site dark mode is active. */
+body.social-page,
+body.social-page *{
+  background-color:#fff!important;
+  background-image:none!important;
+  color:#363636!important;
+  border-color:#ededed!important;
+  box-shadow:none!important;
+  text-shadow:none!important;
+  accent-color:#555!important;
+}
+body.social-page::before,
+body.social-page::after,
+body.social-page *::before,
+body.social-page *::after{
+  background-color:#fff!important;
+  background-image:none!important;
+  border-color:#ededed!important;
+  box-shadow:none!important;
+}
+body.social-page .storyphoto::after{background:transparent!important}
+body.social-page .story-viewer,
+body.social-page .dialog-backdrop{
+  background:#fff!important;
+  color:#363636!important;
+}
+body.social-page .story-progress-segment{
+  border:1px solid #e5e5e5!important;
+  background:#fff!important;
+}
+body.social-page .story-progress-segment i{
+  background:#666!important;
+}
+body.social-page input::placeholder,
+body.social-page textarea::placeholder{
+  color:#9a9a9a!important;
+}
+body.social-page button:disabled{
+  color:#a5a5a5!important;
+  opacity:.55;
+}
+body.social-page img,
+body.social-page video{
+  background-color:#fff!important;
+}
