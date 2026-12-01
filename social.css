@@ -829,6 +829,48 @@ body.social-page.dark .post-visibility-hint{color:#9eabbd}
     transition:none!important;
   }
 }
+
+/* Preserve contrast when the user explicitly enables dark mode. */
+html.dark body.social-page .shared-post-notice,
+body.social-page.dark .shared-post-notice{
+  background:#192334;border-color:#354158;color:#aebbd0;
+}
+html.dark body.social-page .shared-post-notice>.material-icons-round,
+body.social-page.dark .shared-post-notice>.material-icons-round{
+  background:#26344a;color:#bdc8d8;
+}
+html.dark body.social-page .shared-post-notice b,
+body.social-page.dark .shared-post-notice b{color:#e0e7f1}
+html.dark body.social-page .shared-post-notice small,
+body.social-page.dark .shared-post-notice small{color:#9eacbe}
+html.dark body.social-page .post-more,
+body.social-page.dark .post-more{
+  background:#1a2434;border-color:#354157;color:#a8b2c2;box-shadow:none;
+}
+html.dark body.social-page .post-more:hover,
+html.dark body.social-page .post-more[aria-expanded="true"],
+body.social-page.dark .post-more:hover,
+body.social-page.dark .post-more[aria-expanded="true"]{
+  background:#222d40;border-color:#46536a;color:#e3e9f2;
+}
+html.dark body.social-page .post-action:hover,
+body.social-page.dark .post-action:hover{
+  background:#222d40;border-color:#354157;color:#e0e7f1;
+}
+html.dark body.social-page .social-follow-button:hover,
+html.dark body.social-page .post-follow-button:hover,
+body.social-page.dark .social-follow-button:hover,
+body.social-page.dark .post-follow-button:hover{
+  background:#253149;border-color:#46536a;
+}
+html.dark body.social-page .load-more-button:hover,
+html.dark body.social-page .restore-hidden-button:hover,
+html.dark body.social-page .composer-attachments button:hover,
+body.social-page.dark .load-more-button:hover,
+body.social-page.dark .restore-hidden-button:hover,
+body.social-page.dark .composer-attachments button:hover{
+  background:#222d40;border-color:#46536a;color:#e0e7f1;box-shadow:none;
+}
 /* Keep the restore-hidden action available without the removed feed toolbar. */
 .feed-column > .restore-hidden-button{margin:0 0 9px auto}
 
