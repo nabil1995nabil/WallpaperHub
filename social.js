@@ -1667,7 +1667,7 @@
       if (!event.target.closest(".post-more-wrap") && !event.target.closest(".post-menu")) closeAllPostMenus();
     });
 
-    $("#refreshFeed").addEventListener("click", () => loadFeed(true));
+
     $("#loadMore").addEventListener("click", () => loadFeed(false));
     $("#restoreHiddenPosts").addEventListener("click", () => {
       S.hiddenPosts.clear();
