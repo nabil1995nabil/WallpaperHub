@@ -1561,7 +1561,7 @@
       updatePublishState();
     });
     if (pollEndInput) pollEndInput.addEventListener("input", updatePublishState);
-    $(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
+    $$(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
     $("#chooseImage").addEventListener("click", () => {
       postMediaInput.accept = "image/jpeg,image/png,image/webp,image/avif";
       postMediaInput.click();
