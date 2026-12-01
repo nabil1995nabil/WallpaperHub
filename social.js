@@ -19,6 +19,7 @@
     loading: false,
     publishing: false,
     composerKind: "post",
+    visibility: "public",
     pollStats: new Map(),
     file: null,
     previewUrl: "",
@@ -290,6 +291,7 @@
       return;
     }
     S.composerKind = "post";
+    setPostVisibility("public");
     if (pollQuestionInput) pollQuestionInput.value = "";
     setDefaultPollSchedule();
     setComposerKind("post");
@@ -318,6 +320,7 @@
     postText.value = "";
     if (pollQuestionInput) pollQuestionInput.value = "";
     setComposerKind("post");
+    setPostVisibility("public");
     updatePublishState();
   }
 
@@ -341,6 +344,23 @@
     $("#chooseWallpaperLabel").textContent = isPoll ? "صورة التصويت" : "خلفية";
     postText.placeholder = isPoll ? "أضف وصفاً قصيراً للتصويت (اختياري)…" : "ما الذي تود مشاركته مع المجتمع؟";
     updatePublishState();
+  }
+
+  function setPostVisibility(value) {
+    const modes = {
+      public: "يمكن لأي زائر مشاهدة هذا المنشور.",
+      followers: "سيظهر فقط للأعضاء الذين يتابعون حسابك.",
+      private: "لن يظهر المنشور إلا لك، ولن يصل إشعار للآخرين."
+    };
+    const mode = Object.prototype.hasOwnProperty.call(modes, value) ? value : "public";
+    S.visibility = mode;
+    $(".visibility-option").forEach(button => {
+      const active = button.dataset.visibility === mode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    const hint = $("#postVisibilityHint");
+    if (hint) hint.textContent = modes[mode];
   }
 
   function updatePublishState() {
@@ -506,7 +526,8 @@
           body: JSON.stringify({
             pollQuestion, body, mediaUrl, mediaType,
             pollStartsAt: pollSchedule.startsAt,
-            pollEndsAt: pollSchedule.endsAt
+            pollEndsAt: pollSchedule.endsAt,
+            visibility: S.visibility
           })
         });
         const payload = await response.json().catch(() => ({}));
@@ -520,8 +541,9 @@
           author_avatar: S.profile.avatar || null,
           body: body,
           media_url: mediaUrl,
-          media_type: mediaType
-        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at").single();
+          media_type: mediaType,
+          visibility: S.visibility
+        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility").single();
         if (result.error) throw result.error;
         publishedPost = result.data;
       }
@@ -531,7 +553,7 @@
       S.saves.delete(String(publishedPost.id));
       closeCreatePost();
       renderFeed();
-      toast(isPoll ? "تم نشر التصويت وإرسال إشعار للأعضاء" : "تم نشر منشورك بنجاح");
+      toast(isPoll ? "تم نشر التصويت حسب إعداد الخصوصية الذي اخترته" : "تم نشر منشورك حسب إعداد الخصوصية الذي اخترته");
     } catch (error) {
       console.error("PUBLISH SOCIAL POST:", error);
       toast(error.message || "تعذر نشر المنشور حالياً");
@@ -652,7 +674,13 @@
       '<header class="post-head">' +
         avatarMarkup(post.author_avatar, post.author_name, "avatar") +
         '<div class="post-author"><div class="post-author-heading"><strong>' + escapeHtml(post.author_name || "عضو WallpaperHub") + "</strong>" + socialFollowButtonMarkup(post.user_id,own) + "</div>" +
-          '<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span><span class="material-icons-round">public</span><span>عام</span>' + (isPoll ? '<span class="poll-meta-tag">تصويت</span>' : '') + '</span>' +
+          ''<span class="post-meta"><span>' + escapeHtml(formatAgo(post.created_at)) + '</span><span>·</span>' +
+          (String(post.visibility || "public") === "followers"
+            ? '<span class="post-visibility-tag"><span class="material-icons-round">group</span> للمتابعين</span>'
+            : String(post.visibility || "public") === "private" && own
+              ? '<span class="post-visibility-tag is-private"><span class="material-icons-round">lock</span> أنا فقط</span>'
+              : '<span class="material-icons-round">public</span><span>عام</span>') +
+          (isPoll ? '<span class="poll-meta-tag">تصويت</span>' : '') + '</span>' +
         "</div>" +
         '<div class="post-more-wrap">' +
           '<button class="post-more" type="button" data-act="more" aria-label="خيارات المنشور" aria-expanded="false"><span class="material-icons-round">more_horiz</span></button>' +
@@ -737,7 +765,7 @@
     $("#loadMore").classList.add("hidden");
     try {
       const result = await S.db.from("social_posts")
-        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at")
+        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility")
         .eq("is_deleted", false)
         .order("created_at", { ascending: false })
         .range(S.offset, S.offset + S.limit - 1);
@@ -843,7 +871,7 @@
     if (S.posts.some(post => String(post.id) === String(postId))) return;
     try {
       const result = await S.db.from("social_posts")
-        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at")
+        .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility")
         .eq("id", postId).eq("is_deleted", false).maybeSingle();
       if (result.error) throw result.error;
       if (result.data) {
@@ -1561,7 +1589,8 @@
       updatePublishState();
     });
     if (pollEndInput) pollEndInput.addEventListener("input", updatePublishState);
-    $$(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
+    $(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
+    $(".visibility-option").forEach(button => button.addEventListener("click", () => setPostVisibility(button.dataset.visibility)));
     $("#chooseImage").addEventListener("click", () => {
       postMediaInput.accept = "image/jpeg,image/png,image/webp,image/avif";
       postMediaInput.click();
