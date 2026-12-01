@@ -11,6 +11,7 @@ let membersCache = [];
 const memberFollowState = new Map();
 let memberFollowRefreshPromise = null;
 let activeTab = 'general';
+let activeCommunityTopic = null;
 let privateTarget = null;
 let privateConversationId = null;
 let privateRealtimeChannel = null;
@@ -55,6 +56,8 @@ let voiceIceQueues = new Map();
 let voiceJoined = false;
 let activeVoiceCallId = null;
 let activeVoiceCallPeak = 1;
+const pendingVoiceEndCallIds = new Set();
+const postedVoiceEndCallIds = new Set();
 let voiceMuted = false;
 let voiceReadyPromise = null;
 let voiceAudioContext = null;
@@ -811,17 +814,28 @@ function latestActiveVoiceCall(){
 
 async function postVoiceCallEvent(type,callId,participants){
   if(!currentUser || !callId) return;
+  const normalizedCallId=String(callId);
+  if(type==='end'){
+    if(postedVoiceEndCallIds.has(normalizedCallId)||pendingVoiceEndCallIds.has(normalizedCallId))return;
+    pendingVoiceEndCallIds.add(normalizedCallId);
+  }
   const profile = currentVoiceProfile();
   const content = VOICE_EVENT_PREFIX + JSON.stringify({
-    type, callId:String(callId), hostName:profile.name,
+    type, callId:normalizedCallId, hostId:String(currentUser.id), hostName:profile.name,
     participants:Math.max(1,Number(participants)||1), endedAt:type === 'end' ? new Date().toISOString() : null
   });
-  const result = await fetchJson('/api/community/messages',{
-    method:'POST',
-    headers:{'Content-Type':'application/json',...(await authHeaders())},
-    body:JSON.stringify({content})
-  });
-  if(result?.message) addRealtimeMessage(result.message);
+  try{
+    const result = await fetchJson('/api/community/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json',...(await authHeaders())},
+      body:JSON.stringify({content})
+    });
+    if(result?.message) addRealtimeMessage(result.message);
+    if(type==='end')postedVoiceEndCallIds.add(normalizedCallId);
+    return result;
+  }finally{
+    if(type==='end')pendingVoiceEndCallIds.delete(normalizedCallId);
+  }
 }
 
 function renderVoiceCallMessage(message,event){
@@ -1016,57 +1030,175 @@ function renderMessage(message){
 
   return row;
 }
+function voiceCallEndKey(message){
+  const event=parseVoiceCallEvent(message);
+  return event?.type==='end'?String(event.callId||''):'';
+}
+
+function dedupeVoiceCallEndMessages(messages){
+  const output=[];
+  const positions=new Map();
+  (messages||[]).forEach(message=>{
+    const key=voiceCallEndKey(message);
+    if(!key){output.push(message);return;}
+    if(positions.has(key))output[positions.get(key)]=message;
+    else{positions.set(key,output.length);output.push(message);}
+  });
+  return output;
+}
+
+function communityMessageText(message){
+  return String(message?.text||message?.content||'').trim();
+}
+
+function normalizeCommunityTopic(value){
+  return String(value||'').normalize('NFKC').toLocaleLowerCase('ar')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,'')
+    .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/^#+/,'').replace(/[_-]+/g,' ').replace(/\s+/g,' ').trim();
+}
+
+const COMMUNITY_TOPIC_STOPWORDS=new Set([
+  'من','في','على','الى','إلى','عن','مع','هذا','هذه','ذلك','تلك','هناك','هنا','هو','هي','انا','أنا','انت','أنت','نحن',
+  'كان','كانت','يكون','تكون','كل','بعض','أي','او','أو','اذا','إذا','ثم','قد','لا','لم','لن','ما','ماذا','كيف','متى',
+  'مرحبا','مرحباً','اهلا','أهلا','السلام','عليكم','صباح','مساء','بخير','شكرا','شكراً','الله','يعطيك','العافية','تمام',
+  'جدا','جداً','اريد','أريد','ممكن','فضلا','رجاء','شكرا','عليكم','ان','أن','إن','لي','لك','له','لها','بعد','قبل',
+  'wallpaperhub','wallpaper','hub','https','http','www','com'
+]);
+
+function getTrendingCommunityTopics(){
+  const counts=new Map();
+  const recent=dedupeVoiceCallEndMessages(communityMessagesCache).slice(-100);
+  recent.forEach(message=>{
+    if(message.deleted||parseVoiceCallEvent(message))return;
+    const text=communityMessageText(message);
+    if(!text)return;
+    const hashtags=[...text.matchAll(/#([\p{L}\p{N}][\p{L}\p{N}_-]{1,39})/gu)].map(match=>match[1]);
+    const words=hashtags.length?hashtags:(text.match(/[\p{L}\p{N}][\p{L}\p{N}_-]{2,27}/gu)||[]);
+    const perMessage=new Set();
+    words.forEach(raw=>{
+      const key=normalizeCommunityTopic(raw);
+      if(!key||key.length<2||COMMUNITY_TOPIC_STOPWORDS.has(key)||perMessage.has(key))return;
+      if(!hashtags.length&&/^\d+$/.test(key))return;
+      perMessage.add(key);
+      const existing=counts.get(key)||{key,label:String(raw).replace(/^#/,'').replace(/[_-]+/g,' '),count:0,lastActivity:0};
+      existing.count+=1;
+      existing.lastActivity=Math.max(existing.lastActivity,Date.parse(message.createdAt||'')||0);
+      counts.set(key,existing);
+    });
+  });
+  return [...counts.values()].sort((a,b)=>b.count-a.count||b.lastActivity-a.lastActivity).slice(0,18);
+}
+
+function messageMatchesCommunityTopic(message,topic){
+  if(!topic||parseVoiceCallEvent(message))return false;
+  return normalizeCommunityTopic(communityMessageText(message)).includes(String(topic.key||''));
+}
+
+function renderTopicFilterBar(){
+  const bar=$('#topicFilterBar');
+  if(!bar)return;
+  bar.classList.toggle('hidden',!activeCommunityTopic);
+  if(activeCommunityTopic)$('#topicFilterLabel').textContent='#'+activeCommunityTopic.label;
+}
+
+function renderGeneralCommunityFeed(shouldScroll=false){
+  const messages=dedupeVoiceCallEndMessages(communityMessagesCache)
+    .filter(message=>!activeCommunityTopic||messageMatchesCommunityTopic(message,activeCommunityTopic));
+  feed.replaceChildren();
+  if(!messages.length){
+    const empty=document.createElement('article');
+    empty.className='welcome';
+    const icon=document.createElement('div');icon.className='welcome-icon';
+    icon.innerHTML='<span class="material-icons-round">'+(activeCommunityTopic?'tag':'forum')+'</span>';
+    const title=document.createElement('h2');
+    title.textContent=activeCommunityTopic?'لا توجد رسائل لهذا الموضوع بعد':'أهلاً بك في المجتمع';
+    const copy=document.createElement('p');
+    copy.textContent=activeCommunityTopic
+      ? 'لم نعثر على نقاشات مطابقة لهذا الموضوع في الرسائل المحمّلة.'
+      : 'شارك أفكارك واكتشف خلفيات جديدة وتحدث مع محبي WallpaperHub.';
+    empty.append(icon,title,copy);
+    feed.appendChild(empty);
+  }else{
+    messages.forEach(message=>feed.appendChild(renderMessage(message)));
+    refreshVoiceCallMessages();
+  }
+  renderTopicFilterBar();
+  updateMessageCount();
+  if(shouldScroll)feed.scrollTop=feed.scrollHeight;
+}
+
+function renderTrendingTopics(){
+  const list=$('#trendingTopicsList');
+  if(!list)return;
+  list.replaceChildren();
+  const topics=getTrendingCommunityTopics();
+  if(!topics.length){
+    const empty=document.createElement('div');
+    empty.className='trending-empty';
+    empty.textContent='لم تظهر مواضيع متكررة بعد. ابدأ نقاشاً أو أضف وسماً مثل #خلفيات_طبيعة إلى رسالتك.';
+    list.appendChild(empty);
+    return;
+  }
+  topics.forEach(topic=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='trending-topic-button';
+    button.setAttribute('aria-label','عرض نقاشات '+topic.label);
+    const label=document.createElement('b');label.textContent='#'+topic.label;
+    const count=document.createElement('small');count.textContent=topic.count+' نقاشات';
+    button.append(label,count);
+    button.addEventListener('click',()=>{
+      activeCommunityTopic=topic;
+      showTab('general');
+      renderGeneralCommunityFeed(true);
+    });
+    list.appendChild(button);
+  });
+}
+
 function hasMessage(id){
-  return Boolean(id && feed.querySelector(`[data-id="${CSS.escape(String(id))}"]`));
+  return Boolean(id && (
+    communityMessagesCache.some(message=>String(message?.id)===String(id)) ||
+    feed.querySelector(`[data-id="${CSS.escape(String(id))}"]`)
+  ));
 }
 
 function addRealtimeMessage(message){
-  if(!message?.id || hasMessage(message.id)) return;
-
-  const welcome = feed.querySelector('.welcome');
-  if(welcome) welcome.remove();
+  if(!message?.id||hasMessage(message.id))return;
+  const incomingVoiceEnd=voiceCallEndKey(message);
+  if(incomingVoiceEnd&&communityMessagesCache.some(item=>voiceCallEndKey(item)===incomingVoiceEnd))return;
 
   communityMessagesCache.push(message);
-  feed.appendChild(renderMessage(message));
-  refreshVoiceCallMessages();
-  feed.scrollTop = feed.scrollHeight;
+  if(activeTab==='general'&&(!activeCommunityTopic||messageMatchesCommunityTopic(message,activeCommunityTopic))){
+    const welcome=feed.querySelector('.welcome');if(welcome)welcome.remove();
+    feed.appendChild(renderMessage(message));
+    refreshVoiceCallMessages();
+    feed.scrollTop=feed.scrollHeight;
+  }
   updateMessageCount();
   refreshMemberFollowStates().catch(()=>{});
-  if(activeTab === 'files') renderSharedFiles();
+  if(activeTab==='files')renderSharedFiles();
+  if(activeTab==='trending')renderTrendingTopics();
 }
 
 function removeRealtimeMessage(id){
-  const element = feed.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
-  if(element) element.remove();
-  communityMessagesCache = communityMessagesCache.filter(message => String(message?.id) !== String(id));
-  updateMessageCount();
-  if(activeTab === 'files') renderSharedFiles();
+  const element=feed.querySelector(`[data-id="${CSS.escape(String(id))}"]`);
+  if(element)element.remove();
+  communityMessagesCache=communityMessagesCache.filter(message=>String(message?.id)!==String(id));
+  if(activeTab==='general')renderGeneralCommunityFeed(false);
+  else updateMessageCount();
+  if(activeTab==='files')renderSharedFiles();
+  if(activeTab==='trending')renderTrendingTopics();
 }
 
 async function loadMessages(){
-  const result = await fetchJson('/api/community/messages?limit=100');
-  const messages = (Array.isArray(result.messages) ? result.messages : []).filter(isVisibleAfterPersonalClear).slice().reverse();
-  communityMessagesCache = messages;
-
-  feed.innerHTML = '';
-
-  if(!messages.length){
-    const welcome = document.createElement('article');
-    welcome.className = 'welcome';
-    welcome.innerHTML = `
-      <div class="welcome-icon"><span class="material-icons-round">forum</span></div>
-      <h2>أهلاً بك في المجتمع</h2>
-      <p>شارك أفكارك واكتشف خلفيات جديدة وتحدث مع محبي WallpaperHub.</p>
-    `;
-    feed.appendChild(welcome);
-    updateMessageCount();
-    return;
-  }
-
-  messages.forEach(message => feed.appendChild(renderMessage(message)));
-  refreshVoiceCallMessages();
-  feed.scrollTop = feed.scrollHeight;
-  updateMessageCount();
+  const result=await fetchJson('/api/community/messages?limit=100');
+  const messages=dedupeVoiceCallEndMessages(
+    (Array.isArray(result.messages)?result.messages:[]).filter(isVisibleAfterPersonalClear).slice().reverse()
+  );
+  communityMessagesCache=messages;
+  renderGeneralCommunityFeed(true);
+  renderTrendingTopics();
   refreshMemberFollowStates().catch(()=>{});
 }
 
@@ -2589,9 +2721,12 @@ function showTab(tab){
   $('#membersPanel').classList.toggle('hidden',tab !== 'members');
   $('#filesPanel').classList.toggle('hidden',tab !== 'files');
   $('#topicsPanel').classList.toggle('hidden',tab !== 'topics');
+  $('#trendingPanel').classList.toggle('hidden',tab !== 'trending');
   $('#roomsPanel').classList.toggle('hidden',tab !== 'rooms');
   $('#roomChatPanel').classList.add('hidden');
 
+  if(tab==='general')renderGeneralCommunityFeed(false);
+  if(tab==='trending')renderTrendingTopics();
   if(tab === 'rooms') loadCommunityRooms();
 
   if(tab === 'members'){
@@ -2613,6 +2748,10 @@ $$('[data-back-general]').forEach(button => {
 });
 
 $('#viewMembers').addEventListener('click',() => showTab('members'));
+$('#clearTopicFilter')?.addEventListener('click',()=>{
+  activeCommunityTopic=null;
+  renderGeneralCommunityFeed(false);
+});
 
 const communityHero = $('#communityHero');
 const normalHero = $('#normalHero');
