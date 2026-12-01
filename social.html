@@ -60,23 +60,9 @@
 
     <div class="social-layout">
       <section class="feed-column" aria-label="خلاصة المنشورات">
-        <div class="feed-toolbar">
-          <div class="feed-toolbar-copy">
-            <b>مساحة المشاركات</b>
-            <small>تصفّح أحدث الإبداعات</small>
-          </div>
-          <div class="feed-filters" role="group" aria-label="ترتيب المنشورات">
-            <button class="filter-button active" type="button" data-sort="new" aria-pressed="true">
-              <span class="material-icons-round">schedule</span> الأحدث
-            </button>
-            <button class="filter-button" type="button" data-sort="popular" aria-pressed="false">
-              <span class="material-icons-round">trending_up</span> الأكثر تفاعلاً
-            </button>
-          </div>
-          <button class="restore-hidden-button hidden" id="restoreHiddenPosts" type="button">
-            <span class="material-icons-round">visibility</span><span>إظهار المنشورات المخفية</span>
-          </button>
-        </div>
+        <button class="restore-hidden-button hidden" id="restoreHiddenPosts" type="button">
+          <span class="material-icons-round">visibility</span><span>إظهار المنشورات المخفية</span>
+        </button>
 
         <div id="feed" class="feed-list" aria-live="polite" aria-busy="true">
           <div class="feed-state loading-state"><span class="loader-dot"></span> يتم تجهيز الخلاصة…</div>
