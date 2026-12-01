@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f3f5f9">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="مجتمع WallpaperHub — دردش، شارك الخلفيات، وتواصل مع الأعضاء والمحادثات الصوتية.">
   <title>WallpaperHub | المجتمع</title>
 
@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261129-follow-actions-2">
+  <link rel="stylesheet" href="community.css?v=20261201-community-rebuild-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -124,18 +124,7 @@
           </div>
         </div>
       </section>
-
-      <a class="studio-entry-card" href="/studio" aria-label="افتح استوديو التخصيص">
-        <span class="studio-entry-icon"><span class="material-icons-round">auto_awesome</span></span>
-        <span class="studio-entry-copy">
-          <strong>استوديو التخصيص</strong>
-          <small>صمّم خلفياتك وثيماتك وأيقوناتك وشارك إبداعك مع المجتمع</small>
-        </span>
-        <span class="studio-entry-action">ابدأ التصميم <span class="material-icons-round">arrow_back</span></span>
-        <span class="studio-entry-glow" aria-hidden="true"></span>
-      </a>
-
-      <section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true">
+<section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true">
         <header class="video-call-topline">
           <div class="video-call-live"><i></i> LIVE</div>
           <div class="video-call-heading"><b>مكالمة المجتمع</b><small><span id="videoParticipantCount">1</span> / 6 مشاركين</small></div>
@@ -156,6 +145,11 @@
         <button class="room-tab active" data-tab="general" role="tab" aria-selected="true">
           <span class="tab-icon"><span class="material-icons-round">public</span></span>
           <span><b>الغرفة العامة</b><small>النقاشات والمنشورات العامة</small></span>
+        </button>
+
+        <button class="room-tab" data-tab="trending" role="tab" aria-selected="false">
+          <span class="tab-icon"><span class="material-icons-round">local_fire_department</span></span>
+          <span><b>مواضيع رائجة</b><small>الأكثر تداولاً الآن</small></span>
         </button>
 
         <button class="room-tab" data-tab="members" role="tab" aria-selected="false">
@@ -204,6 +198,11 @@
             </span>
             <span class="material-icons-round pinned-message-arrow" aria-hidden="true">arrow_back</span>
           </button>
+
+          <div class="topic-filter-bar hidden" id="topicFilterBar" aria-live="polite">
+            <span>نقاشات الموضوع <b id="topicFilterLabel"></b></span>
+            <button type="button" id="clearTopicFilter">عرض كل الرسائل</button>
+          </div>
 
           <div class="feed" id="feed">
             <article class="welcome">
@@ -287,21 +286,7 @@
               <div class="mini-loading">جاري تحميل الأعضاء...</div>
             </div>
           </section>
-
-          <section class="side-card topics-card">
-            <div class="side-card-head">
-              <h3>🔥 مواضيع رائجة</h3>
-            </div>
-            <div class="topics-list">
-              <button type="button"><span>#خلفيات_طبيعة</span><small>124 مشاركة</small></button>
-              <button type="button"><span>#خلفيات_4K</span><small>98 مشاركة</small></button>
-              <button type="button"><span>#تصميم</span><small>76 مشاركة</small></button>
-              <button type="button"><span>#خلفيات_متحركة</span><small>54 مشاركة</small></button>
-              <button type="button"><span>#نقاش_عام</span><small>42 مشاركة</small></button>
-            </div>
-          </section>
-
-          <section class="side-card quote-card">
+<section class="side-card quote-card">
             <span class="material-icons-round">landscape</span>
             <b>خلفيات رائعة<br>تجمعنا دائمًا</b>
             <span>♥</span>
@@ -355,6 +340,21 @@
           <p>اختر موضوعًا رائجًا من الجانب أو ابدأ نقاشًا جديدًا من هنا.</p>
           <button class="hero-cta" data-back-general type="button">العودة للغرفة العامة</button>
         </div>
+      </section>
+
+      <section class="secondary-panel hidden trending-panel" id="trendingPanel" aria-labelledby="trendingPanelTitle">
+        <div class="panel-heading trending-heading">
+          <div>
+            <span class="eyebrow">LIVE COMMUNITY TRENDS</span>
+            <h2 id="trendingPanelTitle">مواضيع رائجة</h2>
+            <p>تُستخرج المواضيع تلقائياً من رسائل المجتمع، وتتجدد مع المشاركات الجديدة.</p>
+          </div>
+          <button class="panel-back" data-back-general type="button"><span class="material-icons-round">arrow_back</span> الغرفة العامة</button>
+        </div>
+        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite">
+          <div class="trending-empty">يتم تحليل نقاشات المجتمع…</div>
+        </div>
+        <p class="trending-footnote">يمكنك إضافة وسم مثل <b>#خلفيات_طبيعة</b> إلى رسالتك ليظهر الموضوع بوضوح في القائمة.</p>
       </section>
 
       <!-- منتديات الأعضاء الخاصة -->
@@ -607,7 +607,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261129-follow-actions-2"></script>
+  <script src="community.js?v=20261201-community-rebuild-1"></script>
 <script src="js/performance-engine.js"></script>
   <script type="module" src="section-badges.js"></script>
 </body>
