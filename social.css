@@ -722,3 +722,74 @@ body.social-page.dark .refresh-button{background:#1a2434;border-color:#354158;co
   .post-action:not(.active):hover{background:#f3f5f9}
   .filter-button:not(.active):hover{background:#edf0f7;color:#5969bb}
 }
+
+
+/* Privacy picker for each new post */
+.post-visibility-box{
+  margin:0 14px 11px;padding:10px;border:1px solid #e6eaf0;
+  border-radius:11px;background:#fbfcfd;
+}
+.post-visibility-heading{display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.post-visibility-heading>.material-icons-round{
+  width:27px;height:27px;display:grid;place-items:center;flex:none;
+  border-radius:8px;background:#eef0ff;color:#6575c6;font-size:15px;
+}
+.post-visibility-heading>div{display:flex;flex-direction:column;gap:1px;min-width:0}
+.post-visibility-heading b{color:#536277;font-size:9px;font-weight:900}
+.post-visibility-heading small{color:#9aa4b1;font-size:7px;line-height:1.5}
+.post-visibility-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.visibility-option{
+  min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:5px 6px;border:1px solid #e4e9ef;border-radius:9px;
+  background:#fff;color:#758294;text-align:right;transition:border-color .14s,background .14s,color .14s;
+}
+.visibility-option>.material-icons-round{font-size:16px;color:#8794a8}
+.visibility-option>span:last-child{display:flex;flex-direction:column;gap:1px;min-width:0}
+.visibility-option b{color:inherit;font-size:8px;font-weight:900;white-space:nowrap}
+.visibility-option small{color:#9ba5b1;font-size:7px;white-space:nowrap}
+.visibility-option.active{
+  border-color:#aeb9e9;background:#f2f4ff;color:#5869bd;
+  box-shadow:inset 0 0 0 1px rgba(99,116,197,.06);
+}
+.visibility-option.active>.material-icons-round{color:#6979c8}
+.post-visibility-hint{
+  margin:7px 1px 0;color:#8995a3;font-size:7px;line-height:1.6;
+}
+.post-visibility-tag{
+  display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:12px;
+  background:#eef1ff;color:#6573be;font-size:7px;font-weight:800;white-space:nowrap;
+}
+.post-visibility-tag .material-icons-round{font-size:10px}
+.post-visibility-tag.is-private{background:#f1f2f4;color:#77818d}
+html.dark body.social-page .post-visibility-box,
+body.social-page.dark .post-visibility-box{background:#192334;border-color:#354158}
+html.dark body.social-page .post-visibility-heading b,
+body.social-page.dark .post-visibility-heading b{color:#d4deec}
+html.dark body.social-page .post-visibility-heading small,
+body.social-page.dark .post-visibility-heading small{color:#9caabe}
+html.dark body.social-page .post-visibility-heading>.material-icons-round,
+body.social-page.dark .post-visibility-heading>.material-icons-round{background:#2a3451;color:#bcc5ff}
+html.dark body.social-page .visibility-option,
+body.social-page.dark .visibility-option{background:#202c40;border-color:#3a4960;color:#bac6d7}
+html.dark body.social-page .visibility-option small,
+body.social-page.dark .visibility-option small{color:#9eabbd}
+html.dark body.social-page .visibility-option.active,
+body.social-page.dark .visibility-option.active{background:#2b3553;border-color:#6675c5;color:#d0d6ff}
+html.dark body.social-page .post-visibility-tag,
+body.social-page.dark .post-visibility-tag{background:#2a3451;color:#c1caff}
+html.dark body.social-page .post-visibility-tag.is-private,
+body.social-page.dark .post-visibility-tag.is-private{background:#2b3545;color:#bdc8d7}
+html.dark body.social-page .post-visibility-hint,
+body.social-page.dark .post-visibility-hint{color:#9eabbd}
+@media(max-width:760px){
+  .post-visibility-box{margin:0 11px 9px;padding:9px}
+  .post-visibility-options{gap:5px}
+  .visibility-option{min-height:44px;gap:4px;padding:4px}
+  .visibility-option>.material-icons-round{font-size:14px}
+  .visibility-option b{font-size:7px}
+  .visibility-option small{font-size:6px}
+}
+@media(max-width:350px){
+  .visibility-option{flex-direction:column;gap:2px;min-height:51px}
+  .visibility-option>span:last-child{align-items:center}
+}
