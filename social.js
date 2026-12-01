@@ -436,6 +436,7 @@
     form.append("token", auth.token);
     form.append("folder", "wallpaperhub/social/posts/" + safeUserId);
     form.append("useUniqueFileName", "true");
+    form.append("isPrivateFile", S.visibility === "public" ? "false" : "true");
 
     const status = $("#uploadStatusText") || $("#uploadStatus");
     if (status) status.textContent = "تم تأمين الرفع — جارٍ إرسال الصورة إلى ImageKit…";
@@ -547,6 +548,7 @@
         if (result.error) throw result.error;
         publishedPost = result.data;
       }
+      await loadSocialPrivateMediaUrls([publishedPost]);
       S.posts.unshift(publishedPost);
       S.offset = S.posts.length;
       S.likes.delete(String(publishedPost.id));
@@ -659,7 +661,9 @@
     const isPoll = String(post.post_type || "post") === "poll";
     const pollStats = S.pollStats.get(id) || { likes: 0, dislikes: 0, total: 0, myVote: null };
     const text = String(post.body || "");
-    const url = safeMediaUrl(post.media_url);
+    const visibility = String(post.visibility || "public");
+    const mediaSource = visibility === "public" ? post.media_url : post.display_media_url;
+    const url = safeMediaUrl(mediaSource);
     const isVideo = String(post.media_type || "").toLowerCase().startsWith("video/");
     let media = "";
     if (url && isVideo) {
@@ -788,6 +792,7 @@
       }
 
       await loadSharedPostFromUrl();
+      await loadSocialPrivateMediaUrls(S.posts);
       await loadSocialFollowStates(S.posts);
       await loadPollStats(S.posts);
       renderFeed();
@@ -801,6 +806,45 @@
     } finally {
       S.loading = false;
       $("#loadMore").classList.toggle("hidden", !S.more);
+    }
+  }
+
+  async function loadSocialPrivateMediaUrls(posts) {
+    const privatePosts = (posts || []).filter(post =>
+      post && String(post.visibility || "public") !== "public" && post.media_url
+    );
+    if (!privatePosts.length) return;
+
+    privatePosts.forEach(post => { post.display_media_url = ""; });
+    try {
+      const session = await S.db.auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) throw new Error("لا توجد جلسة لتجهيز صور المنشورات الخاصة.");
+
+      const ids = [...new Set(privatePosts.map(post => String(post.id)))].slice(0, 50);
+      const response = await fetch("/api/social/media-urls", {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({ ids })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true || !payload.mediaUrls) {
+        throw new Error(payload.message || "تعذر تجهيز صور المنشورات الخاصة.");
+      }
+      privatePosts.forEach(post => {
+        const signedUrl = payload.mediaUrls[String(post.id)];
+        post.display_media_url = typeof signedUrl === "string" ? signedUrl : "";
+      });
+    } catch (error) {
+      // Fail closed: text remains visible to an authorized viewer, but no public
+      // ImageKit URL is used as a fallback for a followers-only/private asset.
+      privatePosts.forEach(post => { post.display_media_url = ""; });
+      console.warn("SOCIAL PRIVATE MEDIA URL LOAD:", error?.message || error);
     }
   }
 
