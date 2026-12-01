@@ -19,6 +19,7 @@
     publishing: false,
     composerKind: "post",
     visibility: "public",
+    sharedPostUnavailable: false,
     pollStats: new Map(),
     file: null,
     previewUrl: "",
@@ -713,10 +714,15 @@
     "</article>";
   }
   function renderFeed() {
-    let posts = S.posts.filter(post =>
-      !S.hiddenPosts.has(String(post.id)) &&
-      !S.hiddenUsers.has(String(post.user_id))
-    );
+    const requestedPostId = getRequestedPostId();
+    const posts = S.posts.filter(post => {
+      const isRequestedPost = requestedPostId && String(post.id) === requestedPostId;
+      return Boolean(isRequestedPost) ||
+        (!S.hiddenPosts.has(String(post.id)) && !S.hiddenUsers.has(String(post.user_id)));
+    });
+    const unavailableNotice = S.sharedPostUnavailable
+      ? '<div class="shared-post-notice" role="status"><span class="material-icons-round" aria-hidden="true">info</span><div><b>هذا المنشور غير متاح</b><small>قد يكون خاصاً، أو محذوفاً، أو لا تملك صلاحية مشاهدته.</small></div></div>'
+      : "";
     feed.setAttribute("aria-busy", "false");
     if (!posts.length) {
       if (S.posts.length && (S.hiddenPosts.size || S.hiddenUsers.size)) {
@@ -729,8 +735,9 @@
       } else {
         showFeedState("البداية من هنا", "لا توجد منشورات في الخلاصة حالياً. كن أول من يشارك شيئاً مع المجتمع.", S.user ? "إنشاء أول منشور" : "");
       }
+      if (unavailableNotice) feed.insertAdjacentHTML("afterbegin", unavailableNotice);
     } else {
-      feed.innerHTML = posts.map(renderPost).join("");
+      feed.innerHTML = unavailableNotice + posts.map(renderPost).join("");
     }
 
     $("#loadMore").classList.toggle("hidden", !S.more);
@@ -743,7 +750,9 @@
     if (!S.db || S.loading) return;
     const shouldReset = Boolean(reset);
     if (shouldReset) {
-      if (new URLSearchParams(window.location.search).get("post")) sharedPostLoaded = false;
+      sharedPostLoaded = false;
+      sharedPostScrollPending = hasRequestedPostLink();
+      S.sharedPostUnavailable = false;
       S.posts = [];
       S.offset = 0;
       S.more = true;
@@ -760,6 +769,8 @@
     S.loading = true;
     $("#loadMore").classList.add("hidden");
     try {
+      if (shouldReset) await loadSharedPostFromUrl();
+      const requestedPosts = shouldReset ? S.posts.slice() : [];
       const result = await S.db.from("social_posts")
         .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility")
         .eq("is_deleted", false)
@@ -767,7 +778,16 @@
         .range(S.offset, S.offset + S.limit - 1);
       if (result.error) throw result.error;
       const rows = result.data || [];
-      S.posts = shouldReset ? rows : S.posts.concat(rows);
+      if (shouldReset) {
+        S.posts = rows.slice();
+        requestedPosts.forEach(sharedPost => {
+          if (!S.posts.some(item => String(item.id) === String(sharedPost.id))) {
+            S.posts.unshift(sharedPost);
+          }
+        });
+      } else {
+        S.posts = S.posts.concat(rows);
+      }
       S.offset += rows.length;
       S.more = rows.length === S.limit;
 
@@ -783,7 +803,6 @@
         (results[1].data || []).forEach(item => S.saves.add(String(item.post_id)));
       }
 
-      await loadSharedPostFromUrl();
       await loadSocialPrivateMediaUrls(S.posts);
       await loadSocialFollowStates(S.posts);
       await loadPollStats(S.posts);
@@ -887,41 +906,69 @@
 
   let sharedPostLoaded = false;
   let sharedPostScrollPending = false;
+
+  function getRequestedPostId() {
+    const params = new URLSearchParams(window.location.search || "");
+    let value = String(params.get("post") || "").trim();
+    if (!value) {
+      const match = String(window.location.hash || "").match(/^#post-(.+)$/i);
+      if (match) {
+        try { value = decodeURIComponent(match[1]); } catch (_) { value = match[1]; }
+      }
+    }
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : "";
+  }
+
+  function hasRequestedPostLink() {
+    const params = new URLSearchParams(window.location.search || "");
+    return params.has("post") || /^#post-/i.test(String(window.location.hash || ""));
+  }
+
   function scrollToRequestedPost() {
     if (!sharedPostScrollPending) return;
     sharedPostScrollPending = false;
-    const postId = new URLSearchParams(window.location.search).get("post");
+    const postId = getRequestedPostId();
     if (!postId) return;
-    window.setTimeout(() => {
-      const card = $("#post-" + CSS.escape(String(postId)));
-      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 90);
+
+    let attempts = 0;
+    const findAndScroll = () => {
+      const card = document.getElementById("post-" + postId);
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        card.classList.add("shared-post-focus");
+        window.setTimeout(() => card.classList.remove("shared-post-focus"), 4200);
+        return;
+      }
+      if (attempts++ < 12) window.setTimeout(findAndScroll, 100);
+    };
+    window.requestAnimationFrame(() => window.requestAnimationFrame(findAndScroll));
   }
 
   async function loadSharedPostFromUrl() {
-    if (sharedPostLoaded || !S.db) return;
-    const postId = new URLSearchParams(window.location.search).get("post");
-    if (!postId) return;
+    if (sharedPostLoaded || !S.db || !hasRequestedPostLink()) return;
     sharedPostLoaded = true;
-    sharedPostScrollPending = true;
+    const postId = getRequestedPostId();
+    sharedPostScrollPending = Boolean(postId);
+    if (!postId) {
+      S.sharedPostUnavailable = true;
+      return;
+    }
+
     if (S.posts.some(post => String(post.id) === String(postId))) return;
     try {
       const result = await S.db.from("social_posts")
         .select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility")
-        .eq("id", postId).eq("is_deleted", false).maybeSingle();
+        .eq("id", postId)
+        .eq("is_deleted", false)
+        .maybeSingle();
       if (result.error) throw result.error;
       if (result.data) {
         S.posts.unshift(result.data);
-        if (S.user) {
-          const [like, save] = await Promise.all([
-            S.db.from("social_post_likes").select("post_id").eq("user_id", S.user.id).eq("post_id", postId).maybeSingle(),
-            S.db.from("social_post_saves").select("post_id").eq("user_id", S.user.id).eq("post_id", postId).maybeSingle()
-          ]);
-          if (like.data) S.likes.add(String(postId));
-          if (save.data) S.saves.add(String(postId));
-        }
+      } else {
+        S.sharedPostUnavailable = true;
       }
     } catch (error) {
+      S.sharedPostUnavailable = true;
       console.warn("SHARED POST LOAD:", error);
     }
   }
@@ -973,16 +1020,9 @@
   }
 
   async function sharePost(post) {
-    const link = window.location.origin + "/social.html?post=" + encodeURIComponent(post.id) + "#post-" + encodeURIComponent(post.id);
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "منشور من WallpaperHub", text: post.body || "شاهد هذا المنشور من مجتمع WallpaperHub", url: link });
-      } catch (error) {
-        if (error && error.name !== "AbortError") await copyText(link, "تم نسخ رابط المنشور");
-      }
-    } else {
-      await copyText(link, "تم نسخ رابط المنشور");
-    }
+    const link = new URL("https://wallpaperhub-morocco.vercel.app/social");
+    link.searchParams.set("post", String(post.id));
+    await copyText(link.toString(), "تم نسخ رابط المنشور");
   }
 
   function openEditPost(post) {
@@ -1746,9 +1786,9 @@
     });
 
     window.addEventListener("hashchange", () => {
-      const id = window.location.hash.replace(/^#post-/, "");
+      const id = getRequestedPostId();
       if (!id) return;
-      const card = $("#post-" + CSS.escape(id));
+      const card = document.getElementById("post-" + id);
       if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
