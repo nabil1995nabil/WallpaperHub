@@ -48,7 +48,7 @@ let messageLongPressStartY = 0;
 const MESSAGE_LONG_PRESS_MS = 520;
 
 // ================= Real WebRTC Voice Room =================
-const VOICE_MAX_PARTICIPANTS = 6;
+const VOICE_MAX_PARTICIPANTS = 20;
 let voiceChannel = null;
 let voiceLocalStream = null;
 let voicePeers = new Map();
@@ -1091,7 +1091,7 @@ function getTrendingCommunityTopics(){
       counts.set(key,existing);
     });
   });
-  return [...counts.values()].filter(item=>item.count>=2).sort((a,b)=>b.count-a.count||b.lastActivity-a.lastActivity).slice(0,18);
+  return [...counts.values()].filter(item=>item.count>=2).sort((a,b)=>b.count-a.count||b.lastActivity-a.lastActivity).slice(0,8);
 }
 
 function messageMatchesCommunityTopic(message,topic){
