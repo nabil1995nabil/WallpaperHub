@@ -2892,9 +2892,16 @@ function createVoiceParticipantRow(profile){
   copy.append(name,status);row.append(avatar,copy);
   if(!own){
     const menuButton=document.createElement('button');menuButton.type='button';menuButton.className='voice-member-menu-button';
-    menuButton.setAttribute('aria-label',`خيارات ${profile.name||'العضو'}`);menuButton.setAttribute('aria-haspopup','menu');
-    menuButton.innerHTML='<span class="material-icons-round" aria-hidden="true">more_horiz</span>';
-    menuButton.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openVoiceParticipantMenu(profile,menuButton)});
+    menuButton.setAttribute('aria-label',`خيارات ${profile.name||'العضو'}`);
+    menuButton.setAttribute('title','خيارات العضو');
+    menuButton.setAttribute('aria-haspopup','menu');
+    menuButton.setAttribute('aria-expanded','false');
+    menuButton.innerHTML='<span class="material-icons-round" aria-hidden="true">more_vert</span>';
+    menuButton.addEventListener('click',event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      openVoiceParticipantMenu(profile,menuButton);
+    });
     row.appendChild(menuButton);
   }
   return row;
