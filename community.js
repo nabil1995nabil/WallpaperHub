@@ -62,7 +62,11 @@ let voiceMuted = false;
 let voiceReadyPromise = null;
 let voiceAudioContext = null;
 let voiceAudioMonitors = new Map();
-let voiceSlotByUser = new Map();
+const voiceLocallyMutedParticipants=new Set();
+const voiceBlockedParticipants=new Set();
+const voiceBlockStatusChecked=new Set();
+const voiceBlockStatusPending=new Set();
+let voiceParticipantMenuElement=null;
 // مكالمة الفيديو: بيانات مؤقتة داخل Supabase Realtime فقط، دون تخزين الوسائط أو سجل دائم.
 const VIDEO_MAX_PARTICIPANTS = 6;
 let videoChannel = null;
@@ -1178,7 +1182,7 @@ function addRealtimeMessage(message){
   updateMessageCount();
   refreshMemberFollowStates().catch(()=>{});
   if(activeTab==='files')renderSharedFiles();
-  if(activeTab==='trending')renderTrendingTopics();
+  renderTrendingTopics();
 }
 
 function removeRealtimeMessage(id){
@@ -1188,7 +1192,7 @@ function removeRealtimeMessage(id){
   if(activeTab==='general')renderGeneralCommunityFeed(false);
   else updateMessageCount();
   if(activeTab==='files')renderSharedFiles();
-  if(activeTab==='trending')renderTrendingTopics();
+  renderTrendingTopics();
 }
 
 async function loadMessages(){
@@ -2721,12 +2725,10 @@ function showTab(tab){
   $('#membersPanel').classList.toggle('hidden',tab !== 'members');
   $('#filesPanel').classList.toggle('hidden',tab !== 'files');
   $('#topicsPanel').classList.toggle('hidden',tab !== 'topics');
-  $('#trendingPanel').classList.toggle('hidden',tab !== 'trending');
   $('#roomsPanel').classList.toggle('hidden',tab !== 'rooms');
   $('#roomChatPanel').classList.add('hidden');
 
   if(tab==='general')renderGeneralCommunityFeed(false);
-  if(tab==='trending')renderTrendingTopics();
   if(tab === 'rooms') loadCommunityRooms();
 
   if(tab === 'members'){
@@ -2753,37 +2755,35 @@ $('#clearTopicFilter')?.addEventListener('click',()=>{
   renderGeneralCommunityFeed(false);
 });
 
-const communityHero = $('#communityHero');
-const normalHero = $('#normalHero');
-const voiceHeroMode = $('#voiceHeroMode');
+const communityHero=$('#communityHero');
+const voiceWorkspace=$('#voiceWorkspace');
 
-function currentVoiceProfile(){
-  const metadata = currentUser?.user_metadata || {};
-  const member = membersCache.find(member => String(member?.id || '') === String(currentUser?.id || ''));
-  return {
-    id:String(currentUser?.id || ''),
-    name:
-      member?.name || metadata.full_name || metadata.name || metadata.user_name ||
-      currentUser?.email?.split('@')[0] || 'عضو',
-    avatarUrl:
-      member?.avatarUrl || metadata.avatar_url || metadata.avatarUrl || metadata.picture || ''
-  };
+function setVoiceWorkspaceView(view='participants'){
+  const showChat=view==='chat';
+  document.body.classList.toggle('voice-chat-view',showChat);
+  const peopleButton=$('#voiceViewParticipants'),chatButton=$('#voiceViewChat'),peopleView=$('#voiceParticipantsView');
+  if(peopleButton){peopleButton.classList.toggle('active',!showChat);peopleButton.setAttribute('aria-selected',String(!showChat))}
+  if(chatButton){chatButton.classList.toggle('active',showChat);chatButton.setAttribute('aria-selected',String(showChat))}
+  if(peopleView)peopleView.classList.toggle('hidden',showChat);
+  if(showChat)showTab('general');
 }
-
 function showCommunityHero(){
-  communityHero?.classList.remove('is-voice');
-  if(normalHero) normalHero.setAttribute('aria-hidden','false');
-  if(voiceHeroMode) voiceHeroMode.setAttribute('aria-hidden','true');
+  document.body.classList.remove('voice-room-open','voice-chat-view');
+  voiceWorkspace?.classList.add('hidden');
+  voiceWorkspace?.setAttribute('aria-hidden','true');
 }
-
 async function showVoiceHero(){
   const moderation=await loadCommunityModeration({silent:true});
-  if(!moderation || !ensureCommunityPermission('voice')) return;
-  communityHero?.classList.add('is-voice');
-  if(normalHero) normalHero.setAttribute('aria-hidden','true');
-  if(voiceHeroMode) voiceHeroMode.setAttribute('aria-hidden','false');
-  ensureVoicePresenceChannel().catch(() => {});
-  requestAnimationFrame(() => updateVoicePresenceUI());
+  if(!moderation||!ensureCommunityPermission('voice'))return;
+  document.body.classList.add('voice-room-open');
+  voiceWorkspace?.classList.remove('hidden');
+  voiceWorkspace?.setAttribute('aria-hidden','false');
+  setVoiceWorkspaceView('participants');
+  try{
+    await ensureVoicePresenceChannel();
+    updateVoicePresenceUI();
+    refreshVoiceParticipantBlockStatuses(false).catch(()=>{});
+  }catch(error){showToast(error.message||'تعذر الاتصال بالغرفة الصوتية')}
 }
 
 function voicePresenceProfiles(){
@@ -2818,161 +2818,119 @@ function voiceParticipantIds(){
     .filter(id => id && (!currentUser || id !== String(currentUser.id)));
 }
 
-function releaseVoiceSlot(userId){
-  const id = String(userId || '');
-  if(id) voiceSlotByUser.delete(id);
+function voiceVisiblePresenceProfiles(){
+  return voicePresenceProfiles().filter(profile=>!voiceBlockedParticipants.has(String(profile.id)));
 }
-
-function assignVoiceSlot(userId){
-  const id = String(userId || '');
-  if(!id) return 0;
-
-  const current = voiceSlotByUser.get(id);
-  if(current) return current;
-
-  const occupied = new Set(voiceSlotByUser.values());
-  for(let slot = 1; slot <= VOICE_MAX_PARTICIPANTS; slot += 1){
-    if(!occupied.has(slot)){
-      voiceSlotByUser.set(id,slot);
-      return slot;
-    }
+function closeVoiceParticipantMenu(){
+  if(voiceParticipantMenuElement){voiceParticipantMenuElement.remove();voiceParticipantMenuElement=null}
+}
+function appendVoiceMenuAction(menu,label,icon,action,kind=''){
+  const button=document.createElement('button');button.type='button';button.className='voice-participant-menu-action'+(kind?' '+kind:'');button.setAttribute('role','menuitem');
+  const glyph=document.createElement('span');glyph.className='material-icons-round';glyph.textContent=icon;
+  const copy=document.createElement('span');copy.textContent=label;button.append(glyph,copy);
+  button.addEventListener('click',async event=>{event.preventDefault();event.stopPropagation();closeVoiceParticipantMenu();await action()});
+  menu.appendChild(button);
+}
+function setVoiceParticipantMuted(userId,muted){
+  const id=String(userId||'');if(!id||id===String(currentUser?.id||''))return;
+  if(muted)voiceLocallyMutedParticipants.add(id);else voiceLocallyMutedParticipants.delete(id);
+  const audio=voicePeers.get(id)?.audio;if(audio)audio.muted=Boolean(muted);
+  updateVoicePresenceUI();showToast(muted?'تم كتم صوت هذا العضو لديك فقط':'تم إلغاء كتم صوت العضو لديك');
+}
+async function blockVoiceParticipant(profile){
+  const target=String(profile?.id||'');if(!currentUser||!target||target===String(currentUser.id))return;
+  if(!window.confirm(`حظر ${String(profile.name||'هذا العضو')}؟ سيُمنع التواصل بين الحسابين فقط، ولن يتأثر بقية المشاركين.`))return;
+  try{
+    await fetchJson(`/api/users/${encodeURIComponent(target)}/block`,{method:'POST',headers:{'Content-Type':'application/json',...(await authHeaders())},body:JSON.stringify({})});
+    voiceBlockedParticipants.add(target);voiceBlockStatusChecked.add(target);voiceLocallyMutedParticipants.delete(target);closeVoicePeer(target);
+    if(voiceChannel&&voiceJoined)voiceChannel.send({type:'broadcast',event:'voice-signal',payload:{type:'blocked',from:String(currentUser.id),to:target}}).catch(()=>{});
+    updateVoicePresenceUI();showToast('تم الحظر بين الحسابين. لن تتأثر بقية الغرفة.');
+  }catch(error){showToast(error.message||'تعذر حظر هذا العضو')}
+}
+async function openVoiceParticipantPrivateChat(profile){await openPrivateChat(profile)}
+function openVoiceParticipantMenu(profile,trigger){
+  closeVoiceParticipantMenu();if(!profile?.id||String(profile.id)===String(currentUser?.id||''))return;
+  const id=String(profile.id),muted=voiceLocallyMutedParticipants.has(id),menu=document.createElement('div');
+  menu.className='voice-participant-menu';menu.setAttribute('role','menu');menu.setAttribute('aria-label',`خيارات ${profile.name||'العضو'}`);
+  appendVoiceMenuAction(menu,muted?'إلغاء الكتم':'كتم صوت العضو',muted?'volume_up':'volume_off',()=>setVoiceParticipantMuted(id,!muted));
+  appendVoiceMenuAction(menu,'مراسلة','chat_bubble_outline',()=>openVoiceParticipantPrivateChat(profile));
+  appendVoiceMenuAction(menu,'حظر','block',()=>blockVoiceParticipant(profile),'is-danger');
+  document.body.appendChild(menu);
+  const rect=trigger.getBoundingClientRect(),width=198,height=menu.offsetHeight||140;
+  menu.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+rect.width-width))+'px';
+  menu.style.top=Math.max(8,Math.min(window.innerHeight-height-8,rect.bottom+7))+'px';
+  voiceParticipantMenuElement=menu;requestAnimationFrame(()=>menu.classList.add('is-open'));
+}
+function createVoiceParticipantRow(profile){
+  const id=String(profile.id),own=String(currentUser?.id||'')===id,row=document.createElement('article');
+  row.className='voice-person';row.dataset.userId=id;if(own)row.classList.add('is-own');
+  if(voiceLocallyMutedParticipants.has(id))row.classList.add('is-muted');
+  if(voiceAudioMonitors.get(id)?.speaking)row.classList.add('is-speaking');
+  const avatar=document.createElement('span');avatar.className='avatar-placeholder';
+  const avatarUrl=String(profile.avatarUrl||'').trim();
+  if(avatarUrl){const image=document.createElement('img');image.src=avatarUrl;image.alt='';image.loading='lazy';image.decoding='async';avatar.appendChild(image)}
+  else avatar.textContent=initials(profile.name);
+  const copy=document.createElement('span');copy.className='voice-person-copy';
+  const name=document.createElement('b');name.textContent=String(profile.name||'عضو')+(own?' · أنت':'');
+  const status=document.createElement('small');status.textContent=own?(voiceMuted?'الميكروفون مكتوم':'أنت في الغرفة'):(voiceLocallyMutedParticipants.has(id)?'مكتوم لديك':'مشارك الآن');
+  copy.append(name,status);row.append(avatar,copy);
+  if(!own){
+    const menuButton=document.createElement('button');menuButton.type='button';menuButton.className='voice-member-menu-button';
+    menuButton.setAttribute('aria-label',`خيارات ${profile.name||'العضو'}`);menuButton.setAttribute('aria-haspopup','menu');
+    menuButton.innerHTML='<span class="material-icons-round" aria-hidden="true">more_horiz</span>';
+    menuButton.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openVoiceParticipantMenu(profile,menuButton)});
+    row.appendChild(menuButton);
   }
-  return 0;
+  return row;
 }
-
-function voiceSlotElement(slotNumber){
-  return document.querySelector(`#voicePeople [data-slot="${slotNumber}"]`);
-}
-
-function clearVoiceSlot(slot){
-  if(!slot) return;
-  slot.classList.remove('is-speaking','is-own','is-occupied');
-  slot.classList.add('is-empty');
-  slot.dataset.userId = '';
-  slot.setAttribute('aria-label','مكان شاغر في الغرفة الصوتية');
-  slot.innerHTML = `
-    <span class="voice-empty-avatar">
-      <span class="material-icons-round">add</span>
-    </span>
-  `;
-}
-
-function setVoiceSlot(slotNumber,profile){
-  const slot = voiceSlotElement(slotNumber);
-  if(!slot) return;
-
-  if(!profile){
-    clearVoiceSlot(slot);
-    return;
-  }
-
-  const own = currentUser && String(profile.id) === String(currentUser.id);
-  const avatar = String(profile.avatarUrl || '').trim();
-
-  slot.classList.remove('is-empty');
-  slot.classList.add('is-occupied');
-  slot.classList.toggle('is-own',Boolean(own));
-  slot.dataset.userId = String(profile.id);
-  slot.setAttribute('aria-label',`${profile.name}${own ? ' — أنت' : ''}`);
-
-  const avatarWrap = document.createElement('span');
-  avatarWrap.className = 'avatar-placeholder';
-
-  if(avatar){
-    const image = document.createElement('img');
-    image.src = avatar;
-    image.alt = '';
-    image.loading = 'eager';
-    image.decoding = 'async';
-    avatarWrap.appendChild(image);
-  }else{
-    avatarWrap.textContent = initials(profile.name);
-  }
-
-  const speakingWave = document.createElement('span');
-  speakingWave.className = 'voice-speaking-wave';
-  speakingWave.setAttribute('aria-hidden','true');
-  speakingWave.innerHTML = '<span></span><span></span><span></span>';
-
-  const onlineDot = document.createElement('i');
-  onlineDot.className = 'voice-online-dot';
-  onlineDot.setAttribute('aria-hidden','true');
-
-  slot.innerHTML = '';
-  slot.append(avatarWrap,speakingWave,onlineDot);
-
-  if(own){
-    const leaveButton = document.createElement('button');
-    leaveButton.type = 'button';
-    leaveButton.className = 'voice-person-exit';
-    leaveButton.title = 'الخروج من المحادثة';
-    leaveButton.setAttribute('aria-label','الخروج من المحادثة الصوتية');
-    leaveButton.innerHTML = '<span class="material-icons-round">close</span>';
-    leaveButton.addEventListener('click',event => {
-      event.stopPropagation();
-      leaveVoiceRoom().then(() => {
-        showCommunityHero();
-        showToast('تم الخروج من المحادثة الصوتية');
-      });
-    });
-    slot.appendChild(leaveButton);
-  }
-}
-
 function syncVoiceSlots(){
-  const participants = voicePresenceProfiles();
-  const activeIds = new Set(participants.map(profile => String(profile.id)));
-
-  for(const id of [...voiceSlotByUser.keys()]){
-    if(!activeIds.has(String(id))){
-      const oldSlotNumber = voiceSlotByUser.get(id);
-      releaseVoiceSlot(id);
-      if(oldSlotNumber) clearVoiceSlot(voiceSlotElement(oldSlotNumber));
-      stopVoiceSpeakingMonitor(id);
-    }
-  }
-
-  participants.forEach(profile => assignVoiceSlot(profile.id));
-
-  for(let slotNumber = 1; slotNumber <= VOICE_MAX_PARTICIPANTS; slotNumber += 1){
-    const id = [...voiceSlotByUser.entries()]
-      .find(([,number]) => number === slotNumber)?.[0];
-
-    const profile = participants.find(item => String(item.id) === String(id));
-    setVoiceSlot(slotNumber,profile || null);
-  }
+  const list=$('#voicePeople');if(!list)return;
+  const all=voicePresenceProfiles(),active=new Set(all.map(profile=>String(profile.id)));
+  for(const id of [...voiceLocallyMutedParticipants])if(!active.has(id))voiceLocallyMutedParticipants.delete(id);
+  const profiles=voiceVisiblePresenceProfiles(),fragment=document.createDocumentFragment();
+  if(!profiles.length){
+    const empty=document.createElement('div');empty.className='voice-empty';
+    empty.textContent=all.length?'لا تظهر بعض الحسابات بسبب الحظر المتبادل.':'لا يوجد مشاركون الآن. انضم إلى المكالمة لتبدأ.';
+    fragment.appendChild(empty);
+  }else profiles.forEach(profile=>fragment.appendChild(createVoiceParticipantRow(profile)));
+  list.replaceChildren(fragment);
+}
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('.voice-participant-menu,.voice-member-menu-button'))closeVoiceParticipantMenu()},{capture:true});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeVoiceParticipantMenu()});
+window.addEventListener('resize',closeVoiceParticipantMenu,{passive:true});
+async function refreshVoiceParticipantBlockStatuses(force=false){
+  if(!currentUser)return;
+  const profiles=voicePresenceProfiles().filter(profile=>String(profile.id)!==String(currentUser.id));
+  const targets=profiles.map(profile=>String(profile.id)).filter(id=>!voiceBlockStatusPending.has(id)&&(force||!voiceBlockStatusChecked.has(id)));
+  if(!targets.length)return;
+  let headers={};try{headers=await authHeaders()}catch(_error){}
+  await Promise.all(targets.map(async id=>{
+    voiceBlockStatusPending.add(id);
+    try{
+      const state=await fetchJson(`/api/users/${encodeURIComponent(id)}/block-status`,{headers});
+      voiceBlockStatusChecked.add(id);
+      if(state?.blockedByViewer||state?.blockedViewer){voiceBlockedParticipants.add(id);voiceLocallyMutedParticipants.delete(id);closeVoicePeer(id)}
+      else voiceBlockedParticipants.delete(id);
+    }catch(_error){}finally{voiceBlockStatusPending.delete(id)}
+  }));
+  updateVoicePresenceUI();
 }
 
 function updateVoicePresenceUI(){
   syncVoiceSlots();
-  if(voiceJoined) activeVoiceCallPeak = Math.max(activeVoiceCallPeak,voicePresenceProfiles().length);
-
-  const count = Math.min(voicePresenceProfiles().length,VOICE_MAX_PARTICIPANTS);
-  const online = $('#voiceOnlineCount');
-  const listeners = $('#voiceListenerCount');
-  if(online) online.textContent = String(count);
-  if(listeners) listeners.textContent = `${count}/${VOICE_MAX_PARTICIPANTS}`;
-
-  const joinButton = $('#joinVoice');
-  const backButton = $('#voiceBackToChat');
-  const actions = $('.voice-actions');
-
-  if(joinButton){
-    joinButton.hidden = voiceJoined || count >= VOICE_MAX_PARTICIPANTS;
-  }
-
-  // Keep the return button visible even while connected.
-  if(actions) actions.hidden = false;
-  if(backButton) backButton.hidden = false;
+  if(voiceJoined)activeVoiceCallPeak=Math.max(activeVoiceCallPeak,voicePresenceProfiles().length);
+  const count=Math.min(voicePresenceProfiles().length,VOICE_MAX_PARTICIPANTS);
+  const online=$('#voiceOnlineCount'),listeners=$('#voiceListenerCount');
+  if(online)online.textContent=String(count);if(listeners)listeners.textContent=`${count}/${VOICE_MAX_PARTICIPANTS}`;
+  const joinButton=$('#joinVoice');if(joinButton){joinButton.disabled=!voiceJoined&&count>=VOICE_MAX_PARTICIPANTS;joinButton.title=joinButton.disabled?'الغرفة ممتلئة حالياً':''}
+  const leaveButton=$('#voiceLeaveCall');if(leaveButton)leaveButton.classList.toggle('is-connected',voiceJoined);
 }
 
 
 function setVoiceSpeaking(peerId,speaking){
-  const id = String(peerId || '');
-  const slotNumber = voiceSlotByUser.get(id);
-  const slot = slotNumber ? voiceSlotElement(slotNumber) : null;
-  if(!slot) return;
-  slot.classList.toggle('is-speaking',Boolean(speaking));
+  const id=String(peerId||'');
+  const row=[...document.querySelectorAll('#voicePeople [data-user-id]')].find(item=>item.dataset.userId===id);
+  if(row)row.classList.toggle('is-speaking',Boolean(speaking));
 }
 
 function stopVoiceSpeakingMonitor(peerId){
@@ -3044,22 +3002,14 @@ async function startVoiceSpeakingMonitor(peerId,stream){
 }
 
 function setVoiceButtonState(active){
-  const button = $('#joinVoice');
-  if(!button) return;
-
+  const button=$('#joinVoice');if(!button)return;
   if(active){
-    button.innerHTML = voiceMuted
-      ? '<span>الميكروفون مكتوم</span><span class="material-icons-round">mic_off</span>'
-      : '<span>متصل الآن</span><span class="material-icons-round">mic</span>';
-    button.classList.add('voice-connected');
-    button.classList.toggle('voice-muted',voiceMuted);
-    button.setAttribute('aria-pressed',String(voiceMuted));
+    button.innerHTML=voiceMuted?'<span>تشغيل الميكروفون</span><span class="material-icons-round">mic</span>':'<span>كتم الميكروفون</span><span class="material-icons-round">mic_off</span>';
+    button.classList.add('voice-connected');button.classList.toggle('voice-muted',voiceMuted);button.setAttribute('aria-pressed',String(voiceMuted));
   }else{
-    button.innerHTML = '<span>انضم إلى المحادثة المباشرة</span><span class="material-icons-round">mic</span>';
-    button.classList.remove('voice-connected','voice-muted');
-    button.removeAttribute('aria-pressed');
+    button.innerHTML='<span>انضم إلى المكالمة</span><span class="material-icons-round">mic</span>';
+    button.classList.remove('voice-connected','voice-muted');button.removeAttribute('aria-pressed');
   }
-
   updateVoicePresenceUI();
 }
 
@@ -3133,6 +3083,7 @@ function createVoicePeer(peerId,initiator){
     }
 
     audio.srcObject = stream;
+    audio.muted = voiceLocallyMutedParticipants.has(String(peerId));
     audio.play().catch(() => {});
     startVoiceSpeakingMonitor(peerId,stream).catch(()=>{});
   };
@@ -3179,6 +3130,14 @@ async function handleVoiceSignal(payload){
   const to = String(payload.to || '');
   if(!from || !to || to !== String(currentUser.id) || from === String(currentUser.id)) return;
 
+  if(payload.type === 'blocked'){
+    try{
+      const state=await fetchJson(`/api/users/${encodeURIComponent(from)}/block-status`,{headers:await authHeaders()});
+      if(state?.blockedByViewer||state?.blockedViewer){voiceBlockedParticipants.add(from);voiceBlockStatusChecked.add(from);closeVoicePeer(from);updateVoicePresenceUI()}
+    }catch(_error){}
+    return;
+  }
+  if(voiceBlockedParticipants.has(from))return;
   if(payload.type === 'bye'){
     closeVoicePeer(from);
     return;
@@ -3233,7 +3192,7 @@ async function syncVoicePeers(){
 
   if(!voiceJoined || !voiceChannel || !currentUser) return;
 
-  const ids = voiceParticipantIds().filter(id => !voicePeers.has(String(id)));
+  const ids = voiceParticipantIds().filter(id => !voicePeers.has(String(id))&&!voiceBlockedParticipants.has(String(id)));
   for(const peerId of ids){
     const initiator = String(currentUser.id) < String(peerId);
     createVoicePeer(peerId,initiator);
@@ -3268,6 +3227,7 @@ async function ensureVoicePresenceChannel(){
     .on('broadcast',{event:'voice-signal'},({payload}) => handleVoiceSignal(payload))
     .on('presence',{event:'sync'},() => {
       updateVoicePresenceUI();
+      refreshVoiceParticipantBlockStatuses(false).catch(()=>{});
       refreshVoiceCallMessages();
       syncVoicePeers();
     })
@@ -3284,9 +3244,9 @@ async function ensureVoicePresenceChannel(){
       });
 
       ids.forEach(id => {
-        const slot = voiceSlotByUser.get(id);
-        releaseVoiceSlot(id);
-        if(slot) clearVoiceSlot(voiceSlotElement(slot));
+        voiceLocallyMutedParticipants.delete(id);
+        voiceBlockedParticipants.delete(id);
+        voiceBlockStatusChecked.delete(id);
         closeVoicePeer(id);
       });
 
@@ -3386,7 +3346,11 @@ async function leaveVoiceRoom(){
   clearInterval(voiceModerationPollTimer);
   voiceModerationPollTimer=null;
   voiceMuted = false;
-  voiceSlotByUser.clear();
+  voiceLocallyMutedParticipants.clear();
+  voiceBlockedParticipants.clear();
+  voiceBlockStatusChecked.clear();
+  voiceBlockStatusPending.clear();
+  closeVoiceParticipantMenu();
   setVoiceButtonState(false);
 
   if(document.body.classList.contains('voice-active')) updateVoicePresenceUI();
@@ -3401,6 +3365,7 @@ function startVoiceModerationPolling(){
       return;
     }
     const state=await loadCommunityModeration({silent:true});
+    await refreshVoiceParticipantBlockStatuses(true).catch(()=>{});
     if(state && !state.canVoice){
       await leaveVoiceRoom();
       showCommunityHero();
@@ -3487,6 +3452,7 @@ async function joinRealVoiceRoom(){
     startVoiceModerationPolling();
     setVoiceButtonState(true);
     updateVoicePresenceUI();
+    await refreshVoiceParticipantBlockStatuses(true).catch(()=>{});
     startVoiceSpeakingMonitor(me.id,voiceLocalStream).catch(()=>{});
     await syncVoicePeers();
 
@@ -3690,10 +3656,10 @@ $('#videoCameraToggle')?.addEventListener('click',()=>{if(!videoLocalStream)retu
 $('#videoShareToggle')?.addEventListener('click',()=>showToast('مشاركة الشاشة غير مفعّلة في هذه النسخة'));
 $('#videoMoreToggle')?.addEventListener('click',()=>showToast('المكالمة تدعم حتى 6 أعضاء'));
 $('#voiceRoomShortcut')?.addEventListener('click',showVoiceHero);
-$('#voiceBackToChat')?.addEventListener('click',async () => {
-  await leaveVoiceRoom();
-  showCommunityHero();
-  showTab('general');
+$('#voiceViewParticipants')?.addEventListener('click',()=>setVoiceWorkspaceView('participants'));
+$('#voiceViewChat')?.addEventListener('click',()=>setVoiceWorkspaceView('chat'));
+$('#voiceLeaveCall')?.addEventListener('click',async()=>{
+  await leaveVoiceRoom();showCommunityHero();showTab('general');showToast('غادرت الغرفة الصوتية');
 });
 
 const joinVoiceButton = $('#joinVoice');
