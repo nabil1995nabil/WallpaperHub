@@ -499,9 +499,9 @@ button:disabled {
 .voice-person-copy{display:flex;min-width:0;flex-direction:column;gap:3px}
 .voice-person-copy b{overflow:hidden;color:var(--ink-strong);font-size:10px;font-weight:900;text-overflow:ellipsis;white-space:nowrap}
 .voice-person-copy small{overflow:hidden;color:var(--muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}
-.voice-member-menu-button{position:absolute;left:8px;top:50%;display:grid;width:28px;height:28px;place-items:center;color:var(--muted-strong);background:transparent;border:0;border-radius:9px;cursor:pointer;transform:translateY(-50%)}
-.voice-member-menu-button:hover{color:var(--brand);background:var(--brand-soft)}
-.voice-member-menu-button .material-icons-round{font-size:19px}
+.voice-member-menu-button{position:absolute;z-index:5;left:8px;right:auto;top:50%;display:grid;visibility:visible;opacity:1;width:32px;height:32px;place-items:center;color:var(--muted-strong);background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px rgba(20,30,55,.08);cursor:pointer;transform:translateY(-50%);pointer-events:auto}
+.voice-member-menu-button:hover,.voice-member-menu-button:focus-visible{color:var(--brand);background:var(--brand-soft);border-color:var(--brand)}
+.voice-member-menu-button .material-icons-round{display:block;font-size:20px;line-height:1}
 .voice-empty{display:flex;min-height:70px;align-items:center;justify-content:center;width:100%;padding:14px;color:var(--muted);text-align:center;background:var(--surface-soft);border:1px dashed var(--line-strong);border-radius:14px;font-size:10px;line-height:1.8}
 .voice-participant-menu{position:fixed;z-index:220;display:flex;width:198px;flex-direction:column;gap:3px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);opacity:0;transform:translateY(-7px) scale(.97);transform-origin:top right;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
 .voice-participant-menu.is-open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
