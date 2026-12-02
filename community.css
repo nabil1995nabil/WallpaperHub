@@ -56,14 +56,17 @@ body.wh-page-community.dark{
 
 html {
   min-width: 320px;
-  scroll-behavior: smooth;
-  scrollbar-gutter: stable;
+  overflow-x: clip;
+  scroll-behavior: auto;
+  scrollbar-gutter: auto;
 }
 
 body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  overflow-x: clip;
+  overscroll-behavior-y: auto;
   color: var(--ink);
   background: var(--page);
   font-family: inherit;
@@ -636,6 +639,7 @@ button:disabled {
   background:var(--room-tabs-bg);border:0;border-bottom:1px solid var(--line);
   border-radius:0;box-shadow:none;scrollbar-width:none;
 }
+.room-tabs{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .room-tabs::-webkit-scrollbar{display:none}
 .room-tab{
   position:relative;display:flex;min-width:0;min-height:49px;flex:0 0 auto;
@@ -1905,10 +1909,15 @@ body.forum-modal-open { overflow: hidden; }
   .content-layout{grid-template-columns:minmax(0,1fr);gap:0}
   .right-column{display:none}
   .chat-card{
-    width:100%;min-height:calc(100dvh - 330px);
-    border:0;border-radius:0;box-shadow:none;background:var(--surface);
+    width:100%;min-height:0;height:auto;
+    overflow:visible;border:0;border-radius:0;
+    box-shadow:none;background:var(--surface);
   }
-  .feed{min-height:calc(100dvh - 500px);max-height:none;padding:16px 12px}
+  .feed{
+    min-height:0;max-height:none;flex:0 0 auto;
+    overflow:visible;overscroll-behavior:auto;
+    padding:16px 12px;
+  }
   .hero-card { right: 12%; }
   .hero-card-back { right: 18%; }
   .hero-bubble { right: 17%; }
@@ -1933,7 +1942,7 @@ body.forum-modal-open { overflow: hidden; }
 }
 
 @media (max-width: 620px) {
-  .topbar { min-height: 66px; margin-bottom: 13px; }
+  .topbar { position:relative;top:auto;min-height:66px;margin-bottom:13px; }
   .mobile-brand { font-size: 16px; }
   .brand-mark { width: 35px; height: 35px; flex-basis: 35px; border-radius: 11px; }
   .top-actions { gap: 6px; }
@@ -1957,13 +1966,18 @@ body.forum-modal-open { overflow: hidden; }
   .room-tab { min-height: 44px; gap: 5px; padding: 7px 8px 9px; }
   .room-tab b { font-size: 9px; }
   .room-tab small { display: none; }
-  .chat-card { min-height:calc(100dvh - 300px); border-radius:0; }
+  .chat-card { min-height:0;height:auto;overflow:visible;border-radius:0; }
   .chat-head { min-height: 64px; padding: 10px 12px; }
   .room-status-icon { width: 36px; height: 36px; flex-basis: 36px; border-radius: 11px; }
   .chat-title b { font-size: 11px; }
   .chat-title small { font-size: 9px; }
   .chat-tools .small-icon { width: 32px; height: 32px; }
-  .feed { min-height:calc(100dvh - 500px); max-height:none; gap:13px; padding:13px 10px; }
+  .feed {
+    min-height:0;max-height:none;flex:0 0 auto;
+    overflow:visible;overscroll-behavior:auto;
+    gap:13px;padding:13px 10px;
+    -webkit-overflow-scrolling:auto;
+  }
   .topic-filter-bar { margin:8px 10px 0; font-size:9px; }
   .trending-panel { padding:8px 0 16px!important; }
   .trending-topic-list { gap:3px 13px; }
@@ -2078,3 +2092,6 @@ body.wh-page-community.dark .forum-panel-heading h2,body.wh-page-community.dark 
 body.wh-page-community .community-hero .hero-copy h1,body.wh-page-community .community-hero .voice-heading h1{color:#fff}
 body.wh-page-community .community-hero .hero-copy p,body.wh-page-community .community-hero .voice-heading p{color:rgba(241,243,255,.76)}
 
+
+/* Community: remove the floating help launcher so it never covers content. */
+#whAiHelpLauncher,.wh-ai-help-launcher{display:none!important;pointer-events:none!important}
