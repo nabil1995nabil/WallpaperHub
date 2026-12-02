@@ -65,7 +65,7 @@ let voiceAudioMonitors = new Map();
 const voiceLocallyMutedParticipants=new Set();
 const voiceBlockedParticipants=new Set();
 const voiceBlockStatusChecked=new Set();
-const voiceBlockStatusPending=new Set();
+const voiceBlockStatusTasks=new Map();
 let voiceParticipantMenuElement=null;
 // مكالمة الفيديو: بيانات مؤقتة داخل Supabase Realtime فقط، دون تخزين الوسائط أو سجل دائم.
 const VIDEO_MAX_PARTICIPANTS = 6;
@@ -2901,18 +2901,37 @@ window.addEventListener('resize',closeVoiceParticipantMenu,{passive:true});
 async function refreshVoiceParticipantBlockStatuses(force=false){
   if(!currentUser)return;
   const profiles=voicePresenceProfiles().filter(profile=>String(profile.id)!==String(currentUser.id));
-  const targets=profiles.map(profile=>String(profile.id)).filter(id=>!voiceBlockStatusPending.has(id)&&(force||!voiceBlockStatusChecked.has(id)));
-  if(!targets.length)return;
-  let headers={};try{headers=await authHeaders()}catch(_error){}
-  await Promise.all(targets.map(async id=>{
-    voiceBlockStatusPending.add(id);
-    try{
-      const state=await fetchJson(`/api/users/${encodeURIComponent(id)}/block-status`,{headers});
-      voiceBlockStatusChecked.add(id);
-      if(state?.blockedByViewer||state?.blockedViewer){voiceBlockedParticipants.add(id);voiceLocallyMutedParticipants.delete(id);closeVoicePeer(id)}
-      else voiceBlockedParticipants.delete(id);
-    }catch(_error){}finally{voiceBlockStatusPending.delete(id)}
-  }));
+  let headers={};
+  try{headers=await authHeaders()}catch(_error){return}
+  const tasks=profiles.map(profile=>{
+    const id=String(profile.id);
+    if(!force&&voiceBlockStatusChecked.has(id))return Promise.resolve();
+    const existing=voiceBlockStatusTasks.get(id);
+    if(existing)return existing;
+    const task=(async()=>{
+      try{
+        const state=await fetchJson(`/api/users/${encodeURIComponent(id)}/block-status`,{headers});
+        voiceBlockStatusChecked.add(id);
+        if(state?.blockedByViewer||state?.blockedViewer){
+          voiceBlockedParticipants.add(id);
+          voiceLocallyMutedParticipants.delete(id);
+          closeVoicePeer(id);
+        }else{
+          voiceBlockedParticipants.delete(id);
+        }
+      }catch(_error){
+        // Fail closed: do not establish a voice peer while block status is unknown.
+        voiceBlockStatusChecked.delete(id);
+        voiceBlockedParticipants.add(id);
+        closeVoicePeer(id);
+      }finally{
+        voiceBlockStatusTasks.delete(id);
+      }
+    })();
+    voiceBlockStatusTasks.set(id,task);
+    return task;
+  });
+  await Promise.all(tasks);
   updateVoicePresenceUI();
 }
 
@@ -3189,12 +3208,15 @@ async function handleVoiceSignal(payload){
 
 async function syncVoicePeers(){
   updateVoicePresenceUI();
-
-  if(!voiceJoined || !voiceChannel || !currentUser) return;
-
-  const ids = voiceParticipantIds().filter(id => !voicePeers.has(String(id))&&!voiceBlockedParticipants.has(String(id)));
+  if(!voiceJoined||!voiceChannel||!currentUser)return;
+  await refreshVoiceParticipantBlockStatuses(false).catch(()=>{});
+  const ids=voiceParticipantIds().filter(id=>
+    voiceBlockStatusChecked.has(String(id))&&
+    !voicePeers.has(String(id))&&
+    !voiceBlockedParticipants.has(String(id))
+  );
   for(const peerId of ids){
-    const initiator = String(currentUser.id) < String(peerId);
+    const initiator=String(currentUser.id)<String(peerId);
     createVoicePeer(peerId,initiator);
   }
 }
@@ -3227,7 +3249,6 @@ async function ensureVoicePresenceChannel(){
     .on('broadcast',{event:'voice-signal'},({payload}) => handleVoiceSignal(payload))
     .on('presence',{event:'sync'},() => {
       updateVoicePresenceUI();
-      refreshVoiceParticipantBlockStatuses(false).catch(()=>{});
       refreshVoiceCallMessages();
       syncVoicePeers();
     })
@@ -3349,7 +3370,7 @@ async function leaveVoiceRoom(){
   voiceLocallyMutedParticipants.clear();
   voiceBlockedParticipants.clear();
   voiceBlockStatusChecked.clear();
-  voiceBlockStatusPending.clear();
+  voiceBlockStatusTasks.clear();
   closeVoiceParticipantMenu();
   setVoiceButtonState(false);
 
