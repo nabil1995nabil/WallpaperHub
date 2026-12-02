@@ -3374,7 +3374,6 @@ async function leaveVoiceRoom(){
   closeVoiceParticipantMenu();
   setVoiceButtonState(false);
 
-  if(document.body.classList.contains('voice-active')) updateVoicePresenceUI();
 }
 
 function startVoiceModerationPolling(){
