@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261202-community-scroll-3">
+  <link rel="stylesheet" href="community.css?v=20261202-community-rebuild-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -42,6 +42,31 @@
         </div>
       </header>
 
+      <section class="voice-workspace hidden" id="voiceWorkspace" aria-label="الغرفة الصوتية العامة" aria-hidden="true">
+        <header class="voice-workspace-head">
+          <div class="voice-workspace-identity">
+            <span class="voice-workspace-symbol"><span class="material-icons-round">graphic_eq</span></span>
+            <div class="voice-workspace-copy">
+              <div class="voice-workspace-live"><i></i><span>غرفة صوتية مباشرة</span></div>
+              <h1>الغرفة الصوتية العامة</h1>
+              <p><b id="voiceOnlineCount">0</b> مشاركون الآن · السعة <b id="voiceListenerCount">0/6</b></p>
+            </div>
+          </div>
+          <div class="voice-workspace-actions">
+            <button class="voice-workspace-action voice-workspace-join" id="joinVoice" type="button"><span>انضم إلى المكالمة</span><span class="material-icons-round">mic</span></button>
+            <button class="voice-workspace-action voice-workspace-leave" id="voiceLeaveCall" type="button"><span class="material-icons-round">call_end</span><span>مغادرة الغرفة</span></button>
+          </div>
+        </header>
+        <nav class="voice-view-switch" role="tablist" aria-label="عرض الغرفة الصوتية">
+          <button class="voice-view-button active" id="voiceViewParticipants" type="button" role="tab" aria-selected="true"><span class="material-icons-round">group</span><span>المشاركون</span></button>
+          <button class="voice-view-button" id="voiceViewChat" type="button" role="tab" aria-selected="false"><span class="material-icons-round">forum</span><span>المحادثة العامة</span></button>
+        </nav>
+        <section class="voice-participants-view" id="voiceParticipantsView" aria-label="المشاركون في المكالمة">
+          <div class="voice-participants-heading"><div><b>الأعضاء المشاركون</b><small>قائمة أفقية بصور الأعضاء وأسمائهم</small></div><span class="voice-participants-capacity">حتى 6 أعضاء</span></div>
+          <div class="voice-people" id="voicePeople" aria-live="polite"><div class="voice-empty">لا يوجد مشاركون الآن. انضم إلى المكالمة لتبدأ.</div></div>
+        </section>
+      </section>
+
       <section class="community-hero community-hero-switch" id="communityHero" aria-label="مجتمع WallpaperHub">
         <!-- الواجهة الافتراضية: تظهر عند دخول صفحة المجتمع -->
         <div class="hero-mode hero-normal" id="normalHero">
@@ -61,68 +86,6 @@
           </div>
         </div>
 
-        <!-- واجهة المحادثة الصوتية: تظهر فقط بعد الضغط على المحادثة المباشرة -->
-        <div class="hero-mode voice-mode" id="voiceHeroMode" aria-hidden="true">
-          <div class="voice-copy" aria-live="polite">
-            <div class="voice-live"><span class="live-dot"></span><span>LIVE</span></div>
-            <div class="voice-heading">
-              <span class="eyebrow">W A L L P A P E R H U B · VOICE</span>
-              <h1>الغرفة <em>الصوتية العامة</em></h1>
-              <p>تحدث مباشرة مع مجتمع WallpaperHub.</p>
-            </div>
-
-            <div class="voice-stats" aria-label="إحصائيات المحادثة الصوتية">
-              <span><i></i><b id="voiceOnlineCount">0</b>/6 متحدثون الآن</span>
-              <span><span class="material-icons-round">headphones</span><b id="voiceListenerCount">0/6</b> سعة الغرفة</span>
-            </div>
-
-            <div class="voice-actions">
-              <button class="hero-cta" id="joinVoice" type="button">
-                <span>انضم إلى المحادثة المباشرة</span>
-                <span class="material-icons-round">mic</span>
-              </button>
-              <button class="hero-cta hero-cta-secondary" id="voiceBackToChat" type="button">
-                <span>العودة إلى النقاش</span>
-                <span class="material-icons-round">forum</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="voice-stage">
-            <div class="voice-background-rings" aria-hidden="true">
-              <span></span><span></span><span></span><span></span>
-            </div>
-            <div class="voice-mic" aria-hidden="true">
-              <span class="material-icons-round">mic</span>
-            </div>
-
-            <div class="voice-people" id="voicePeople" aria-label="المشاركون في الغرفة الصوتية">
-              <div class="voice-person person-1 is-empty" data-slot="1" aria-label="مكان شاغر">
-                <span class="voice-empty-avatar"><span class="material-icons-round">add</span></span>
-              </div>
-              <div class="voice-person person-2 is-empty" data-slot="2" aria-label="مكان شاغر">
-                <span class="voice-empty-avatar"><span class="material-icons-round">add</span></span>
-              </div>
-              <div class="voice-person person-3 is-empty" data-slot="3" aria-label="مكان شاغر">
-                <span class="voice-empty-avatar"><span class="material-icons-round">add</span></span>
-              </div>
-              <div class="voice-person person-4 is-empty" data-slot="4" aria-label="مكان شاغر">
-                <span class="voice-empty-avatar"><span class="material-icons-round">add</span></span>
-              </div>
-              <div class="voice-person person-5 is-empty" data-slot="5" aria-label="مكان شاغر">
-                <span class="voice-empty-avatar"><span class="material-icons-round">add</span></span>
-              </div>
-              <div class="voice-person person-6 is-empty" data-slot="6" aria-label="مكان شاغر">
-                <span class="voice-empty-avatar"><span class="material-icons-round">add</span></span>
-              </div>
-            </div>
-
-            <div class="voice-room-label">
-              <span class="material-icons-round">graphic_eq</span>
-              <span>الغرفة الصوتية العامة</span>
-            </div>
-          </div>
-        </div>
       </section>
 <section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true">
         <header class="video-call-topline">
@@ -146,13 +109,7 @@
           <span class="tab-icon"><span class="material-icons-round">public</span></span>
           <span><b>الغرفة العامة</b><small>النقاشات والمنشورات العامة</small></span>
         </button>
-
-        <button class="room-tab" data-tab="trending" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">local_fire_department</span></span>
-          <span><b>مواضيع رائجة</b><small>الأكثر تداولاً الآن</small></span>
-        </button>
-
-        <button class="room-tab" data-tab="members" role="tab" aria-selected="false">
+<button class="room-tab" data-tab="members" role="tab" aria-selected="false">
           <span class="tab-icon"><span class="material-icons-round">group</span></span>
           <span><b>الأعضاء</b><small>اكتشف أعضاء المجتمع</small></span>
         </button>
@@ -341,23 +298,7 @@
           <button class="hero-cta" data-back-general type="button">العودة للغرفة العامة</button>
         </div>
       </section>
-
-      <section class="secondary-panel hidden trending-panel" id="trendingPanel" aria-labelledby="trendingPanelTitle">
-        <div class="panel-heading trending-heading">
-          <div>
-            <span class="eyebrow">LIVE COMMUNITY TRENDS</span>
-            <h2 id="trendingPanelTitle">مواضيع رائجة</h2>
-            <p>تُستخرج المواضيع تلقائياً من رسائل المجتمع، وتتجدد مع المشاركات الجديدة.</p>
-          </div>
-          <button class="panel-back" data-back-general type="button"><span class="material-icons-round">arrow_back</span> الغرفة العامة</button>
-        </div>
-        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite">
-          <div class="trending-empty">يتم تحليل نقاشات المجتمع…</div>
-        </div>
-        <p class="trending-footnote">يمكنك إضافة وسم مثل <b>#خلفيات_طبيعة</b> إلى رسالتك ليظهر الموضوع بوضوح في القائمة.</p>
-      </section>
-
-      <!-- منتديات الأعضاء الخاصة -->
+<!-- منتديات الأعضاء الخاصة -->
       <section class="secondary-panel hidden forums-panel" id="roomsPanel">
         <div class="forum-panel-heading">
           <div>
@@ -399,6 +340,11 @@
             <div class="forum-members-list" id="forumMembersList"><div class="forum-empty-state">جاري تحميل الأعضاء...</div></div>
           </aside>
         </div>
+      </section>
+
+      <section class="community-trends-inline" aria-label="مواضيع رائجة">
+        <div class="trending-inline-heading"><span class="material-icons-round" aria-hidden="true">local_fire_department</span><b>مواضيع رائجة</b><small>من نقاشات الأعضاء</small></div>
+        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite"><div class="trending-empty">يتم تحليل نقاشات المجتمع…</div></div>
       </section>
 
       <section class="forum-modal hidden" id="roomCreateModal" aria-hidden="true">
@@ -607,7 +553,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261202-community-scroll-3"></script>
+  <script src="community.js?v=20261202-community-rebuild-1"></script>
   <script type="module" src="section-badges.js"></script>
 </body>
 </html>
