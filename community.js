@@ -2786,6 +2786,22 @@ async function showVoiceHero(){
   }catch(error){showToast(error.message||'تعذر الاتصال بالغرفة الصوتية')}
 }
 
+function currentVoiceProfile(){
+  const user=currentUser||{};
+  const metadata=user.user_metadata||{};
+  const member=membersCache.find(item=>String(item?.id||'')===String(user.id||''))||{};
+  const name=String(
+    (member.name&&member.name!=='عضو'&&member.name)||
+    metadata.full_name||metadata.name||metadata.user_name||
+    user.email?.split('@')[0]||'عضو'
+  ).trim();
+  const avatarUrl=safeAvatarUrl(
+    member.avatarUrl||member.avatar_url||
+    metadata.avatar_url||metadata.avatarUrl||metadata.picture||''
+  );
+  return {id:String(user.id||''),name:name||'عضو',avatarUrl};
+}
+
 function voicePresenceProfiles(){
   const profiles = new Map();
   const state = voiceChannel?.presenceState?.() || {};
