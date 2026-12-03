@@ -27,7 +27,7 @@ function add(set,value){
  if(!s||s.length>700||!/[؀-ۿݐ-ݿࢠ-ࣿ]/.test(s))return;
  if(/^[\s\-—–.,:;!?،؛|/\\_+()[\]{}<>]+$/u.test(s))return;
  if(/[{};]|=>|\/\*|\*\/|\b(?:const|let|var|function|return|localStorage|sessionStorage|document|window|try|catch|await|async)\b/i.test(s))return;
- if(/[\x22\x27<>]|[A-Za-z_$][A-Za-z0-9_$]*\\s*(?:===|!==|=>|&&|\\|\\||\\?|\\+|\\.)/.test(s)||/^[,;:=+\/]/.test(s))return;
+ if(/[\x22\x27<>]|[A-Za-z_$][A-Za-z0-9_$]*\s*(?:===|!==|=>|&&|\|\||\?|\+|\.)/.test(s)||/^[,;:=+\/]/.test(s))return;
  set.add(s);
 }
 function shouldStartRegex(source,index){
@@ -103,7 +103,7 @@ function readTemplate(source,index){
 function addJavaScriptLiteral(set,value){
  let source=String(value).replace(/<(span|i)\b[^>]*class=(["'])[^"']*(?:material-icons|material-symbols|icon-font)[^"']*\2[^>]*>[\s\S]*?<\/\1\s*>/gi," ");
  if(/<[a-z][^>]*>/i.test(source)){
-  let match,found=false;const visible=/>\\s*([^<>]+?)\\s*</g;
+  let match,found=false;const visible=/>\s*([^<>]+?)\s*</g;
   while((match=visible.exec(source))){found=true;add(set,match[1]);}
   if(!found)add(set,source.replace(/<[^>]*>/g," "));
  }else add(set,source);
