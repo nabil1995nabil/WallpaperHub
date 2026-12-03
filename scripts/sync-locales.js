@@ -26,7 +26,7 @@ function add(set,value){
  const s=cleanVisible(value);
  if(!s||s.length>700||!/[؀-ۿݐ-ݿࢠ-ࣿ]/.test(s))return;
  if(/^[\s\-—–.,:;!?،؛|/\\_+()[\]{}<>]+$/u.test(s))return;
- if(/^(?:true|false|null|undefined|function|return|const|let|var)$/i.test(s))return;
+ if(/[{};]|=>|\/\*|\*\/|\b(?:const|let|var|function|return|localStorage|sessionStorage|document|window|try|catch|await|async)\b/i.test(s))return;
  set.add(s);
 }
 function skipQuoted(source,index,quote){
@@ -77,6 +77,16 @@ function readTemplate(source,index){
   out+=ch;i++;
  }
  return {end:i,value:out};
+}
+function extractHtml(html,set){
+ const scripts=[];
+ const withScripts=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi,(_,body)=>{scripts.push(body);return " ";});
+ const clean=withScripts.replace(/<!--[\s\S]*?-->/g," ").replace(/<(style|noscript|svg|canvas|code|pre|textarea|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi," ");
+ let m;const text=/>\s*([^<>]+?)\s*</g;
+ while((m=text.exec(clean)))add(set,m[1]);
+ const attrs=/\b(?:placeholder|title|aria-label|alt)\s*=\s*(["'])(.*?)\1/gi;
+ while((m=attrs.exec(clean)))add(set,m[2]);
+ scripts.forEach(script=>extractJs(script,set));
 }
 function write(file,value){
  const next=JSON.stringify(value,null,2)+"\n";let old="";
