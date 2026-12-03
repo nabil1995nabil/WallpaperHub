@@ -6,8 +6,10 @@
   var DB_NAME = "wallpaperhub-language-packs";
   var STORE_NAME = "packs";
   var RTL = new Set(["ar","fa","ur","ps","he","yi","sd","ug","ku"]);
-  var currentLanguage = getStored(LANGUAGE_KEY, DEFAULT_LANGUAGE);
-  var currentName = getStored(LANGUAGE_KEY + ":name", "العربية");
+  var hadLocalSelection = Boolean(getStored(LANGUAGE_KEY, ""));
+  var legacyLanguage = getStored("wh-site-language-v1", DEFAULT_LANGUAGE);
+  var currentLanguage = getStored(LANGUAGE_KEY, legacyLanguage);
+  var currentName = getStored(LANGUAGE_KEY + ":name", currentLanguage === DEFAULT_LANGUAGE ? "العربية" : currentLanguage);
   var currentPack = null, manifest = null, modal = null, listNode = null, searchNode = null, statusNode = null;
   var originals = new Map(), rendered = new Map(), attributeOriginals = new Map(), attributeRendered = new Map();
   var observer = null, scanPending = false, requestSequence = 0;
@@ -234,7 +236,7 @@
   }
   async function initialize() {
     if (currentLanguage === DEFAULT_LANGUAGE) { setDocumentLanguage(); return; }
-    try { currentPack = await loadPack(currentLanguage); setDocumentLanguage(); apply(); }
+    try { currentPack = await loadPack(currentLanguage); if (!hadLocalSelection) { currentName = currentPack.nativeName || currentPack.name || currentLanguage; saveSelection(currentLanguage, currentName); hadLocalSelection = true; } setDocumentLanguage(); apply(); }
     catch (error) { console.warn("WallpaperHub local language pack unavailable:", error); currentPack = null; saveSelection("ar", "العربية"); setDocumentLanguage(); }
   }
   function init() {
