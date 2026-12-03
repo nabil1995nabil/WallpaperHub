@@ -1,193 +1,251 @@
-(function(){
-"use strict";
-var STORAGE_KEY="wh-site-language-v1",CACHE_KEY="wh-translation-cache-v2",DEFAULT_LANGUAGE="ar";
-var RTL_LANGUAGES=new Set(["ar","ar-SA","he","iw","fa","ur","ps","sd","ug","yi","dv"]);
-var FALLBACK_LANGUAGES=[
-{code:"en",name:"English"},{code:"zh",name:"简体中文"},{code:"hi",name:"हिन्दी"},
-{code:"es",name:"Español"},{code:"ar",name:"العربية"},{code:"fr",name:"Français"},
-{code:"bn",name:"বাংলা"},{code:"pt",name:"Português"},{code:"id",name:"Bahasa Indonesia"},
-{code:"ur",name:"اردو"},{code:"ru",name:"Русский"},{code:"de",name:"Deutsch"},
-{code:"ja",name:"日本語"},{code:"tr",name:"Türkçe"},{code:"ko",name:"한국어"},
-{code:"vi",name:"Tiếng Việt"},{code:"th",name:"ไทย"},{code:"fa",name:"فارسی"},
-{code:"ms",name:"Bahasa Melayu"},{code:"it",name:"Italiano"},{code:"sw",name:"Kiswahili"},
-{code:"tl",name:"Filipino"},{code:"pl",name:"Polski"},{code:"nl",name:"Nederlands"},
-{code:"zh-Hant",name:"繁體中文"},{code:"ta",name:"தமிழ்"},{code:"uk",name:"Українська"}
-];
-var currentLanguage=readLanguage(),languageName=readStoredName(),generation=0;
-var textOriginals=new Map(),textTranslations=new Map(),attributeOriginals=new Map(),attributeTranslations=new Map();
-var translationCache=readCache(),currentModal=null,modalStatus=null,languageListNode=null,searchNode=null;
-var languageList=[],languageListTarget=null,translating=false,translationQueued=false;
-function readLanguage(){try{var v=localStorage.getItem(STORAGE_KEY)||DEFAULT_LANGUAGE;return FALLBACK_LANGUAGES.some(function(item){return item.code===v;})?v:DEFAULT_LANGUAGE;}catch(_e){return DEFAULT_LANGUAGE;}}
-function readStoredName(){try{var code=localStorage.getItem(STORAGE_KEY)||DEFAULT_LANGUAGE;var match=FALLBACK_LANGUAGES.find(function(item){return item.code===code;});return match?match.name:"العربية";}catch(_e){return"العربية";}}
-function readCache(){try{return new Map(Object.entries(JSON.parse(localStorage.getItem(CACHE_KEY)||"{}")));}catch(_e){return new Map();}}
-function saveCache(){try{while(translationCache.size>900)translationCache.delete(translationCache.keys().next().value);localStorage.setItem(CACHE_KEY,JSON.stringify(Object.fromEntries(translationCache)));}catch(_e){}}
-function isUsefulText(value){return Boolean(value&&value.trim()&&/\p{L}/u.test(value)&&value.trim().length<=5000);}
-function skipElement(element){
-if(!element||element.nodeType!==1)return false;
-return Boolean(element.closest('script,style,noscript,svg,canvas,code,pre,textarea,[contenteditable="true"],.material-icons,.material-icons-round,.material-symbols-outlined,.notranslate,[translate="no"],[data-no-translate],#wh-language-list'));
-}
-function setStatus(){
-if(modalStatus)modalStatus.textContent="";
-}
-function originalForNode(node){
-if(textOriginals.has(node)){
-var last=textTranslations.get(node);
-if(node.nodeValue===last)return null;
-textOriginals.set(node,node.nodeValue);textTranslations.delete(node);
-}
-return node.nodeValue;
-}
-function collectTextNodes(){
-var found=[],root=document.documentElement;if(!root)return found;
-var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),node;
-while((node=walker.nextNode())){if(skipElement(node.parentElement))continue;var original=originalForNode(node);if(original!==null&&isUsefulText(original))found.push({node:node,original:original});}
-return found;
-}
-function attributeMapFor(element,store){var map=store.get(element);if(!map){map=new Map();store.set(element,map);}return map;}
-function collectAttributes(){
-var found=[];if(!document.body)return found;
-document.body.querySelectorAll("[placeholder],[title],[aria-label]").forEach(function(element){
-if(skipElement(element))return;
-["placeholder","title","aria-label"].forEach(function(attribute){
-if(!element.hasAttribute(attribute))return;
-var value=element.getAttribute(attribute)||"",originals=attributeMapFor(element,attributeOriginals),translations=attributeMapFor(element,attributeTranslations);
-if(originals.has(attribute)){if(value===translations.get(attribute))return;originals.set(attribute,value);translations.delete(attribute);}else originals.set(attribute,value);
-if(isUsefulText(originals.get(attribute)))found.push({element:element,attribute:attribute,original:originals.get(attribute)});
-});
-});
-return found;
-}
-function cacheKey(text,target){return (target||currentLanguage)+"|"+text;}
-async function translateBatch(items,requestGeneration,target){
-var texts=items.map(function(item){return item.original;});
-var response=await fetch("/api/translate",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({target:target,texts:texts})});
-var data=await response.json().catch(function(){return{};});
-if(!response.ok||!data.success||!Array.isArray(data.translations)){var message=data.message||"تعذر الاتصال بخدمة الترجمة.";if(data.diagnostic)message+=" ["+data.diagnostic+"]";throw new Error(message);}
-if(requestGeneration!==generation)return;
-items.forEach(function(item,index){
-var translated=String(data.translations[index]===undefined?item.original:data.translations[index]);
-translationCache.set(cacheKey(item.original,target),translated);
-if(item.node&&item.node.isConnected&&item.node.nodeValue===item.original){textOriginals.set(item.node,item.original);textTranslations.set(item.node,translated);item.node.nodeValue=translated;}
-else if(item.element&&item.element.isConnected&&item.element.getAttribute(item.attribute)===item.original){attributeMapFor(item.element,attributeOriginals).set(item.attribute,item.original);attributeMapFor(item.element,attributeTranslations).set(item.attribute,translated);item.element.setAttribute(item.attribute,translated);}
-});
-saveCache();
-}
-async function applyPendingTranslations(){
-if(translating){translationQueued=true;return;}
-if(currentLanguage===DEFAULT_LANGUAGE){setStatus("تم عرض الموقع باللغة العربية.",false);return;}
-translating=true;
-var requestGeneration=generation,target=currentLanguage;
-try{
-do{
-translationQueued=false;
-var nodes=collectTextNodes(),attrs=collectAttributes(),all=nodes.concat(attrs),pending=[];
-all.forEach(function(item){
-var cached=translationCache.get(cacheKey(item.original,target));
-if(cached!==undefined){
-if(item.node&&item.node.isConnected&&item.node.nodeValue===item.original){textOriginals.set(item.node,item.original);textTranslations.set(item.node,cached);item.node.nodeValue=cached;}
-else if(item.element&&item.element.isConnected&&item.element.getAttribute(item.attribute)===item.original){attributeMapFor(item.element,attributeOriginals).set(item.attribute,item.original);attributeMapFor(item.element,attributeTranslations).set(item.attribute,cached);item.element.setAttribute(item.attribute,cached);}
-}else pending.push(item);
-});
-var batches=[],batch=[],chars=0;
-pending.forEach(function(item){var length=item.original.length;if(batch.length>=8||chars+length>1800){batches.push(batch);batch=[];chars=0;}batch.push(item);chars+=length;});
-if(batch.length)batches.push(batch);
-for(var i=0;i<batches.length;i+=2){
-if(requestGeneration!==generation)break;
-var results=await Promise.allSettled(batches.slice(i,i+2).map(function(items){return translateBatch(items,requestGeneration,target);}));
-results.forEach(function(result){
-if(result.status==="rejected")console.warn("WallpaperHub translation batch skipped:",result.reason);
-});
-}
-}while(translationQueued&&requestGeneration===generation);
-if(requestGeneration===generation)setStatus("تم تطبيق اللغة المختارة على واجهة الموقع.",false);
-}catch(error){if(requestGeneration===generation){console.warn("WallpaperHub translation error:",error);setStatus("",false);}}
-finally{translating=false;if(translationQueued){translationQueued=false;applyPendingTranslations();}}
-}
-function restoreOriginalContent(){
-textOriginals.forEach(function(original,node){if(node&&node.isConnected)node.nodeValue=original;});
-attributeOriginals.forEach(function(map,element){if(element&&element.isConnected)map.forEach(function(original,attribute){element.setAttribute(attribute,original);});});
-textOriginals.clear();textTranslations.clear();attributeOriginals.clear();attributeTranslations.clear();
-}
-function applyDocumentLanguage(){
-document.documentElement.lang=currentLanguage;
-document.documentElement.dir=RTL_LANGUAGES.has(currentLanguage)||RTL_LANGUAGES.has(currentLanguage.split("-")[0])?"rtl":"ltr";
-document.documentElement.setAttribute("data-wh-language",currentLanguage);
-var nameNode=document.getElementById("languageCurrentValue");if(nameNode)nameNode.textContent=languageName;
-}
-function saveLanguage(code,name){
-generation++;currentLanguage=code;languageName=name||code;
-try{localStorage.setItem(STORAGE_KEY,code);localStorage.setItem(STORAGE_KEY+":name",languageName);}catch(_e){}
-restoreOriginalContent();applyDocumentLanguage();
-if(languageListTarget!==currentLanguage){languageList=[];languageListTarget=null;}
-if(currentLanguage===DEFAULT_LANGUAGE){setStatus("تمت إعادة اللغة الأصلية للموقع.",false);return;}
-setStatus("جاري ترجمة الموقع إلى "+languageName+"...",false);applyPendingTranslations();
-}
-function ensureModal(){
-if(document.getElementById("whLanguageModal"))return;
-var overlay=document.createElement("div");overlay.id="whLanguageModal";overlay.className="wh-language-overlay";overlay.hidden=true;
-overlay.innerHTML='<section class="wh-language-dialog" role="dialog" aria-modal="true" aria-labelledby="whLanguageTitle">'+
-'<header class="wh-language-header"><div><span class="wh-language-kicker">WALLPAPERHUB</span><h2 id="whLanguageTitle">اختر لغة الموقع</h2><p>سيتم تطبيق اختيارك على صفحات الموقع.</p></div><button type="button" class="wh-language-close" id="whLanguageClose" aria-label="إغلاق"><span class="material-icons">close</span></button></header>'+
-'<label class="wh-language-search"><span class="material-icons">search</span><input id="whLanguageSearch" type="search" placeholder="ابحث عن لغة أو رمزها" autocomplete="off"></label>'+
-'<div class="wh-language-meta"><span id="whLanguageCount">جاري تحميل اللغات...</span><button type="button" id="whLanguageOriginal">اللغة الأصلية: العربية</button></div>'+
-'<div class="wh-language-list" id="wh-language-list" data-no-translate></div>'+
-'<p class="wh-language-footnote">الترجمة آلية، وتُحفظ نتائجها لاستخدامها لاحقاً دون إعادة ترجمتها.</p></section>';
-document.body.appendChild(overlay);
-currentModal=overlay;modalStatus=overlay.querySelector("#whLanguageStatus");languageListNode=overlay.querySelector("#wh-language-list");searchNode=overlay.querySelector("#whLanguageSearch");
-overlay.querySelector("#whLanguageClose").addEventListener("click",closePicker);
-overlay.querySelector("#whLanguageOriginal").addEventListener("click",function(){saveLanguage(DEFAULT_LANGUAGE,"العربية");closePicker();});
-overlay.addEventListener("click",function(event){if(event.target===overlay)closePicker();});
-searchNode.addEventListener("input",renderLanguageList);
-document.addEventListener("keydown",function(event){if(event.key==="Escape"&&currentModal&&!currentModal.hidden)closePicker();});
-}
-function closePicker(){if(currentModal)currentModal.hidden=true;var trigger=document.getElementById("languageSettingButton");if(trigger)trigger.focus();}
-function renderLanguageList(){
-if(!languageListNode)return;
-var query=(searchNode.value||"").trim().toLocaleLowerCase();
-var filtered=languageList.filter(function(item){return item.name.toLocaleLowerCase().includes(query)||item.code.toLowerCase().includes(query);});
-languageListNode.replaceChildren();
-filtered.forEach(function(item){
-var button=document.createElement("button");button.type="button";button.className="wh-language-option"+(item.code===currentLanguage?" is-selected":"");
-var name=document.createElement("span");name.className="wh-language-option-name";name.textContent=item.name;
-var code=document.createElement("small");code.textContent=item.code;
-var mark=document.createElement("span");mark.className="wh-language-option-check";mark.textContent=item.code===currentLanguage?"✓":"";
-button.append(name,code,mark);button.addEventListener("click",function(){saveLanguage(item.code,item.name);closePicker();});languageListNode.appendChild(button);
-});
-var count=document.getElementById("whLanguageCount");if(count)count.textContent=filtered.length+" لغة متاحة";
-if(!filtered.length){var empty=document.createElement("p");empty.className="wh-language-empty";empty.textContent="لم يتم العثور على لغة بهذا الاسم.";languageListNode.appendChild(empty);}
-}
-async function loadLanguageList(){
-if(languageList.length&&languageListTarget===currentLanguage)return;
-setStatus("جاري تحميل قائمة اللغات...",false);
-languageList=FALLBACK_LANGUAGES.slice();
-languageListTarget=currentLanguage;
-languageList.sort(function(a,b){return new Intl.Collator(currentLanguage).compare(a.name,b.name);});
-renderLanguageList();
-}
-function openPicker(){ensureModal();currentModal.hidden=false;searchNode.value="";renderLanguageList();searchNode.focus();loadLanguageList();}
-function init(){
-ensureModal();applyDocumentLanguage();
-document.querySelectorAll("[data-wh-language-open]").forEach(function(node){
-node.addEventListener("click",openPicker);
-node.addEventListener("keydown",function(event){if(event.key==="Enter"||event.key===" "){event.preventDefault();openPicker();}});
-});
-if(currentLanguage!==DEFAULT_LANGUAGE)setTimeout(applyPendingTranslations,0);
-if(window.MutationObserver&&document.body){
-var observer=new MutationObserver(function(records){
-var hasNew=false;
-records.forEach(function(record){
-if(record.type==="childList"&&record.addedNodes.length)hasNew=true;
-if(record.type==="characterData"&&!textOriginals.has(record.target))hasNew=true;
-if(record.type==="attributes"){
-var map=attributeTranslations.get(record.target);
-if(!map||map.get(record.attributeName)!==record.target.getAttribute(record.attributeName))hasNew=true;
-}
-});
-if(hasNew&&currentLanguage!==DEFAULT_LANGUAGE)applyPendingTranslations();
-});
-observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["placeholder","title","aria-label"]});
-}
-}
-window.WallpaperHubLanguage={open:openPicker,getLanguage:function(){return currentLanguage;},setLanguage:saveLanguage};
-window.openLanguagePicker=openPicker;
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
+(function () {
+  "use strict";
+  var VERSION = "20261203-local-packs-1";
+  var LANGUAGE_KEY = "wh-site-language-v2";
+  var DEFAULT_LANGUAGE = "ar";
+  var DB_NAME = "wallpaperhub-language-packs";
+  var STORE_NAME = "packs";
+  var RTL = new Set(["ar","fa","ur","ps","he","yi","sd","ug","ku"]);
+  var currentLanguage = getStored(LANGUAGE_KEY, DEFAULT_LANGUAGE);
+  var currentName = getStored(LANGUAGE_KEY + ":name", "العربية");
+  var currentPack = null, manifest = null, modal = null, listNode = null, searchNode = null, statusNode = null;
+  var originals = new Map(), rendered = new Map(), attributeOriginals = new Map(), attributeRendered = new Map();
+  var observer = null, scanPending = false, requestSequence = 0;
+
+  function getStored(key, fallback) { try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; } }
+  function saveSelection(code, name) {
+    currentLanguage = code; currentName = name || code;
+    try { localStorage.setItem(LANGUAGE_KEY, code); localStorage.setItem(LANGUAGE_KEY + ":name", currentName); } catch (_) {}
+  }
+  function dbOpen() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) return reject(new Error("IndexedDB unavailable"));
+      var request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = function () { if (!request.result.objectStoreNames.contains(STORE_NAME)) request.result.createObjectStore(STORE_NAME, { keyPath: "code" }); };
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error); };
+    });
+  }
+  async function getSavedPack(code) {
+    try {
+      var db = await dbOpen();
+      var value = await new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE_NAME, "readonly"), request = tx.objectStore(STORE_NAME).get(code);
+        request.onsuccess = function () { resolve(request.result || null); };
+        request.onerror = function () { reject(request.error); };
+      });
+      db.close(); return value;
+    } catch (_) {
+      try { return JSON.parse(localStorage.getItem("wh-language-pack:" + code) || "null"); } catch (_e) { return null; }
+    }
+  }
+  async function savePack(pack) {
+    try {
+      var db = await dbOpen();
+      await new Promise(function (resolve, reject) {
+        var tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(pack);
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error); };
+      });
+      db.close();
+    } catch (_) {
+      try { localStorage.setItem("wh-language-pack:" + pack.code, JSON.stringify(pack)); }
+      catch (_e) { throw new Error("مساحة التخزين المحلية غير كافية لحفظ حزمة اللغة."); }
+    }
+  }
+  async function getManifest() {
+    if (manifest) return manifest;
+    var response = await fetch("/locales/manifest.json?v=" + VERSION, { cache: "no-cache", credentials: "same-origin" });
+    if (!response.ok) throw new Error("تعذر تحميل قائمة اللغات.");
+    manifest = await response.json();
+    if (!manifest || !Array.isArray(manifest.languages)) throw new Error("قائمة اللغات غير صالحة.");
+    return manifest;
+  }
+  async function loadPack(code) {
+    var saved = await getSavedPack(code);
+    if (saved && saved.version === VERSION && saved.translations) return saved;
+    var response = await fetch("/locales/" + encodeURIComponent(code) + ".json?v=" + VERSION, { cache: "no-cache", credentials: "same-origin" });
+    if (!response.ok) {
+      if (saved && saved.translations) return saved;
+      throw new Error("حزمة اللغة غير متوفرة حالياً.");
+    }
+    var pack = await response.json();
+    if (!pack || pack.code !== code || !pack.translations || typeof pack.translations !== "object") throw new Error("ملف حزمة اللغة غير صالح.");
+    pack.version = VERSION;
+    await savePack(pack);
+    return pack;
+  }
+  function normalized(value) { return String(value || "").normalize("NFC").replace(/\s+/g, " ").trim(); }
+  function setDocumentLanguage() {
+    document.documentElement.lang = currentLanguage;
+    document.documentElement.dir = (currentPack && currentPack.direction === "rtl") || RTL.has(currentLanguage.split("-")[0]) ? "rtl" : "ltr";
+    document.documentElement.setAttribute("data-wh-language", currentLanguage);
+    var value = document.getElementById("languageCurrentValue");
+    if (value) value.textContent = currentName;
+  }
+  function shouldSkip(element) {
+    return !element || element.nodeType !== 1 || Boolean(element.closest('script,style,noscript,svg,canvas,code,pre,textarea,input,select,option,[contenteditable="true"],.material-icons,.material-icons-round,.material-symbols-outlined,.notranslate,[translate="no"],[data-no-translate],#wh-language-list'));
+  }
+  function getTranslation(source) {
+    if (!currentPack || currentLanguage === DEFAULT_LANGUAGE) return "";
+    var value = currentPack.translations[normalized(source)];
+    return typeof value === "string" ? value.trim() : "";
+  }
+  function translateText(node) {
+    if (!node || !node.isConnected || shouldSkip(node.parentElement)) return;
+    var value = node.nodeValue || "", original = originals.get(node), last = rendered.get(node);
+    if (original !== undefined && value === last) return;
+    if (original !== undefined && value !== original) { original = value; originals.set(node, original); rendered.delete(node); }
+    if (original === undefined) { original = value; originals.set(node, original); }
+    if (!/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(original)) return;
+    var translated = getTranslation(original);
+    if (!translated || translated === normalized(original)) return;
+    var leading = (original.match(/^\s*/) || [""])[0], trailing = (original.match(/\s*$/) || [""])[0];
+    var output = leading + translated + trailing;
+    rendered.set(node, output); node.nodeValue = output;
+  }
+  function translateAttribute(element, attribute) {
+    if (!element || !element.isConnected || shouldSkip(element) || !element.hasAttribute(attribute)) return;
+    var value = element.getAttribute(attribute) || "", originalsForElement = attributeOriginals.get(element), renderedForElement = attributeRendered.get(element);
+    if (!originalsForElement) { originalsForElement = {}; attributeOriginals.set(element, originalsForElement); }
+    if (!renderedForElement) { renderedForElement = {}; attributeRendered.set(element, renderedForElement); }
+    if (originalsForElement[attribute] !== undefined && value === renderedForElement[attribute]) return;
+    if (originalsForElement[attribute] === undefined || value !== originalsForElement[attribute]) originalsForElement[attribute] = value;
+    var source = originalsForElement[attribute];
+    if (!/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(source)) return;
+    var translated = getTranslation(source);
+    if (translated && translated !== normalized(source)) { renderedForElement[attribute] = translated; element.setAttribute(attribute, translated); }
+  }
+  function scan(root) {
+    if (!root || (root.nodeType === 1 && shouldSkip(root))) return;
+    if (root.nodeType === 3) { translateText(root); return; }
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), node;
+    while ((node = walker.nextNode())) translateText(node);
+    if (root.querySelectorAll) root.querySelectorAll("[placeholder],[title],[aria-label],[alt]").forEach(function (element) {
+      ["placeholder","title","aria-label","alt"].forEach(function (attribute) { translateAttribute(element, attribute); });
+    });
+    if (root.nodeType === 1 && root.matches("[placeholder],[title],[aria-label],[alt]")) ["placeholder","title","aria-label","alt"].forEach(function (attribute) { translateAttribute(root, attribute); });
+  }
+  function restore() {
+    originals.forEach(function (source, node) { if (node && node.isConnected && node.nodeValue === rendered.get(node)) node.nodeValue = source; });
+    attributeOriginals.forEach(function (sourceMap, element) {
+      if (!element || !element.isConnected) return;
+      Object.keys(sourceMap).forEach(function (attribute) {
+        var renderedMap = attributeRendered.get(element) || {};
+        if (element.getAttribute(attribute) === renderedMap[attribute]) element.setAttribute(attribute, sourceMap[attribute]);
+      });
+    });
+    originals.clear(); rendered.clear(); attributeOriginals.clear(); attributeRendered.clear();
+  }
+  function apply() { if (currentPack && currentLanguage !== DEFAULT_LANGUAGE) scan(document.documentElement); }
+  function queueScan() {
+    if (scanPending) return;
+    scanPending = true;
+    requestAnimationFrame(function () { scanPending = false; apply(); });
+  }
+  function observe() {
+    if (!window.MutationObserver || !document.body || observer) return;
+    observer = new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        if (record.type === "childList") record.addedNodes.forEach(function (node) { if (node.nodeType === 1 || node.nodeType === 3) scan(node); });
+        else if (record.type === "characterData") translateText(record.target);
+        else if (record.type === "attributes") translateAttribute(record.target, record.attributeName);
+      });
+      queueScan();
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder","title","aria-label","alt"] });
+  }
+  function status(message, error) {
+    if (!statusNode) return;
+    statusNode.textContent = message || "";
+    statusNode.classList.toggle("is-error", Boolean(error));
+  }
+  function createModal() {
+    if (modal) return;
+    var overlay = document.createElement("div");
+    overlay.id = "whLanguageModal"; overlay.className = "wh-language-overlay"; overlay.hidden = true;
+    overlay.innerHTML = '<section class="wh-language-dialog" role="dialog" aria-modal="true" aria-labelledby="whLanguageTitle">' +
+      '<header class="wh-language-header"><div><span class="wh-language-kicker">WALLPAPERHUB · LOCAL LANGUAGES</span><h2 id="whLanguageTitle">اختر حزمة لغة الموقع</h2><p>تنزيل من خوادم الموقع وحفظها على جهازك لاستخدامها في الصفحات كلها.</p></div><button type="button" class="wh-language-close" id="whLanguageClose" aria-label="إغلاق"><span class="material-icons">close</span></button></header>' +
+      '<label class="wh-language-search"><span class="material-icons">search</span><input id="whLanguageSearch" type="search" placeholder="ابحث عن لغة أو رمزها" autocomplete="off"></label>' +
+      '<div class="wh-language-meta"><span id="whLanguageCount">جاري تحميل اللغات...</span><button type="button" id="whLanguageOriginal">اللغة الأصلية: العربية</button></div>' +
+      '<div class="wh-language-status" id="whLanguageStatus" role="status" aria-live="polite"></div><div class="wh-language-list" id="wh-language-list"></div>' +
+      '<p class="wh-language-footnote">تُحفظ الحزمة المختارة محلياً. أي نص جديد يظهر بالعربية إلى أن تُضاف ترجمته إلى ملف اللغة.</p></section>';
+    document.body.appendChild(overlay); modal = overlay;
+    searchNode = overlay.querySelector("#whLanguageSearch"); listNode = overlay.querySelector("#wh-language-list"); statusNode = overlay.querySelector("#whLanguageStatus");
+    overlay.querySelector("#whLanguageClose").addEventListener("click", closePicker);
+    overlay.querySelector("#whLanguageOriginal").addEventListener("click", function () { changeLanguage("ar", "العربية").then(closePicker); });
+    overlay.addEventListener("click", function (event) { if (event.target === overlay) closePicker(); });
+    searchNode.addEventListener("input", renderList);
+    document.addEventListener("keydown", function (event) { if (event.key === "Escape" && modal && !modal.hidden) closePicker(); });
+  }
+  function closePicker() { if (modal) modal.hidden = true; var trigger = document.getElementById("languageSettingButton"); if (trigger) trigger.focus(); }
+  function option(item) {
+    var button = document.createElement("button"); button.type = "button";
+    button.className = "wh-language-option" + (item.code === currentLanguage ? " is-selected" : ""); button.disabled = !item.available;
+    var copy = document.createElement("span"); copy.className = "wh-language-option-copy";
+    var name = document.createElement("strong"); name.className = "wh-language-option-name"; name.textContent = item.nativeName || item.name;
+    var note = document.createElement("small"); note.textContent = item.available ? (item.code === currentLanguage ? "اللغة الحالية" : "حزمة قابلة للتنزيل") : "قريباً · قيد الترجمة";
+    copy.append(name, note);
+    var code = document.createElement("span"); code.className = "wh-language-option-code"; code.textContent = item.code;
+    var mark = document.createElement("span"); mark.className = "wh-language-option-check"; mark.textContent = item.code === currentLanguage ? "✓" : (item.available ? "↓" : "·");
+    button.append(copy, code, mark);
+    if (item.available) button.addEventListener("click", function () { changeLanguage(item.code, item.nativeName || item.name).then(closePicker).catch(function () {}); });
+    return button;
+  }
+  async function renderList() {
+    if (!listNode) return;
+    listNode.replaceChildren();
+    try {
+      var data = await getManifest(), query = normalized(searchNode.value).toLocaleLowerCase();
+      var items = data.languages.filter(function (item) { return !query || [item.code,item.name,item.nativeName].join(" ").toLocaleLowerCase().includes(query); });
+      var available = items.filter(function (item) { return item.available; }), planned = items.filter(function (item) { return !item.available; });
+      if (available.length) {
+        var h1 = document.createElement("div"); h1.className = "wh-language-group-title"; h1.textContent = "حزم اللغات المتاحة"; listNode.appendChild(h1);
+        available.forEach(function (item) { listNode.appendChild(option(item)); });
+      }
+      if (planned.length) {
+        var h2 = document.createElement("div"); h2.className = "wh-language-group-title is-muted"; h2.textContent = "لغات ستضاف تباعاً"; listNode.appendChild(h2);
+        planned.forEach(function (item) { listNode.appendChild(option(item)); });
+      }
+      var count = document.getElementById("whLanguageCount"); if (count) count.textContent = items.length + " لغة ضمن قائمة WallpaperHub";
+      if (!items.length) { var empty = document.createElement("p"); empty.className = "wh-language-empty"; empty.textContent = "لم يتم العثور على لغة بهذا الاسم."; listNode.appendChild(empty); }
+    } catch (error) { status(error.message || "تعذر تحميل قائمة اللغات.", true); }
+  }
+  async function changeLanguage(code, name) {
+    var sequence = ++requestSequence;
+    status(code === "ar" ? "جارٍ استعادة اللغة الأصلية..." : "جارٍ تنزيل حزمة اللغة من خوادم WallpaperHub...", false);
+    if (code === "ar") {
+      restore(); currentPack = null; saveSelection("ar", "العربية"); setDocumentLanguage(); status("تمت استعادة اللغة العربية.", false); return;
+    }
+    try {
+      var pack = await loadPack(code);
+      if (sequence !== requestSequence) return;
+      restore(); currentPack = pack; saveSelection(code, name || pack.nativeName || pack.name || code);
+      setDocumentLanguage(); apply();
+      var values = Object.values(pack.translations || {}), done = values.filter(function (value) { return typeof value === "string" && value.trim(); }).length;
+      var coverage = values.length ? Math.round(done * 100 / values.length) : 0;
+      status("تم تنزيل الحزمة وحفظها على جهازك. اكتمال النصوص المترجمة حالياً: " + coverage + "%. النصوص الناقصة ستبقى بالعربية.", false);
+    } catch (error) { status(error.message || "تعذر تنزيل الحزمة.", true); throw error; }
+  }
+  function openPicker() {
+    createModal(); modal.hidden = false; searchNode.value = "";
+    status("اختَر اللغة وسيتم تنزيل ملفها مرة واحدة ثم حفظه محلياً.", false); renderList(); searchNode.focus();
+  }
+  async function initialize() {
+    if (currentLanguage === DEFAULT_LANGUAGE) { setDocumentLanguage(); return; }
+    try { currentPack = await loadPack(currentLanguage); setDocumentLanguage(); apply(); }
+    catch (error) { console.warn("WallpaperHub local language pack unavailable:", error); currentPack = null; saveSelection("ar", "العربية"); setDocumentLanguage(); }
+  }
+  function init() {
+    createModal(); setDocumentLanguage(); observe();
+    document.querySelectorAll("[data-wh-language-open]").forEach(function (node) {
+      node.addEventListener("click", openPicker);
+      node.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openPicker(); } });
+    });
+    window.WallpaperHubLanguage = { open: openPicker, getLanguage: function () { return currentLanguage; }, setLanguage: changeLanguage, getPack: function () { return currentPack; } };
+    window.openLanguagePicker = openPicker;
+    initialize();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true }); else init();
 })();
