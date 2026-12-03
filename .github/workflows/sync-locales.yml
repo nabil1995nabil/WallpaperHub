@@ -1,0 +1,35 @@
+name: Sync local language catalogs
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**/*.html'
+      - '*.html'
+      - 'scripts/sync-locales.js'
+      - 'locales/manifest.json'
+permissions:
+  contents: write
+jobs:
+  sync-locales:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Add new page text to active packs
+        run: node scripts/sync-locales.js
+      - name: Commit updated catalogs
+        run: |
+          if [ -n "$(git status --porcelain locales)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add locales
+            git commit -m "chore(i18n): sync local language catalogs"
+            git push
+          else
+            echo "Language catalogs are already up to date."
+          fi
