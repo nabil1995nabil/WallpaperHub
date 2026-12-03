@@ -41,12 +41,12 @@
     "العودة": "Zurück",
     "التالي": "Weiter",
     "اختر لغة عرض الموقع بالكامل.": "Wähle die Sprache für die gesamte Website.",
-    "اختر حزمة لغة الموقع": "Sprachpaket auswählen",
+    "اختر حزمة لغة الموقع": "Sprachpaket für die Website auswählen",
     "ابحث عن لغة أو رمزها": "Sprache oder Sprachcode suchen",
     "اللغة الأصلية: العربية": "Ausgangssprache: Arabisch",
     "حزم اللغات المتاحة": "Verfügbare Sprachpakete",
-    "لغات ستضاف تباعاً": "Weitere Sprachen folgen",
-    "قريباً · قيد الترجمة": "Demnächst · Übersetzung in Arbeit",
+    "لغات ستضاف تباعاً": "Weitere Sprachen folgen in Kürze",
+    "قريباً · قيد الترجمة": "Demnächst · Übersetzung läuft",
     "ابحث باسم الفعالية أو المدينة...": "",
     "ابحث بالاسم أو اسم المستخدم": "",
     "ابحث بالاسم أو اسم المستخدم أو UID أو البريد...": "",
@@ -590,7 +590,7 @@
     "اختر المدينة أو نوع الفعالية من الخريطة وقائمة المواعيد.": "",
     "اختر المنتديات التي أنت عضو فيها": "",
     "اختر حديثاً لقراءة تفاصيله": "",
-    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "",
+    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "Wähle ein lokales Sprachpaket zum Herunterladen und zur Nutzung auf allen Seiten.",
     "اختر سبباً": "",
     "اختر سببًا": "",
     "اختر صورة أو فيديو": "",
@@ -2303,6 +2303,10 @@
     "WallpaperHub Studio | محررات الإبداع": "",
     "WallpaperHub Studio | مساحة الإبداع": "",
     "WEBP — حجم أقل": "",
-    "Wi-Fi فقط للتحميلات الثقيلة": ""
+    "Wi-Fi فقط للتحميلات الثقيلة": "",
+    "تنزيل من خوادم الموقع وحفظها على جهازك لاستخدامها في الصفحات كلها.": "Von den WallpaperHub-Servern herunterladen und auf deinem Gerät für alle Seiten speichern.",
+    "اللغة الحالية": "Aktuelle Sprache",
+    "حزمة قابلة للتنزيل": "Zum Download verfügbar",
+    "تُحفظ الحزمة المختارة محلياً. أي نص جديد يظهر بالعربية إلى أن تُضاف ترجمته إلى ملف اللغة.": "Dein Sprachpaket wird lokal gespeichert. Neue Texte bleiben auf Arabisch, bis sie zur Sprachdatei hinzugefügt werden."
   }
 }
