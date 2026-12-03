@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "start:bot": "node src/bot.js"
+    "start:bot": "node src/bot.js",
+    "sync:locales": "node scripts/sync-locales.js"
   },
   "keywords": [
     "wallpaper",
