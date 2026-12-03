@@ -991,6 +991,64 @@ function formatQuickStat(value){
 }
 
 // ===============================
+// Publisher verification badge — same public source + state as profile.html
+// ===============================
+function normalizePublisherVerified(value){
+    return value === true || value === 1 || value === "1" ||
+        String(value || "").trim().toLowerCase() === "true";
+}
+
+function renderPublisherVerifiedBadge(value, wallpaperId = null){
+    const badge=document.getElementById("wallAuthorVerifiedBadge");
+    if(!badge) return;
+
+    if(wallpaperId != null &&
+       (!currentWallpaper || Number(currentWallpaper.id)!==Number(wallpaperId))){
+        return;
+    }
+
+    const visible=normalizePublisherVerified(value);
+    badge.hidden=!visible;
+    badge.style.display=visible ? "inline-flex" : "none";
+    badge.setAttribute("aria-hidden",visible ? "false" : "true");
+}
+
+async function loadPublisherVerifiedStatus(uid, wallpaperId = null){
+    const publisherUID=String(uid || "").trim();
+    if(!publisherUID){
+        renderPublisherVerifiedBadge(false,wallpaperId);
+        return false;
+    }
+
+    // لا نعرض أي شارة افتراضياً أثناء انتظار التحقق من المصدر الرسمي.
+    renderPublisherVerifiedBadge(false,wallpaperId);
+
+    try{
+        const response=await fetch(
+            `/api/users/${encodeURIComponent(publisherUID)}/profile`,
+            {
+                method:"GET",
+                cache:"no-store",
+                headers:{Accept:"application/json"}
+            }
+        );
+        if(!response.ok) throw new Error(`PUBLIC PROFILE STATUS ${response.status}`);
+
+        const payload=await response.json();
+        const user=payload?.success ? payload.user : null;
+        const privacyAllowsBadge=user?.privacy?.showBadges !== false;
+        const verified=Boolean(user && privacyAllowsBadge && normalizePublisherVerified(user.is_verified));
+
+        renderPublisherVerifiedBadge(verified,wallpaperId);
+        return verified;
+    }catch(error){
+        renderPublisherVerifiedBadge(false,wallpaperId);
+        console.warn("WALLPAPER PUBLISHER VERIFICATION LOAD:",error?.message || error);
+        return false;
+    }
+}
+
+// ===============================
 // Real Publisher Profile (UID -> profiles)
 // ===============================
 async function loadPublisherProfile(uid, wallpaperId = null) {
@@ -998,6 +1056,7 @@ async function loadPublisherProfile(uid, wallpaperId = null) {
     if (!publisherUID) return null;
 
     const targetWallpaperId = wallpaperId ?? currentWallpaper?.id ?? null;
+    void loadPublisherVerifiedStatus(publisherUID,targetWallpaperId);
 
     // المصدر الحقيقي: جدول profiles.
     try {
