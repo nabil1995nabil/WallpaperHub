@@ -18,7 +18,8 @@
           "css/**",
           "js/**",
           "assets/**",
-          "knowledge/**"
+          "knowledge/**",
+          "locales/**"
         ]
       }
     }
