@@ -100,6 +100,14 @@ function readTemplate(source,index){
  }
  return {end:i,value:out};
 }
+function addJavaScriptLiteral(set,value){
+ let source=String(value).replace(/<(span|i)\b[^>]*class=(["'])[^"']*(?:material-icons|material-symbols|icon-font)[^"']*\2[^>]*>[\s\S]*?<\/\1\s*>/gi," ");
+ if(/<[a-z][^>]*>/i.test(source)){
+  let match,found=false;const visible=/>\\s*([^<>]+?)\\s*</g;
+  while((match=visible.exec(source))){found=true;add(set,match[1]);}
+  if(!found)add(set,source.replace(/<[^>]*>/g," "));
+ }else add(set,source);
+}
 function extractJs(source,set){
  let i=0;
  while(i<source.length){
@@ -107,8 +115,8 @@ function extractJs(source,set){
   if(ch==="/"&&next==="/"){const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;}
   if(ch==="/"&&next==="*"){const end=source.indexOf("*/",i+2);i=end<0?source.length:end+2;continue;}
   if(ch==="/"&&shouldStartRegex(source,i)){i=skipRegex(source,i);continue;}
-  if(ch==="'"||ch==='"'){const token=skipQuoted(source,i,ch);add(set,token.value);i=token.end;continue;}
-  if(ch.charCodeAt(0)===96){const token=readTemplate(source,i);add(set,token.value);i=token.end;continue;}
+  if(ch==="'"||ch==='"'){const token=skipQuoted(source,i,ch);addJavaScriptLiteral(set,token.value);i=token.end;continue;}
+  if(ch.charCodeAt(0)===96){const token=readTemplate(source,i);addJavaScriptLiteral(set,token.value);i=token.end;continue;}
   i++;
  }
 }
