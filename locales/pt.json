@@ -41,7 +41,7 @@
     "العودة": "Voltar",
     "التالي": "Próximo",
     "اختر لغة عرض الموقع بالكامل.": "Escolha o idioma de todo o site.",
-    "اختر حزمة لغة الموقع": "Escolher pacote de idioma",
+    "اختر حزمة لغة الموقع": "Escolher pacote de idioma do site",
     "ابحث عن لغة أو رمزها": "Pesquise um idioma ou seu código",
     "اللغة الأصلية: العربية": "Idioma original: árabe",
     "حزم اللغات المتاحة": "Pacotes de idioma disponíveis",
@@ -590,7 +590,7 @@
     "اختر المدينة أو نوع الفعالية من الخريطة وقائمة المواعيد.": "",
     "اختر المنتديات التي أنت عضو فيها": "",
     "اختر حديثاً لقراءة تفاصيله": "",
-    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "",
+    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "Escolha um pacote de idioma local para baixar e usar em todas as páginas do site.",
     "اختر سبباً": "",
     "اختر سببًا": "",
     "اختر صورة أو فيديو": "",
@@ -2303,6 +2303,10 @@
     "WallpaperHub Studio | محررات الإبداع": "",
     "WallpaperHub Studio | مساحة الإبداع": "",
     "WEBP — حجم أقل": "",
-    "Wi-Fi فقط للتحميلات الثقيلة": ""
+    "Wi-Fi فقط للتحميلات الثقيلة": "",
+    "تنزيل من خوادم الموقع وحفظها على جهازك لاستخدامها في الصفحات كلها.": "Baixe dos servidores do WallpaperHub e salve no seu dispositivo para usar em todas as páginas.",
+    "اللغة الحالية": "Idioma atual",
+    "حزمة قابلة للتنزيل": "Disponível para baixar",
+    "تُحفظ الحزمة المختارة محلياً. أي نص جديد يظهر بالعربية إلى أن تُضاف ترجمته إلى ملف اللغة.": "O pacote escolhido é salvo localmente. Textos novos permanecem em árabe até serem adicionados ao arquivo de idioma."
   }
 }
