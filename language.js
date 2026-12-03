@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  var VERSION = "20261203-local-packs-1";
+  var VERSION = "20261203-local-packs-2";
   var LANGUAGE_KEY = "wh-site-language-v2";
   var DEFAULT_LANGUAGE = "ar";
   var DB_NAME = "wallpaperhub-language-packs";
@@ -12,7 +12,7 @@
   var currentName = getStored(LANGUAGE_KEY + ":name", currentLanguage === DEFAULT_LANGUAGE ? "العربية" : currentLanguage);
   var currentPack = null, manifest = null, modal = null, listNode = null, searchNode = null, statusNode = null;
   var originals = new Map(), rendered = new Map(), attributeOriginals = new Map(), attributeRendered = new Map();
-  var observer = null, scanPending = false, requestSequence = 0;
+  var observer = null, scanPending = false, requestSequence = 0, templateMatchers = [];
 
   function getStored(key, fallback) { try { return localStorage.getItem(key) || fallback; } catch (_) { return fallback; } }
   function saveSelection(code, name) {
@@ -89,10 +89,53 @@
   function shouldSkip(element) {
     return !element || element.nodeType !== 1 || Boolean(element.closest('script,style,noscript,svg,canvas,code,pre,textarea,input,select,option,[contenteditable="true"],.material-icons,.material-icons-round,.material-symbols-outlined,.notranslate,[translate="no"],[data-no-translate],#wh-language-list'));
   }
+  function escapeRegex(value) {
+    var special = ".*+?^$()|[]{}\\";
+    return Array.from(value).map(function (character) { return special.indexOf(character) >= 0 ? "\\" + character : character; }).join("");
+  }
+  function compileTemplateMatchers() {
+    templateMatchers = [];
+    if (!currentPack || !currentPack.translations) return;
+    Object.keys(currentPack.translations).forEach(function (key) {
+      if (key.indexOf("__WH_VAR__") < 0) return;
+      var translated = String(currentPack.translations[key] || "").trim();
+      if (!translated || translated.indexOf("__WH_VAR__") < 0) return;
+      var parts = key.split("__WH_VAR__");
+      var pattern = "^" + parts.map(escapeRegex).join("([\\s\\S]*?)") + "$";
+      try { templateMatchers.push({ regex: new RegExp(pattern), parts: translated.split("__WH_VAR__") }); } catch (_) {}
+    });
+    templateMatchers.sort(function (a, b) { return b.parts.join("").length - a.parts.join("").length; });
+  }
+  function shouldSkipAttribute(element) {
+    return !element || element.nodeType !== 1 || Boolean(element.closest('script,style,noscript,svg,canvas,code,pre,[contenteditable="true"],.material-icons,.material-icons-round,.material-symbols-outlined,.notranslate,[translate="no"],[data-no-translate],#wh-language-list'));
+  }
   function getTranslation(source) {
     if (!currentPack || currentLanguage === DEFAULT_LANGUAGE) return "";
-    var value = currentPack.translations[normalized(source)];
-    return typeof value === "string" ? value.trim() : "";
+    var normalizedSource = normalized(source);
+    var value = currentPack.translations[normalizedSource];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    for (var i = 0; i < templateMatchers.length; i++) {
+      var matcher = templateMatchers[i], match = matcher.regex.exec(normalizedSource);
+      if (!match || matcher.parts.length !== match.length) continue;
+      var output = matcher.parts[0];
+      for (var partIndex = 1; partIndex < matcher.parts.length; partIndex++) output += (match[partIndex] || "") + matcher.parts[partIndex];
+      if (output.trim()) return output.trim();
+    }
+    return "";
+  }
+  function translateMessage(value) {
+    if (typeof value !== "string" || !/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(value)) return value;
+    return getTranslation(value) || value;
+  }
+  function installNativeDialogTranslation() {
+    if (window.__whLocalDialogTranslationInstalled) return;
+    window.__whLocalDialogTranslationInstalled = true;
+    var nativeAlert = window.alert ? window.alert.bind(window) : null;
+    var nativeConfirm = window.confirm ? window.confirm.bind(window) : null;
+    var nativePrompt = window.prompt ? window.prompt.bind(window) : null;
+    if (nativeAlert) window.alert = function (message) { return nativeAlert(translateMessage(String(message == null ? "" : message))); };
+    if (nativeConfirm) window.confirm = function (message) { return nativeConfirm(translateMessage(String(message == null ? "" : message))); };
+    if (nativePrompt) window.prompt = function (message, value) { return nativePrompt(translateMessage(String(message == null ? "" : message)), value); };
   }
   function translateText(node) {
     if (!node || !node.isConnected || shouldSkip(node.parentElement)) return;
@@ -108,7 +151,7 @@
     rendered.set(node, output); node.nodeValue = output;
   }
   function translateAttribute(element, attribute) {
-    if (!element || !element.isConnected || shouldSkip(element) || !element.hasAttribute(attribute)) return;
+    if (!element || !element.isConnected || shouldSkipAttribute(element) || !element.hasAttribute(attribute)) return;
     var value = element.getAttribute(attribute) || "", originalsForElement = attributeOriginals.get(element), renderedForElement = attributeRendered.get(element);
     if (!originalsForElement) { originalsForElement = {}; attributeOriginals.set(element, originalsForElement); }
     if (!renderedForElement) { renderedForElement = {}; attributeRendered.set(element, renderedForElement); }
@@ -156,7 +199,7 @@
       });
       queueScan();
     });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder","title","aria-label","alt"] });
+    observer.observe(document.documentElement || document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["placeholder","title","aria-label","alt"] });
   }
   function status(message, error) {
     if (!statusNode) return;
@@ -218,12 +261,12 @@
     var sequence = ++requestSequence;
     status(code === "ar" ? "جارٍ استعادة اللغة الأصلية..." : "جارٍ تنزيل حزمة اللغة من خوادم WallpaperHub...", false);
     if (code === "ar") {
-      restore(); currentPack = null; saveSelection("ar", "العربية"); setDocumentLanguage(); status("تمت استعادة اللغة العربية.", false); return;
+      restore(); currentPack = null; templateMatchers = []; saveSelection("ar", "العربية"); setDocumentLanguage(); status("تمت استعادة اللغة العربية.", false); return;
     }
     try {
       var pack = await loadPack(code);
       if (sequence !== requestSequence) return;
-      restore(); currentPack = pack; saveSelection(code, name || pack.nativeName || pack.name || code);
+      restore(); currentPack = pack; compileTemplateMatchers(); saveSelection(code, name || pack.nativeName || pack.name || code);
       setDocumentLanguage(); apply();
       var values = Object.values(pack.translations || {}), done = values.filter(function (value) { return typeof value === "string" && value.trim(); }).length;
       var coverage = values.length ? Math.round(done * 100 / values.length) : 0;
@@ -236,11 +279,11 @@
   }
   async function initialize() {
     if (currentLanguage === DEFAULT_LANGUAGE) { setDocumentLanguage(); return; }
-    try { currentPack = await loadPack(currentLanguage); if (!hadLocalSelection) { currentName = currentPack.nativeName || currentPack.name || currentLanguage; saveSelection(currentLanguage, currentName); hadLocalSelection = true; } setDocumentLanguage(); apply(); }
+    try { currentPack = await loadPack(currentLanguage); compileTemplateMatchers(); if (!hadLocalSelection) { currentName = currentPack.nativeName || currentPack.name || currentLanguage; saveSelection(currentLanguage, currentName); hadLocalSelection = true; } setDocumentLanguage(); apply(); }
     catch (error) { console.warn("WallpaperHub local language pack unavailable:", error); currentPack = null; saveSelection("ar", "العربية"); setDocumentLanguage(); }
   }
   function init() {
-    createModal(); setDocumentLanguage(); observe();
+    createModal(); setDocumentLanguage(); installNativeDialogTranslation(); observe();
     document.querySelectorAll("[data-wh-language-open]").forEach(function (node) {
       node.addEventListener("click", openPicker);
       node.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openPicker(); } });
