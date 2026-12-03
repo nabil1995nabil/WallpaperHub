@@ -41,28 +41,30 @@ function skipQuoted(source,index,quote){
  return {end:i,value};
 }
 function skipExpression(source,index){
- let i=index,depth=1,state="code",quote="",escaped=false;
+ let i=index,depth=1;
  while(i<source.length&&depth>0){
   const ch=source[i],next=source[i+1];
-  if(state==="line"){if(ch==="\n")state="code";i++;continue;}
-  if(state==="block"){if(ch==="*"&&next==="/"){state="code";i+=2;}else i++;continue;}
-  if(state==="string"){if(escaped){escaped=false;i++;continue;}if(ch==="\\"){escaped=true;i++;continue;}if(ch===quote){state="code";i++;continue;}i++;continue;}
-  if(state==="template"){
-   if(escaped){escaped=false;i++;continue;}
-   if(ch==="\\"){escaped=true;i++;continue;}
-   if(ch.charCodeAt(0)===96){state="code";i++;continue;}
-   if(ch==="$"&&next==="{"){depth++;state="code";i+=2;continue;}
-   i++;continue;
-  }
-  if(ch==="/"&&next==="/"){state="line";i+=2;continue;}
-  if(ch==="/"&&next==="*"){state="block";i+=2;continue;}
-  if(ch==="'"||ch==='"'){quote=ch;state="string";i++;continue;}
-  if(ch.charCodeAt(0)===96){state="template";i++;continue;}
+  if(ch==="/"&&next==="/"){const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;}
+  if(ch==="/"&&next==="*"){const end=source.indexOf("*/",i+2);i=end<0?source.length:end+2;continue;}
+  if(ch==="'"||ch==='"'){i=skipQuoted(source,i,ch).end;continue;}
+  if(ch.charCodeAt(0)===96){i=skipTemplate(source,i).end;continue;}
   if(ch==="{"){depth++;i++;continue;}
   if(ch==="}"){depth--;i++;continue;}
   i++;
  }
  return i;
+}
+function skipTemplate(source,index){
+ let i=index+1,escaped=false;
+ while(i<source.length){
+  const ch=source[i],next=source[i+1];
+  if(escaped){escaped=false;i++;continue;}
+  if(ch==="\\"){escaped=true;i++;continue;}
+  if(ch.charCodeAt(0)===96)return {end:i+1};
+  if(ch==="$"&&next==="{"){i=skipExpression(source,i+2);continue;}
+  i++;
+ }
+ return {end:i};
 }
 function readTemplate(source,index){
  let i=index+1,out="",escaped=false;
@@ -75,27 +77,6 @@ function readTemplate(source,index){
   out+=ch;i++;
  }
  return {end:i,value:out};
-}
-function extractJs(source,set){
- let i=0;
- while(i<source.length){
-  const ch=source[i],next=source[i+1];
-  if(ch==="/"&&next==="/"){const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;}
-  if(ch==="/"&&next==="*"){const end=source.indexOf("*/",i+2);i=end<0?source.length:end+2;continue;}
-  if(ch==="'"||ch==='"'){const token=skipQuoted(source,i,ch);add(set,token.value);i=token.end;continue;}
-  if(ch.charCodeAt(0)===96){const token=readTemplate(source,i);add(set,token.value);i=token.end;continue;}
-  i++;
- }
-}
-function extractHtml(html,set){
- const scripts=[];
- const withScripts=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi,(_,body)=>{scripts.push(body);return " ";});
- const clean=withScripts.replace(/<!--[\s\S]*?-->/g," ").replace(/<(style|noscript|svg|canvas|code|pre|textarea|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi," ");
- let m;const text=/>\s*([^<>]+?)\s*</g;
- while((m=text.exec(clean)))add(set,m[1]);
- const attrs=/\b(?:placeholder|title|aria-label|alt)\s*=\s*(["'])(.*?)\1/gi;
- while((m=attrs.exec(clean)))add(set,m[2]);
- scripts.forEach(script=>extractJs(script,set));
 }
 function write(file,value){
  const next=JSON.stringify(value,null,2)+"\n";let old="";
