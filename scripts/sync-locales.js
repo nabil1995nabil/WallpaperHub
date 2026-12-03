@@ -30,6 +30,26 @@ function add(set,value){
  if(/[\x22\x27<>]|[A-Za-z_$][A-Za-z0-9_$]*\\s*(?:===|!==|=>|&&|\\|\\||\\?|\\+|\\.)/.test(s)||/^[,;:=+\/]/.test(s))return;
  set.add(s);
 }
+function shouldStartRegex(source,index){
+ let i=index-1;
+ while(i>=0&&/\s/.test(source[i]))i--;
+ if(i<0)return true;
+ if("([{=:;,!?&|+-*%^~<>".indexOf(source[i])>=0)return true;
+ return /\b(?:return|throw|case|delete|typeof|void|new|in|of|yield|await)\s*$/.test(source.slice(0,i+1));
+}
+function skipRegex(source,index){
+ let i=index+1,inClass=false,escaped=false;
+ while(i<source.length){
+  const ch=source[i++];
+  if(escaped){escaped=false;continue;}
+  if(ch==="\\"){escaped=true;continue;}
+  if(ch==="["&&!inClass){inClass=true;continue;}
+  if(ch==="]"&&inClass){inClass=false;continue;}
+  if(ch==="/"&&!inClass){while(/[a-z]/i.test(source[i]||""))i++;break;}
+  if(ch==="\n"||ch==="\r")break;
+ }
+ return i;
+}
 function skipQuoted(source,index,quote){
  let i=index+1,escaped=false,value="";
  while(i<source.length){
@@ -47,6 +67,7 @@ function skipExpression(source,index){
   const ch=source[i],next=source[i+1];
   if(ch==="/"&&next==="/"){const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;}
   if(ch==="/"&&next==="*"){const end=source.indexOf("*/",i+2);i=end<0?source.length:end+2;continue;}
+  if(ch==="/"&&shouldStartRegex(source,i)){i=skipRegex(source,i);continue;}
   if(ch==="'"||ch==='"'){i=skipQuoted(source,i,ch).end;continue;}
   if(ch.charCodeAt(0)===96){i=skipTemplate(source,i).end;continue;}
   if(ch==="{"){depth++;i++;continue;}
@@ -85,6 +106,7 @@ function extractJs(source,set){
   const ch=source[i],next=source[i+1];
   if(ch==="/"&&next==="/"){const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;}
   if(ch==="/"&&next==="*"){const end=source.indexOf("*/",i+2);i=end<0?source.length:end+2;continue;}
+  if(ch==="/"&&shouldStartRegex(source,i)){i=skipRegex(source,i);continue;}
   if(ch==="'"||ch==='"'){const token=skipQuoted(source,i,ch);add(set,token.value);i=token.end;continue;}
   if(ch.charCodeAt(0)===96){const token=readTemplate(source,i);add(set,token.value);i=token.end;continue;}
   i++;
