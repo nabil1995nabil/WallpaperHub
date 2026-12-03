@@ -11,7 +11,7 @@
 <meta property="og:description" content="استكشف مكتبة خلفيات الهاتف على WallpaperHub وابحث حسب الفئة والنمط والجودة.">
 <meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/all-wallpapers.html">
 <title>الخلفيات | WallpaperHub</title>
-<link rel="stylesheet" href="all-wallpapers.css?v=20261128-unified-catalog">
+<link rel="stylesheet" href="all-wallpapers.css?v=20261203-smooth-gallery-1">
 <link rel="stylesheet" href="bottom-nav.css">
 <link rel="stylesheet" href="effects.css">
 <link rel="stylesheet" href="css/theme.css">
@@ -174,6 +174,11 @@
 
 <main id="wallpapersGrid" class="wallpapers-grid" aria-live="polite"></main>
 
+<div id="loadMoreSentinel" class="load-more-sentinel" hidden>
+    <span id="loadMoreText" class="load-more-text" aria-live="polite">اكتشف المزيد من الخلفيات</span>
+    <button id="loadMoreBtn" class="load-more-button" type="button">تحميل خلفيات إضافية</button>
+</div>
+
 <div id="emptyState" class="empty-state" style="display:none;">
     <span class="material-icons">image_not_supported</span>
     <h3>لا توجد خلفيات</h3>
@@ -185,7 +190,7 @@
 
 <div id="bottomNav"></div>
 
-<script src="all-wallpapers.js?v=20261128-unified-catalog"></script>
+<script src="all-wallpapers.js?v=20261203-smooth-gallery-1"></script>
 <script src="effects.js"></script>
 <script src="js/performance-engine.js"></script>
 <script src="theme.js"></script>

@@ -60,6 +60,20 @@ let categoryCatalog = [];
 let categoryNames = { all:"جميع الخلفيات" };
 let categoryCatalogPromise = null;
 
+const WALLPAPER_DATA_PAGE_SIZE = 60;
+const WALLPAPER_RENDER_BATCH_SIZE = 24;
+let wallpaperNextOffset = 0;
+let wallpaperHasMore = true;
+let wallpaperPagePromise = null;
+let wallpaperRenderedCount = 0;
+let wallpaperLoadInProgress = false;
+let wallpaperLoadObserver = null;
+let wallpaperSearchTimer = null;
+
+const loadMoreSentinel = document.getElementById("loadMoreSentinel");
+const loadMoreText = document.getElementById("loadMoreText");
+const loadMoreButton = document.getElementById("loadMoreBtn");
+
 function ensureCategoryCatalog(){
     if(categoryCatalogPromise) return categoryCatalogPromise;
     categoryCatalogPromise = (async()=>{
@@ -144,100 +158,120 @@ function escapeHTML(value){
 }
 
 
-async function loadWallpapersDirectFromSupabase(){
-    // Fallback مستقل: إذا توقف /api/wallpapers لا نبقي الصفحة عالقة
-    // في spinner. نقرأ نفس جدول wallpapers مباشرة من Supabase.
-    const { supabase } = await import("./supabase.js");
+function mapDirectWallpaperRow(row){
+    return {
+        id:Number(row.id),title:row.title??"",category:row.category??"other",
+        thumbnail:row.thumbnail??row.image??"",image:row.image??row.thumbnail??"",
+        resolution:row.resolution??"",size:row.size??"",
+        downloads:Number(row.downloads??0),likes:Number(row.likes??0),views:Number(row.views??0),
+        rating:Number(row.rating??0),ratingCount:Number(row.rating_count??row.ratingCount??0),
+        ratingSum:Number(row.rating_sum??row.ratingSum??0),author:row.author??"WallpaperHub",
+        date:row.date??"",colors:Array.isArray(row.colors)?row.colors:[],
+        tags:Array.isArray(row.tags)?row.tags:[],featured:Boolean(row.featured),
+        todayWallpaper:Boolean(row.today_wallpaper??row.todayWallpaper),popular:Boolean(row.popular),
+        type:row.type??"image",animated:Boolean(row.animated),source:row.source??"",device:row.device??"all"
+    };
+}
 
-    const { data, error } = await supabase
-        .from("wallpapers")
-        .select("*")
-        .order("id", { ascending: true });
+async function fetchWallpaperPage(offset){
+    let controller=null;
+    let timeoutId=null;
+    try{
+        controller=new AbortController();
+        timeoutId=window.setTimeout(()=>controller.abort(),12000);
+        const response=await fetch(
+            `${API_URL}?limit=${WALLPAPER_DATA_PAGE_SIZE}&offset=${offset}`,
+            {headers:{Accept:"application/json"},cache:"default",signal:controller.signal}
+        );
+        if(!response.ok) throw new Error("Wallpaper API HTTP "+response.status);
+        const data=await response.json();
+        if(!Array.isArray(data)) throw new Error("Wallpaper API returned an invalid page");
+        const nextHeader=Number(response.headers.get("X-Next-Offset"));
+        const moreHeader=response.headers.get("X-Has-More");
+        return {
+            items:data,
+            nextOffset:Number.isFinite(nextHeader)&&nextHeader>offset?nextHeader:offset+data.length,
+            hasMore:moreHeader==="1"||(moreHeader===null&&data.length>=WALLPAPER_DATA_PAGE_SIZE)
+        };
+    }catch(apiError){
+        console.warn("WALLPAPERS API PAGE FAILED — USING PAGED SUPABASE FALLBACK:",apiError?.message||apiError);
+        const {supabase}=await import("./supabase.js");
+        const {data,error}=await supabase.from("wallpapers").select("*")
+            .order("id",{ascending:false})
+            .range(offset,offset+WALLPAPER_DATA_PAGE_SIZE);
+        if(error) throw error;
+        const rows=Array.isArray(data)?data:[];
+        const hasMore=rows.length>WALLPAPER_DATA_PAGE_SIZE;
+        const pageRows=hasMore?rows.slice(0,WALLPAPER_DATA_PAGE_SIZE):rows;
+        return {items:pageRows.map(mapDirectWallpaperRow),nextOffset:offset+pageRows.length,hasMore};
+    }finally{
+        if(timeoutId!==null) window.clearTimeout(timeoutId);
+    }
+}
 
-    if(error) throw error;
+async function loadNextWallpaperDataPage(){
+    if(!wallpaperHasMore) return [];
+    if(wallpaperPagePromise) return wallpaperPagePromise;
+    wallpaperPagePromise=(async()=>{
+        const page=await fetchWallpaperPage(wallpaperNextOffset);
+        const known=new Set(allWallpapers.map(item=>String(item.id)));
+        const fresh=page.items.filter(item=>{
+            const id=String(item?.id??"").trim();
+            if(!id||known.has(id)) return false;
+            known.add(id);
+            return true;
+        });
+        allWallpapers.push(...fresh);
+        wallpaperNextOffset=page.nextOffset;
+        wallpaperHasMore=page.hasMore&&page.nextOffset>0&&page.items.length>0;
+        return fresh;
+    })();
+    try{return await wallpaperPagePromise;}
+    finally{wallpaperPagePromise=null;}
+}
 
-    return (data || []).map(row => ({
-        id: Number(row.id),
-        title: row.title ?? "",
-        category: row.category ?? "other",
-        thumbnail: row.thumbnail ?? row.image ?? "",
-        image: row.image ?? row.thumbnail ?? "",
-        resolution: row.resolution ?? "",
-        size: row.size ?? "",
-        downloads: Number(row.downloads ?? 0),
-        likes: Number(row.likes ?? 0),
-        views: Number(row.views ?? 0),
-        rating: Number(row.rating ?? 0),
-        ratingCount: Number(row.rating_count ?? row.ratingCount ?? 0),
-        ratingSum: Number(row.rating_sum ?? row.ratingSum ?? 0),
-        author: row.author ?? "WallpaperHub",
-        date: row.date ?? "",
-        colors: Array.isArray(row.colors) ? row.colors : [],
-        tags: Array.isArray(row.tags) ? row.tags : [],
-        featured: Boolean(row.featured),
-        todayWallpaper: Boolean(row.today_wallpaper ?? row.todayWallpaper),
-        popular: Boolean(row.popular),
-        type: row.type ?? "image",
-        animated: Boolean(row.animated),
-        source: row.source ?? "",
-        device: row.device ?? "all"
-    }));
+async function ensureAllWallpapersLoaded(){
+    while(wallpaperHasMore){
+        const added=await loadNextWallpaperDataPage();
+        if(!added.length&&wallpaperHasMore) break;
+    }
+    preparePage();
 }
 
 async function loadWallpapers(){
-    loading.style.display = "flex";
-    emptyState.style.display = "none";
+    loading.style.display="flex";
+    emptyState.style.display="none";
+    wallpapersGrid.replaceChildren();
+    allWallpapers=[];
+    pageWallpapers=[];
+    visibleWallpapers=[];
+    wallpaperNextOffset=0;
+    wallpaperHasMore=true;
+    wallpaperRenderedCount=0;
 
     try{
-        let data;
-
-        try{
-            // حد زمني حتى لا تبقى الصفحة مجمدة إذا تعطل endpoint.
-            data = await fetchJsonWithTimeout(
-                `${API_URL}?_=${Date.now()}`,
-                {
-                    headers:{Accept:"application/json"},
-                    cache:"no-store"
-                },
-                10000
-            );
-        }catch(apiError){
-            console.warn(
-                "WALLPAPERS API FAILED — USING SUPABASE FALLBACK:",
-                apiError
-            );
-            data = await loadWallpapersDirectFromSupabase();
-        }
-
-        allWallpapers =
-            Array.isArray(data)
-                ? data
-                : Array.isArray(data?.data)
-                    ? data.data
-                    : Array.isArray(data?.wallpapers)
-                        ? data.wallpapers
-                        : [];
-
+        await loadNextWallpaperDataPage();
         await ensureCategoryCatalog();
         preparePage();
+        if(["downloaded","liked","recommended"].includes(type) ||
+           ["downloads","rating","likes"].includes(sortSelect?.value)){
+            await ensureAllWallpapersLoaded();
+            preparePage();
+        }
         applyFilters();
+        setupWallpaperLoadObserver();
         syncFavoritesOnLogin().catch(()=>{});
-
     }catch(error){
         console.error("Wallpaper load error:",error);
-
-        loading.style.display = "none";
-        wallpapersGrid.innerHTML = "";
-        emptyState.style.display = "block";
-
-        const title = emptyState.querySelector("h3");
-        const message = emptyState.querySelector("p");
-
-        if(title) title.textContent = "تعذر تحميل الخلفيات";
-        if(message){
-            message.textContent =
-                "تعذر الاتصال بالخادم وقاعدة البيانات. أعد المحاولة بعد لحظات.";
-        }
+        loading.style.display="none";
+        wallpapersGrid.replaceChildren();
+        emptyState.style.display="block";
+        const title=emptyState.querySelector("h3");
+        const message=emptyState.querySelector("p");
+        if(title) title.textContent="تعذر تحميل الخلفيات";
+        if(message) message.textContent="تعذر الاتصال بالخادم أو قاعدة البيانات. اضغط إعادة المحاولة بعد لحظات.";
+        wallpaperHasMore=false;
+        syncWallpaperLoadMoreUi();
     }
 }
 
@@ -319,6 +353,8 @@ let pixabayRequestId = 0;
 
 async function loadPixabayWallpapers(){
     const requestId = ++pixabayRequestId;
+    wallpaperHasMore=false;
+    wallpaperRenderedCount=0;
     loading.style.display = "flex";
     emptyState.style.display = "none";
     wallpapersGrid.innerHTML = "";
@@ -466,66 +502,83 @@ async function filterByCurrentWeather(){
     }finally{if(button) button.disabled=false;}
 }
 
-function applyFilters(){
-    if(currentFilter === "pixabay"){
+function buildFilteredWallpaperList(source=pageWallpapers){
+    let results=[...source];
+    const search=normalizeText(searchInput?.value||"");
+    if(search){
+        results=results.filter(wallpaper=>{
+            const title=normalizeText(wallpaper.title);
+            const tags=Array.isArray(wallpaper.tags)?normalizeText(wallpaper.tags.join(" ")):normalizeText(wallpaper.tags);
+            const wallCategory=normalizeText(wallpaper.category);
+            return title.includes(search)||tags.includes(search)||wallCategory.includes(search);
+        });
+    }
+    if(currentFilter==="quality-4k"){
+        results=results.filter(wallpaper=>getQuality(wallpaper.resolution)==="4K");
+    }else if(currentFilter==="device-phone"||currentFilter==="device-desktop"||currentFilter==="device-tablet"){
+        const device=currentFilter.slice("device-".length);
+        results=results.filter(wallpaper=>{
+            const storedDevice=normalizeText(wallpaper.device||"all");
+            return storedDevice==="all"||storedDevice===device;
+        });
+    }else if(currentFilter==="downloads"||currentFilter==="downloaded"){
+        results=results.filter(wallpaper=>Number(wallpaper.downloads||0)>0);
+        results.sort((a,b)=>Number(b.downloads||0)-Number(a.downloads||0));
+    }else if(currentFilter==="rating"){
+        results.sort((a,b)=>Number(b.rating||0)-Number(a.rating||0));
+    }else if(currentFilter==="likes"||currentFilter==="liked"){
+        results=results.filter(wallpaper=>Number(wallpaper.likes||0)>0);
+        results.sort((a,b)=>Number(b.likes||0)-Number(a.likes||0));
+    }else if(currentFilter==="latest"){
+        results.sort((a,b)=>Number(b.id||0)-Number(a.id||0));
+    }else if(currentFilter==="popular"){
+        results=results.filter(wallpaper=>wallpaper.popular===true||wallpaper.popular==="true");
+    }else if(currentFilter==="recommended"){
+        results.sort((a,b)=>{
+            const scoreA=Number(a.rating||0)*10+Number(a.downloads||0)+(a.popular?50:0);
+            const scoreB=Number(b.rating||0)*10+Number(b.downloads||0)+(b.popular?50:0);
+            return scoreB-scoreA;
+        });
+    }else if(currentFilter==="featured"){
+        results=results.filter(wallpaper=>wallpaper.featured===true);
+    }else if(currentFilter==="wallhaven"){
+        results=results.filter(wallpaper=>normalizeText(wallpaper.source)==="wallhaven");
+    }else if(currentFilter.startsWith("weather-")){
+        const weatherType=currentFilter.slice("weather-".length);
+        results=results.filter(wallpaper=>wallpaperMatchesWeather(wallpaper,weatherType));
+    }else if(currentFilter!=="all"){
+        results=results.filter(wallpaper=>categoryMatches(wallpaper,currentFilter));
+    }
+    applySort(results);
+    return results;
+}
+
+function applyFilters(options={}){
+    if(currentFilter==="pixabay"){
         loadPixabayWallpapers();
         return;
     }
 
-    visibleWallpapers = [...pageWallpapers];
+    const appendOnly=options.appendOnly===true;
+    const previousRenderedIds=appendOnly
+        ? visibleWallpapers.slice(0,wallpaperRenderedCount).map(item=>String(item.id))
+        : [];
+    const nextVisible=buildFilteredWallpaperList();
+    const keepsRenderedPrefix=appendOnly&&previousRenderedIds.every((id,index)=>
+        String(nextVisible[index]?.id??"")===id
+    );
 
-    const search = normalizeText(searchInput.value);
-    if(search){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => {
-            const title = normalizeText(wallpaper.title);
-            const tags = Array.isArray(wallpaper.tags)
-                ? normalizeText(wallpaper.tags.join(" "))
-                : normalizeText(wallpaper.tags);
-            const wallCategory = normalizeText(wallpaper.category);
-            return title.includes(search) || tags.includes(search) || wallCategory.includes(search);
-        });
+    visibleWallpapers=nextVisible;
+    wallpaperCount.textContent=`${visibleWallpapers.length.toLocaleString("ar-MA")}${wallpaperHasMore?"+":""} خلفية`;
+    loading.style.display="none";
+    emptyState.style.display=!visibleWallpapers.length&&!wallpaperHasMore?"block":"none";
+
+    if(!keepsRenderedPrefix){
+        renderWallpapers();
+        return;
     }
-
-    if(currentFilter === "quality-4k"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => getQuality(wallpaper.resolution) === "4K");
-    }else if(currentFilter === "device-phone" || currentFilter === "device-desktop" || currentFilter === "device-tablet"){
-        const device = currentFilter.slice("device-".length);
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => {
-            const storedDevice = normalizeText(wallpaper.device || "all");
-            return storedDevice === "all" || storedDevice === device;
-        });
-    }else if(currentFilter === "downloads" || currentFilter === "downloaded"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => Number(wallpaper.downloads || 0) > 0);
-        visibleWallpapers.sort((a,b) => Number(b.downloads || 0) - Number(a.downloads || 0));
-    }else if(currentFilter === "rating"){
-        visibleWallpapers.sort((a,b) => Number(b.rating || 0) - Number(a.rating || 0));
-    }else if(currentFilter === "likes" || currentFilter === "liked"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => Number(wallpaper.likes || 0) > 0);
-        visibleWallpapers.sort((a,b) => Number(b.likes || 0) - Number(a.likes || 0));
-    }else if(currentFilter === "latest"){
-        visibleWallpapers.sort((a,b) => Number(b.id || 0) - Number(a.id || 0));
-    }else if(currentFilter === "popular"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => wallpaper.popular === true || wallpaper.popular === "true");
-        visibleWallpapers.sort((a,b) => Number(b.downloads || 0) - Number(a.downloads || 0));
-    }else if(currentFilter === "recommended"){
-        visibleWallpapers.sort((a,b) => {
-            const scoreA = Number(a.rating || 0) * 10 + Number(a.downloads || 0) + (a.popular ? 50 : 0);
-            const scoreB = Number(b.rating || 0) * 10 + Number(b.downloads || 0) + (b.popular ? 50 : 0);
-            return scoreB - scoreA;
-        });
-    }else if(currentFilter === "featured"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => wallpaper.featured === true);
-    }else if(currentFilter === "wallhaven"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => normalizeText(wallpaper.source) === "wallhaven");
-    }else if(currentFilter.startsWith("weather-")){
-        const weatherType = currentFilter.slice("weather-".length);
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => wallpaperMatchesWeather(wallpaper,weatherType));
-    }else if(currentFilter !== "all"){
-        visibleWallpapers = visibleWallpapers.filter(wallpaper => categoryMatches(wallpaper,currentFilter));
-    }
-
-    applySort(visibleWallpapers);
-    renderWallpapers();
+    syncWallpaperLoadMoreUi();
+    renderNextWallpaperBatch();
 }
 
 const specialFilterGroups = [
@@ -601,7 +654,7 @@ function renderCategoriesPanel(){
     });
 }
 
-function selectFilter(value,label){
+async function selectFilter(value,label){
     currentFilter = value;
     filterButtons.forEach(btn => btn.classList.toggle("active",btn.dataset.filter === value));
     document.querySelectorAll(".category-item").forEach(btn => btn.classList.toggle("active",btn.dataset.filter === value));
@@ -624,6 +677,19 @@ function selectFilter(value,label){
     })[value] || categoryNames[value] || label || "الخلفيات";
 
     closeCategoriesPanel();
+    if(["downloads","rating","likes","recommended"].includes(value)&&wallpaperHasMore){
+        wallpaperLoadInProgress=true;
+        syncWallpaperLoadMoreUi();
+        try{
+            await ensureAllWallpapersLoaded();
+            preparePage();
+        }catch(error){
+            console.warn("FILTER DATA LOAD ERROR:",error?.message||error);
+        }finally{
+            wallpaperLoadInProgress=false;
+            syncWallpaperLoadMoreUi();
+        }
+    }
     applyFilters();
 }
 
@@ -651,109 +717,190 @@ function createIcon(name,className=""){
     return span;
 }
 
-function renderWallpapers(){
-    loading.style.display = "none";
-    wallpapersGrid.innerHTML = "";
-    wallpaperCount.textContent = `${visibleWallpapers.length.toLocaleString("ar-MA")} خلفية`;
+function createWallpaperCard(wallpaper,index){
+    const card=document.createElement("article");
+    card.className="wallpaper-card";
+    card.dataset.id=String(wallpaper.id??"");
 
-    if(!visibleWallpapers.length){
-        emptyState.style.display = "block";
+    const quality=getQuality(wallpaper.resolution);
+    const image=document.createElement("img");
+    image.src=getImageUrl(wallpaper.thumbnail||wallpaper.image||"");
+    image.alt=String(wallpaper.title||"Wallpaper");
+    image.loading=index<8?"eager":"lazy";
+    image.decoding="async";
+    if("fetchPriority" in image) image.fetchPriority=index<8?"high":"auto";
+    image.addEventListener("error",()=>{
+        image.src="/assets/logo/no-image.png";
+        image.classList.add("image-error");
+    },{once:true});
+
+    const qualityBadge=document.createElement("span");
+    qualityBadge.className="quality-badge";
+    qualityBadge.textContent=quality;
+
+    const favoriteButton=document.createElement("button");
+    favoriteButton.type="button";
+    favoriteButton.className="card-favorite";
+    favoriteButton.setAttribute("aria-label",isFavorite(wallpaper.id)?"إزالة من المفضلة":"إضافة إلى المفضلة");
+    updateFavoriteButton(favoriteButton,wallpaper.id);
+    favoriteButton.addEventListener("click",event=>{
+        event.stopPropagation();
+        toggleFavorite(wallpaper.id,favoriteButton);
+    });
+
+    const overlay=document.createElement("div");
+    overlay.className="wallpaper-overlay";
+    const title=document.createElement("div");
+    title.className="wallpaper-title";
+    title.textContent=wallpaper.title||"Wallpaper";
+
+    const meta=document.createElement("div");
+    meta.className="wallpaper-meta";
+    const resolution=document.createElement("span");
+    resolution.className="wallpaper-resolution";
+    resolution.textContent=wallpaper.resolution||quality;
+
+    const stats=document.createElement("div");
+    stats.className="wallpaper-stats";
+    const downloads=document.createElement("span");
+    downloads.className="wallpaper-stat";
+    downloads.append(createIcon("file_download"),document.createTextNode(formatNumber(wallpaper.downloads)));
+    const likes=document.createElement("span");
+    likes.className="wallpaper-stat";
+    likes.append(createIcon("favorite"),document.createTextNode(formatNumber(wallpaper.likes)));
+    stats.append(downloads,likes);
+    meta.append(resolution,stats);
+    overlay.append(title,meta);
+    card.append(image,qualityBadge,favoriteButton,overlay);
+
+    card.addEventListener("click",()=>{
+        if(wallpaper.source==="pixabay"){
+            const galleryItem={
+                id:String(wallpaper.id??""),
+                title:String(wallpaper.title||"خلفية"),
+                image:String(wallpaper.image||wallpaper.thumbnail||""),
+                thumbnail:String(wallpaper.thumbnail||wallpaper.image||""),
+                resolution:String(wallpaper.resolution||""),
+                category:String(wallpaper.category||"other"),
+                source:"pixabay",
+                pageURL:String(wallpaper.pageURL||""),
+                downloads:Number(wallpaper.downloads||0),
+                likes:Number(wallpaper.likes||0)
+            };
+            sessionStorage.setItem("selectedExternalWallpaper",JSON.stringify(galleryItem));
+            location.href=`wallpaper.html?source=pixabay&id=${encodeURIComponent(galleryItem.id)}`;
+            return;
+        }
+        localStorage.setItem("selectedWallpaper",String(wallpaper.id??""));
+        location.href=`wallpaper.html?id=${encodeURIComponent(wallpaper.id)}`;
+    });
+    return card;
+}
+
+function renderNextWallpaperBatch(){
+    if(wallpaperRenderedCount>=visibleWallpapers.length){
+        syncWallpaperLoadMoreUi();
         return;
     }
+    const fragment=document.createDocumentFragment();
+    const end=Math.min(wallpaperRenderedCount+WALLPAPER_RENDER_BATCH_SIZE,visibleWallpapers.length);
+    for(let index=wallpaperRenderedCount;index<end;index++){
+        fragment.appendChild(createWallpaperCard(visibleWallpapers[index],index));
+    }
+    wallpapersGrid.appendChild(fragment);
+    wallpaperRenderedCount=end;
+    syncWallpaperLoadMoreUi();
+    recheckWallpaperLoadObserver();
+}
 
-    emptyState.style.display = "none";
+function renderWallpapers(){
+    loading.style.display="none";
+    wallpapersGrid.replaceChildren();
+    wallpaperRenderedCount=0;
+    wallpaperCount.textContent=`${visibleWallpapers.length.toLocaleString("ar-MA")}${wallpaperHasMore?"+":""} خلفية`;
+    if(!visibleWallpapers.length&&!wallpaperHasMore){
+        emptyState.style.display="block";
+        syncWallpaperLoadMoreUi();
+        return;
+    }
+    emptyState.style.display="none";
+    renderNextWallpaperBatch();
+    syncWallpaperLoadMoreUi();
+}
 
-    visibleWallpapers.forEach((wallpaper,index) => {
-        const card = document.createElement("article");
-        card.className = "wallpaper-card";
-        card.style.animationDelay = `${Math.min(index * 18,180)}ms`;
-        card.dataset.id = String(wallpaper.id ?? "");
+function syncWallpaperLoadMoreUi(){
+    if(!loadMoreSentinel) return;
+    const needsMore=wallpaperHasMore||wallpaperRenderedCount<visibleWallpapers.length;
+    loadMoreSentinel.hidden=!needsMore;
+    if(loadMoreText){
+        if(wallpaperLoadInProgress) loadMoreText.textContent="جارٍ تحميل الخلفيات…";
+        else if(wallpaperRenderedCount<visibleWallpapers.length) loadMoreText.textContent="توجد خلفيات أخرى في هذه الصفحة";
+        else if(wallpaperHasMore) loadMoreText.textContent="اكتشف المزيد من الخلفيات";
+        else loadMoreText.textContent="";
+    }
+    if(loadMoreButton){
+        loadMoreButton.disabled=wallpaperLoadInProgress;
+        loadMoreButton.textContent=wallpaperLoadInProgress?"جارٍ التحميل…":
+            (wallpaperRenderedCount<visibleWallpapers.length?"عرض المزيد":"تحميل خلفيات إضافية");
+    }
+}
 
-        const quality = getQuality(wallpaper.resolution);
-        const image = document.createElement("img");
-        image.src = getImageUrl(isGifMedia(wallpaper) ? wallpaper.image : (wallpaper.thumbnail || wallpaper.image || ""));
-        image.alt = String(wallpaper.title || "Wallpaper");
-        image.loading = "lazy";
-        image.decoding = "async";
-        image.addEventListener("error",() => {
-            image.src = "/assets/logo/no-image.png";
-            image.classList.add("image-error");
-        },{once:true});
-
-        const qualityBadge = document.createElement("span");
-        qualityBadge.className = "quality-badge";
-        qualityBadge.textContent = quality;
-
-        const favoriteButton = document.createElement("button");
-        favoriteButton.type = "button";
-        favoriteButton.className = "card-favorite";
-        favoriteButton.setAttribute("aria-label",isFavorite(wallpaper.id) ? "إزالة من المفضلة" : "إضافة إلى المفضلة");
-        updateFavoriteButton(favoriteButton,wallpaper.id);
-
-        favoriteButton.addEventListener("click",event => {
-            event.stopPropagation();
-            toggleFavorite(wallpaper.id,favoriteButton);
-        });
-
-        const overlay = document.createElement("div");
-        overlay.className = "wallpaper-overlay";
-
-        const title = document.createElement("div");
-        title.className = "wallpaper-title";
-        title.textContent = wallpaper.title || "Wallpaper";
-
-        const meta = document.createElement("div");
-        meta.className = "wallpaper-meta";
-
-        const resolution = document.createElement("span");
-        resolution.className = "wallpaper-resolution";
-        resolution.textContent = wallpaper.resolution || quality;
-
-        const stats = document.createElement("div");
-        stats.className = "wallpaper-stats";
-
-        const downloads = document.createElement("span");
-        downloads.className = "wallpaper-stat";
-        downloads.append(createIcon("file_download"));
-        downloads.append(document.createTextNode(formatNumber(wallpaper.downloads)));
-
-        const likes = document.createElement("span");
-        likes.className = "wallpaper-stat";
-        likes.append(createIcon("favorite"));
-        likes.append(document.createTextNode(formatNumber(wallpaper.likes)));
-
-        stats.append(downloads,likes);
-        meta.append(resolution,stats);
-        overlay.append(title,meta);
-        card.append(image,qualityBadge,favoriteButton,overlay);
-
-        card.addEventListener("click",() => {
-            // افتح صفحة المعرض داخل WallpaperHub حتى لصور Pixabay.
-            // نمرر بيانات الصورة مؤقتاً لأن الصورة الخارجية ليست في جدول wallpapers.
-            if(wallpaper.source === "pixabay"){
-                const galleryItem = {
-                    id: String(wallpaper.id ?? ""),
-                    title: String(wallpaper.title || "خلفية"),
-                    image: String(wallpaper.image || wallpaper.thumbnail || ""),
-                    thumbnail: String(wallpaper.thumbnail || wallpaper.image || ""),
-                    resolution: String(wallpaper.resolution || ""),
-                    category: String(wallpaper.category || "other"),
-                    source: "pixabay",
-                    pageURL: String(wallpaper.pageURL || ""),
-                    downloads: Number(wallpaper.downloads || 0),
-                    likes: Number(wallpaper.likes || 0)
-                };
-                sessionStorage.setItem("selectedExternalWallpaper", JSON.stringify(galleryItem));
-                location.href = `wallpaper.html?source=pixabay&id=${encodeURIComponent(galleryItem.id)}`;
-                return;
-            }
-
-            localStorage.setItem("selectedWallpaper",String(wallpaper.id ?? ""));
-            location.href = `wallpaper.html?id=${encodeURIComponent(wallpaper.id)}`;
-        });
-
-        wallpapersGrid.appendChild(card);
+function recheckWallpaperLoadObserver(){
+    if(!wallpaperLoadObserver||!loadMoreSentinel||loadMoreSentinel.hidden) return;
+    wallpaperLoadObserver.unobserve(loadMoreSentinel);
+    requestAnimationFrame(()=>{
+        if(!loadMoreSentinel.hidden) wallpaperLoadObserver.observe(loadMoreSentinel);
     });
+}
+
+function setupWallpaperLoadObserver(){
+    if(!loadMoreSentinel) return;
+    if(wallpaperLoadObserver) wallpaperLoadObserver.disconnect();
+    if("IntersectionObserver" in window){
+        wallpaperLoadObserver=new IntersectionObserver(entries=>{
+            if(entries.some(entry=>entry.isIntersecting)) void loadMoreWallpaperContent();
+        },{root:null,rootMargin:"700px 0px",threshold:0});
+        if(!loadMoreSentinel.hidden) wallpaperLoadObserver.observe(loadMoreSentinel);
+    }else{
+        window.addEventListener("scroll",checkWallpaperLoadPosition,{passive:true});
+    }
+}
+
+let wallpaperScrollCheckPending=false;
+function checkWallpaperLoadPosition(){
+    if(wallpaperScrollCheckPending) return;
+    wallpaperScrollCheckPending=true;
+    requestAnimationFrame(()=>{
+        wallpaperScrollCheckPending=false;
+        if(loadMoreSentinel&&!loadMoreSentinel.hidden&&
+           loadMoreSentinel.getBoundingClientRect().top<window.innerHeight+700){
+            void loadMoreWallpaperContent();
+        }
+    });
+}
+
+async function loadMoreWallpaperContent(){
+    if(wallpaperLoadInProgress) return;
+    wallpaperLoadInProgress=true;
+    syncWallpaperLoadMoreUi();
+    try{
+        if(wallpaperRenderedCount<visibleWallpapers.length){
+            renderNextWallpaperBatch();
+            return;
+        }
+        if(wallpaperHasMore){
+            await loadNextWallpaperDataPage();
+            preparePage();
+            applyFilters({appendOnly:true});
+        }
+    }catch(error){
+        console.warn("LOAD MORE WALLPAPERS ERROR:",error?.message||error);
+        if(loadMoreText) loadMoreText.textContent="تعذر التحميل. اضغط لإعادة المحاولة.";
+    }finally{
+        wallpaperLoadInProgress=false;
+        syncWallpaperLoadMoreUi();
+        recheckWallpaperLoadObserver();
+    }
 }
 
 // ============================
@@ -897,7 +1044,26 @@ async function toggleFavorite(id,button){
 // ============================
 
 initializeWeatherSystemToggle();
-searchInput.addEventListener("input",applyFilters);
+searchInput.addEventListener("input",()=>{
+    window.clearTimeout(wallpaperSearchTimer);
+    wallpaperSearchTimer=window.setTimeout(async()=>{
+        try{
+            if(String(searchInput.value||"").trim()&&wallpaperHasMore){
+                wallpaperLoadInProgress=true;
+                syncWallpaperLoadMoreUi();
+                await ensureAllWallpapersLoaded();
+                preparePage();
+            }
+            applyFilters();
+        }catch(error){
+            console.warn("WALLPAPER SEARCH LOAD ERROR:",error?.message||error);
+            applyFilters();
+        }finally{
+            wallpaperLoadInProgress=false;
+            syncWallpaperLoadMoreUi();
+        }
+    },220);
+});
 document.querySelectorAll(".weather-chip").forEach(button => button.addEventListener("click",()=>{
     const value=button.dataset.weather||"all";
     const labels={all:"الكل",sunny:"مشمس",cloudy:"غائم",rainy:"ممطر",snowy:"ثلجي",stormy:"عاصف",sunset:"غروب"};
@@ -928,7 +1094,24 @@ document.addEventListener("keydown",event => {
     if(event.key === "Escape") closeCategoriesPanel();
 });
 
-sortSelect?.addEventListener("change",applyFilters);
+loadMoreButton?.addEventListener("click",()=>void loadMoreWallpaperContent());
+
+sortSelect?.addEventListener("change",async()=>{
+    try{
+        if(["downloads","rating","likes"].includes(sortSelect.value)&&wallpaperHasMore){
+            wallpaperLoadInProgress=true;
+            syncWallpaperLoadMoreUi();
+            await ensureAllWallpapersLoaded();
+            preparePage();
+        }
+    }catch(error){
+        console.warn("WALLPAPER SORT LOAD ERROR:",error?.message||error);
+    }finally{
+        wallpaperLoadInProgress=false;
+        syncWallpaperLoadMoreUi();
+    }
+    applyFilters();
+});
 
 function setView(mode){
     currentView = mode;
@@ -942,9 +1125,15 @@ compactViewBtn?.addEventListener("click",() => setView("compact"));
 
 backBtn.addEventListener("click",() => history.back());
 
-window.addEventListener("scroll",() => {
-    scrollTopBtn.style.display = window.scrollY > 500 ? "flex" : "none";
-});
+let scrollTopFramePending=false;
+window.addEventListener("scroll",()=>{
+    if(scrollTopFramePending) return;
+    scrollTopFramePending=true;
+    requestAnimationFrame(()=>{
+        scrollTopFramePending=false;
+        scrollTopBtn.style.display=window.scrollY>500?"flex":"none";
+    });
+},{passive:true});
 
 scrollTopBtn.addEventListener("click",() => {
     window.scrollTo({top:0,behavior:"smooth"});
