@@ -6,6 +6,8 @@ on:
     paths:
       - '**/*.html'
       - '*.html'
+      - '**/*.js'
+      - '*.js'
       - 'scripts/sync-locales.js'
       - 'locales/manifest.json'
 permissions:
