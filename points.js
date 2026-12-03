@@ -47,6 +47,7 @@ function formatDate(value) {
 
 function labelForReason(reason) {
   const value = String(reason || "").toLowerCase();
+  if (value.includes("referral_invite_signup")) return "دعوة صديق جديد";
   if (value.includes("wallpaper_like")) return "إعجاب جديد بخلفية";
   if (value.includes("wallpaper_comment")) return "تعليق على خلفية";
   if (value.includes("active_time")) return "نشاط فعلي لمدة 10 دقائق";
@@ -61,6 +62,7 @@ function labelForReason(reason) {
 
 function categoryFor(entry) {
   const reason = String(entry.reason || "").toLowerCase();
+  if (entry.reward_type === "referral" || reason.includes("referral")) return "reward";
   if (reason.includes("wallpaper_like") || reason.includes("wallpaper_comment") ||
       reason.includes("active_time") || reason.includes("daily") ||
       reason.includes("goal") || reason.includes("reward") || reason.includes("redeem")) return "reward";

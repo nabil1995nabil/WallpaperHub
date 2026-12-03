@@ -7589,6 +7589,118 @@ app.get("/api/points/me", async(req,res)=>{
     }
 });
 
+
+// ======================================
+// Secure invite referrals: 5 points to the inviter after a new account is verified.
+// The authenticated UID is never accepted from the browser.
+// ======================================
+app.get("/api/referrals/me", async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً لإنشاء رابط الدعوة."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"referral-me",ipPerMinute:20,ipPerDay:250,
+            userId:user.id,userPerMinute:12,userPerDay:80
+        })) return;
+
+        const uid=String(user.id);
+        let {data:codeRow,error:lookupError}=await supabase
+            .from("user_referral_codes").select("code").eq("user_id",uid).maybeSingle();
+        if(lookupError) throw lookupError;
+
+        if(!codeRow){
+            for(let attempt=0;attempt<5 && !codeRow;attempt++){
+                const candidate=crypto.randomBytes(6).toString("hex").toUpperCase();
+                const {data:created,error:createError}=await supabase
+                    .from("user_referral_codes")
+                    .insert({user_id:uid,code:candidate})
+                    .select("code").single();
+                if(!createError && created){
+                    codeRow=created;
+                    break;
+                }
+                if(createError?.code==="23505"){
+                    const {data:raced,error:raceError}=await supabase
+                        .from("user_referral_codes").select("code").eq("user_id",uid).maybeSingle();
+                    if(raceError) throw raceError;
+                    if(raced){codeRow=raced;break;}
+                    continue;
+                }
+                throw createError;
+            }
+        }
+
+        const code=String(codeRow?.code||"").trim().toUpperCase();
+        if(!/^[A-F0-9]{12}$/.test(code)) throw new Error("تعذر إنشاء رمز الدعوة.");
+
+        const {count,error:countError}=await supabase
+            .from("user_referrals").select("id",{count:"exact",head:true})
+            .eq("referrer_user_id",uid);
+        if(countError) throw countError;
+
+        const referralCount=Number(count||0);
+        res.set("Cache-Control","no-store");
+        return res.json({
+            success:true,
+            code,
+            referralUrl:"https://wallpaperhub-morocco.vercel.app/home.html?ref="+encodeURIComponent(code),
+            referralCount,
+            pointsEarned:Number((referralCount*5).toFixed(2))
+        });
+    }catch(error){
+        console.error("GET REFERRAL LINK ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تجهيز رابط الدعوة حالياً."});
+    }
+});
+
+app.post("/api/referrals/claim", async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"referral-claim",ipPerMinute:10,ipPerDay:40,
+            userId:user.id,userPerMinute:3,userPerDay:8
+        })) return;
+
+        const code=String(req.body?.code||"").trim().toUpperCase();
+        const clickedAt=Number(req.body?.clickedAt);
+        const now=Date.now();
+        if(!/^[A-F0-9]{12}$/.test(code) || !Number.isSafeInteger(clickedAt) ||
+           clickedAt<=0 || now-clickedAt>7*24*60*60*1000 || clickedAt>now+2*60*1000){
+            return res.status(400).json({success:false,code:"INVALID_REFERRAL",message:"رابط الدعوة غير صالح أو انتهت صلاحيته."});
+        }
+
+        const {data,error}=await supabase.rpc("claim_wallpaperhub_referral",{
+            p_invited_user_id:String(user.id),
+            p_referral_code:code,
+            p_click_at:new Date(clickedAt).toISOString()
+        });
+        if(error) throw error;
+        const row=Array.isArray(data)?data[0]:data;
+        if(!row) throw new Error("لم يصل تأكيد نتيجة الدعوة من قاعدة البيانات.");
+
+        if(row.reason==="verification_required"){
+            res.set("Cache-Control","no-store");
+            return res.status(202).json({
+                success:false,
+                code:"REFERRAL_VERIFICATION_REQUIRED",
+                message:"أكد حسابك أولاً حتى تكتمل الدعوة."
+            });
+        }
+
+        res.set("Cache-Control","no-store");
+        return res.json({
+            success:Boolean(row.success),
+            awarded:Boolean(row.awarded),
+            points:Number(row.points||0),
+            reason:String(row.reason||"")
+        });
+    }catch(error){
+        console.error("CLAIM REFERRAL ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تأكيد الدعوة حالياً. ستتم إعادة المحاولة تلقائياً."});
+    }
+});
+
 app.get("/api/publish/points", async(req,res)=>{
     try{
         const user = await getAuthenticatedUser(req);

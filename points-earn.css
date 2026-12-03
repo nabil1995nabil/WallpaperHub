@@ -46,3 +46,44 @@ button{font:inherit}
 .earn-footer a{display:inline-flex;align-items:center;gap:7px;padding:12px 16px;border:1px solid var(--line);border-radius:15px;background:#fff;color:#3d58bc;font-size:12px;font-weight:900}
 .earn-footer .material-icons{font-size:18px}
 @media(max-width:680px){.earn-header{padding:19px 0 16px;gap:11px}.earn-back{width:45px;height:45px}.earn-header p{font-size:11px}.earn-main{gap:14px}.earn-section{padding:17px 13px;border-radius:22px}.earn-section-title h2{font-size:18px}.earn-grid{grid-template-columns:1fr;gap:9px}.earn-card{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:11px;padding:13px}.earn-icon{grid-row:1/4;width:42px;height:42px;margin:0}.earn-value{font-size:23px}.earn-card h3{margin:2px 0 1px}.earn-card p{font-size:10px}.ad-reward-panel{align-items:flex-start;padding:14px;gap:11px}.ad-reward-symbol{width:48px;height:48px;border-radius:15px}.ad-reward-symbol .material-icons{font-size:29px}.ad-reward-copy strong{font-size:13px}.ad-reward-copy p{font-size:11px}}
+
+
+/* Referral reward card */
+.referral-reward-section{border-color:#dce7ff;background:linear-gradient(145deg,#ffffff,#f7f9ff)}
+.referral-reward-section .earn-section-title>.material-icons{background:#e9efff;color:#3566d9}
+.referral-reward-banner{display:flex;align-items:center;gap:13px;padding:15px 17px;margin-bottom:17px;border:1px solid #dce5ff;border-radius:19px;background:linear-gradient(115deg,#edf2ff,#fafbff)}
+.referral-gift-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#fff;color:#526ee3;font-size:27px;flex:0 0 auto}
+.referral-reward-banner>div{min-width:0;display:grid;gap:3px}
+.referral-reward-banner strong{font-size:22px;line-height:1.2;font-weight:950;color:#315bd0}
+.referral-reward-banner small{font-size:11px;line-height:1.7;color:#657494}
+.referral-sparkle{margin-inline-start:auto;color:#8294ed;font-size:25px}
+.referral-link-label{display:block;margin:0 0 8px;font-size:12px;font-weight:900;color:#344468}
+.referral-link-row{display:flex;gap:8px;align-items:stretch}
+.referral-link-row input{width:100%;min-width:0;height:46px;padding:0 12px;border:1px solid #dce4f4;border-radius:13px;background:#f8faff;color:#344563;font:600 12px system-ui,sans-serif;text-align:left;direction:ltr}
+.referral-link-row button,.referral-actions button,.referral-actions a{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 15px;border:1px solid #d9e2fa;border-radius:13px;background:#fff;color:#315bd0;font-size:12px;font-weight:900;white-space:nowrap;cursor:pointer}
+.referral-link-row button{flex:0 0 auto}
+.referral-link-row button .material-icons,.referral-actions .material-icons{font-size:18px}
+.referral-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.referral-actions button{background:#315bd0;border-color:#315bd0;color:#fff}
+.referral-actions button:disabled,.referral-link-row button:disabled{opacity:.48;cursor:not-allowed}
+.referral-actions a{background:#f7f9ff}
+.referral-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:17px}
+.referral-stats>div{display:grid;gap:5px;padding:13px 14px;border:1px solid #e7ecf7;border-radius:15px;background:#fff}
+.referral-stats small{font-size:10px;color:#75829d}
+.referral-stats strong{font-size:21px;line-height:1.2;color:#263b69;direction:ltr;text-align:right}
+.referral-status{margin:12px 0 0;color:#52658b;font-size:11px;line-height:1.8}
+.referral-status.is-error{color:#b84949}
+.referral-status.is-success{color:#16845c}
+.referral-policy-note{display:flex;align-items:flex-start;gap:7px;margin:9px 0 0;color:#75809a;font-size:10px;line-height:1.9}
+.referral-policy-note .material-icons{font-size:17px;flex:0 0 auto;color:#4f78d8}
+[hidden]{display:none!important}
+@media(max-width:680px){
+ .referral-reward-banner{padding:12px;gap:10px}
+ .referral-reward-banner strong{font-size:20px}
+ .referral-reward-banner small{font-size:10px}
+ .referral-link-row{gap:6px}
+ .referral-link-row input{height:43px;font-size:10px;padding:0 8px}
+ .referral-link-row button{padding:0 10px;font-size:11px}
+ .referral-actions button,.referral-actions a{min-height:42px;flex:1}
+ .referral-stats>div{padding:11px}
+}

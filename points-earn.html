@@ -58,10 +58,45 @@
       <p class="ad-policy-note"><span class="material-icons">info</span> الإعلانات العادية التي تظهر أثناء تصفح الموقع لا تمنح نقاطاً، ولا تحتاج إلى النقر عليها. لا يمكن ربط مكافأة 0.50 بنقرة أو ظهور إعلان AdSense عادي.</p>
     </section>
 
+
+    <section class="earn-section referral-reward-section" aria-labelledby="referralRewardTitle">
+      <div class="earn-section-title">
+        <span class="material-icons">group_add</span>
+        <div><h2 id="referralRewardTitle">ادعُ أصدقاءك</h2><p>شارك WallpaperHub مع أصدقائك وساهم في توسيع المجتمع</p></div>
+      </div>
+      <div class="referral-reward-banner">
+        <span class="material-icons referral-gift-icon" aria-hidden="true">card_giftcard</span>
+        <div><strong>+5 نقاط</strong><small>عن كل صديق جديد يسجل ويؤكد حسابه عبر رابطك</small></div>
+        <span class="material-icons referral-sparkle" aria-hidden="true">auto_awesome</span>
+      </div>
+      <label class="referral-link-label" for="referralLink">رابط الدعوة الخاص بك</label>
+      <div class="referral-link-row">
+        <input id="referralLink" type="text" dir="ltr" readonly value="" placeholder="سجّل الدخول لإنشاء رابط الدعوة">
+        <button id="referralCopyBtn" type="button" disabled>
+          <span class="material-icons" aria-hidden="true">content_copy</span><span>نسخ</span>
+        </button>
+      </div>
+      <div class="referral-actions">
+        <button id="referralShareBtn" type="button" disabled>
+          <span class="material-icons" aria-hidden="true">ios_share</span> مشاركة الرابط
+        </button>
+        <a id="referralLoginLink" href="profile.html" hidden>
+          <span class="material-icons" aria-hidden="true">login</span> تسجيل الدخول
+        </a>
+      </div>
+      <div class="referral-stats">
+        <div><small>الدعوات الناجحة</small><strong id="referralCount">—</strong></div>
+        <div><small>النقاط المكتسبة من الدعوات</small><strong id="referralPoints">—</strong></div>
+      </div>
+      <p id="referralStatus" class="referral-status" role="status" aria-live="polite">جارٍ تجهيز رابط دعوتك…</p>
+      <p class="referral-policy-note"><span class="material-icons" aria-hidden="true">verified_user</span> تُضاف النقاط مرة واحدة بعد تسجيل صديق جديد وتأكيد حسابه. لا تُحتسب الدعوات الذاتية أو الحسابات القديمة أو التسجيلات المكررة.</p>
+    </section>
+
     <section class="earn-footer">
       <a href="points.html"><span class="material-icons">account_balance_wallet</span> عرض رصيدي وسجل النقاط</a>
       <a href="home.html"><span class="material-icons">home</span> العودة إلى WallpaperHub</a>
     </section>
   </main>
+  <script type="module" src="points-earn.js?v=20261203-referral-1"></script>
 </body>
 </html>
