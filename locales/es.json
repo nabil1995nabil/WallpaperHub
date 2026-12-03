@@ -41,12 +41,12 @@
     "العودة": "Volver",
     "التالي": "Siguiente",
     "اختر لغة عرض الموقع بالكامل.": "Elige el idioma de todo el sitio.",
-    "اختر حزمة لغة الموقع": "Elegir paquete de idioma",
-    "ابحث عن لغة أو رمزها": "Busca un idioma o su código",
+    "اختر حزمة لغة الموقع": "Elegir un paquete de idioma del sitio",
+    "ابحث عن لغة أو رمزها": "Buscar un idioma o su código",
     "اللغة الأصلية: العربية": "Idioma original: árabe",
     "حزم اللغات المتاحة": "Paquetes de idioma disponibles",
-    "لغات ستضاف تباعاً": "Más idiomas próximamente",
-    "قريباً · قيد الترجمة": "Próximamente · en traducción",
+    "لغات ستضاف تباعاً": "Próximamente más idiomas",
+    "قريباً · قيد الترجمة": "Próximamente · traducción en curso",
     "ابحث باسم الفعالية أو المدينة...": "",
     "ابحث بالاسم أو اسم المستخدم": "",
     "ابحث بالاسم أو اسم المستخدم أو UID أو البريد...": "",
@@ -590,7 +590,7 @@
     "اختر المدينة أو نوع الفعالية من الخريطة وقائمة المواعيد.": "",
     "اختر المنتديات التي أنت عضو فيها": "",
     "اختر حديثاً لقراءة تفاصيله": "",
-    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "",
+    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "Elige un paquete de idioma local para descargarlo y usarlo en todas las páginas del sitio.",
     "اختر سبباً": "",
     "اختر سببًا": "",
     "اختر صورة أو فيديو": "",
@@ -2303,6 +2303,10 @@
     "WallpaperHub Studio | محررات الإبداع": "",
     "WallpaperHub Studio | مساحة الإبداع": "",
     "WEBP — حجم أقل": "",
-    "Wi-Fi فقط للتحميلات الثقيلة": ""
+    "Wi-Fi فقط للتحميلات الثقيلة": "",
+    "تنزيل من خوادم الموقع وحفظها على جهازك لاستخدامها في الصفحات كلها.": "Descárgalo de los servidores de WallpaperHub y guárdalo en tu dispositivo para todas las páginas.",
+    "اللغة الحالية": "Idioma actual",
+    "حزمة قابلة للتنزيل": "Disponible para descargar",
+    "تُحفظ الحزمة المختارة محلياً. أي نص جديد يظهر بالعربية إلى أن تُضاف ترجمته إلى ملف اللغة.": "El paquete seleccionado se guarda localmente. Los textos nuevos permanecen en árabe hasta que se añadan al archivo de idioma."
   }
 }
