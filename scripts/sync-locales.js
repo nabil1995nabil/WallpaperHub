@@ -27,6 +27,7 @@ function add(set,value){
  if(!s||s.length>700||!/[؀-ۿݐ-ݿࢠ-ࣿ]/.test(s))return;
  if(/^[\s\-—–.,:;!?،؛|/\\_+()[\]{}<>]+$/u.test(s))return;
  if(/[{};]|=>|\/\*|\*\/|\b(?:const|let|var|function|return|localStorage|sessionStorage|document|window|try|catch|await|async)\b/i.test(s))return;
+ if(/[\x22\x27<>]|[A-Za-z_$][A-Za-z0-9_$]*\\s*(?:===|!==|=>|&&|\\|\\||\\?|\\+|\\.)/.test(s)||/^[,;:=+\/]/.test(s))return;
  set.add(s);
 }
 function skipQuoted(source,index,quote){
