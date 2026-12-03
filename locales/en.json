@@ -590,7 +590,7 @@
     "اختر المدينة أو نوع الفعالية من الخريطة وقائمة المواعيد.": "",
     "اختر المنتديات التي أنت عضو فيها": "",
     "اختر حديثاً لقراءة تفاصيله": "",
-    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "",
+    "اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.": "Choose a local language pack to download and use across all site pages.",
     "اختر سبباً": "",
     "اختر سببًا": "",
     "اختر صورة أو فيديو": "",
@@ -2303,6 +2303,10 @@
     "WallpaperHub Studio | محررات الإبداع": "",
     "WallpaperHub Studio | مساحة الإبداع": "",
     "WEBP — حجم أقل": "",
-    "Wi-Fi فقط للتحميلات الثقيلة": ""
+    "Wi-Fi فقط للتحميلات الثقيلة": "",
+    "تنزيل من خوادم الموقع وحفظها على جهازك لاستخدامها في الصفحات كلها.": "Download from WallpaperHub servers and save it on your device for use across all pages.",
+    "اللغة الحالية": "Current language",
+    "حزمة قابلة للتنزيل": "Available to download",
+    "تُحفظ الحزمة المختارة محلياً. أي نص جديد يظهر بالعربية إلى أن تُضاف ترجمته إلى ملف اللغة.": "Your selected pack is saved locally. New text remains in Arabic until it is added to the language file."
   }
 }
