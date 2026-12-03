@@ -672,8 +672,8 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
     }
 
     if(!html.includes("data-wh-language-runtime")){
-        const styleTag='<link rel="stylesheet" href="/language.css?v=20261203-local-packs-1" data-wh-language-runtime="1">';
-        const scriptTag='<script defer src="/language.js?v=20261203-local-packs-1" data-wh-language-runtime="1"></script>';
+        const styleTag='<link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">';
+        const scriptTag='<script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>';
         if(/<\/head\s*>/i.test(html)) html=html.replace(/<\/head\s*>/i,styleTag+"\n</head>");
         else html=styleTag+"\n"+html;
         if(/<\/body\s*>/i.test(html)) html=html.replace(/<\/body\s*>/i,scriptTag+"\n</body>");
