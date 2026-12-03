@@ -1585,3 +1585,20 @@ body.wallpaper-detail-page:not(.dark) .comment-ban-notice p{color:#985665}
 }
 .download-confirm-btn.is-loading .material-icons{animation:downloadButtonSpin .9s linear infinite}
 .download-confirm-btn.is-loading{cursor:progress}
+
+
+/* Publisher verification badge matches the exact profile identity mark. */
+.wallpaper-publisher-verified{
+  width:20px;
+  height:20px;
+  display:none;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  vertical-align:middle;
+}
+.wallpaper-publisher-verified svg{
+  display:block;
+  width:100%;
+  height:100%;
+}
