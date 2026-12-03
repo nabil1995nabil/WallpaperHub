@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="stylesheet" href="wallpaper.css?v=20261203-purple-download-progress-1">
+  <link rel="stylesheet" href="wallpaper.css?v=20261203-verified-badge-sync-1">
   <link rel="stylesheet" href="bottom-nav.css">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -109,7 +109,26 @@
               <div class="wallpaper-publisher-info">
                 <div class="wallpaper-publisher-name-row">
                   <strong id="wallAuthorName">WallpaperHub</strong>
-                  <span class="material-icons wallpaper-verified-icon">verified</span>
+                  <span id="wallAuthorVerifiedBadge"
+                         class="verified-badge wallpaper-publisher-verified"
+                         aria-label="حساب موثق"
+                         title="حساب موثق"
+                         aria-hidden="true"
+                         hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path class="verified-shape"
+                            fill="#168bf0"
+                            stroke="none"
+                            d="M12 2.5l2.2 1.2 2.5-.1 1.1 2.2 2.1 1.4-.5 2.5.8 2.4-1.7 1.9-.1 2.5-2.4.8-1.7 1.8-2.3-.8-2.4.8-1.7-1.8-2.4-.8-.1-2.5-1.7-1.9.8-2.4-.5-2.5 2.1-1.4 1.1-2.2 2.5.1L12 2.5z"/>
+                      <path class="verified-check"
+                            fill="none"
+                            stroke="#fff"
+                            stroke-width="2.4"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            d="M8.3 12.2l2.2 2.2 5.2-5.2"/>
+                    </svg>
+                  </span>
                 </div>
                 <span class="wallpaper-publisher-role">نُشرت بواسطة</span>
               </div>
@@ -385,7 +404,7 @@
   <div id="wallpaperActionToast" class="wallpaper-action-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <script src="theme.js"></script>
-  <script type="module" src="wallpaper.js?v=20261203-purple-download-progress-1"></script>
+  <script type="module" src="wallpaper.js?v=20261203-verified-badge-sync-1"></script>
   <script src="js/performance-engine.js"></script>
   <script src="js/components.js"></script>
   <script src="bottom-nav-20d.js"></script>
