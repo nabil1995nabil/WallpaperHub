@@ -78,6 +78,17 @@ function readTemplate(source,index){
  }
  return {end:i,value:out};
 }
+function extractJs(source,set){
+ let i=0;
+ while(i<source.length){
+  const ch=source[i],next=source[i+1];
+  if(ch==="/"&&next==="/"){const end=source.indexOf("\n",i);i=end<0?source.length:end+1;continue;}
+  if(ch==="/"&&next==="*"){const end=source.indexOf("*/",i+2);i=end<0?source.length:end+2;continue;}
+  if(ch==="'"||ch==='"'){const token=skipQuoted(source,i,ch);add(set,token.value);i=token.end;continue;}
+  if(ch.charCodeAt(0)===96){const token=readTemplate(source,i);add(set,token.value);i=token.end;continue;}
+  i++;
+ }
+}
 function extractHtml(html,set){
  const scripts=[];
  const withScripts=html.replace(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi,(_,body)=>{scripts.push(body);return " ";});
