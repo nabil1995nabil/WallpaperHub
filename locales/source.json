@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 5205,
+  "count": 5206,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -4272,6 +4272,7 @@
     "لم يتم اختيار ملف",
     "لم يتم اختيار ملفات",
     "لم يتم استلام ملف الخلفية.",
+    "لم يتم اعتماد هذا الغلاف. اختر صورة أخرى.",
     "لم يتم التوثيق بعد.",
     "لم يتم العثور على كاميرا أو ميكروفون في الجهاز",
     "لم يتم العثور على لغة بهذا الاسم.",
