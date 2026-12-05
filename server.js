@@ -5015,9 +5015,9 @@ async function runGeminiContentModeration({text="",imageUrl="",imageBuffer=null,
     };
 }
 
-function contentModerationViolation(flags,settings){
+function contentModerationViolation(flags,settings,contentType=""){
     if(flags.sexual_nudity||flags.explicit_sexual_content)return "sexual_content";
-    if(settings.block_personal_photos && flags.real_person_photo && (flags.face_visible||flags.full_body_person))return "personal_photo";
+    if(contentType!=="private_message" && settings.block_personal_photos && flags.real_person_photo && (flags.face_visible||flags.full_body_person))return "personal_photo";
     if(flags.profanity||flags.targeted_insult||flags.harassment||flags.hate_or_threat)return "abusive_language";
     return "";
 }
@@ -5108,6 +5108,8 @@ async function recordContentModerationViolation({user,contentType,reasonCode,fla
     let message="تم حذف منشور من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(contentType==="social_comment")message="تم حذف تعليق من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(contentType==="community_message"||contentType==="community_room_message")message="تم حذف رسالة من قبل الإدارة.\nسبب: ("+reasonText+").";
+    if(contentType==="private_message")message="تم حذف رسالة خاصة من قبل الإدارة.\nسبب: ("+reasonText+").";
+    if(contentType==="wallpaper_comment")message="تم حذف تعليق من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(contentType==="wallpaper_submission")message="تم رفض طلب نشر الخلفية من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(decision==="temporary_ban"&&sanctionUntil){
         message+="\nالإجراء: تم إيقاف حسابك مؤقتاً لمدة "+contentModerationDurationLabel(sanctionMinutes)+".";
@@ -5133,7 +5135,7 @@ async function moderateUserContent({user,contentType,text="",imageUrl="",imageBu
     const scanBuffer=settings.image_enabled&&Buffer.isBuffer(imageBuffer)?imageBuffer:null;
     if(!scanText&&!scanImage&&!scanBuffer)return {blocked:false,settings,skipped:true};
     const flags=await runGeminiContentModeration({text:scanText,imageUrl:scanImage,imageBuffer:scanBuffer,imageMimeType});
-    const reasonCode=contentModerationViolation(flags,settings);
+    const reasonCode=contentModerationViolation(flags,settings,contentType);
     if(!reasonCode)return {blocked:false,settings,flags};
     const action=await recordContentModerationViolation({user,contentType,reasonCode,flags,settings});
     return {blocked:true,settings,flags,reasonCode,action};
@@ -12457,6 +12459,11 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
             scope:"private-message",ipPerMinute:30,ipPerDay:300,
             userId:user.id,userPerMinute:10,userPerDay:100
         })) return;
+        const accountControl=await getUserAdminControl(user.id);
+        if(String(accountControl.status||"active").toLowerCase()!=="active"||
+           String(user.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+            return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إرسال رسائل خاصة"});
+        }
 
         const conversationId = String(req.params.conversationId || "").trim();
         const content = String(req.body?.content || "").trim();
@@ -12474,6 +12481,18 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
         if(!recipientId||await areUsersBlocked(user.id,recipientId))return res.status(403).json({success:false,message:"لا يمكنك إرسال رسالة بسبب الحظر"});
         const recipientPrivacy=await getProfilePrivacy(recipientId);
         if(!recipientPrivacy.allowMessages)return res.status(403).json({success:false,message:"هذا المستخدم لا يستقبل رسائل خاصة حالياً"});
+
+        const scanImageData=imageData?parseCommunityImage(imageData):null;
+        const rawFileData=fileData?(fileData?.dataUrl||fileData):null;
+        const scanFileData=rawFileData?parseCommunityFile(rawFileData):null;
+        const privateImageScan=scanImageData ||
+            (String(scanFileData?.mimeType||"").toLowerCase().startsWith("image/")?scanFileData:null);
+        const review=await moderateUserContent({
+            user,contentType:"private_message",text:content,
+            imageBuffer:privateImageScan?.buffer||null,
+            imageMimeType:privateImageScan?.mimeType||""
+        });
+        if(review.blocked)return contentModerationBlockedResponse(res,review);
 
         const id = crypto.randomUUID();
         const createdAt = new Date().toISOString();
@@ -12543,6 +12562,10 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
             )
         });
     }catch(error){
+        if(String(error?.message||"").startsWith("AI_MODERATION_")){
+            console.error("PRIVATE MESSAGE AI MODERATION UNAVAILABLE:",error.message);
+            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص الرسالة الخاصة آلياً؛ لم يتم إرسالها. حاول مرة أخرى لاحقاً."});
+        }
         console.log("POST PRIVATE MESSAGE ERROR:",error?.message || error);
         return res.status(500).json({success:false,message:"تعذر إرسال الرسالة الخاصة"});
     }
