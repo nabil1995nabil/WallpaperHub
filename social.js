@@ -448,8 +448,9 @@
       throw new Error(auth.message || "تعذر الحصول على تصريح رفع الصورة من الخادم.");
     }
 
-    const extension = (String(file.name || "").split(".").pop() || "jpg")
-      .replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase() || "jpg";
+    const extension = ({
+      "image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"
+    })[mimeType] || "jpg";
     const fileName = "social-post-" + Date.now() + "." + extension;
     const safeUserId = String(S.user.id).replace(/[^a-zA-Z0-9_-]/g, "");
     const form = new FormData();
