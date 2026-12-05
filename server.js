@@ -4965,7 +4965,8 @@ async function runGeminiContentModeration({text="",imageUrl=""}={}){
     }];
     let imageMimeType="";
     if(imageUrl){
-        const fetched=await fetchAllowedWallpaperImage(imageUrl);
+        const signedImageUrl=buildSignedImageKitMediaUrl(imageUrl,300)||imageUrl;
+        const fetched=await fetchAllowedWallpaperImage(signedImageUrl);
         imageMimeType=String(fetched.mimeType||"").toLowerCase();
         if(!["image/jpeg","image/png","image/webp","image/gif","image/avif"].includes(imageMimeType)){
             throw new Error("AI_MODERATION_IMAGE_TYPE_UNSUPPORTED");
@@ -5060,6 +5061,8 @@ async function recordContentModerationViolation({user,contentType,reasonCode,fla
                     const reason=contentModerationReasonLabel(reasonCode);
                     const {error:controlError}=await supabase.from("user_admin_controls").upsert({
                         user_id:uid,role:current.role||"user",status:"banned",
+                        admin_notes:current.admin_notes||"",
+                        warning_level:Number(current.warning_level||0),
                         ban_type:"temporary",ban_reason:"إشراف آلي: "+reason,ban_until:sanctionUntil
                     },{onConflict:"user_id"});
                     if(controlError)throw controlError;

@@ -588,7 +588,6 @@ function onWidgetCanvasClick(event){
             });
             const payload=await response.json().catch(()=>({}));
             if(!response.ok||payload.success!==true)throw new Error(payload.message||'تعذر نشر المشاركة');
-            if(error)throw error;
             return;
           }
           if(item.key==='general'){
