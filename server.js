@@ -4952,8 +4952,8 @@ function normalizeModerationText(value){
         .replace(/[٠-٩]/g,ch=>String("٠١٢٣٤٥٦٧٨٩".indexOf(ch)))
         .replace(/0/g,"o").replace(/1/g,"i").replace(/3/g,"a").replace(/5/g,"s")
         .replace(/7/g,"h").replace(/8/g,"gh").replace(/9/g,"q")
-        .replace(/[^\p{L}\p{N}]+/gu," ").replace(/(.)\\1{2,}/g,"$1$1")
-        .replace(/\\s+/g," ").trim();
+        .replace(/[^\p{L}\p{N}]+/gu," ").replace(/(.)\1{2,}/g,"$1$1")
+        .replace(/\s+/g," ").trim();
 }
 function findModerationLexiconCandidates(value){
     const normalized=normalizeModerationText(value);
