@@ -59,7 +59,7 @@ function decisionLabel(decision){
   return "حذف المحتوى";
 }
 function typeLabel(type){
-  return ({social_post:"منشور اجتماعي",social_poll:"تصويت",social_comment:"تعليق منشور",wallpaper_comment:"تعليق خلفية",wallpaper_submission:"طلب خلفية",community_message:"رسالة مجتمع",community_room_message:"رسالة منتدى",private_message:"رسالة خاصة"})[type]||"محتوى";
+  return ({social_post:"منشور اجتماعي",social_poll:"تصويت",social_comment:"تعليق منشور",wallpaper_comment:"تعليق خلفية",wallpaper_submission:"طلب خلفية",community_message:"رسالة مجتمع",community_room_message:"رسالة منتدى",profile_media:"صورة الملف الشخصي أو الغلاف",private_message:"رسالة خاصة"})[type]||"محتوى";
 }
 function reasonLabel(code){
   return ({
