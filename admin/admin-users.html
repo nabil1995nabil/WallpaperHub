@@ -51,14 +51,14 @@
  </div>
  <section class="ai-moderation-panel" aria-labelledby="aiModerationHeading">
   <div class="ai-moderation-head">
-   <div><span class="eyebrow">AI SAFETY CONTROL</span><h2 id="aiModerationHeading">مراقبة المحتوى بالذكاء الاصطناعي</h2><p>يفحص النصوص والصور قبل ظهورها، ويسجل كل قرار في سجل الإدارة.</p></div>
+   <div><span class="eyebrow">AI SAFETY CONTROL</span><h2 id="aiModerationHeading">مراقبة المحتوى بالذكاء الاصطناعي</h2><p>منع الصور الشخصية والعري والمحتوى الجنسي قاعدة إلزامية لا يمكن إيقافها. الإعدادات أدناه تتحكم في فحوص الإساءة الإضافية.</p></div>
    <span class="ai-moderation-status" id="aiModerationStatus">جارٍ تحميل الإعدادات…</span>
   </div>
   <div class="ai-moderation-switches">
-   <label><span><b>تشغيل الإشراف الآلي</b><small>إيقافه يعيد النشر إلى السلوك العادي دون فحص AI</small></span><input type="checkbox" id="aiModerationEnabled"></label>
-   <label><span><b>فحص النصوص</b><small>كشف العري اللفظي والسبّ والإهانة الموجهة</small></span><input type="checkbox" id="aiModerationTextEnabled"></label>
-   <label><span><b>فحص الصور</b><small>كشف العري والمحتوى الجنسي والصور الشخصية</small></span><input type="checkbox" id="aiModerationImageEnabled"></label>
-   <label><span><b>منع صور الأشخاص الحقيقية</b><small>الوجه الواضح أو صورة الشخص كاملة، دون الرسوم والأنمي</small></span><input type="checkbox" id="aiModerationPersonalEnabled"></label>
+   <label><span><b>فحوص الإساءة الإضافية</b><small>إيقافها لا يعطل منع الصور الشخصية أو العري أو المحتوى الجنسي</small></span><input type="checkbox" id="aiModerationEnabled"></label>
+   <label><span><b>فحص النصوص المسيئة</b><small>كشف السبّ والإهانة والتحرش؛ النص الجنسي الصريح ممنوع دائماً</small></span><input type="checkbox" id="aiModerationTextEnabled"></label>
+   <label><span><b>فحوص الصور الإضافية</b><small>منع العري والمحتوى الجنسي والصور الشخصية يبقى إلزامياً</small></span><input type="checkbox" id="aiModerationImageEnabled"></label>
+   <label><span><b>منع صور الأشخاص الحقيقية — إلزامي</b><small>يشمل الصور الشخصية والسيلفي والوجه أو الجسم الواضح؛ الرسوم والأنمي غير مشمولة</small></span><input type="checkbox" id="aiModerationPersonalEnabled" disabled></label>
    <label><span><b>العقوبات المتدرجة التلقائية</b><small>المخالفة الأولى تنبيه، ثم حظر مؤقت يزداد تدريجياً</small></span><input type="checkbox" id="aiModerationSanctionsEnabled"></label>
   </div>
   <div class="ai-sanction-ladder">
