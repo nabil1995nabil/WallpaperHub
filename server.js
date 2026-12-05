@@ -4942,7 +4942,7 @@ function parseGeminiModerationJSON(rawText){
     return parsed;
 }
 
-async function runGeminiContentModeration({text="",imageUrl=""}={}){
+async function runGeminiContentModeration({text="",imageUrl="",imageBuffer=null,imageMimeType=""}={}){
     if(!GEMINI_API_KEY)throw new Error("AI_MODERATION_KEY_MISSING");
     const cleanText=String(text||"").trim().slice(0,5000);
     const parts=[{
@@ -4963,16 +4963,20 @@ async function runGeminiContentModeration({text="",imageUrl=""}={}){
             cleanText || "(no text)"
         ].join("\n")
     }];
-    let imageMimeType="";
-    if(imageUrl){
+    let scanBuffer=Buffer.isBuffer(imageBuffer)?imageBuffer:null;
+    let resolvedMimeType=String(imageMimeType||"").toLowerCase();
+    if(imageUrl&&!scanBuffer){
         const signedImageUrl=buildSignedImageKitMediaUrl(imageUrl,300)||imageUrl;
         const fetched=await fetchAllowedWallpaperImage(signedImageUrl);
-        imageMimeType=String(fetched.mimeType||"").toLowerCase();
-        if(!["image/jpeg","image/png","image/webp"].includes(imageMimeType)){
+        scanBuffer=fetched.buffer;
+        resolvedMimeType=String(fetched.mimeType||"").toLowerCase();
+    }
+    if(scanBuffer){
+        if(!["image/jpeg","image/png","image/webp"].includes(resolvedMimeType)){
             throw new Error("AI_MODERATION_IMAGE_TYPE_UNSUPPORTED");
         }
-        if(fetched.buffer.length>15*1024*1024)throw new Error("AI_MODERATION_IMAGE_TOO_LARGE");
-        parts.push({inlineData:{mimeType:imageMimeType,data:fetched.buffer.toString("base64")}});
+        if(scanBuffer.length>15*1024*1024)throw new Error("AI_MODERATION_IMAGE_TOO_LARGE");
+        parts.push({inlineData:{mimeType:resolvedMimeType,data:scanBuffer.toString("base64")}});
     }
     const response=await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(GEMINI_MODEL)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
@@ -5120,14 +5124,15 @@ async function recordContentModerationViolation({user,contentType,reasonCode,fla
     return {event,offenseCount,decision,sanctionUntil,sanctionMinutes,reasonCode};
 }
 
-async function moderateUserContent({user,contentType,text="",imageUrl=""}={}){
+async function moderateUserContent({user,contentType,text="",imageUrl="",imageBuffer=null,imageMimeType=""}={}){
     const settings=await getContentModerationSettings();
     if(!settings.enabled)return {blocked:false,settings,skipped:true};
     if(isAdminUser(user)||isSiteOwnerUser(user))return {blocked:false,settings,skipped:true};
     const scanText=settings.text_enabled?String(text||"").trim():"";
     const scanImage=settings.image_enabled?String(imageUrl||"").trim():"";
-    if(!scanText&&!scanImage)return {blocked:false,settings,skipped:true};
-    const flags=await runGeminiContentModeration({text:scanText,imageUrl:scanImage});
+    const scanBuffer=settings.image_enabled&&Buffer.isBuffer(imageBuffer)?imageBuffer:null;
+    if(!scanText&&!scanImage&&!scanBuffer)return {blocked:false,settings,skipped:true};
+    const flags=await runGeminiContentModeration({text:scanText,imageUrl:scanImage,imageBuffer:scanBuffer,imageMimeType});
     const reasonCode=contentModerationViolation(flags,settings);
     if(!reasonCode)return {blocked:false,settings,flags};
     const action=await recordContentModerationViolation({user,contentType,reasonCode,flags,settings});
@@ -11797,7 +11802,9 @@ async function uploadCommunityImage(imageData,userId,messageId){
 
     return {
         imageUrl:String(data.publicUrl),
-        imagePath:objectPath
+        imagePath:objectPath,
+        buffer:parsed.buffer,
+        mimeType:parsed.mimeType
     };
 }
 
@@ -12000,7 +12007,7 @@ async function uploadCommunityFile(fileData,userId,messageId){
         await supabase.storage.from(COMMUNITY_FILES_BUCKET).remove([objectPath]).catch(()=>{});
         throw new Error("تعذر إنشاء رابط الملف.");
     }
-    return {fileUrl:String(data.publicUrl),filePath:objectPath,fileName:originalName,fileType:parsed.mimeType,fileSize:parsed.buffer.length};
+    return {fileUrl:String(data.publicUrl),filePath:objectPath,fileName:originalName,fileType:parsed.mimeType,fileSize:parsed.buffer.length,buffer:parsed.buffer};
 }
 
 async function deleteCommunityFile(filePath){
@@ -13137,9 +13144,22 @@ app.post("/api/community/messages", async (req, res) => {
             if(!communityVoiceEvent){
                 const attachedImageUrl=media?.imageUrl||externalImageUrl||
                     (String(fileMedia?.fileType||"").toLowerCase().startsWith("image/")?fileMedia?.fileUrl:"");
-                const contentReview=await moderateUserContent({
-                    user,contentType:"community_message",text:content,imageUrl:attachedImageUrl||""
-                });
+                let contentReview;
+                try{
+                    const uploadedImageBuffer=media?.buffer||
+                        (String(fileMedia?.fileType||"").toLowerCase().startsWith("image/")?fileMedia?.buffer:null);
+                    const uploadedImageMime=media?.mimeType||fileMedia?.fileType||"";
+                    contentReview=await moderateUserContent({
+                        user,contentType:"community_message",text:content,
+                        imageUrl:uploadedImageBuffer?"":attachedImageUrl||"",
+                        imageBuffer:uploadedImageBuffer,
+                        imageMimeType:uploadedImageMime
+                    });
+                }catch(reviewError){
+                    if(media?.imagePath)await deleteCommunityImage(media.imagePath);
+                    if(fileMedia?.filePath)await deleteCommunityFile(fileMedia.filePath);
+                    throw reviewError;
+                }
                 if(contentReview.blocked){
                     if(media?.imagePath)await deleteCommunityImage(media.imagePath);
                     if(fileMedia?.filePath)await deleteCommunityFile(fileMedia.filePath);
