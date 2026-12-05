@@ -5151,21 +5151,57 @@ async function recordContentModerationViolation({user,contentType,reasonCode,fla
 
 async function moderateUserContent({
     user,contentType,text="",imageUrl="",imageBuffer=null,imageMimeType="",
-    skipPrivileged=true,forceImageScreening=false
+    skipPrivileged=false
 }={}){
     const settings=await getContentModerationSettings();
-    if(!settings.enabled&&!forceImageScreening)return {blocked:false,settings,skipped:true};
     if(skipPrivileged&&(isAdminUser(user)||isSiteOwnerUser(user)))return {blocked:false,settings,skipped:true};
-    const scanText=(settings.text_enabled||forceImageScreening)?String(text||"").trim():"";
-    const scanImage=(settings.image_enabled||forceImageScreening)?String(imageUrl||"").trim():"";
-    const scanBuffer=(settings.image_enabled||forceImageScreening)&&Buffer.isBuffer(imageBuffer)?imageBuffer:null;
+
+    // Core safety rules are mandatory: they run even when general moderation
+    // or its optional text/image switches are turned off.
+    const scanText=String(text||"").trim();
+    const scanImage=String(imageUrl||"").trim();
+    const scanBuffer=Buffer.isBuffer(imageBuffer)?imageBuffer:null;
     if(!scanText&&!scanImage&&!scanBuffer)return {blocked:false,settings,skipped:true};
-    const flags=await runGeminiContentModeration({text:scanText,imageUrl:scanImage,imageBuffer:scanBuffer,imageMimeType});
-    const effectiveSettings=forceImageScreening?{...settings,block_personal_photos:true}:settings;
-    const reasonCode=contentModerationViolation(flags,effectiveSettings,contentType);
+
+    const flags=await runGeminiContentModeration({
+        text:scanText,imageUrl:scanImage,imageBuffer:scanBuffer,imageMimeType
+    });
+
+    let hardReasonCode="";
+    if(flags.sexual_nudity||flags.explicit_sexual_content||flags.sexual_text){
+        hardReasonCode="sexual_content";
+    }else if(contentType!=="private_message"&&flags.real_person_photo&&(flags.face_visible||flags.full_body_person)){
+        hardReasonCode="personal_photo";
+    }
+    if(hardReasonCode){
+        const hardSettings={...settings,block_personal_photos:true};
+        const action=await recordContentModerationViolation({
+            user,contentType,reasonCode:hardReasonCode,flags,settings:hardSettings
+        });
+        return {blocked:true,settings:hardSettings,flags,reasonCode:hardReasonCode,action};
+    }
+
+    // Optional abuse/harassment checks remain controlled by the admin settings.
+    if(!settings.enabled)return {blocked:false,settings,flags};
+    const optionalFlags={
+        ...flags,
+        sexual_nudity:false,
+        explicit_sexual_content:false,
+        sexual_text:false,
+        real_person_photo:false,
+        face_visible:false,
+        full_body_person:false,
+        profanity:settings.text_enabled&&flags.profanity,
+        targeted_insult:settings.text_enabled&&flags.targeted_insult,
+        harassment:settings.text_enabled&&flags.harassment,
+        hate_or_threat:settings.text_enabled&&flags.hate_or_threat
+    };
+    const reasonCode=contentModerationViolation(optionalFlags,settings,contentType);
     if(!reasonCode)return {blocked:false,settings,flags};
-    const action=await recordContentModerationViolation({user,contentType,reasonCode,flags,settings:effectiveSettings});
-    return {blocked:true,settings:effectiveSettings,flags,reasonCode,action};
+    const action=await recordContentModerationViolation({
+        user,contentType,reasonCode,flags,settings
+    });
+    return {blocked:true,settings,flags,reasonCode,action};
 }
 
 function contentModerationBlockedResponse(res,result){
@@ -6434,7 +6470,7 @@ app.put("/api/user/profile-media",async(req,res)=>{
    const review=await moderateUserContent({
     user,contentType:"profile_media",
     imageBuffer:image.buffer,imageMimeType:image.mimeType,
-    skipPrivileged:false,forceImageScreening:true
+    skipPrivileged:false
    });
    if(review.blocked)return contentModerationBlockedResponse(res,review);
 
