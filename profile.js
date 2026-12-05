@@ -557,8 +557,6 @@ async function saveCloudUserData(user, data = getLocalSyncData()){
         user_id: user.id,
         full_name: data.full_name || "",
         username: data.username || "",
-        avatar_url: data.avatar_url || "",
-        cover_url: data.cover_url || "",
         bio: data.bio || "",
         join_date: data.join_date || "",
         favorite_ids: normalizeActionList(data.favorite_ids),
@@ -578,6 +576,31 @@ async function saveCloudUserData(user, data = getLocalSyncData()){
         console.error("USER CLOUD SAVE ERROR:", error);
         return false;
     }
+}
+
+async function saveProfileMedia(mediaType, imageData){
+    const {data,error}=await supabase.auth.getSession();
+    if(error) throw error;
+    const token=data?.session?.access_token;
+    if(!token) throw new Error("انتهت جلسة الحساب. سجّل الدخول من جديد.");
+
+    const response=await fetch("/api/user/profile-media",{
+        method:"PUT",
+        headers:{
+            "Content-Type":"application/json",
+            "Accept":"application/json",
+            "Authorization":"Bearer "+token
+        },
+        body:JSON.stringify({mediaType,imageData}),
+        cache:"no-store"
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.success!==true){
+        const error=new Error(result.message||"تعذر فحص الصورة وحفظها.");
+        error.code=result.code||"PROFILE_MEDIA_SAVE_FAILED";
+        throw error;
+    }
+    return result;
 }
 
 async function syncCloudAction(type, id){
@@ -3339,26 +3362,19 @@ avatarInput.files[0];
 readImage(
 file,
 async (src)=>{
-
-
-setAvatarSource(src);
-
-if(editAvatarPreview){
-    editAvatarPreview.src = src;
-}
-
-localStorage.setItem(
-"userAvatar",
-src
-);
-
-        if(currentUser){
-            const cloudData = getLocalSyncData();
-            cloudData.avatar_url = src;
-            await saveCloudUserData(currentUser, cloudData);
-        }
-
-
+    if(!currentUser?.id){
+        alert("سجّل الدخول أولاً لتغيير صورة الحساب.");
+        return;
+    }
+    try{
+        await saveProfileMedia("avatar",src);
+        setAvatarSource(src);
+        if(editAvatarPreview)editAvatarPreview.src=src;
+        localStorage.setItem("userAvatar",src);
+    }catch(error){
+        console.error("PROFILE AVATAR MODERATION:",error);
+        alert(error.message||"لم يتم قبول الصورة. اختر صورة أخرى.");
+    }
 }
 );
 
@@ -3396,33 +3412,24 @@ coverInput.files[0];
 readImage(
 file,
 async (src)=>{
-
-
-addCoverToHistory(src);
-
-if(editCoverPreview){
-    editCoverPreview.src = src;
-}
-
-if(coverImage){
-    coverImage.src = src;
-}
-
-localStorage.setItem("userCover", src);
-
-        if(currentUser){
-            const cloudData = getLocalSyncData();
-            cloudData.cover_url = src;
-            await saveCloudUserData(currentUser, cloudData);
-            await persistCoverHistory();
-        }
-
-window.dispatchEvent(new CustomEvent("profileCoverChanged", {
-    detail:{ src, index:activeCoverIndex }
-}));
-
-
-
+    if(!currentUser?.id){
+        alert("سجّل الدخول أولاً لتغيير غلاف الحساب.");
+        return;
+    }
+    try{
+        await saveProfileMedia("cover",src);
+        addCoverToHistory(src);
+        if(editCoverPreview)editCoverPreview.src=src;
+        if(coverImage)coverImage.src=src;
+        localStorage.setItem("userCover",src);
+        await persistCoverHistory();
+        window.dispatchEvent(new CustomEvent("profileCoverChanged",{
+            detail:{src,index:activeCoverIndex}
+        }));
+    }catch(error){
+        console.error("PROFILE COVER MODERATION:",error);
+        alert(error.message||"لم يتم قبول صورة الغلاف. اختر صورة أخرى.");
+    }
 }
 );
 
