@@ -602,18 +602,13 @@ function onWidgetCanvasClick(event){
             return;
           }
           const token=await authToken();
-          const moderationResponse=await fetch('/api/community/moderation/me',{
-            headers:{Authorization:`Bearer ${token}`},cache:'no-store'
+          const response=await fetch('/api/community/rooms/'+encodeURIComponent(item.roomId)+'/messages',{
+            method:'POST',
+            headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
+            body:JSON.stringify({content:shareText,imageUrl})
           });
-          const moderationResult=await moderationResponse.json().catch(()=>({}));
-          if(!moderationResponse.ok||moderationResult?.moderation?.canWrite===false){
-            throw new Error(moderationResult?.message||'الكتابة في المنتديات موقوفة لحسابك حالياً');
-          }
-          const {error}=await state.client.from('community_room_messages').insert({
-            room_id:item.roomId,user_id:state.user.id,
-            content:shareText,image_url:imageUrl
-          });
-          if(error)throw error;
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok||payload.success!==true)throw new Error(payload.message||'تعذر النشر في المنتدى');
         })()
       }));
       const settled=await Promise.allSettled(jobs.map(job=>job.promise));

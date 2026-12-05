@@ -2698,11 +2698,14 @@ $('#forumComposer')?.addEventListener('submit',async event=>{
   if(!communityModeration.canWrite){showToast('الكتابة في المجتمع موقوفة لحسابك');return;}
   roomMessageBusy=true;$('#forumSend').disabled=true;
   try{
-    const {data,error}=await supabaseClient.from('community_room_messages')
-      .insert({room_id:activeCommunityRoom.id,user_id:currentUser.id,content:text})
-      .select('id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at').single();
-    if(error)throw error;
-    addCommunityRoomRealtimeMessage(data);$('#forumMessage').value='';$('#forumMessage').focus();
+    const sessionResult=await supabaseClient.auth.getSession();
+    const token=sessionResult?.data?.session?.access_token;
+    if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول من جديد.');
+    const response=await fetchJson('/api/community/rooms/'+encodeURIComponent(activeCommunityRoom.id)+'/messages',{
+      method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({content:text})
+    });
+    addCommunityRoomRealtimeMessage(response.message);$('#forumMessage').value='';$('#forumMessage').focus();
   }catch(error){showToast(error.message||'تعذر إرسال الرسالة');}
   finally{roomMessageBusy=false;$('#forumSend').disabled=false;}
 });

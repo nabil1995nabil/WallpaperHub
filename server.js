@@ -5103,6 +5103,7 @@ async function recordContentModerationViolation({user,contentType,reasonCode,fla
     const reasonText=contentModerationReasonLabel(reasonCode);
     let message="تم حذف منشور من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(contentType==="social_comment")message="تم حذف تعليق من قبل الإدارة.\nسبب: ("+reasonText+").";
+    if(contentType==="community_message"||contentType==="community_room_message")message="تم حذف رسالة من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(contentType==="wallpaper_submission")message="تم رفض طلب نشر الخلفية من قبل الإدارة.\nسبب: ("+reasonText+").";
     if(decision==="temporary_ban"&&sanctionUntil){
         message+="\nالإجراء: تم إيقاف حسابك مؤقتاً لمدة "+contentModerationDurationLabel(sanctionMinutes)+".";
@@ -13128,6 +13129,19 @@ app.post("/api/community/messages", async (req, res) => {
                 fileMedia = await uploadCommunityFile(fileData,user.id,messageId);
             }
 
+            if(!communityVoiceEvent){
+                const attachedImageUrl=media?.imageUrl||externalImageUrl||
+                    (String(fileMedia?.fileType||"").toLowerCase().startsWith("image/")?fileMedia?.fileUrl:"");
+                const contentReview=await moderateUserContent({
+                    user,contentType:"community_message",text:content,imageUrl:attachedImageUrl||""
+                });
+                if(contentReview.blocked){
+                    if(media?.imagePath)await deleteCommunityImage(media.imagePath);
+                    if(fileMedia?.filePath)await deleteCommunityFile(fileMedia.filePath);
+                    return contentModerationBlockedResponse(res,contentReview);
+                }
+            }
+
             const { error } = await supabase
                 .from("community_messages")
                 .insert({
@@ -13244,6 +13258,10 @@ app.post("/api/community/messages", async (req, res) => {
             message
         });
     } catch (error) {
+        if(String(error?.message||"").startsWith("AI_MODERATION_")){
+            console.error("COMMUNITY MESSAGE AI MODERATION UNAVAILABLE:",error.message);
+            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص الرسالة آلياً؛ لم يتم إرسالها. حاول مرة أخرى لاحقاً."});
+        }
         console.log(
             "POST COMMUNITY MESSAGE ERROR:",
             error?.message || error
@@ -13253,6 +13271,63 @@ app.post("/api/community/messages", async (req, res) => {
             success: false,
             message: "تعذر إرسال الرسالة"
         });
+    }
+});
+
+app.post("/api/community/rooms/:roomId/messages",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول للمشاركة"});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"community-room-message",ipPerMinute:20,ipPerDay:180,
+            userId:user.id,userPerMinute:12,userPerDay:100
+        }))return;
+        const roomId=String(req.params.roomId||"").trim();
+        const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        if(!uuidPattern.test(roomId))return res.status(400).json({success:false,message:"معرّف المنتدى غير صالح"});
+        const content=String(req.body?.content||"").trim();
+        const imageUrl=String(req.body?.imageUrl||"").trim();
+        if(!content&&!imageUrl)return res.status(400).json({success:false,message:"اكتب رسالة أو أرفق صورة"});
+        if(content.length>3000)return res.status(400).json({success:false,message:"الرسالة طويلة جداً"});
+        if(imageUrl&&(!isAllowedWallpaperImageUrl(imageUrl)||imageUrl.length>2048)){
+            return res.status(400).json({success:false,message:"رابط الصورة غير صالح"});
+        }
+
+        const control=await getUserAdminControl(user.id);
+        if(String(control.status||"active").toLowerCase()!=="active"||
+           String(user.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+            return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً"});
+        }
+        const communityState=communityModerationState(control);
+        if(!communityState.canWrite)return res.status(403).json({
+            success:false,code:communityState.communityBanned?"COMMUNITY_BANNED":"COMMUNITY_CHAT_FROZEN",
+            message:communityState.communityBanned?"تم استبعادك من المجتمع ولا يمكنك إرسال الرسائل.":"الكتابة في المجتمع موقوفة لحسابك."
+        });
+
+        const {data:membership,error:membershipError}=await supabase.from("community_room_members")
+            .select("room_id,user_id,role,status,display_name,avatar_url")
+            .eq("room_id",roomId).eq("user_id",String(user.id)).eq("status","active").maybeSingle();
+        if(membershipError)throw membershipError;
+        if(!membership)return res.status(403).json({success:false,message:"يجب أن تكون عضواً نشطاً في هذا المنتدى لإرسال رسالة"});
+
+        const review=await moderateUserContent({user,contentType:"community_room_message",text:content,imageUrl});
+        if(review.blocked)return contentModerationBlockedResponse(res,review);
+
+        const {data:message,error}=await supabase.from("community_room_messages").insert({
+            room_id:roomId,user_id:String(user.id),content,
+            image_url:imageUrl||null,
+            sender_name:String(membership.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"عضو").slice(0,80),
+            sender_avatar:String(membership.avatar_url||"").trim()||null
+        }).select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at").single();
+        if(error)throw error;
+        return res.status(201).json({success:true,message});
+    }catch(error){
+        if(String(error?.message||"").startsWith("AI_MODERATION_")){
+            console.error("COMMUNITY ROOM AI MODERATION UNAVAILABLE:",error.message);
+            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص الرسالة آلياً؛ لم يتم إرسالها."});
+        }
+        console.error("COMMUNITY ROOM MESSAGE CREATE:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر إرسال رسالة المنتدى"});
     }
 });
 
