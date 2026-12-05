@@ -398,9 +398,33 @@
     updatePublishState();
   }
 
+  async function normalizeSocialImageForModeration(file) {
+    if (!file || String(file.type || "").toLowerCase() !== "image/avif") return file;
+    if (typeof createImageBitmap !== "function") {
+      throw new Error("هذا الهاتف لا يدعم تحويل AVIF إلى WebP. اختر JPG أو PNG أو WebP حتى نستطيع فحص الصورة قبل النشر.");
+    }
+    let bitmap = null;
+    try {
+      bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext("2d", {alpha:false});
+      if (!context) throw new Error("تعذر تجهيز الصورة للفحص.");
+      context.drawImage(bitmap, 0, 0);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/webp", 0.92));
+      if (!blob || blob.type !== "image/webp") throw new Error("تعذر تحويل الصورة إلى WebP.");
+      const baseName = String(file.name || "image").replace(/\.[^.]+$/, "");
+      return new File([blob], baseName + ".webp", {type:"image/webp", lastModified:Date.now()});
+    } finally {
+      if (bitmap && typeof bitmap.close === "function") bitmap.close();
+    }
+  }
+
   async function uploadPostMedia(file) {
     if (!S.user) throw new Error("سجّل الدخول أولاً قبل رفع الصورة");
-    const mimeType = String(file && file.type || "").toLowerCase();
+    const uploadFile = await normalizeSocialImageForModeration(file);
+    const mimeType = String(uploadFile && uploadFile.type || "").toLowerCase();
     if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(mimeType)) {
       throw new Error("صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WEBP أو AVIF.");
     }
@@ -429,7 +453,7 @@
     const fileName = "social-post-" + Date.now() + "." + extension;
     const safeUserId = String(S.user.id).replace(/[^a-zA-Z0-9_-]/g, "");
     const form = new FormData();
-    form.append("file", file, fileName);
+    form.append("file", uploadFile, fileName);
     form.append("fileName", fileName);
     form.append("publicKey", auth.publicKey);
     form.append("signature", auth.signature);
@@ -468,7 +492,7 @@
             return;
           }
           if (status) status.textContent = "تم رفع الصورة بنجاح — جارٍ حفظ المنشور…";
-          resolve(result.url);
+          resolve({url:result.url,mimeType});
           return;
         }
         reject(new Error(result.message || result.help || "رفض ImageKit رفع الصورة (HTTP " + xhr.status + ")."));
@@ -514,8 +538,9 @@
       let mediaUrl = null;
       let mediaType = null;
       if (file) {
-        mediaUrl = await uploadPostMedia(file);
-        mediaType = file.type;
+        const uploadedMedia = await uploadPostMedia(file);
+        mediaUrl = uploadedMedia.url;
+        mediaType = uploadedMedia.mimeType;
       }
       let publishedPost;
       if (isPoll) {

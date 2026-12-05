@@ -693,15 +693,38 @@ async function loadPublisherPoints(){
   }
 }
 
+async function normalizePublisherImageForModeration(file){
+  if(!file || String(file.type||"").toLowerCase()!=="image/avif")return file;
+  if(typeof createImageBitmap!=="function"){
+    throw new Error("هذا الهاتف لا يدعم تحويل AVIF إلى WebP. اختر JPG أو PNG أو WebP حتى نستطيع فحص الصورة قبل إرسالها.");
+  }
+  let bitmap=null;
+  try{
+    bitmap=await createImageBitmap(file);
+    const canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;canvas.height=bitmap.height;
+    const context=canvas.getContext("2d",{alpha:false});
+    if(!context)throw new Error("تعذر تجهيز الصورة للفحص.");
+    context.drawImage(bitmap,0,0);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.92));
+    if(!blob||blob.type!=="image/webp")throw new Error("تعذر تحويل صورة AVIF إلى WebP.");
+    const baseName=String(file.name||"wallpaper").replace(/\.[^.]+$/,"");
+    return new File([blob],baseName+".webp",{type:"image/webp",lastModified:Date.now()});
+  }finally{
+    if(bitmap&&typeof bitmap.close==="function")bitmap.close();
+  }
+}
+
 async function uploadImageToDBByte(file,job){
   const accessToken=await getAccessToken();
   if(!accessToken) throw new Error("انتهت جلسة الدخول؛ سجّل الدخول من جديد.");
-  const mimeType=getMimeType(file);
-  const uploadBlob=getUploadBlob(file);
+  const uploadFile=await normalizePublisherImageForModeration(file);
+  const mimeType=getMimeType(uploadFile);
+  const uploadBlob=getUploadBlob(uploadFile);
   const authResponse=await fetch("/api/publish/dbbyte-upload-url",{
     method:"POST",
     headers:{"Content-Type":"application/json",Authorization:`Bearer ${accessToken}`},
-    body:JSON.stringify({fileName:file.name,mimeType,size:file.size})
+    body:JSON.stringify({fileName:uploadFile.name,mimeType,size:uploadFile.size})
   });
   const auth=await authResponse.json().catch(()=>({}));
   if(!authResponse.ok||!auth.success||!auth.uploadUrl||!auth.publicUrl){

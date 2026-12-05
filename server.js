@@ -4968,7 +4968,7 @@ async function runGeminiContentModeration({text="",imageUrl=""}={}){
         const signedImageUrl=buildSignedImageKitMediaUrl(imageUrl,300)||imageUrl;
         const fetched=await fetchAllowedWallpaperImage(signedImageUrl);
         imageMimeType=String(fetched.mimeType||"").toLowerCase();
-        if(!["image/jpeg","image/png","image/webp","image/gif","image/avif"].includes(imageMimeType)){
+        if(!["image/jpeg","image/png","image/webp"].includes(imageMimeType)){
             throw new Error("AI_MODERATION_IMAGE_TYPE_UNSUPPORTED");
         }
         if(fetched.buffer.length>15*1024*1024)throw new Error("AI_MODERATION_IMAGE_TOO_LARGE");
