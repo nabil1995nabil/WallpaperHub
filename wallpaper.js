@@ -371,9 +371,12 @@ async function syncUserActionToSupabase(type, id){
             );
         }
 
+        // Avatar and cover are server-only fields: preserve them in the local merge,
+        // but never include them in a browser-side upsert.
+        const {avatar_url:_avatarUrl,cover_url:_coverUrl,...syncPayload}=merged;
         const { error } = await supabase
             .from("user_profile_sync")
-            .upsert(merged, { onConflict:"user_id" });
+            .upsert(syncPayload, { onConflict:"user_id" });
 
         if(error) throw error;
     }catch(error){
