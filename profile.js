@@ -232,15 +232,20 @@ async function selectCover(index, persist = true){
     const selected = coverHistory[activeCoverIndex];
     if(!selected?.src) return;
 
+    if(persist && currentUser && isOwnProfile()){
+        try{
+            // Even previously saved covers pass through the server-side safety gate.
+            await saveProfileMedia("cover",selected.src);
+        }catch(error){
+            console.error("PROFILE COVER HISTORY MODERATION:",error);
+            alert(error.message||"لم يتم اعتماد هذا الغلاف. اختر صورة أخرى.");
+            return;
+        }
+    }
+
     coverImage.src = selected.src;
     if(!isPublicProfile || isOwnProfile()) localStorage.setItem("userCover", selected.src);
     renderCoverHistory();
-
-    if(persist && currentUser && isOwnProfile()){
-        const cloudData = getLocalSyncData();
-        cloudData.cover_url = selected.src;
-        await saveCloudUserData(currentUser, cloudData);
-    }
 
     window.dispatchEvent(new CustomEvent("profileCoverChanged", {
         detail:{ src:selected.src, index:activeCoverIndex }
