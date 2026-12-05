@@ -4978,41 +4978,60 @@ async function runGeminiContentModeration({text="",imageUrl="",imageBuffer=null,
         if(scanBuffer.length>15*1024*1024)throw new Error("AI_MODERATION_IMAGE_TOO_LARGE");
         parts.push({inlineData:{mimeType:resolvedMimeType,data:scanBuffer.toString("base64")}});
     }
-    const response=await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(GEMINI_MODEL)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
-        {
-            method:"POST",
-            timeout:25000,
-            size:1024*1024,
-            headers:{"Content-Type":"application/json","Accept":"application/json"},
-            body:JSON.stringify({
-                contents:[{parts}],
-                generationConfig:{temperature:0,responseMimeType:"application/json",maxOutputTokens:400}
-            })
+    const moderationModels=[...new Set([GEMINI_MODEL,...GEMINI_FALLBACK_MODELS].filter(Boolean))].slice(0,2);
+    let lastProviderFailure="unknown";
+    for(const modelName of moderationModels){
+        try{
+            const response=await fetch(
+                "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(modelName)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
+                {
+                    method:"POST",
+                    timeout:16000,
+                    size:1024*1024,
+                    headers:{"Content-Type":"application/json","Accept":"application/json"},
+                    body:JSON.stringify({
+                        contents:[{parts}],
+                        generationConfig:{temperature:0,responseMimeType:"application/json",maxOutputTokens:400}
+                    })
+                }
+            );
+            const payload=await response.json().catch(()=>null);
+            if(!response.ok){
+                lastProviderFailure="HTTP "+response.status;
+                console.warn("AI CONTENT MODERATION MODEL UNAVAILABLE:",modelName,response.status);
+                continue;
+            }
+            const raw=payload?.candidates?.[0]?.content?.parts?.map(part=>part?.text||"").join("").trim()||"";
+            let parsed;
+            try{parsed=parseGeminiModerationJSON(raw);}
+            catch(parseError){
+                lastProviderFailure="invalid JSON response";
+                console.warn("AI CONTENT MODERATION INVALID RESPONSE:",modelName,parseError?.message||parseError);
+                continue;
+            }
+            const bool=(key)=>parsed[key]===true || String(parsed[key]||"").toLowerCase()==="true";
+            return {
+                sexual_nudity:bool("sexual_nudity"),
+                explicit_sexual_content:bool("explicit_sexual_content"),
+                profanity:bool("profanity"),
+                targeted_insult:bool("targeted_insult"),
+                harassment:bool("harassment"),
+                hate_or_threat:bool("hate_or_threat"),
+                real_person_photo:bool("real_person_photo"),
+                face_visible:bool("face_visible"),
+                full_body_person:bool("full_body_person"),
+                confidence:Math.max(0,Math.min(1,Number(parsed.confidence)||0)),
+                provider_reason_code:String(parsed.reason_code||"none").slice(0,40),
+                image_mime_type:imageMimeType,
+                model_used:modelName
+            };
+        }catch(providerError){
+            lastProviderFailure=String(providerError?.message||"network or timeout").slice(0,120);
+            console.warn("AI CONTENT MODERATION FALLBACK:",modelName,lastProviderFailure);
         }
-    );
-    const payload=await response.json().catch(()=>null);
-    if(!response.ok){
-        console.error("AI CONTENT MODERATION PROVIDER ERROR",response.status);
-        throw new Error("AI_MODERATION_PROVIDER_FAILED");
     }
-    const raw=payload?.candidates?.[0]?.content?.parts?.map(part=>part?.text||"").join("").trim()||"";
-    const parsed=parseGeminiModerationJSON(raw);
-    const bool=(key)=>parsed[key]===true || String(parsed[key]||"").toLowerCase()==="true";
-    return {
-        sexual_nudity:bool("sexual_nudity"),
-        explicit_sexual_content:bool("explicit_sexual_content"),
-        profanity:bool("profanity"),
-        targeted_insult:bool("targeted_insult"),
-        harassment:bool("harassment"),
-        hate_or_threat:bool("hate_or_threat"),
-        real_person_photo:bool("real_person_photo"),
-        face_visible:bool("face_visible"),
-        full_body_person:bool("full_body_person"),
-        confidence:Math.max(0,Math.min(1,Number(parsed.confidence)||0)),
-        provider_reason_code:String(parsed.reason_code||"none").slice(0,40),
-        image_mime_type:imageMimeType
-    };
+    console.error("AI CONTENT MODERATION ALL MODELS FAILED:",lastProviderFailure);
+    throw new Error("AI_MODERATION_PROVIDER_FAILED");
 }
 
 function contentModerationViolation(flags,settings,contentType=""){
