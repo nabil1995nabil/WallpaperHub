@@ -160,3 +160,8 @@ body.dark .setting-row{border-color:#2a3850}
 body.dark .setting-row b,body.dark .settings-head h3{color:#edf2ff}
 body.dark .setting-row small,body.dark .settings-note{color:#9ba9bf}
 body.dark .post-text{color:#bdc8da}
+
+
+/* AI moderation notice: the reason in parentheses is deliberately highlighted. */
+.moderation-reason-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#7b6b43}
+.moderation-reason-highlight{display:inline-block;margin:0;padding:3px 8px;border-radius:7px;background:#fff1b8;color:#8b6500;font-weight:900;text-decoration:none}

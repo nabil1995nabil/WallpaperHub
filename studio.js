@@ -580,10 +580,14 @@ function onWidgetCanvasClick(event){
         label:item.label,
         promise:(async()=>{
           if(item.key==='posts'){
-            const {error}=await state.client.from('social_posts').insert({
-              user_id:state.user.id,author_name:profileName(),author_avatar:profileAvatar(),
-              body:shareText,media_url:imageUrl,media_type:'image/png'
+            const token=await authToken();
+            const response=await fetch('/api/social/posts',{
+              method:'POST',
+              headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
+              body:JSON.stringify({body:shareText,mediaUrl:imageUrl,mediaType:'image/png',visibility:'public'})
             });
+            const payload=await response.json().catch(()=>({}));
+            if(!response.ok||payload.success!==true)throw new Error(payload.message||'تعذر نشر المشاركة');
             if(error)throw error;
             return;
           }

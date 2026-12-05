@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="/admin/admin-users.css?v=unfreeze-20261123-2">
+<link rel="stylesheet" href="/admin/admin-users.css?v=ai-content-moderation-20261205">
 </head>
 <body class="admin-ledger-page">
 <div class="admin-user-bar" id="adminUserBar" aria-label="حساب الأدمن الحالي">
@@ -49,6 +49,35 @@
   <article><span class="report-overview-icon resolved"><span class="material-icons-round">task_alt</span></span><div><b id="reportsStatResolved">0</b><small>تمت معالجتها</small></div></article>
   <article><span class="report-overview-icon urgent"><span class="material-icons-round">priority_high</span></span><div><b id="reportsStatHigh">0</b><small>أولوية مرتفعة</small></div></article>
  </div>
+ <section class="ai-moderation-panel" aria-labelledby="aiModerationHeading">
+  <div class="ai-moderation-head">
+   <div><span class="eyebrow">AI SAFETY CONTROL</span><h2 id="aiModerationHeading">مراقبة المحتوى بالذكاء الاصطناعي</h2><p>يفحص النصوص والصور قبل ظهورها، ويسجل كل قرار في سجل الإدارة.</p></div>
+   <span class="ai-moderation-status" id="aiModerationStatus">جارٍ تحميل الإعدادات…</span>
+  </div>
+  <div class="ai-moderation-switches">
+   <label><span><b>تشغيل الإشراف الآلي</b><small>إيقافه يعيد النشر إلى السلوك العادي دون فحص AI</small></span><input type="checkbox" id="aiModerationEnabled"></label>
+   <label><span><b>فحص النصوص</b><small>كشف العري اللفظي والسبّ والإهانة الموجهة</small></span><input type="checkbox" id="aiModerationTextEnabled"></label>
+   <label><span><b>فحص الصور</b><small>كشف العري والمحتوى الجنسي والصور الشخصية</small></span><input type="checkbox" id="aiModerationImageEnabled"></label>
+   <label><span><b>منع صور الأشخاص الحقيقية</b><small>الوجه الواضح أو صورة الشخص كاملة، دون الرسوم والأنمي</small></span><input type="checkbox" id="aiModerationPersonalEnabled"></label>
+   <label><span><b>العقوبات المتدرجة التلقائية</b><small>المخالفة الأولى تنبيه، ثم حظر مؤقت يزداد تدريجياً</small></span><input type="checkbox" id="aiModerationSanctionsEnabled"></label>
+  </div>
+  <div class="ai-sanction-ladder">
+   <div class="ai-ladder-title"><b>سُلّم الحظر المؤقت</b><small>لا يوجد حظر نهائي تلقائي؛ الحد الأقصى 30 يوماً</small></div>
+   <div class="ai-ladder-grid">
+    <label>المخالفة الثانية<select data-ai-sanction-level="2"><option value="30">30 دقيقة</option><option value="60">ساعة</option><option value="360">6 ساعات</option><option value="1440">يوم</option></select></label>
+    <label>المخالفة الثالثة<select data-ai-sanction-level="3"><option value="60">ساعة</option><option value="360">6 ساعات</option><option value="1440">يوم</option><option value="4320">3 أيام</option></select></label>
+    <label>المخالفة الرابعة<select data-ai-sanction-level="4"><option value="360">6 ساعات</option><option value="1440">يوم</option><option value="4320">3 أيام</option><option value="10080">7 أيام</option></select></label>
+    <label>المخالفة الخامسة<select data-ai-sanction-level="5"><option value="1440">يوم</option><option value="4320">3 أيام</option><option value="10080">7 أيام</option><option value="43200">30 يوماً</option></select></label>
+    <label>المخالفة السادسة<select data-ai-sanction-level="6"><option value="4320">3 أيام</option><option value="10080">7 أيام</option><option value="43200">30 يوماً</option></select></label>
+    <label>المخالفة السابعة وما بعدها<select data-ai-sanction-level="7"><option value="10080">7 أيام</option><option value="43200">30 يوماً</option></select></label>
+   </div>
+  </div>
+  <div class="ai-moderation-actions"><button type="button" class="primary-btn" id="saveAiModerationSettings">حفظ صلاحيات الذكاء الاصطناعي</button><span id="aiModerationSaveState">التغييرات لا تُطبّق حتى تحفظها.</span></div>
+  <div class="ai-moderation-events">
+   <div class="ai-moderation-events-head"><div><b>آخر قرارات الذكاء الاصطناعي</b><small>تاريخ المخالفات والإشعارات والحظر المؤقت</small></div><button type="button" class="secondary-btn" id="refreshAiModerationEvents">تحديث السجل</button></div>
+   <div id="aiModerationEvents"><div class="placeholder">يتم تحميل سجل الإشراف…</div></div>
+  </div>
+ </section>
  <div class="reports-board">
   <div class="reports-board-head"><div><span class="eyebrow">COMMUNITY & USER REPORTS</span><h2>سجل البلاغات</h2><p>افتح أي بلاغ للانتقال إلى صفحة العضو المرتبط به ومراجعته هناك.</p></div><button class="refresh-btn" id="refreshCommunityReports" type="button"><span class="material-icons-round">refresh</span> تحديث البلاغات</button></div>
   <div class="reports-toolbar">
@@ -284,5 +313,6 @@
 </section></section></main>
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="/admin/admin-users.js?v=unfreeze-20261123-2"></script>
+<script type="module" src="/admin/ai-moderation.js?v=ai-content-moderation-20261205"></script>
+<script type="module" src="/admin/admin-users.js?v=ai-content-moderation-20261205"></script>
 </body></html>

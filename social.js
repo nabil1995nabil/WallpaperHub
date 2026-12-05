@@ -537,17 +537,17 @@
         publishedPost = payload.post;
         S.pollStats.set(String(publishedPost.id), payload.pollStats || { postId: String(publishedPost.id), likes: 0, dislikes: 0, total: 0, myVote: null });
       } else {
-        const result = await S.db.from("social_posts").insert({
-          user_id: S.user.id,
-          author_name: S.profile.name,
-          author_avatar: S.profile.avatar || null,
-          body: body,
-          media_url: mediaUrl,
-          media_type: mediaType,
-          visibility: S.visibility
-        }).select("id,user_id,author_name,author_avatar,body,media_url,media_type,created_at,like_count,comment_count,is_deleted,post_type,poll_question,poll_starts_at,poll_ends_at,visibility").single();
-        if (result.error) throw result.error;
-        publishedPost = result.data;
+        const sessionResult = await S.db.auth.getSession();
+        const token = sessionResult?.data?.session?.access_token;
+        if (!token) throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+        const response = await fetch("/api/social/posts", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ body, mediaUrl, mediaType, visibility: S.visibility })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.success !== true || !payload.post) throw new Error(payload.message || "تعذر نشر المنشور");
+        publishedPost = payload.post;
       }
       await loadSocialPrivateMediaUrls([publishedPost]);
       S.posts.unshift(publishedPost);
@@ -1099,12 +1099,17 @@
     button.disabled = true;
     button.textContent = "جارٍ الحفظ…";
     try {
-      const result = await S.db.from("social_posts").update({ body: body })
-        .eq("id", post.id).eq("user_id", S.user.id).eq("is_deleted", false)
-        .select("id,body").maybeSingle();
-      if (result.error) throw result.error;
-      if (!result.data) throw new Error("لم يتم تعديل المنشور. ربما لم يعد متاحاً.");
-      post.body = result.data.body;
+      const sessionResult = await S.db.auth.getSession();
+      const token = sessionResult?.data?.session?.access_token;
+      if (!token) throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+      const response = await fetch("/api/social/posts/" + encodeURIComponent(post.id), {
+        method: "PATCH",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ body })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true || !payload.post) throw new Error(payload.message || "لم يتم تعديل المنشور");
+      post.body = payload.post.body;
       closeDialog("editPostModal");
       S.pendingEditId = null;
       renderFeed();
@@ -1364,17 +1369,19 @@
     const button = $("button[type='submit']", event.target);
     if (button) button.disabled = true;
     try {
-      const result = await S.db.from("social_post_comments").insert({
-        post_id: post.id,
-        user_id: S.user.id,
-        author_name: S.profile.name,
-        author_avatar: S.profile.avatar || null,
-        body: body
-      }).select("id,user_id,author_name,author_avatar,body,created_at").single();
-      if (result.error) throw result.error;
+      const sessionResult = await S.db.auth.getSession();
+      const token = sessionResult?.data?.session?.access_token;
+      if (!token) throw new Error("انتهت الجلسة. سجّل الدخول مجدداً.");
+      const response = await fetch("/api/social/posts/" + encodeURIComponent(post.id) + "/comments", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ body })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true || !payload.comment) throw new Error(payload.message || "تعذر نشر التعليق");
       const id = String(post.id);
       const comments = S.commentCache.get(id) || [];
-      comments.push(result.data);
+      comments.push(payload.comment);
       S.commentCache.set(id, comments);
       post.comment_count = Number(post.comment_count || 0) + 1;
       S.commentsOpen.add(id);

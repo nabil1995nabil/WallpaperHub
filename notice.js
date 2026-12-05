@@ -147,7 +147,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (["follow","user_follow","new_follower","new_follow","follow_user","user_followed"].includes(value)) return "follow";
     if (value === "new_wallpaper") return "wallpaper";
     if (value.startsWith("community_")) return "community";
-    if (["account_verified","account_unverified","account_banned","account_unbanned","account_disabled","account_enabled","role_changed","admin_warning","medal_awarded","medal_removed"].includes(value)) return "account";
+    if (["account_verified","account_unverified","account_banned","account_unbanned","account_disabled","account_enabled","role_changed","admin_warning","medal_awarded","medal_removed","content_removed"].includes(value)) return "account";
     return "other";
   }
 
@@ -170,6 +170,14 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (type === "comment_like") { category="like"; badge="❤️"; indicator="like-indicator"; quote=`<div class="comment-quote">"${commentText}"</div>`; }
     else if (type === "wallpaper_comment") { category="comment"; badge="💬"; indicator=""; quote=`<div class="comment-quote">💬 ${commentText || "تعليق جديد"}</div>`; }
     else if (type === "wallpaper_mention") { category="mention"; badge="@"; indicator="mention-indicator"; quote=`<div class="comment-quote mention-comment">💬 ${formatMentionText(notif.commentText || "تمت الإشارة إليك في تعليق")}</div>`; }
+    else if (type === "content_removed") {
+      category="account"; badge="🛡️"; indicator="";
+      const rawMessage=String(notif.content || notif.message || "");
+      const reasonMatch=rawMessage.match(/سبب:\s*\(([^)]*)\)/);
+      quote=reasonMatch
+        ? `<div class="comment-quote moderation-reason-line"><span>سبب:</span> <mark class="moderation-reason-highlight">(${escapeHTML(reasonMatch[1])})</mark></div>`
+        : "";
+    }
     else {
       category = typeCategory(type);
       const labels = {
@@ -183,6 +191,7 @@ document.addEventListener("DOMContentLoaded", () => {
         account_enabled:["account","✓","تم تفعيل حسابك"],
         role_changed:["account","🛡️","تحديث صلاحيات الحساب"],
         admin_warning:["account","⚠️","تحذير من الإدارة"],
+        content_removed:["account","🛡️","تم حذف محتوى لمخالفته إرشادات المجتمع"],
         medal_awarded:["account","🏅","ميدالية جديدة"],
         medal_removed:["account","🏅","تحديث الميداليات"],
         new_follower:["follow","＋","متابع جديد"]
@@ -194,9 +203,11 @@ document.addEventListener("DOMContentLoaded", () => {
         : "";
     }
 
-    const contentHTML = type === "wallpaper_mention"
-      ? formatMentionText(content || "أشار إليك في تعليق")
-      : (content || (type==="wallpaper_comment" ? "علق على خلفيتك" : type==="comment_like" ? "أعجب بتعليقك" : "أعجب بخلفيتك"));
+    const contentHTML = type === "content_removed"
+      ? escapeHTML(String(notif.content || notif.message || "تم حذف منشور من قبل الإدارة.").split(/\r?\n/)[0])
+      : type === "wallpaper_mention"
+        ? formatMentionText(content || "أشار إليك في تعليق")
+        : (content || (type==="wallpaper_comment" ? "علق على خلفيتك" : type==="comment_like" ? "أعجب بتعليقك" : "أعجب بخلفيتك"));
 
     return {
       category,
