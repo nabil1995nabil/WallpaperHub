@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const content = escapeHTML(notif.content || "");
     const commentText = escapeHTML(notif.commentText || "");
     const date = escapeHTML(notif.date || "الآن");
-    const userName = escapeHTML(notif.userName || "مستخدم");
+    const userName = escapeHTML(type === "content_removed" ? "إدارة WallpaperHub" : (notif.userName || "مستخدم"));
 
     let category, badge, indicator, quote = "";
     if (type === "wallpaper_like") { category="like"; badge="❤️"; indicator="like-indicator"; }
@@ -220,11 +220,11 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="notif-body">
           <p class="notif-text"><strong>${userName}</strong> ${contentHTML}</p>
           ${quote}
-          <button type="button" class="notification-wallpaper-btn" data-wallpaper-id="${wallpaperId}">
+          ${wallpaperId ? `<button type="button" class="notification-wallpaper-btn" data-wallpaper-id="${wallpaperId}">
             <span class="material-icons" style="vertical-align:middle;font-size:15px">wallpaper</span>
             فتح الخلفية
             <span>${wallpaperTitle}</span>
-          </button>
+          </button>` : ""}
           <div class="notif-meta">${date}</div>
         </div>
         <button class="card-check-read" type="button" title="تحديد كمقروء" aria-label="تحديد كمقروء">

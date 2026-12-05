@@ -5045,7 +5045,7 @@ async function recordContentModerationViolation({user,contentType,reasonCode,fla
     if(countError)throw countError;
     const offenseCount=Math.max(1,Number(priorCount||0)+1);
     const level=Math.min(7,offenseCount);
-    let decision="removed",sanctionUntil=null,sanctionMinutes=0;
+    let decision=offenseCount===1?"warning":"removed",sanctionUntil=null,sanctionMinutes=0;
     const targetRole=String(user.app_metadata?.role||"").toLowerCase();
     const protectedAdmin=isAdminUser(user)||isSiteOwnerUser(user)||targetRole==="admin";
     if(settings.auto_sanctions_enabled && offenseCount>=2 && !protectedAdmin){
@@ -8172,6 +8172,11 @@ app.post("/api/publish/submissions", async(req,res)=>{
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,message:"سجّل الدخول لإرسال الخلفيات"});
+        const accountControl=await getUserAdminControl(user.id);
+        if(String(accountControl.status||"active").toLowerCase()!=="active"||
+           String(user.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+            return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إرسال خلفيات"});
+        }
         if(!await enforceApiRateLimit(req,res,{
             scope:"wallpaper-submission",ipPerMinute:12,ipPerDay:60,
             userId:user.id,userPerMinute:5,userPerDay:20
@@ -8232,8 +8237,12 @@ app.post("/api/publish/submissions", async(req,res)=>{
         if(error) throw error;
         return res.status(201).json({success:true,submission:data,message:"تم إرسال الخلفية للمراجعة"});
     }catch(error){
-        console.error("PUBLISH SUBMISSION ERROR:",error);
-        return res.status(500).json({success:false,message:"تعذر حفظ طلب المراجعة. تأكد من إنشاء جدول wallpaper_submissions."});
+        if(String(error?.message||"").startsWith("AI_MODERATION_")){
+            console.error("PUBLISH SUBMISSION AI MODERATION UNAVAILABLE:",error.message);
+            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص الخلفية آلياً؛ لم يتم إرسالها للمراجعة. حاول مرة أخرى لاحقاً."});
+        }
+        console.error("PUBLISH SUBMISSION ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر حفظ طلب المراجعة. حاول مرة أخرى."});
     }
 });
 
@@ -10578,6 +10587,16 @@ app.post(
                 userId:authenticatedUser.id,userPerMinute:10,userPerDay:60
             })) return;
 
+            const accountControl=await getUserAdminControl(authenticatedUser.id);
+            if(String(accountControl.status||"active").toLowerCase()!=="active"||
+               String(authenticatedUser.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+                return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إضافة التعليقات"});
+            }
+            const contentReview=await moderateUserContent({
+                user:authenticatedUser,contentType:"wallpaper_comment",text
+            });
+            if(contentReview.blocked)return contentModerationBlockedResponse(res,contentReview);
+
             const featureBan=await getActiveFeatureBan(authenticatedUser.id,"comments_ban");
             if(featureBan.active) return res.status(403).json({success:false,code:"COMMENTS_RESTRICTED",message:"تم منعك من إضافة التعليقات",permanent:Boolean(featureBan.permanent),until:featureBan.until,reason:featureBan.reason});
             const commenterUID = String(authenticatedUser.id).trim();
@@ -10819,17 +10838,12 @@ app.post(
             });
 
         } catch (error) {
-
-            console.log(
-                "POST COMMENT ERROR:",
-                error
-            );
-
-            return res.status(500).json({
-                success: false,
-                message: "Internal server error"
-            });
-
+            if(String(error?.message||"").startsWith("AI_MODERATION_")){
+                console.error("WALLPAPER COMMENT AI MODERATION UNAVAILABLE:",error.message);
+                return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص التعليق آلياً؛ لم يتم نشره. حاول مرة أخرى لاحقاً."});
+            }
+            console.log("POST COMMENT ERROR:",error?.message||error);
+            return res.status(500).json({success:false,message:"تعذر نشر التعليق"});
         }
 
     }
