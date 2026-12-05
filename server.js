@@ -12616,6 +12616,8 @@ app.delete("/api/community/private/messages/:id", async (req,res) => {
 // ======================================
 
 function communityModerationState(control, nowMs = Date.now()){
+    const accountStatus=String(control?.status||"active").toLowerCase();
+    const accountRestricted=accountStatus==="banned"||accountStatus==="disabled";
     const communityBanUntil = control?.community_ban_until
         ? new Date(control.community_ban_until).getTime() : 0;
     const chatFreezeUntil = control?.community_chat_freeze_until
@@ -12636,12 +12638,13 @@ function communityModerationState(control, nowMs = Date.now()){
         (Number.isFinite(voiceFreezeUntil) && voiceFreezeUntil > nowMs);
 
     return {
+        accountRestricted,
         communityBanned,
         chatFrozen,
         voiceFrozen,
-        canRead:!communityBanned,
-        canWrite:!communityBanned && !chatFrozen,
-        canVoice:!communityBanned && !voiceFrozen,
+        canRead:!accountRestricted && !communityBanned,
+        canWrite:!accountRestricted && !communityBanned && !chatFrozen,
+        canVoice:!accountRestricted && !communityBanned && !voiceFrozen,
         communityBanUntil:control?.community_ban_until || null,
         communityBanPermanent:Boolean(control?.community_ban_permanent),
         communityBanReason:control?.community_ban_reason || null,
@@ -12710,6 +12713,7 @@ app.post("/api/community/video-call/authorize", async(req,res)=>{
         if(action === "join"){
             const control = await getUserAdminControl(user.id);
             const moderation = communityModerationState(control);
+            if(moderation.accountRestricted)return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك الانضمام إلى المكالمات."});
             if(moderation.communityBanned) return res.status(403).json({success:false,code:"COMMUNITY_BANNED",message:moderation.communityBanPermanent ? "تم استبعادك من المجتمع بشكل دائم" : `تم استبعادك من المجتمع حتى ${moderation.communityBanUntil ? new Date(moderation.communityBanUntil).toLocaleString("ar-MA") : "وقت غير محدد"}`});
             const videoBan = await getActiveFeatureBan(user.id,"video_chat_ban");
             if(videoBan.active) return res.status(403).json({success:false,code:"VIDEO_CHAT_BANNED",permanent:videoBan.permanent,until:videoBan.until,reason:videoBan.reason,message:videoBan.permanent ? "تم حظرك من مكالمات الفيديو من قبل الإدارة بشكل دائم" : `تم حظرك من مكالمات الفيديو من قبل الإدارة إلى تاريخ ${videoBan.until ? new Date(videoBan.until).toLocaleString("ar-MA") : "غير محدد"}`});
@@ -13020,15 +13024,16 @@ app.post("/api/community/messages", async (req, res) => {
 
         const moderation = await getCommunityModerationForUser(user.id);
         if(!moderation.canWrite){
-            const code = moderation.communityBanned
-                ? "COMMUNITY_BANNED"
-                : "COMMUNITY_CHAT_FROZEN";
+            const code = moderation.accountRestricted ? "ACCOUNT_RESTRICTED" :
+                moderation.communityBanned ? "COMMUNITY_BANNED" : "COMMUNITY_CHAT_FROZEN";
             return res.status(403).json({
                 success:false,
                 code,
-                message:moderation.communityBanned
-                    ? "تم استبعادك من المجتمع ولا يمكنك إرسال رسائل."
-                    : `تم تجميد الكتابة في المجتمع${moderation.communityChatFreezeUntil ? ` حتى ${new Date(moderation.communityChatFreezeUntil).toLocaleString("ar")}` : ""}.`
+                message:moderation.accountRestricted
+                    ? "حسابك موقوف حالياً ولا يمكنك إرسال الرسائل."
+                    : moderation.communityBanned
+                        ? "تم استبعادك من المجتمع ولا يمكنك إرسال رسائل."
+                        : `تم تجميد الكتابة في المجتمع${moderation.communityChatFreezeUntil ? ` حتى ${new Date(moderation.communityChatFreezeUntil).toLocaleString("ar")}` : ""}.`
             });
         }
 
