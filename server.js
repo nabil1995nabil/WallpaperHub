@@ -5170,7 +5170,7 @@ async function moderateUserContent({
     let hardReasonCode="";
     if(flags.sexual_nudity||flags.explicit_sexual_content||flags.sexual_text){
         hardReasonCode="sexual_content";
-    }else if(contentType!=="private_message"&&flags.real_person_photo&&(flags.face_visible||flags.full_body_person)){
+    }else if(contentType!=="private_message"&&flags.real_person_photo){
         hardReasonCode="personal_photo";
     }
     if(hardReasonCode){
