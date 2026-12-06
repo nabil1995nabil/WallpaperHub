@@ -3547,12 +3547,12 @@ function renderVideoTiles(){
   const all=profiles.length?profiles:[{...me,micMuted:videoMicMuted,cameraOff:videoCameraOff}];
   $('#videoParticipantCount').textContent=String(all.length);
   grid.dataset.count=String(all.length);
-  grid.innerHTML='';
 
   const previousStreams=new Map();
   grid.querySelectorAll('video[data-user-id]').forEach(video=>{
     if(video.srcObject)previousStreams.set(String(video.dataset.userId),video.srcObject);
   });
+  grid.innerHTML='';
 
   all.forEach(profile=>{
     const isSelf=String(profile.id)===String(me.id);
