@@ -87,24 +87,61 @@
         </div>
 
       </section>
-<section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true">
-        <header class="video-call-topline">
-          <div class="video-call-live"><i></i> LIVE</div>
-          <div class="video-call-heading"><b>مكالمة المجتمع</b><small><span id="videoParticipantCount">1</span> / 6 مشاركين</small></div>
-          <button class="video-icon-control" id="videoClose" type="button" aria-label="العودة للمجتمع" title="العودة للمجتمع"><span class="material-icons-round">close</span></button>
-        </header>
-        <div class="video-call-grid" id="videoCallGrid" aria-live="polite"></div>
-        <footer class="video-call-controls" aria-label="أدوات المكالمة">
-          <button class="video-control" id="videoMicToggle" type="button" aria-label="كتم الميكروفون"><span class="material-icons-round">mic</span></button>
-          <button class="video-control" id="videoCameraToggle" type="button" aria-label="إيقاف الكاميرا"><span class="material-icons-round">videocam</span></button>
-          <button class="video-control" id="videoShareToggle" type="button" aria-label="مشاركة الشاشة"><span class="material-icons-round">present_to_all</span></button>
-          <button class="video-control video-control-leave" id="videoLeave" type="button" aria-label="إنهاء المكالمة"><span class="material-icons-round">call_end</span></button>
-          <button class="video-control" id="videoMoreToggle" type="button" aria-label="المزيد"><span class="material-icons-round">more_horiz</span></button>
-        </footer>
-        
-      </section>
+<section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true" dir="rtl">
+  <header class="video-call-topline">
+    <div class="video-call-brand">
+      <span class="video-call-brand-icon"><span class="material-icons-round">videocam</span></span>
+      <div class="video-call-heading">
+        <b>مكالمة المجتمع</b>
+        <small>الغرفة العامة</small>
+      </div>
+    </div>
+    <div class="video-call-session">
+      <span class="video-call-live"><i></i><span>مباشر</span></span>
+      <span class="video-call-participants"><span class="material-icons-round">groups</span><b id="videoParticipantCount">1</b><small>/ 6</small></span>
+    </div>
+    <button class="video-icon-control" id="videoClose" type="button" aria-label="العودة للمجتمع" title="العودة للمجتمع">
+      <span class="material-icons-round">close</span>
+    </button>
+  </header>
 
-      <section class="room-tabs" role="tablist" aria-label="أقسام المجتمع">
+  <main class="video-call-main">
+    <div class="video-call-intro">
+      <div class="video-call-intro-copy">
+        <span class="video-call-eyebrow">VIDEO ROOM</span>
+        <b>تواصل بالصوت والصورة</b>
+        <small>مساحة تجمع أعضاء WallpaperHub في لقاء مباشر</small>
+      </div>
+      <span class="video-call-room-tag"><span class="material-icons-round">public</span> الغرفة العامة</span>
+    </div>
+    <div class="video-call-grid" id="videoCallGrid" aria-live="polite" aria-label="المشاركون في المكالمة"></div>
+  </main>
+
+  <footer class="video-call-bottom">
+    <div class="video-call-statusline">
+      <span class="video-call-status-dot"></span>
+      <span id="videoCallStatusText">أنت متصل بالغرفة</span>
+      <span class="video-call-status-divider"></span>
+      <span>حتى 6 مشاركين</span>
+    </div>
+    <div class="video-call-controls" aria-label="أدوات المكالمة">
+      <button class="video-control" id="videoMicToggle" type="button" aria-label="كتم الميكروفون" aria-pressed="false">
+        <span class="video-control-icon"><span class="material-icons-round">mic</span></span>
+        <span class="video-control-label" id="videoMicLabel">الميكروفون يعمل</span>
+      </button>
+      <button class="video-control" id="videoCameraToggle" type="button" aria-label="إيقاف الكاميرا" aria-pressed="false">
+        <span class="video-control-icon"><span class="material-icons-round">videocam</span></span>
+        <span class="video-control-label" id="videoCameraLabel">الكاميرا تعمل</span>
+      </button>
+      <button class="video-control video-control-leave" id="videoLeave" type="button" aria-label="إنهاء المكالمة">
+        <span class="video-control-icon"><span class="material-icons-round">call_end</span></span>
+        <span class="video-control-label">إنهاء المكالمة</span>
+      </button>
+    </div>
+  </footer>
+</section>
+
+<section class="room-tabs" role="tablist" aria-label="أقسام المجتمع">
         <button class="room-tab active" data-tab="general" role="tab" aria-selected="true">
           <span class="tab-icon"><span class="material-icons-round">public</span></span>
           <span><b>الغرفة العامة</b><small>النقاشات والمنشورات العامة</small></span>

@@ -3526,49 +3526,143 @@ function videoProfiles(){
     const item=Array.isArray(list)?list[list.length-1]:list;
     if(!item)return;
     const id=String(item.user_id||key||'');if(!id)return;
-    profiles.set(id,{id,name:String(item.name||'عضو'),avatarUrl:String(item.avatarUrl||'')});
+    profiles.set(id,{
+      id,
+      name:String(item.name||'عضو'),
+      avatarUrl:String(item.avatarUrl||''),
+      micMuted:Boolean(item.micMuted),
+      cameraOff:Boolean(item.cameraOff)
+    });
   });
-  if(videoJoined&&currentUser){const me=currentVoiceProfile();profiles.set(me.id,me)}
+  if(videoJoined&&currentUser){
+    const me=currentVoiceProfile();
+    profiles.set(me.id,{...me,micMuted:videoMicMuted,cameraOff:videoCameraOff});
+  }
   return [...profiles.values()].slice(0,VIDEO_MAX_PARTICIPANTS);
 }
 function renderVideoTiles(){
   const grid=$('#videoCallGrid');if(!grid)return;
   const profiles=videoProfiles();
-  $('#videoParticipantCount').textContent=String(profiles.length||1);
-  grid.innerHTML='';
   const me=currentVoiceProfile();
-  const all=profiles.length?profiles:[{...me}];
-  for(let i=0;i<VIDEO_MAX_PARTICIPANTS;i++){
-    const profile=all[i];
-    const tile=document.createElement('article');tile.className='video-tile'+(profile&&profile.id===me.id?' video-tile-self':'');
-    if(profile){
-      const video=document.createElement('video');video.className='video-stream';video.autoplay=true;video.playsInline=true;video.muted=profile.id===me.id;
-      video.dataset.userId=profile.id;
-      if(profile.id===me.id&&videoLocalStream){
-        video.srcObject=videoLocalStream;
-        video.onloadedmetadata=()=>video.play().then(()=>{const a=video.closest('.video-tile')?.querySelector('.video-person-avatar');if(a)a.style.display='none';}).catch(()=>{});
-        video.play().then(()=>{video.style.opacity='1';}).catch(()=>{});
-      }
-      const avatar=document.createElement('div');avatar.className='video-person-avatar';avatar.textContent=initials(profile.name);
-      if(profile.avatarUrl){avatar.style.backgroundImage=`linear-gradient(rgba(8,14,30,.25),rgba(8,14,30,.5)),url("${profile.avatarUrl.replace(/["\\]/g,'')}")`;avatar.style.backgroundSize='cover';avatar.style.backgroundPosition='center'}
-      const name=document.createElement('span');name.className='video-tile-name';const b=document.createElement('b');b.textContent=profile.id===me.id?'أنت':profile.name;name.appendChild(b);
-      const mic=document.createElement('span');mic.className='video-tile-mic'+(profile.id===me.id&&videoMicMuted?' muted':'');const mi=document.createElement('i');mi.className='material-icons-round';mi.textContent=profile.id===me.id&&videoMicMuted?'mic_off':'mic';mic.appendChild(mi);
-      tile.append(video,avatar,name,mic);
-    }else{
-      const empty=document.createElement('div');empty.className='video-empty-mark';empty.innerHTML='<span class="material-icons-round">person_add</span>';
-      const name=document.createElement('span');name.className='video-tile-name';const b=document.createElement('b');b.textContent='مقعد متاح';name.appendChild(b);tile.append(empty,name);
+  const all=profiles.length?profiles:[{...me,micMuted:videoMicMuted,cameraOff:videoCameraOff}];
+  $('#videoParticipantCount').textContent=String(all.length);
+  grid.dataset.count=String(all.length);
+  grid.innerHTML='';
+
+  const previousStreams=new Map();
+  grid.querySelectorAll('video[data-user-id]').forEach(video=>{
+    if(video.srcObject)previousStreams.set(String(video.dataset.userId),video.srcObject);
+  });
+
+  all.forEach(profile=>{
+    const isSelf=String(profile.id)===String(me.id);
+    const cameraOff=isSelf?videoCameraOff:Boolean(profile.cameraOff);
+    const micMuted=isSelf?videoMicMuted:Boolean(profile.micMuted);
+    const tile=document.createElement('article');
+    tile.className='video-tile'+(isSelf?' video-tile-self':'')+(cameraOff?' is-camera-off':'');
+
+    const video=document.createElement('video');
+    video.className='video-stream';
+    video.autoplay=true;
+    video.playsInline=true;
+    video.muted=isSelf;
+    video.dataset.userId=String(profile.id);
+
+    const avatar=document.createElement('div');
+    avatar.className='video-person-avatar';
+    avatar.textContent=initials(profile.name);
+    if(profile.avatarUrl){
+      avatar.style.backgroundImage='linear-gradient(rgba(8,14,30,.25),rgba(8,14,30,.5)),url("'+profile.avatarUrl.replace(/["\\]/g,'')+'")';
     }
+
+    const stream=isSelf&&videoLocalStream?videoLocalStream:previousStreams.get(String(profile.id));
+    if(stream){
+      video.srcObject=stream;
+      const liveTrack=(stream.getVideoTracks?.()||[]).find(track=>track.readyState==='live'&&track.enabled!==false);
+      if(liveTrack&&!cameraOff){
+        const reveal=()=>{
+          video.style.opacity='1';
+          avatar.style.opacity='0';
+          avatar.style.transform='scale(.96)';
+        };
+        video.onloadedmetadata=()=>video.play().then(reveal).catch(()=>{});
+        video.play().then(reveal).catch(()=>{});
+      }
+    }
+
+    const name=document.createElement('span');
+    name.className='video-tile-name';
+    const b=document.createElement('b');
+    b.textContent=isSelf?'أنت':profile.name;
+    name.appendChild(b);
+    if(isSelf){
+      const you=document.createElement('small');
+      you.className='video-tile-you';
+      you.textContent='أنت';
+      name.appendChild(you);
+    }
+
+    const mic=document.createElement('span');
+    mic.className='video-tile-mic'+(micMuted?' muted':'');
+    const micIcon=document.createElement('i');
+    micIcon.className='material-icons-round';
+    micIcon.textContent=micMuted?'mic_off':'mic';
+    mic.appendChild(micIcon);
+
+    tile.append(video,avatar);
+    if(cameraOff){
+      const cameraState=document.createElement('span');
+      cameraState.className='video-tile-camera-state';
+      const cameraIcon=document.createElement('i');
+      cameraIcon.className='material-icons-round';
+      cameraIcon.textContent='videocam_off';
+      cameraState.append(cameraIcon,document.createTextNode('الكاميرا متوقفة'));
+      tile.appendChild(cameraState);
+    }
+    tile.append(name,mic);
     grid.appendChild(tile);
+  });
+}
+function updateVideoPresence(){
+  if(!videoJoined||!videoChannel||!currentUser)return;
+  const profile=currentVoiceProfile();
+  Promise.resolve(videoChannel.track({
+    user_id:profile.id,
+    name:profile.name,
+    avatarUrl:profile.avatarUrl,
+    micMuted:videoMicMuted,
+    cameraOff:videoCameraOff
+  })).catch(()=>{});
+}
+function updateVideoControls(){
+  const mic=$('#videoMicToggle');
+  const camera=$('#videoCameraToggle');
+  if(mic){
+    mic.classList.toggle('is-off',videoMicMuted);
+    mic.setAttribute('aria-pressed',String(videoMicMuted));
+    mic.setAttribute('aria-label',videoMicMuted?'تشغيل الميكروفون':'كتم الميكروفون');
+    $('#videoMicLabel').textContent=videoMicMuted?'الميكروفون مكتوم':'الميكروفون يعمل';
+    mic.querySelector('.material-icons-round').textContent=videoMicMuted?'mic_off':'mic';
   }
+  if(camera){
+    camera.classList.toggle('is-off',videoCameraOff);
+    camera.setAttribute('aria-pressed',String(videoCameraOff));
+    camera.setAttribute('aria-label',videoCameraOff?'تشغيل الكاميرا':'إيقاف الكاميرا');
+    $('#videoCameraLabel').textContent=videoCameraOff?'الكاميرا متوقفة':'الكاميرا تعمل';
+    camera.querySelector('.material-icons-round').textContent=videoCameraOff?'videocam_off':'videocam';
+  }
+  const status=$('#videoCallStatusText');
+  if(status)status.textContent=videoMicMuted&&videoCameraOff?'الميكروفون والكاميرا متوقفان':videoMicMuted?'الميكروفون مكتوم':videoCameraOff?'الكاميرا متوقفة':'أنت متصل بالغرفة';
 }
 function attachVideoStream(userId,stream){
-  const video=$(`#videoCallGrid video[data-user-id="${CSS.escape(String(userId))}"]`);
+  const video=$('#videoCallGrid video[data-user-id="'+CSS.escape(String(userId))+'"]');
   if(!video)return;
   video.srcObject=stream;
   const tile=video.closest('.video-tile');
   const avatar=tile?.querySelector('.video-person-avatar');
   const showVideo=()=>{
-    if(avatar)avatar.style.display='none';
+    if(avatar){avatar.style.opacity='0';avatar.style.transform='scale(.96)'}
+    if(tile)tile.classList.add('has-video');
     video.style.opacity='1';
   };
   video.onloadedmetadata=()=>video.play().then(showVideo).catch(()=>{});
@@ -3671,12 +3765,12 @@ async function openVideoCall(){
       showToast('مكالمة الفيديو ممتلئة حالياً');return;
     }
     const profile=currentVoiceProfile();
-    await channel.track({user_id:profile.id,name:profile.name,avatarUrl:profile.avatarUrl,joined_at:Date.now()});
-    videoJoined=true;videoMicMuted=false;videoCameraOff=false;
+    videoMicMuted=false;videoCameraOff=false;
+    await channel.track({user_id:profile.id,name:profile.name,avatarUrl:profile.avatarUrl,micMuted:false,cameraOff:false,joined_at:Date.now()});
+    videoJoined=true;
     communityHero?.classList.add('hidden');$('.room-tabs')?.classList.add('hidden');$('.content-layout')?.classList.add('hidden');$$('.secondary-panel').forEach(p=>p.classList.add('hidden'));
     videoCallScreen?.classList.remove('hidden');videoCallScreen?.setAttribute('aria-hidden','false');document.body.classList.add('video-call-open');
-    $('#videoMicToggle')?.classList.remove('is-off');$('#videoCameraToggle')?.classList.remove('is-off');
-    $('#videoMicToggle .material-icons-round').textContent='mic';$('#videoCameraToggle .material-icons-round').textContent='videocam';
+    updateVideoControls();
     renderVideoTiles();await syncVideoPeers();startVideoModerationPolling();
   }catch(error){
     await leaveVideoCall();
@@ -3697,10 +3791,18 @@ function startVideoModerationPolling(){clearInterval(videoModerationPollTimer);v
 $('#voiceShortcut')?.addEventListener('click',openVideoCall);
 $('#videoClose')?.addEventListener('click',leaveVideoCall);
 $('#videoLeave')?.addEventListener('click',leaveVideoCall);
-$('#videoMicToggle')?.addEventListener('click',()=>{if(!videoLocalStream)return;videoMicMuted=!videoMicMuted;videoLocalStream.getAudioTracks().forEach(t=>t.enabled=!videoMicMuted);$('#videoMicToggle')?.classList.toggle('is-off',videoMicMuted);$('#videoMicToggle .material-icons-round').textContent=videoMicMuted?'mic_off':'mic';renderVideoTiles()});
-$('#videoCameraToggle')?.addEventListener('click',()=>{if(!videoLocalStream)return;videoCameraOff=!videoCameraOff;videoLocalStream.getVideoTracks().forEach(t=>t.enabled=!videoCameraOff);$('#videoCameraToggle')?.classList.toggle('is-off',videoCameraOff);$('#videoCameraToggle .material-icons-round').textContent=videoCameraOff?'videocam_off':'videocam';renderVideoTiles()});
-$('#videoShareToggle')?.addEventListener('click',()=>showToast('مشاركة الشاشة غير مفعّلة في هذه النسخة'));
-$('#videoMoreToggle')?.addEventListener('click',()=>showToast('المكالمة تدعم حتى 6 أعضاء'));
+$('#videoMicToggle')?.addEventListener('click',()=>{
+  if(!videoLocalStream)return;
+  videoMicMuted=!videoMicMuted;
+  videoLocalStream.getAudioTracks().forEach(track=>track.enabled=!videoMicMuted);
+  updateVideoControls();updateVideoPresence();renderVideoTiles();
+});
+$('#videoCameraToggle')?.addEventListener('click',()=>{
+  if(!videoLocalStream)return;
+  videoCameraOff=!videoCameraOff;
+  videoLocalStream.getVideoTracks().forEach(track=>track.enabled=!videoCameraOff);
+  updateVideoControls();updateVideoPresence();renderVideoTiles();
+});
 $('#voiceRoomShortcut')?.addEventListener('click',showVoiceHero);
 $('#voiceViewParticipants')?.addEventListener('click',()=>setVoiceWorkspaceView('participants'));
 $('#voiceViewChat')?.addEventListener('click',()=>setVoiceWorkspaceView('chat'));
