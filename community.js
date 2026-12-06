@@ -15,6 +15,22 @@ let activeCommunityTopic = null;
 let privateTarget = null;
 let privateConversationId = null;
 let privateRealtimeChannel = null;
+let privateVideoCallChannel = null;
+let privateVideoCallReadyPromise = null;
+let privateVideoCallConversationId = null;
+let privateVideoCallPeer = null;
+let privateVideoCallId = null;
+let privateVideoCallState = "idle";
+let privateVideoCallLocalStream = null;
+let privateVideoCallPeerConnection = null;
+let privateVideoCallPendingOffer = null;
+let privateVideoCallTimeout = null;
+let privateVideoCallDurationTimer = null;
+let privateVideoCallStartedAt = 0;
+let privateVideoCallMicMuted = false;
+let privateVideoCallCameraOff = false;
+let privateVideoCallFacingMode = "user";
+let privateVideoCallChatOpen = false;
 let privateConversationsCache = [];
 let communityMessagesCache = [];
 // إفراغ محلي خاص بالمستخدم الحالي فقط؛ لا يحذف رسائل Supabase ولا يؤثر على الآخرين.
@@ -1809,7 +1825,15 @@ async function openPrivateChat(member, conversationId = null){
     showToast('لا يمكنك بدء محادثة خاصة مع نفسك');
     return;
   }
-
+  if(privateVideoCallState !== 'idle' && String(member?.id || '') !== String(privateVideoCallPeer?.id || '')){
+    showToast('أنهِ المكالمة الحالية أولاً قبل فتح محادثة أخرى');
+    return;
+  }
+  if(privateVideoCallState === 'idle' && privateVideoCallChannel && privateVideoCallConversationId &&
+     conversationId && String(conversationId) !== String(privateVideoCallConversationId)){
+    await clearPrivateVideoCallChannel();
+  }
+  privateVideoCallChatOpen = true;
   privateTarget = member;
   privateConversationId = conversationId;
 
@@ -1840,6 +1864,13 @@ async function openPrivateChat(member, conversationId = null){
     }
   }
 
+  privateVideoCallConversationId = String(privateConversationId || '');
+  const videoButton = $('#privateVideoCallButton');
+  if(videoButton){videoButton.disabled=false;videoButton.title='مكالمة فيديو خاصة';}
+  subscribeToPrivateVideoCalls().catch(error=>{
+    if(videoButton){videoButton.disabled=true;videoButton.title='مكالمات الفيديو الخاصة غير متاحة حالياً';}
+    console.warn('PRIVATE VIDEO CALL CHANNEL ERROR:',error?.message || error);
+  });
   await loadPrivateMessages();
   subscribeToPrivateMessages();
   $('#privateMessage').focus();
@@ -1847,6 +1878,8 @@ async function openPrivateChat(member, conversationId = null){
 
 function closePrivateChat(){
   clearPrivateRealtime();
+  privateVideoCallChatOpen = false;
+  if(privateVideoCallState === 'idle') clearPrivateVideoCallChannel();
   privateConversationId = null;
   privateTarget = null;
   const overlay = $('#privateChatOverlay');
@@ -2023,6 +2056,312 @@ function subscribeToPrivateMessages(){
       }
     })
     .subscribe();
+}
+
+
+// ================= Direct one-to-one private video calls =================
+async function authorizePrivateVideoCall(action,conversationId=privateVideoCallConversationId||privateConversationId){
+  if(!currentUser||!conversationId)throw new Error('افتح المحادثة الخاصة أولاً');
+  return fetchJson('/api/community/private/video-call/authorize',{
+    method:'POST',
+    headers:{'Content-Type':'application/json',...(await authHeaders())},
+    body:JSON.stringify({action,conversationId:String(conversationId)})
+  });
+}
+function subscribeToPrivateVideoCalls(){
+  return ensurePrivateVideoCallChannel();
+}
+async function clearPrivateVideoCallChannel(){
+  if(privateVideoCallState!=='idle')return;
+  const channel=privateVideoCallChannel;
+  privateVideoCallChannel=null;
+  privateVideoCallReadyPromise=null;
+  if(channel&&supabaseClient){try{await supabaseClient.removeChannel(channel)}catch(_){}}
+  if(!privateVideoCallChatOpen)privateVideoCallConversationId=null;
+}
+async function ensurePrivateVideoCallChannel(){
+  const conversationId=String(privateConversationId||privateVideoCallConversationId||'');
+  if(!conversationId||!currentUser)throw new Error('تعذر تحديد المحادثة الخاصة');
+  if(privateVideoCallChannel&&privateVideoCallConversationId===conversationId)return privateVideoCallChannel;
+  if(privateVideoCallChannel)await clearPrivateVideoCallChannel();
+  await authorizePrivateVideoCall('listen',conversationId);
+  if(!supabaseClient)throw new Error('خدمة الاتصال غير متاحة');
+  try{await supabaseClient.realtime.setAuth()}catch(_){}
+  privateVideoCallConversationId=conversationId;
+  const channel=supabaseClient.channel('private-video-call:'+conversationId,{config:{private:true,broadcast:{ack:true}}});
+  privateVideoCallChannel=channel;
+  channel.on('broadcast',{event:'private-video-signal'},({payload})=>handlePrivateVideoSignal(payload));
+  privateVideoCallReadyPromise=new Promise((resolve,reject)=>{
+    let settled=false;
+    const timer=setTimeout(()=>{
+      if(!settled){settled=true;reject(new Error('تعذر فتح قناة المكالمة الخاصة'))}
+    },9000);
+    channel.subscribe(status=>{
+      if(settled)return;
+      if(status==='SUBSCRIBED'){settled=true;clearTimeout(timer);resolve(channel)}
+      else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){settled=true;clearTimeout(timer);reject(new Error('تعذر الانضمام إلى قناة المكالمة الخاصة'))}
+    });
+  });
+  try{return await privateVideoCallReadyPromise}
+  catch(error){
+    if(privateVideoCallChannel===channel)privateVideoCallChannel=null;
+    try{await supabaseClient.removeChannel(channel)}catch(_){}
+    throw error;
+  }finally{privateVideoCallReadyPromise=null}
+}
+async function sendPrivateVideoSignal(type,extra={}){
+  const channel=privateVideoCallChannel,peerId=String(privateVideoCallPeer?.id||'');
+  const conversationId=String(privateVideoCallConversationId||'');
+  if(!channel||!peerId||!conversationId||!currentUser)return false;
+  const result=await channel.send({
+    type:'broadcast',event:'private-video-signal',
+    payload:{type,conversationId,callId:String(privateVideoCallId||''),from:String(currentUser.id),to:peerId,...extra}
+  });
+  if(result==='error'||result==='timed out')throw new Error('تعذر إرسال إشارة المكالمة');
+  return true;
+}
+function setPrivateVideoCallScreen(state,statusText=''){
+  const screen=$('#privateVideoCallScreen');if(!screen)return;
+  screen.classList.remove('hidden');screen.setAttribute('aria-hidden','false');screen.dataset.state=state;
+  document.body.classList.add('private-video-call-open');
+  const peer=privateVideoCallPeer||privateTarget||{};
+  $('#privateVideoCallName').textContent=peer.name||'مكالمة فيديو خاصة';
+  $('#privateVideoRemoteAvatar').innerHTML=privateAvatarMarkup(peer);
+  $('#privateVideoCallStatus').textContent=statusText||'جارٍ الاتصال...';
+  $('#privateVideoCallDuration').textContent=statusText||'جارٍ الاتصال...';
+  $('#privateVideoIncomingActions').classList.toggle('hidden',state!=='incoming');
+  $('#privateVideoOutgoingActions').classList.toggle('hidden',state!=='outgoing');
+  $('#privateVideoActiveActions').classList.toggle('hidden',!['connecting','connected'].includes(state));
+  $('#privateVideoRemoteBadge').classList.add('hidden');
+  updatePrivateVideoCallControls();
+}
+function updatePrivateVideoCallControls(){
+  const mic=$('#privateVideoMicToggle'),camera=$('#privateVideoCameraToggle');
+  if(mic){
+    mic.classList.toggle('is-off',privateVideoCallMicMuted);
+    mic.setAttribute('aria-pressed',String(privateVideoCallMicMuted));
+    mic.setAttribute('aria-label',privateVideoCallMicMuted?'تشغيل الميكروفون':'كتم الميكروفون');
+    mic.querySelector('.material-icons-round').textContent=privateVideoCallMicMuted?'mic_off':'mic';
+    mic.querySelector('b').textContent=privateVideoCallMicMuted?'الميكروفون مكتوم':'الميكروفون';
+  }
+  if(camera){
+    camera.classList.toggle('is-off',privateVideoCallCameraOff);
+    camera.setAttribute('aria-pressed',String(privateVideoCallCameraOff));
+    camera.setAttribute('aria-label',privateVideoCallCameraOff?'تشغيل الكاميرا':'إيقاف الكاميرا');
+    camera.querySelector('.material-icons-round').textContent=privateVideoCallCameraOff?'videocam_off':'videocam';
+    camera.querySelector('b').textContent=privateVideoCallCameraOff?'الكاميرا متوقفة':'الكاميرا';
+  }
+}
+function waitPrivateVideoIceGathering(pc,maximumWait=6500){
+  if(pc.iceGatheringState==='complete')return Promise.resolve();
+  return new Promise(resolve=>{
+    let finished=false,timer=null;
+    const done=()=>{
+      if(finished||pc.iceGatheringState!=='complete')return;
+      finished=true;pc.removeEventListener?.('icegatheringstatechange',done);clearTimeout(timer);resolve();
+    };
+    timer=setTimeout(()=>{
+      if(finished)return;
+      finished=true;pc.removeEventListener?.('icegatheringstatechange',done);resolve();
+    },maximumWait);
+    pc.addEventListener?.('icegatheringstatechange',done);done();
+  });
+}
+function startPrivateVideoCallClock(){
+  clearInterval(privateVideoCallDurationTimer);privateVideoCallStartedAt=Date.now();
+  privateVideoCallDurationTimer=setInterval(()=>{
+    const seconds=Math.max(0,Math.floor((Date.now()-privateVideoCallStartedAt)/1000));
+    const value=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+    $('#privateVideoCallDuration').textContent=value;$('#privateVideoCallStatus').textContent='مكالمة جارية';
+  },1000);
+}
+function createPrivateVideoPeer(){
+  if(!privateVideoCallLocalStream)throw new Error('الكاميرا والميكروفون غير جاهزين');
+  if(privateVideoCallPeerConnection){try{privateVideoCallPeerConnection.close()}catch(_){}}
+  const pc=new RTCPeerConnection({iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'}
+  ]});
+  privateVideoCallLocalStream.getTracks().forEach(track=>pc.addTrack(track,privateVideoCallLocalStream));
+  pc.ontrack=event=>{
+    const stream=event.streams?.[0]||new MediaStream([event.track]);
+    const remote=$('#privateVideoRemote');remote.srcObject=stream;remote.classList.add('is-playing');
+    remote.onloadedmetadata=()=>remote.play().catch(()=>{});remote.play().catch(()=>{});
+    $('#privateVideoRemoteFallback').classList.add('is-hidden');
+  };
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='connected'){
+      if(privateVideoCallState!=='connected'){
+        privateVideoCallState='connected';setPrivateVideoCallScreen('connected','مكالمة جارية');startPrivateVideoCallClock();
+      }
+    }else if(pc.connectionState==='failed'){
+      $('#privateVideoCallStatus').textContent='تعذر إنشاء اتصال مباشر';
+      setTimeout(()=>{
+        if(privateVideoCallPeerConnection===pc&&pc.connectionState==='failed'){
+          endPrivateVideoCall(false).catch(()=>{});showToast('تعذر الاتصال. تحقق من الشبكة وحاول مرة أخرى');
+        }
+      },900);
+    }
+  };
+  privateVideoCallPeerConnection=pc;return pc;
+}
+function resetPrivateVideoCall(){
+  clearTimeout(privateVideoCallTimeout);privateVideoCallTimeout=null;
+  clearInterval(privateVideoCallDurationTimer);privateVideoCallDurationTimer=null;
+  if(privateVideoCallPeerConnection){
+    try{privateVideoCallPeerConnection.ontrack=null;privateVideoCallPeerConnection.onconnectionstatechange=null;privateVideoCallPeerConnection.close()}catch(_){}
+  }
+  privateVideoCallPeerConnection=null;
+  if(privateVideoCallLocalStream)privateVideoCallLocalStream.getTracks().forEach(track=>{try{track.stop()}catch(_){}});
+  privateVideoCallLocalStream=null;
+  const local=$('#privateVideoLocal'),remote=$('#privateVideoRemote');
+  if(local){local.srcObject=null;local.classList.remove('is-rear-camera')}
+  if(remote){remote.srcObject=null;remote.classList.remove('is-playing')}
+  $('#privateVideoLocalWrap')?.classList.add('hidden');
+  $('#privateVideoRemoteFallback')?.classList.remove('is-hidden');
+  $('#privateVideoRemoteBadge')?.classList.add('hidden');
+  const screen=$('#privateVideoCallScreen');screen?.classList.add('hidden');screen?.setAttribute('aria-hidden','true');
+  document.body.classList.remove('private-video-call-open');
+  privateVideoCallState='idle';privateVideoCallId=null;privateVideoCallPeer=null;privateVideoCallPendingOffer=null;
+  privateVideoCallStartedAt=0;privateVideoCallMicMuted=false;privateVideoCallCameraOff=false;privateVideoCallFacingMode='user';
+  if(!privateVideoCallChatOpen)clearPrivateVideoCallChannel();
+}
+async function endPrivateVideoCall(sendSignal=true){
+  if(privateVideoCallState==='idle')return;
+  if(sendSignal){try{await sendPrivateVideoSignal('end')}catch(_){}}
+  resetPrivateVideoCall();
+}
+async function handlePrivateVideoSignal(payload){
+  if(!payload||!currentUser)return;
+  const conversationId=String(payload.conversationId||'');
+  if(conversationId!==String(privateVideoCallConversationId||privateConversationId||''))return;
+  if(String(payload.to||'')!==String(currentUser.id))return;
+  const from=String(payload.from||'');if(!from||from===String(currentUser.id))return;
+  const expectedPeer=String(privateVideoCallPeer?.id||privateTarget?.id||'');
+  if(expectedPeer&&from!==expectedPeer)return;
+
+  if(payload.type==='offer'){
+    if(privateVideoCallState!=='idle'){
+      privateVideoCallChannel?.send({type:'broadcast',event:'private-video-signal',
+        payload:{type:'busy',conversationId,callId:String(payload.callId||''),from:String(currentUser.id),to:from}
+      }).catch(()=>{});
+      return;
+    }
+    privateVideoCallPeer={...(privateTarget||{}),id:from};privateVideoCallConversationId=conversationId;
+    privateVideoCallId=String(payload.callId||'');privateVideoCallPendingOffer=payload.description||null;
+    if(!privateVideoCallPendingOffer)return;
+    privateVideoCallState='incoming';setPrivateVideoCallScreen('incoming','مكالمة فيديو واردة...');
+    clearTimeout(privateVideoCallTimeout);
+    privateVideoCallTimeout=setTimeout(()=>{
+      if(privateVideoCallState==='incoming'){sendPrivateVideoSignal('decline').catch(()=>{});resetPrivateVideoCall()}
+    },45000);
+    return;
+  }
+  if(!privateVideoCallId||String(payload.callId||'')!==String(privateVideoCallId))return;
+  if(payload.type==='answer'&&privateVideoCallState==='outgoing'&&privateVideoCallPeerConnection){
+    try{
+      await privateVideoCallPeerConnection.setRemoteDescription(new RTCSessionDescription(payload.description));
+      privateVideoCallState='connecting';setPrivateVideoCallScreen('connecting','تم قبول المكالمة، جارٍ توصيل الفيديو...');
+    }catch(_){await endPrivateVideoCall(false);showToast('تعذر إكمال اتصال الفيديو')}
+    return;
+  }
+  if(payload.type==='decline'||payload.type==='busy'){
+    if(privateVideoCallState==='outgoing'){await endPrivateVideoCall(false);showToast(payload.type==='busy'?'العضو يجري مكالمة أخرى':'لم يتم قبول المكالمة')}
+    return;
+  }
+  if(payload.type==='cancel'||payload.type==='end'){
+    await endPrivateVideoCall(false);if(payload.type==='end')showToast('انتهت مكالمة الفيديو');return;
+  }
+  if(payload.type==='media-state'){
+    const badge=$('#privateVideoRemoteBadge'),notes=[];
+    if(payload.cameraOff)notes.push('كاميرا الطرف الآخر متوقفة');
+    if(payload.micMuted)notes.push('ميكروفون الطرف الآخر مكتوم');
+    if(notes.length){badge.textContent=notes.join(' · ');badge.classList.remove('hidden')}
+    else badge.classList.add('hidden');
+  }
+}
+async function startPrivateVideoCall(){
+  if(!currentUser){showToast('سجّل الدخول أولاً لإجراء مكالمة فيديو');return}
+  if(!privateTarget||!privateConversationId){showToast('افتح محادثة العضو أولاً');return}
+  if(privateVideoCallState!=='idle'){showToast('هناك مكالمة خاصة نشطة بالفعل');return}
+  if(videoJoined||voiceJoined){showToast('غادر المكالمة الجماعية أولاً');return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){showToast('افتح الموقع عبر HTTPS ومتصفح يدعم الكاميرا والميكروفون');return}
+  const peer={...privateTarget,id:String(privateTarget.id)};
+  try{
+    await authorizePrivateVideoCall('invite',privateConversationId);
+    privateVideoCallLocalStream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+      video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:1280}}
+    });
+    privateVideoCallPeer=peer;privateVideoCallConversationId=String(privateConversationId);
+    privateVideoCallId=crypto.randomUUID();privateVideoCallState='outgoing';
+    privateVideoCallMicMuted=false;privateVideoCallCameraOff=false;privateVideoCallFacingMode='user';
+    await ensurePrivateVideoCallChannel();
+    $('#privateVideoLocal').srcObject=privateVideoCallLocalStream;$('#privateVideoLocalWrap').classList.remove('hidden');
+    setPrivateVideoCallScreen('outgoing','جارٍ الاتصال بالطرف الآخر...');
+    const pc=createPrivateVideoPeer(),offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);await waitPrivateVideoIceGathering(pc);
+    await sendPrivateVideoSignal('offer',{description:pc.localDescription?.toJSON?.()||pc.localDescription});
+    clearTimeout(privateVideoCallTimeout);
+    privateVideoCallTimeout=setTimeout(()=>{
+      if(privateVideoCallState==='outgoing'){
+        sendPrivateVideoSignal('cancel').catch(()=>{});endPrivateVideoCall(false).catch(()=>{});showToast('لم يجب الطرف الآخر على المكالمة');
+      }
+    },45000);
+  }catch(error){await endPrivateVideoCall(false);showToast(error.message||'تعذر بدء مكالمة الفيديو الخاصة')}
+}
+async function acceptPrivateVideoCall(){
+  if(privateVideoCallState!=='incoming'||!privateVideoCallPendingOffer)return;
+  try{
+    await authorizePrivateVideoCall('accept',privateVideoCallConversationId);
+    privateVideoCallLocalStream=await navigator.mediaDevices.getUserMedia({
+      audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
+      video:{facingMode:{ideal:'user'},width:{ideal:720},height:{ideal:1280}}
+    });
+    privateVideoCallMicMuted=false;privateVideoCallCameraOff=false;privateVideoCallFacingMode='user';
+    $('#privateVideoLocal').srcObject=privateVideoCallLocalStream;$('#privateVideoLocalWrap').classList.remove('hidden');
+    updatePrivateVideoCallControls();
+    const pc=createPrivateVideoPeer();
+    await pc.setRemoteDescription(new RTCSessionDescription(privateVideoCallPendingOffer));
+    const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await waitPrivateVideoIceGathering(pc);
+    privateVideoCallState='connecting';setPrivateVideoCallScreen('connecting','تم قبول المكالمة، جارٍ توصيل الفيديو...');
+    await sendPrivateVideoSignal('answer',{description:pc.localDescription?.toJSON?.()||pc.localDescription});
+    clearTimeout(privateVideoCallTimeout);privateVideoCallTimeout=null;
+  }catch(error){await endPrivateVideoCall(true);showToast(error.message||'تعذر قبول مكالمة الفيديو')}
+}
+async function declinePrivateVideoCall(){
+  if(privateVideoCallState!=='incoming')return;
+  try{await sendPrivateVideoSignal('decline')}catch(_){}
+  resetPrivateVideoCall();
+}
+async function togglePrivateVideoMic(){
+  if(!privateVideoCallLocalStream)return;
+  privateVideoCallMicMuted=!privateVideoCallMicMuted;
+  privateVideoCallLocalStream.getAudioTracks().forEach(track=>track.enabled=!privateVideoCallMicMuted);
+  updatePrivateVideoCallControls();
+  sendPrivateVideoSignal('media-state',{micMuted:privateVideoCallMicMuted,cameraOff:privateVideoCallCameraOff}).catch(()=>{});
+}
+async function togglePrivateVideoCamera(){
+  if(!privateVideoCallLocalStream)return;
+  privateVideoCallCameraOff=!privateVideoCallCameraOff;
+  privateVideoCallLocalStream.getVideoTracks().forEach(track=>track.enabled=!privateVideoCallCameraOff);
+  updatePrivateVideoCallControls();
+  sendPrivateVideoSignal('media-state',{micMuted:privateVideoCallMicMuted,cameraOff:privateVideoCallCameraOff}).catch(()=>{});
+}
+async function flipPrivateVideoCamera(){
+  if(!privateVideoCallLocalStream||!privateVideoCallPeerConnection)return;
+  const nextFacing=privateVideoCallFacingMode==='user'?'environment':'user';
+  try{
+    const replacementStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:nextFacing}},audio:false});
+    const replacementTrack=replacementStream.getVideoTracks()[0];
+    if(!replacementTrack)throw new Error('تعذر تبديل الكاميرا');
+    const sender=privateVideoCallPeerConnection.getSenders().find(item=>item.track?.kind==='video');
+    if(sender)await sender.replaceTrack(replacementTrack);
+    privateVideoCallLocalStream.getVideoTracks().forEach(track=>{privateVideoCallLocalStream.removeTrack(track);track.stop()});
+    privateVideoCallLocalStream.addTrack(replacementTrack);privateVideoCallFacingMode=nextFacing;
+    $('#privateVideoLocal').srcObject=privateVideoCallLocalStream;
+    $('#privateVideoLocal').classList.toggle('is-rear-camera',nextFacing==='environment');
+  }catch(error){showToast(error.message||'تعذر تبديل الكاميرا')}
 }
 
 async function sendPrivateMessage(){
@@ -3916,6 +4255,18 @@ $('#messageReportForm').addEventListener('submit',event => {
 });
 
 $('#privateClose').addEventListener('click',closePrivateChat);
+$('#privateVideoCallButton').addEventListener('click',startPrivateVideoCall);
+$('#privateVideoAccept').addEventListener('click',acceptPrivateVideoCall);
+$('#privateVideoDecline').addEventListener('click',declinePrivateVideoCall);
+$('#privateVideoCancel').addEventListener('click',async()=>{try{await sendPrivateVideoSignal('cancel')}catch(_){}await endPrivateVideoCall(false)});
+$('#privateVideoEnd').addEventListener('click',()=>endPrivateVideoCall(true));
+$('#privateVideoMicToggle').addEventListener('click',togglePrivateVideoMic);
+$('#privateVideoCameraToggle').addEventListener('click',togglePrivateVideoCamera);
+$('#privateVideoFlipCamera').addEventListener('click',flipPrivateVideoCamera);
+window.addEventListener('pagehide',()=>{
+  privateVideoCallLocalStream?.getTracks().forEach(track=>{try{track.stop()}catch(_){}});
+  try{privateVideoCallPeerConnection?.close()}catch(_){}
+});
 $('#privateChatOverlay').addEventListener('click',event => {
   if(event.target.id === 'privateChatOverlay') closePrivateChat();
 });

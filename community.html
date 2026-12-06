@@ -431,9 +431,14 @@
                 <small><i></i><span id="privateUserStatus">محادثة بينكما فقط</span></small>
               </div>
             </div>
-            <button class="small-icon" id="privateMore" type="button" aria-label="المزيد">
-              <span class="material-icons-round">more_vert</span>
-            </button>
+            <div class="private-chat-head-actions">
+              <button class="private-video-call-button" id="privateVideoCallButton" type="button" aria-label="اتصال فيديو" title="مكالمة فيديو خاصة">
+                <span class="material-icons-round">videocam</span>
+              </button>
+              <button class="small-icon" id="privateMore" type="button" aria-label="المزيد">
+                <span class="material-icons-round">more_vert</span>
+              </button>
+            </div>
           </header>
           <div class="private-feed" id="privateFeed">
             <div class="private-empty">
@@ -464,6 +469,45 @@
               <span class="material-icons-round">send</span>
             </button>
           </form>
+        </div>
+      </section>
+
+      <section class="private-video-call hidden" id="privateVideoCallScreen" aria-hidden="true" dir="rtl">
+        <div class="private-video-call-backdrop" aria-hidden="true"></div>
+        <div class="private-video-call-stage">
+          <video class="private-video-remote" id="privateVideoRemote" autoplay playsinline></video>
+          <div class="private-video-remote-fallback" id="privateVideoRemoteFallback">
+            <div class="private-video-remote-avatar" id="privateVideoRemoteAvatar">ع</div>
+          </div>
+          <div class="private-video-remote-shade"></div>
+          <header class="private-video-call-top">
+            <div class="private-video-call-person">
+              <strong id="privateVideoCallName">مكالمة فيديو</strong>
+              <small id="privateVideoCallStatus">جارٍ الاتصال...</small>
+              <span class="private-video-remote-badge hidden" id="privateVideoRemoteBadge"></span>
+            </div>
+            <span class="private-video-call-private"><span class="material-icons-round">lock</span> خاصة</span>
+          </header>
+          <div class="private-video-local-wrap hidden" id="privateVideoLocalWrap">
+            <video id="privateVideoLocal" autoplay muted playsinline></video>
+            <span class="private-video-local-label">أنت</span>
+          </div>
+          <div class="private-video-call-footer">
+            <div class="private-video-call-duration" id="privateVideoCallDuration">جارٍ الاتصال...</div>
+            <div class="private-video-call-actions private-video-incoming-actions hidden" id="privateVideoIncomingActions">
+              <button class="private-video-action private-video-decline" id="privateVideoDecline" type="button"><span class="material-icons-round">call_end</span><b>رفض</b></button>
+              <button class="private-video-action private-video-accept" id="privateVideoAccept" type="button"><span class="material-icons-round">videocam</span><b>قبول الفيديو</b></button>
+            </div>
+            <div class="private-video-call-actions private-video-outgoing-actions hidden" id="privateVideoOutgoingActions">
+              <button class="private-video-action private-video-decline" id="privateVideoCancel" type="button"><span class="material-icons-round">call_end</span><b>إلغاء الاتصال</b></button>
+            </div>
+            <div class="private-video-call-actions private-video-active-actions hidden" id="privateVideoActiveActions">
+              <button class="private-video-action" id="privateVideoMicToggle" type="button" aria-label="كتم الميكروفون" aria-pressed="false"><span class="material-icons-round">mic</span><b>الميكروفون</b></button>
+              <button class="private-video-action" id="privateVideoCameraToggle" type="button" aria-label="إيقاف الكاميرا" aria-pressed="false"><span class="material-icons-round">videocam</span><b>الكاميرا</b></button>
+              <button class="private-video-action" id="privateVideoFlipCamera" type="button" aria-label="تبديل الكاميرا"><span class="material-icons-round">flip_camera_android</span><b>قلب الكاميرا</b></button>
+              <button class="private-video-action private-video-decline" id="privateVideoEnd" type="button" aria-label="إنهاء المكالمة"><span class="material-icons-round">call_end</span><b>إنهاء</b></button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -590,7 +634,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261206-video-call-redesign-1"></script>
+  <script src="community.js?v=20261206-private-video-call-1"></script>
   <script type="module" src="section-badges.js"></script>
 </body>
 </html>
