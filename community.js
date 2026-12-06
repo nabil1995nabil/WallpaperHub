@@ -1880,7 +1880,6 @@ async function openPrivateChat(member, conversationId = null){
 function closePrivateChat(){
   clearPrivateRealtime();
   privateVideoCallChatOpen = false;
-  if(privateVideoCallState === 'idle') clearPrivateVideoCallChannel();
   privateConversationId = null;
   privateTarget = null;
   const overlay = $('#privateChatOverlay');

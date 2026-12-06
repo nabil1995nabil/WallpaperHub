@@ -11,7 +11,7 @@ as $function$
     and (select realtime.topic()) = 'private-video-inbox:' || (select auth.uid())::text;
 $function$;
 
-create or replace function private.can_send_private_video_inbox_signal()
+create or replace function private.can_send_private_video_inbox_signal(p_topic text, p_payload jsonb)
 returns boolean
 language sql
 stable
@@ -20,26 +20,25 @@ set search_path = ''
 as $function$
   select
     (select auth.uid()) is not null
-    and (select realtime.topic()) like 'private-video-inbox:%'
-    and realtime.messages.extension = 'broadcast'
-    and realtime.messages.payload ->> 'from' = (select auth.uid())::text
-    and realtime.messages.payload ->> 'to' = split_part((select realtime.topic()), ':', 2)
+    and p_topic like 'private-video-inbox:%'
+    and p_payload ->> 'from' = (select auth.uid())::text
+    and p_payload ->> 'to' = split_part(p_topic, ':', 2)
     and exists (
       select 1
       from public.private_conversations as conversation
-      where conversation.id::text = realtime.messages.payload ->> 'conversationId'
+      where conversation.id::text = p_payload ->> 'conversationId'
         and (
-          (conversation.user_one_id = (select auth.uid()) and conversation.user_two_id::text = realtime.messages.payload ->> 'to')
+          (conversation.user_one_id = (select auth.uid()) and conversation.user_two_id::text = p_payload ->> 'to')
           or
-          (conversation.user_two_id = (select auth.uid()) and conversation.user_one_id::text = realtime.messages.payload ->> 'to')
+          (conversation.user_two_id = (select auth.uid()) and conversation.user_one_id::text = p_payload ->> 'to')
         )
     );
 $function$;
 
 revoke all on function private.can_receive_private_video_inbox_topic() from public, anon;
-revoke all on function private.can_send_private_video_inbox_signal() from public, anon;
+revoke all on function private.can_send_private_video_inbox_signal(text, jsonb) from public, anon;
 grant execute on function private.can_receive_private_video_inbox_topic() to authenticated;
-grant execute on function private.can_send_private_video_inbox_signal() to authenticated;
+grant execute on function private.can_send_private_video_inbox_signal(text, jsonb) to authenticated;
 
 drop policy if exists "Users can receive signals on their private video inbox" on realtime.messages;
 create policy "Users can receive signals on their private video inbox"
@@ -58,5 +57,5 @@ for insert
 to authenticated
 with check (
   realtime.messages.extension = 'broadcast'
-  and (select private.can_send_private_video_inbox_signal())
+  and (select private.can_send_private_video_inbox_signal((select realtime.topic()), realtime.messages.payload))
 );
