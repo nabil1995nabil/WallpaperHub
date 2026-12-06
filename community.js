@@ -18,6 +18,7 @@ let privateRealtimeChannel = null;
 let privateVideoCallChannel = null;
 let privateVideoCallReadyPromise = null;
 let privateVideoCallChannelUserId = null;
+let privateVideoOutboxChannels = new Map();
 let privateVideoCallConversationId = null;
 let privateVideoCallPeer = null;
 let privateVideoCallId = null;
@@ -2107,10 +2108,42 @@ async function ensurePrivateVideoCallChannel(){
     throw error;
   }finally{privateVideoCallReadyPromise=null}
 }
+async function ensurePrivateVideoOutboxChannel(targetUserId,conversationId){
+  const target=String(targetUserId||''),conversation=String(conversationId||'');
+  if(!target||!conversation||!currentUser||!supabaseClient)throw new Error('تعذر تجهيز قناة الاتصال الخاصة');
+  if(target===String(currentUser.id))throw new Error('لا يمكن إرسال مكالمة إلى حسابك');
+  const existing=privateVideoOutboxChannels.get(target);
+  if(existing)return existing;
+  try{await supabaseClient.realtime.setAuth()}catch(_){}
+  const channel=supabaseClient.channel('private-video-inbox:'+target,{config:{private:true,broadcast:{ack:true}}});
+  privateVideoOutboxChannels.set(target,channel);
+  const ready=new Promise((resolve,reject)=>{
+    let settled=false;
+    const timer=setTimeout(()=>{
+      if(!settled){settled=true;reject(new Error('تعذر فتح قناة الطرف الآخر'))}
+    },9000);
+    channel.subscribe(status=>{
+      if(settled)return;
+      if(status==='SUBSCRIBED'){settled=true;clearTimeout(timer);resolve(channel)}
+      else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){settled=true;clearTimeout(timer);reject(new Error('تعذر الاتصال بصندوق مكالمات الطرف الآخر'))}
+    });
+  });
+  try{return await ready}
+  catch(error){
+    if(privateVideoOutboxChannels.get(target)===channel)privateVideoOutboxChannels.delete(target);
+    try{await supabaseClient.removeChannel(channel)}catch(_){}
+    throw error;
+  }
+}
+async function clearPrivateVideoOutboxChannels(){
+  const channels=[...privateVideoOutboxChannels.values()];
+  privateVideoOutboxChannels.clear();
+  await Promise.all(channels.map(channel=>supabaseClient?.removeChannel(channel).catch(()=>{})));
+}
 async function sendPrivateVideoInboxSignal(to,conversationId,callId,type,extra={}){
-  const channel=await ensurePrivateVideoCallChannel();
   const target=String(to||''),conversation=String(conversationId||'');
   if(!target||!conversation||!currentUser)return false;
+  const channel=await ensurePrivateVideoOutboxChannel(target,conversation);
   const result=await channel.send({
     type:'broadcast',event:'private-video-signal',
     payload:{type,conversationId:conversation,callId:String(callId||''),from:String(currentUser.id),to:target,...extra}
@@ -2231,6 +2264,7 @@ function resetPrivateVideoCall(){
   document.body.classList.remove('private-video-call-open');
   privateVideoCallState='idle';privateVideoCallId=null;privateVideoCallPeer=null;privateVideoCallPendingOffer=null;
   privateVideoCallStartedAt=0;privateVideoCallMicMuted=false;privateVideoCallCameraOff=false;privateVideoCallFacingMode='user';
+  clearPrivateVideoOutboxChannels().catch(()=>{});
 }
 async function endPrivateVideoCall(sendSignal=true){
   if(privateVideoCallState==='idle')return;
@@ -4294,6 +4328,8 @@ $('#privateVideoFlipCamera').addEventListener('click',flipPrivateVideoCamera);
 window.addEventListener('pagehide',()=>{
   privateVideoCallLocalStream?.getTracks().forEach(track=>{try{track.stop()}catch(_){}});
   try{privateVideoCallPeerConnection?.close()}catch(_){}
+  privateVideoOutboxChannels.forEach(channel=>{try{supabaseClient?.removeChannel(channel)}catch(_){}});
+  privateVideoOutboxChannels.clear();
 });
 $('#privateChatOverlay').addEventListener('click',event => {
   if(event.target.id === 'privateChatOverlay') closePrivateChat();
