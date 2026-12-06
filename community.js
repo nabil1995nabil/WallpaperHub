@@ -17,6 +17,7 @@ let privateConversationId = null;
 let privateRealtimeChannel = null;
 let privateVideoCallChannel = null;
 let privateVideoCallReadyPromise = null;
+let privateVideoCallChannelUserId = null;
 let privateVideoCallConversationId = null;
 let privateVideoCallPeer = null;
 let privateVideoCallId = null;
@@ -2072,53 +2073,60 @@ function subscribeToPrivateVideoCalls(){
   return ensurePrivateVideoCallChannel();
 }
 async function clearPrivateVideoCallChannel(){
-  if(privateVideoCallState!=='idle')return;
   const channel=privateVideoCallChannel;
   privateVideoCallChannel=null;
   privateVideoCallReadyPromise=null;
+  privateVideoCallChannelUserId=null;
   if(channel&&supabaseClient){try{await supabaseClient.removeChannel(channel)}catch(_){}}
-  if(!privateVideoCallChatOpen)privateVideoCallConversationId=null;
 }
 async function ensurePrivateVideoCallChannel(){
-  const conversationId=String(privateConversationId||privateVideoCallConversationId||'');
-  if(!conversationId||!currentUser)throw new Error('تعذر تحديد المحادثة الخاصة');
-  if(privateVideoCallChannel&&privateVideoCallConversationId===conversationId)return privateVideoCallChannel;
+  if(!currentUser||!supabaseClient)throw new Error('سجّل الدخول لاستقبال مكالمات الفيديو');
+  const userId=String(currentUser.id);
+  if(privateVideoCallChannel&&privateVideoCallChannelUserId===userId)return privateVideoCallChannel;
+  if(privateVideoCallReadyPromise)return privateVideoCallReadyPromise;
   if(privateVideoCallChannel)await clearPrivateVideoCallChannel();
-  await authorizePrivateVideoCall('listen',conversationId);
-  if(!supabaseClient)throw new Error('خدمة الاتصال غير متاحة');
   try{await supabaseClient.realtime.setAuth()}catch(_){}
-  privateVideoCallConversationId=conversationId;
-  const channel=supabaseClient.channel('private-video-call:'+conversationId,{config:{private:true,broadcast:{ack:true}}});
+  const channel=supabaseClient.channel('private-video-inbox:'+userId,{config:{private:true,broadcast:{ack:true}}});
   privateVideoCallChannel=channel;
+  privateVideoCallChannelUserId=userId;
   channel.on('broadcast',{event:'private-video-signal'},({payload})=>handlePrivateVideoSignal(payload));
   privateVideoCallReadyPromise=new Promise((resolve,reject)=>{
     let settled=false;
     const timer=setTimeout(()=>{
-      if(!settled){settled=true;reject(new Error('تعذر فتح قناة المكالمة الخاصة'))}
+      if(!settled){settled=true;reject(new Error('تعذر تفعيل استقبال المكالمات'))}
     },9000);
     channel.subscribe(status=>{
       if(settled)return;
       if(status==='SUBSCRIBED'){settled=true;clearTimeout(timer);resolve(channel)}
-      else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){settled=true;clearTimeout(timer);reject(new Error('تعذر الانضمام إلى قناة المكالمة الخاصة'))}
+      else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){settled=true;clearTimeout(timer);reject(new Error('تعذر الاتصال بخدمة المكالمات الخاصة'))}
     });
   });
   try{return await privateVideoCallReadyPromise}
   catch(error){
-    if(privateVideoCallChannel===channel)privateVideoCallChannel=null;
+    if(privateVideoCallChannel===channel){privateVideoCallChannel=null;privateVideoCallChannelUserId=null}
     try{await supabaseClient.removeChannel(channel)}catch(_){}
     throw error;
   }finally{privateVideoCallReadyPromise=null}
 }
-async function sendPrivateVideoSignal(type,extra={}){
-  const channel=privateVideoCallChannel,peerId=String(privateVideoCallPeer?.id||'');
-  const conversationId=String(privateVideoCallConversationId||'');
-  if(!channel||!peerId||!conversationId||!currentUser)return false;
+async function sendPrivateVideoInboxSignal(to,conversationId,callId,type,extra={}){
+  const channel=await ensurePrivateVideoCallChannel();
+  const target=String(to||''),conversation=String(conversationId||'');
+  if(!target||!conversation||!currentUser)return false;
   const result=await channel.send({
     type:'broadcast',event:'private-video-signal',
-    payload:{type,conversationId,callId:String(privateVideoCallId||''),from:String(currentUser.id),to:peerId,...extra}
+    payload:{type,conversationId:conversation,callId:String(callId||''),from:String(currentUser.id),to:target,...extra}
   });
   if(result==='error'||result==='timed out')throw new Error('تعذر إرسال إشارة المكالمة');
   return true;
+}
+async function sendPrivateVideoSignal(type,extra={}){
+  return sendPrivateVideoInboxSignal(
+    privateVideoCallPeer?.id,
+    privateVideoCallConversationId,
+    privateVideoCallId,
+    type,
+    extra
+  );
 }
 function setPrivateVideoCallScreen(state,statusText=''){
   const screen=$('#privateVideoCallScreen');if(!screen)return;
@@ -2224,7 +2232,6 @@ function resetPrivateVideoCall(){
   document.body.classList.remove('private-video-call-open');
   privateVideoCallState='idle';privateVideoCallId=null;privateVideoCallPeer=null;privateVideoCallPendingOffer=null;
   privateVideoCallStartedAt=0;privateVideoCallMicMuted=false;privateVideoCallCameraOff=false;privateVideoCallFacingMode='user';
-  if(!privateVideoCallChatOpen)clearPrivateVideoCallChannel();
 }
 async function endPrivateVideoCall(sendSignal=true){
   if(privateVideoCallState==='idle')return;
@@ -2234,30 +2241,47 @@ async function endPrivateVideoCall(sendSignal=true){
 async function handlePrivateVideoSignal(payload){
   if(!payload||!currentUser)return;
   const conversationId=String(payload.conversationId||'');
-  if(conversationId!==String(privateVideoCallConversationId||privateConversationId||''))return;
-  if(String(payload.to||'')!==String(currentUser.id))return;
+  if(!conversationId||String(payload.to||'')!==String(currentUser.id))return;
   const from=String(payload.from||'');if(!from||from===String(currentUser.id))return;
-  const expectedPeer=String(privateVideoCallPeer?.id||privateTarget?.id||'');
-  if(expectedPeer&&from!==expectedPeer)return;
 
   if(payload.type==='offer'){
     if(privateVideoCallState!=='idle'){
-      privateVideoCallChannel?.send({type:'broadcast',event:'private-video-signal',
-        payload:{type:'busy',conversationId,callId:String(payload.callId||''),from:String(currentUser.id),to:from}
-      }).catch(()=>{});
+      sendPrivateVideoInboxSignal(from,conversationId,payload.callId,'busy').catch(()=>{});
       return;
     }
-    privateVideoCallPeer={...(privateTarget||{}),id:from};privateVideoCallConversationId=conversationId;
-    privateVideoCallId=String(payload.callId||'');privateVideoCallPendingOffer=payload.description||null;
-    if(!privateVideoCallPendingOffer)return;
-    privateVideoCallState='incoming';setPrivateVideoCallScreen('incoming','مكالمة فيديو واردة...');
+    privateVideoCallConversationId=conversationId;
+    privateVideoCallId=String(payload.callId||'');
+    privateVideoCallPendingOffer=payload.description||null;
+    if(!privateVideoCallId||!privateVideoCallPendingOffer)return;
+    privateVideoCallPeer={id:from,name:'عضو',avatarUrl:''};
+    privateVideoCallState='incoming';
+    setPrivateVideoCallScreen('incoming','مكالمة فيديو واردة...');
+    try{
+      const result=await fetchJson('/api/community/private/conversations?id='+encodeURIComponent(conversationId),{headers:await authHeaders()});
+      const conversation=result?.conversations?.[0];
+      if(!conversation?.otherUser||String(conversation.otherUser.id)!==from){
+        await endPrivateVideoCall(false);return;
+      }
+      privateVideoCallPeer=conversation.otherUser;
+      setPrivateVideoCallScreen('incoming','مكالمة فيديو واردة...');
+    }catch(_){
+      await endPrivateVideoCall(false);return;
+    }
     clearTimeout(privateVideoCallTimeout);
     privateVideoCallTimeout=setTimeout(()=>{
-      if(privateVideoCallState==='incoming'){sendPrivateVideoSignal('decline').catch(()=>{});resetPrivateVideoCall()}
+      if(privateVideoCallState==='incoming'){
+        sendPrivateVideoSignal('decline').catch(()=>{});
+        resetPrivateVideoCall();
+      }
     },45000);
     return;
   }
-  if(!privateVideoCallId||String(payload.callId||'')!==String(privateVideoCallId))return;
+
+  if(!privateVideoCallId||
+     conversationId!==String(privateVideoCallConversationId||'')||
+     from!==String(privateVideoCallPeer?.id||'')||
+     String(payload.callId||'')!==String(privateVideoCallId))return;
+
   if(payload.type==='answer'&&privateVideoCallState==='outgoing'&&privateVideoCallPeerConnection){
     try{
       await privateVideoCallPeerConnection.setRemoteDescription(new RTCSessionDescription(payload.description));
@@ -2266,11 +2290,16 @@ async function handlePrivateVideoSignal(payload){
     return;
   }
   if(payload.type==='decline'||payload.type==='busy'){
-    if(privateVideoCallState==='outgoing'){await endPrivateVideoCall(false);showToast(payload.type==='busy'?'العضو يجري مكالمة أخرى':'لم يتم قبول المكالمة')}
+    if(privateVideoCallState==='outgoing'){
+      await endPrivateVideoCall(false);
+      showToast(payload.type==='busy'?'العضو يجري مكالمة أخرى':'لم يتم قبول المكالمة');
+    }
     return;
   }
   if(payload.type==='cancel'||payload.type==='end'){
-    await endPrivateVideoCall(false);if(payload.type==='end')showToast('انتهت مكالمة الفيديو');return;
+    await endPrivateVideoCall(false);
+    if(payload.type==='end')showToast('انتهت مكالمة الفيديو');
+    return;
   }
   if(payload.type==='media-state'){
     const badge=$('#privateVideoRemoteBadge'),notes=[];
@@ -4369,6 +4398,7 @@ $('#profileButton').addEventListener('click',() => {
 (async function(){
   try{
     await initSupabase();
+    subscribeToPrivateVideoCalls().catch(error=>console.warn('PRIVATE VIDEO INBOX ERROR:',error?.message || error));
     subscribeToMessageInteractions();
     updateProfileCard();
     updateComposerState();
