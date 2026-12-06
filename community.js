@@ -2278,7 +2278,7 @@ async function handlePrivateVideoSignal(payload){
   const from=String(payload.from||'');if(!from||from===String(currentUser.id))return;
 
   if(payload.type==='offer'){
-    if(privateVideoCallState!=='idle'){
+    if(privateVideoCallState!=='idle' || videoJoined || voiceJoined){
       sendPrivateVideoInboxSignal(from,conversationId,payload.callId,'busy').catch(()=>{});
       return;
     }
