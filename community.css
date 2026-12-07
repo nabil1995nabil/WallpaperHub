@@ -1638,10 +1638,11 @@ body.voice-room-open.voice-chat-view .feed{min-height:52svh;max-height:none;over
 .private-empty-icon .material-icons-round { font-size: 23px; }
 .private-empty h3 { margin: 10px 0 3px; color: var(--ink-strong); font-size: 13px; }
 .private-empty p { max-width: 250px; margin: 0; font-size: 9px; line-height: 1.8; }
-.private-message-row { display: flex; max-width: 88%; flex-direction: column; align-items: flex-start; gap: 3px; }
-.private-message-row.mine { align-self: flex-end; align-items: flex-end; }
-.private-message-stack { display: flex; max-width: 100%; flex-direction: column; gap: 3px; }
-.private-message-time { color:var(--muted); font-size: 8px; }
+.private-message-row { display:flex; width:max-content; max-width:92%; flex-direction:row; align-items:flex-end; gap:8px; }
+.private-message-row.mine { align-self:flex-end; flex-direction:row-reverse; }
+.private-message-stack { display:flex; min-width:0; max-width:calc(100% - 40px); flex:0 1 auto; flex-direction:column; align-items:flex-start; gap:3px; }
+.private-message-row.mine .private-message-stack { align-items:flex-end; }
+.private-message-time { color:var(--muted); font-size:8px; }
 .private-message-bubble { max-width: 100%; padding: 9px 11px; color: var(--ink); background:var(--surface); border: 1px solid var(--line); border-radius: 4px 13px 13px 13px; font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
 .private-message-row.mine .private-message-bubble { color: #fff; background: linear-gradient(125deg,#655ce8,#5c70d6); border-color: transparent; border-radius: 13px 4px 13px 13px; }
 .private-message-avatar { width: 30px; height: 30px; }
@@ -2198,3 +2199,63 @@ body.private-video-call-open{overflow:hidden}
   .private-video-action b{font-size:8px}
 }
 @media(prefers-reduced-motion:reduce){.private-video-incoming-actions .private-video-accept>.material-icons-round{animation:none}}
+
+
+/* Private chat settings and personal display preferences. */
+.private-voice-call-button{display:grid;width:37px;height:37px;flex:0 0 37px;place-items:center;color:var(--brand-dark);background:var(--brand-soft);border:1px solid var(--brand-border);border-radius:12px;cursor:pointer;transition:transform .18s ease,background .18s ease}
+.private-voice-call-button:hover{transform:translateY(-1px);background:var(--brand-tint)}
+.private-voice-call-button .material-icons-round{font-size:19px}
+.private-chat-settings-overlay{position:fixed;z-index:260;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px;background:rgba(12,18,34,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.private-chat-settings-panel{width:min(100%,480px);max-height:min(92dvh,820px);overflow:auto;padding:19px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-lg)}
+.private-chat-settings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.private-chat-settings-head .eyebrow{color:var(--brand);letter-spacing:2px;font-size:8px;font-weight:900}
+.private-chat-settings-head h3{margin:4px 0 3px;color:var(--ink-strong);font-size:17px;font-weight:900}
+.private-chat-settings-head p{margin:0;color:var(--muted);font-size:9px;line-height:1.7}
+.private-settings-close{display:grid;width:34px;height:34px;flex:0 0 34px;place-items:center;color:var(--muted);background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.private-settings-group{padding:12px 0;border-top:1px solid var(--line)}
+.private-settings-group-title{display:flex;align-items:center;gap:8px;margin-bottom:7px;color:var(--brand)}
+.private-settings-group-title .material-icons-round{font-size:17px}
+.private-settings-group-title b{color:var(--ink-strong);font-size:10px;font-weight:900}
+.private-setting-row,.private-setting-select{display:flex;min-height:51px;align-items:center;justify-content:space-between;gap:12px;padding:8px 3px;cursor:pointer}
+.private-setting-row>span,.private-setting-select>span{display:flex;min-width:0;flex-direction:column;gap:3px}
+.private-setting-row b,.private-setting-select b{color:var(--ink-strong);font-size:10px;font-weight:800}
+.private-setting-row small,.private-setting-select small{color:var(--muted);font-size:8px;line-height:1.6}
+.private-setting-row input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.private-setting-row>i{position:relative;width:38px;height:22px;flex:0 0 38px;background:var(--line-strong,#c8ccda);border-radius:99px;transition:background .18s ease}
+.private-setting-row>i:before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .18s ease}
+.private-setting-row input:checked+i{background:var(--brand)}
+.private-setting-row input:checked+i:before{transform:translateX(16px)}
+.private-setting-row input:focus-visible+i{outline:2px solid var(--brand);outline-offset:3px}
+.private-setting-select select{min-width:120px;max-width:145px;padding:8px 9px;color:var(--ink);background:var(--surface-input);border:1px solid var(--line);border-radius:10px;font-size:9px}
+.private-settings-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:13px;border-top:1px solid var(--line)}
+.private-settings-footer>span{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:8px}
+.private-settings-footer>span .material-icons-round{color:#27a67a;font-size:15px}
+.private-settings-footer button{min-width:75px;min-height:34px;padding:0 14px;color:#fff;background:var(--brand);border:0;border-radius:10px;font-size:10px;font-weight:850;cursor:pointer}
+.private-message-row{width:max-content;max-width:92%}
+.private-message-avatar{display:grid;width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px;align-self:flex-end;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(145deg,#596bc0,#7669d8);color:#fff;font-size:10px;font-weight:850}
+.private-message-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.private-message-avatar.is-fallback{display:grid}
+.private-message-stack{max-width:calc(100% - 40px)}
+.private-hide-message-avatars .private-message-avatar{display:none!important}
+.private-hide-message-times .private-message-time{display:none!important}
+.private-compact-messages .private-feed{gap:7px}
+.private-compact-messages .private-message-row{gap:5px}
+.private-compact-messages .private-message-avatar{width:26px;height:26px;min-width:26px;min-height:26px;flex-basis:26px}
+.private-compact-messages .private-message-bubble{padding:7px 9px;font-size:9px;line-height:1.65}
+.private-feed[data-chat-background="soft"]{background:#f4f5fa}
+.private-feed[data-chat-background="night"]{background:#151b2b}
+.private-feed[data-chat-background="night"] .private-message-bubble{color:#edf0fa;background:#252d42;border-color:#35405a}
+.private-feed[data-chat-background="night"] .private-message-time{color:#b2bad0}
+.private-feed[data-chat-background="night"] .private-message-row.mine .private-message-bubble{color:#fff;background:linear-gradient(125deg,#5c55cf,#4b62bd)}
+.private-video-call.is-voice-call .private-video-remote{display:none!important}
+.private-video-call.is-voice-call .private-video-remote-fallback{background:radial-gradient(circle at 50% 44%,rgba(112,124,210,.28),transparent 15rem),linear-gradient(145deg,#1b2541,#0b1222)}
+.private-video-call.is-voice-call .private-video-remote-avatar{position:relative;width:clamp(112px,27vw,176px);height:clamp(112px,27vw,176px);box-shadow:0 0 0 12px rgba(132,146,226,.08),0 0 0 28px rgba(132,146,226,.045),0 18px 55px rgba(0,0,0,.32)}
+.private-video-call.is-voice-call .private-video-local-wrap,.private-video-call.is-voice-call #privateVideoCameraToggle,.private-video-call.is-voice-call #privateVideoFlipCamera{display:none!important}
+.private-video-call.is-voice-call .private-video-call-footer{gap:22px}
+@media(max-width:560px){
+  .private-chat-settings-overlay{align-items:flex-end;padding:0}
+  .private-chat-settings-panel{width:100%;max-height:90dvh;border-radius:22px 22px 0 0;padding:18px 15px max(18px,env(safe-area-inset-bottom))}
+  .private-settings-footer{position:sticky;bottom:-1px;padding-bottom:3px;background:var(--surface)}
+  .private-message-row{max-width:96%}
+  .private-message-avatar{width:29px;height:29px;min-width:29px;min-height:29px;flex-basis:29px}
+}

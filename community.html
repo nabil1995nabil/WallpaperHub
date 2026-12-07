@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261206-private-video-call-2">
+  <link rel="stylesheet" href="community.css?v=20261207-private-chat-controls-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -432,10 +432,13 @@
               </div>
             </div>
             <div class="private-chat-head-actions">
+              <button class="private-voice-call-button" id="privateVoiceCallButton" type="button" aria-label="اتصال صوتي" title="مكالمة صوتية خاصة">
+                <span class="material-icons-round">call</span>
+              </button>
               <button class="private-video-call-button" id="privateVideoCallButton" type="button" aria-label="اتصال فيديو" title="مكالمة فيديو خاصة">
                 <span class="material-icons-round">videocam</span>
               </button>
-              <button class="small-icon" id="privateMore" type="button" aria-label="المزيد">
+              <button class="small-icon" id="privateMore" type="button" aria-label="إعدادات المحادثة">
                 <span class="material-icons-round">more_vert</span>
               </button>
             </div>
@@ -472,10 +475,47 @@
         </div>
       </section>
 
+      <section class="private-chat-settings-overlay hidden" id="privateChatSettings" aria-hidden="true">
+        <div class="private-chat-settings-panel" role="dialog" aria-modal="true" aria-labelledby="privateChatSettingsTitle">
+          <header class="private-chat-settings-head">
+            <div>
+              <span class="eyebrow">PRIVATE CHAT</span>
+              <h3 id="privateChatSettingsTitle">إعدادات المحادثة</h3>
+              <p>خصص طريقة العرض وأزرار الاتصال في محادثتك</p>
+            </div>
+            <button type="button" class="private-settings-close" id="privateSettingsClose" aria-label="إغلاق الإعدادات">
+              <span class="material-icons-round">close</span>
+            </button>
+          </header>
+          <section class="private-settings-group">
+            <div class="private-settings-group-title"><span class="material-icons-round">call</span><b>أزرار الاتصال</b></div>
+            <label class="private-setting-row"><span><b>إظهار مكالمة صوتية</b><small>إظهار زر الاتصال الصوتي بجانب اسم العضو</small></span><input type="checkbox" id="privateSettingShowVoice"><i aria-hidden="true"></i></label>
+            <label class="private-setting-row"><span><b>إظهار مكالمة فيديو</b><small>إظهار زر الاتصال المرئي بجانب اسم العضو</small></span><input type="checkbox" id="privateSettingShowVideo"><i aria-hidden="true"></i></label>
+          </section>
+          <section class="private-settings-group">
+            <div class="private-settings-group-title"><span class="material-icons-round">forum</span><b>مظهر الرسائل</b></div>
+            <label class="private-setting-row"><span><b>صور الحساب بجانب الرسائل</b><small>إظهار صورة مرسل كل رسالة بجانب فقاعتها</small></span><input type="checkbox" id="privateSettingShowAvatars"><i aria-hidden="true"></i></label>
+            <label class="private-setting-row"><span><b>وقت إرسال الرسائل</b><small>إظهار وقت كل رسالة داخل المحادثة</small></span><input type="checkbox" id="privateSettingShowTimes"><i aria-hidden="true"></i></label>
+            <label class="private-setting-row"><span><b>فقاعات رسائل مدمجة</b><small>تقليل المسافات لتظهر رسائل أكثر على الشاشة</small></span><input type="checkbox" id="privateSettingCompact"><i aria-hidden="true"></i></label>
+            <label class="private-setting-select"><span><b>خلفية المحادثة</b><small>اختر الخلفية التي تريح عينيك</small></span><select id="privateSettingBackground"><option value="default">الافتراضية</option><option value="soft">هادئة فاتحة</option><option value="night">ليلية داكنة</option></select></label>
+          </section>
+          <section class="private-settings-group">
+            <div class="private-settings-group-title"><span class="material-icons-round">shield</span><b>الخصوصية والتحكم</b></div>
+            <label class="private-setting-row"><span><b>تأكيد قبل حذف رسائلي</b><small>طلب تأكيد قبل حذف أي رسالة أرسلتها</small></span><input type="checkbox" id="privateSettingConfirmDelete"><i aria-hidden="true"></i></label>
+            <label class="private-setting-row"><span><b>إخفاء معاينة آخر رسالة</b><small>إظهار اسم المحادثة فقط في قائمة محادثاتي الخاصة</small></span><input type="checkbox" id="privateSettingHidePreview"><i aria-hidden="true"></i></label>
+          </section>
+          <footer class="private-settings-footer">
+            <span><span class="material-icons-round">check_circle</span> تُحفظ الاختيارات على هذا الجهاز</span>
+            <button type="button" id="privateSettingsDone">تم</button>
+          </footer>
+        </div>
+      </section>
+
       <section class="private-video-call hidden" id="privateVideoCallScreen" aria-hidden="true" dir="rtl">
         <div class="private-video-call-backdrop" aria-hidden="true"></div>
         <div class="private-video-call-stage">
           <video class="private-video-remote" id="privateVideoRemote" autoplay playsinline></video>
+          <audio id="privateVideoRemoteAudio" autoplay playsinline></audio>
           <div class="private-video-remote-fallback" id="privateVideoRemoteFallback">
             <div class="private-video-remote-avatar" id="privateVideoRemoteAvatar">ع</div>
           </div>
@@ -486,7 +526,7 @@
               <small id="privateVideoCallStatus">جارٍ الاتصال...</small>
               <span class="private-video-remote-badge hidden" id="privateVideoRemoteBadge"></span>
             </div>
-            <span class="private-video-call-private"><span class="material-icons-round">lock</span> خاصة</span>
+            <span class="private-video-call-private"><span class="material-icons-round">lock</span> <span id="privateVideoCallPrivateLabel">مكالمة فيديو خاصة</span></span>
           </header>
           <div class="private-video-local-wrap hidden" id="privateVideoLocalWrap">
             <video id="privateVideoLocal" autoplay muted playsinline></video>
@@ -496,7 +536,7 @@
             <div class="private-video-call-duration" id="privateVideoCallDuration">جارٍ الاتصال...</div>
             <div class="private-video-call-actions private-video-incoming-actions hidden" id="privateVideoIncomingActions">
               <button class="private-video-action private-video-decline" id="privateVideoDecline" type="button"><span class="material-icons-round">call_end</span><b>رفض</b></button>
-              <button class="private-video-action private-video-accept" id="privateVideoAccept" type="button"><span class="material-icons-round">videocam</span><b>قبول الفيديو</b></button>
+              <button class="private-video-action private-video-accept" id="privateVideoAccept" type="button"><span class="material-icons-round">call</span><b>قبول المكالمة</b></button>
             </div>
             <div class="private-video-call-actions private-video-outgoing-actions hidden" id="privateVideoOutgoingActions">
               <button class="private-video-action private-video-decline" id="privateVideoCancel" type="button"><span class="material-icons-round">call_end</span><b>إلغاء الاتصال</b></button>
@@ -634,7 +674,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261206-private-video-call-3"></script>
+  <script src="community.js?v=20261207-private-chat-controls-1"></script>
   <script type="module" src="section-badges.js"></script>
 </body>
 </html>

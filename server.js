@@ -12888,82 +12888,42 @@ async function getCommunityModerationForUser(userId){
     return communityModerationState(control);
 }
 
-// Private one-to-one video calls: validate conversation membership and moderation on every join/call/accept.
+// Private one-to-one audio/video calls: validate conversation membership and moderation.
 app.post("/api/community/private/video-call/authorize", async(req,res)=>{
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
         const conversationId = String(req.body?.conversationId || "").trim();
         const action = String(req.body?.action || "listen").trim().toLowerCase();
+        const callType = String(req.body?.callType || "video").trim().toLowerCase();
         if(!conversationId) return res.status(400).json({success:false,message:"معرّف المحادثة غير صالح"});
         if(!["listen","invite","accept","leave"].includes(action)) return res.status(400).json({success:false,message:"طلب غير صالح"});
+        if(!["voice","video"].includes(callType)) return res.status(400).json({success:false,message:"نوع المكالمة غير صالح"});
 
         const membership = await requirePrivateConversationMember(conversationId,user.id);
         if(membership === null) return res.status(404).json({success:false,message:"المحادثة غير موجودة"});
         if(membership === false) return res.status(403).json({success:false,message:"هذه المحادثة ليست متاحة لك"});
 
         const peerId = String(otherPrivateConversationUser(membership,user.id) || "");
-        if(!peerId || await areUsersBlocked(user.id,peerId)){
-            return res.status(403).json({success:false,message:"المكالمة متوقفة بسبب الحظر"});
-        }
+        if(!peerId || await areUsersBlocked(user.id,peerId)) return res.status(403).json({success:false,message:"المكالمة متوقفة بسبب الحظر"});
         if(action === "invite" && !await enforceApiRateLimit(req,res,{
-            scope:"private-video-call",ipPerMinute:12,ipPerDay:80,
-            userId:user.id,userPerMinute:6,userPerDay:40
+            scope:"private-video-call",ipPerMinute:12,ipPerDay:80,userId:user.id,userPerMinute:6,userPerDay:40
         })) return;
 
         if(action !== "leave"){
             const control = await getUserAdminControl(user.id);
             const moderation = communityModerationState(control);
-            if(moderation.accountRestricted) return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إجراء مكالمات فيديو"});
-            if(moderation.communityBanned) return res.status(403).json({success:false,code:"COMMUNITY_BANNED",message:"تم استبعادك من المجتمع ولا يمكنك إجراء مكالمات فيديو"});
-            const videoBan = await getActiveFeatureBan(user.id,"video_chat_ban");
-            if(videoBan.active) return res.status(403).json({success:false,code:"VIDEO_CHAT_BANNED",permanent:videoBan.permanent,until:videoBan.until,reason:videoBan.reason,message:videoBan.permanent ? "تم حظرك من مكالمات الفيديو من قبل الإدارة بشكل دائم" : "تم حظرك من مكالمات الفيديو حتى " + (videoBan.until ? new Date(videoBan.until).toLocaleString("ar-MA") : "وقت غير محدد")});
-            if(!moderation.canVoice) return res.status(403).json({success:false,code:"VOICE_FROZEN",message:"المكالمات غير متاحة لحسابك حالياً"});
+            if(moderation.accountRestricted) return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إجراء مكالمات"});
+            if(moderation.communityBanned) return res.status(403).json({success:false,code:"COMMUNITY_BANNED",message:"تم استبعادك من المجتمع ولا يمكنك إجراء مكالمات"});
+            if(callType === "video"){
+                const videoBan = await getActiveFeatureBan(user.id,"video_chat_ban");
+                if(videoBan.active) return res.status(403).json({success:false,code:"VIDEO_CHAT_BANNED",permanent:videoBan.permanent,until:videoBan.until,reason:videoBan.reason,message:videoBan.permanent ? "تم حظرك من مكالمات الفيديو من قبل الإدارة بشكل دائم" : "تم حظرك من مكالمات الفيديو حتى " + (videoBan.until ? new Date(videoBan.until).toLocaleString("ar-MA") : "وقت غير محدد")});
+            }
+            if(!moderation.canVoice) return res.status(403).json({success:false,code:"VOICE_FROZEN",message:"المكالمات الصوتية والمرئية غير متاحة لحسابك حالياً"});
         }
-
-        return res.json({success:true,action,conversationId,peerId,userId:String(user.id),ephemeral:true});
+        return res.json({success:true,action,callType,conversationId,peerId,userId:String(user.id),ephemeral:true});
     }catch(error){
-        console.log("PRIVATE VIDEO CALL AUTH ERROR:",error?.message || error);
-        return res.status(500).json({success:false,message:"تعذر التحقق من صلاحية المكالمة الخاصة"});
-    }
-});
-
-// Private one-to-one video calls: validate conversation membership and moderation on every join/call/accept.
-app.post("/api/community/private/video-call/authorize", async(req,res)=>{
-    try{
-        const user = await getAuthenticatedUser(req);
-        if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
-        const conversationId = String(req.body?.conversationId || "").trim();
-        const action = String(req.body?.action || "listen").trim().toLowerCase();
-        if(!conversationId) return res.status(400).json({success:false,message:"معرّف المحادثة غير صالح"});
-        if(!["listen","invite","accept","leave"].includes(action)) return res.status(400).json({success:false,message:"طلب غير صالح"});
-
-        const membership = await requirePrivateConversationMember(conversationId,user.id);
-        if(membership === null) return res.status(404).json({success:false,message:"المحادثة غير موجودة"});
-        if(membership === false) return res.status(403).json({success:false,message:"هذه المحادثة ليست متاحة لك"});
-
-        const peerId = String(otherPrivateConversationUser(membership,user.id) || "");
-        if(!peerId || await areUsersBlocked(user.id,peerId)){
-            return res.status(403).json({success:false,message:"المكالمة متوقفة بسبب الحظر"});
-        }
-        if(action === "invite" && !await enforceApiRateLimit(req,res,{
-            scope:"private-video-call",ipPerMinute:12,ipPerDay:80,
-            userId:user.id,userPerMinute:6,userPerDay:40
-        })) return;
-
-        if(action !== "leave"){
-            const control = await getUserAdminControl(user.id);
-            const moderation = communityModerationState(control);
-            if(moderation.accountRestricted) return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إجراء مكالمات فيديو"});
-            if(moderation.communityBanned) return res.status(403).json({success:false,code:"COMMUNITY_BANNED",message:"تم استبعادك من المجتمع ولا يمكنك إجراء مكالمات فيديو"});
-            const videoBan = await getActiveFeatureBan(user.id,"video_chat_ban");
-            if(videoBan.active) return res.status(403).json({success:false,code:"VIDEO_CHAT_BANNED",permanent:videoBan.permanent,until:videoBan.until,reason:videoBan.reason,message:videoBan.permanent ? "تم حظرك من مكالمات الفيديو من قبل الإدارة بشكل دائم" : "تم حظرك من مكالمات الفيديو حتى " + (videoBan.until ? new Date(videoBan.until).toLocaleString("ar-MA") : "وقت غير محدد")});
-            if(!moderation.canVoice) return res.status(403).json({success:false,code:"VOICE_FROZEN",message:"المكالمات غير متاحة لحسابك حالياً"});
-        }
-
-        return res.json({success:true,action,conversationId,peerId,userId:String(user.id),ephemeral:true});
-    }catch(error){
-        console.log("PRIVATE VIDEO CALL AUTH ERROR:",error?.message || error);
+        console.log("PRIVATE AUDIO/VIDEO CALL AUTH ERROR:",error?.message || error);
         return res.status(500).json({success:false,message:"تعذر التحقق من صلاحية المكالمة الخاصة"});
     }
 });
