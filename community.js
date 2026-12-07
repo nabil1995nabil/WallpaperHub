@@ -2331,7 +2331,7 @@ function createPrivateVideoPeer(){
     if(privateVideoCallType==='voice'){
       const audio=$('#privateVideoRemoteAudio');
       audio.srcObject=stream;
-      audio.play().catch(()=>showToast('اضغط على الشاشة لتفعيل صوت الطرف الآخر'));
+      audio.play().catch(()=>{});
       $('#privateVideoRemoteFallback').classList.remove('is-hidden');
       return;
     }
@@ -4449,6 +4449,10 @@ $('#messageReportForm').addEventListener('submit',event => {
 $('#privateClose').addEventListener('click',closePrivateChat);
 $('#privateVideoCallButton').addEventListener('click',startPrivateVideoCall);
 $('#privateVoiceCallButton').addEventListener('click',startPrivateVoiceCall);
+$('#privateVideoCallScreen').addEventListener('click',()=>{
+  const audio=$('#privateVideoRemoteAudio');
+  if(audio?.srcObject && audio.paused)audio.play().catch(()=>{});
+});
 $('#privateMore').addEventListener('click',openPrivateChatSettings);
 $('#privateSettingsClose').addEventListener('click',closePrivateChatSettings);
 $('#privateSettingsDone').addEventListener('click',closePrivateChatSettings);
