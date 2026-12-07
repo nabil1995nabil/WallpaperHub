@@ -2403,7 +2403,7 @@ async function handlePrivateVideoSignal(payload){
     if(!privateVideoCallId||!privateVideoCallPendingOffer)return;
     privateVideoCallPeer={id:from,name:'عضو',avatarUrl:''};
     privateVideoCallState='incoming';
-    setPrivateVideoCallScreen('incoming','مكالمة فيديو واردة...');
+    setPrivateVideoCallScreen('incoming',privateVideoCallType==='voice'?'مكالمة صوتية واردة...':'مكالمة فيديو واردة...');
     try{
       const result=await fetchJson('/api/community/private/conversations?id='+encodeURIComponent(conversationId),{headers:await authHeaders()});
       const conversation=result?.conversations?.[0];
@@ -2411,7 +2411,7 @@ async function handlePrivateVideoSignal(payload){
         await endPrivateVideoCall(false);return;
       }
       privateVideoCallPeer=conversation.otherUser;
-      setPrivateVideoCallScreen('incoming','مكالمة فيديو واردة...');
+      setPrivateVideoCallScreen('incoming',privateVideoCallType==='voice'?'مكالمة صوتية واردة...':'مكالمة فيديو واردة...');
     }catch(_){
       await endPrivateVideoCall(false);return;
     }
@@ -2433,7 +2433,7 @@ async function handlePrivateVideoSignal(payload){
   if(payload.type==='answer'&&privateVideoCallState==='outgoing'&&privateVideoCallPeerConnection){
     try{
       await privateVideoCallPeerConnection.setRemoteDescription(new RTCSessionDescription(payload.description));
-      privateVideoCallState='connecting';setPrivateVideoCallScreen('connecting','تم قبول المكالمة، جارٍ توصيل الفيديو...');
+      privateVideoCallState='connecting';setPrivateVideoCallScreen('connecting',privateVideoCallType==='voice'?'تم قبول المكالمة الصوتية، جارٍ التوصيل...':'تم قبول المكالمة، جارٍ توصيل الفيديو...');
     }catch(_){await endPrivateVideoCall(false);showToast('تعذر إكمال اتصال الفيديو')}
     return;
   }
@@ -2446,7 +2446,7 @@ async function handlePrivateVideoSignal(payload){
   }
   if(payload.type==='cancel'||payload.type==='end'){
     await endPrivateVideoCall(false);
-    if(payload.type==='end')showToast('انتهت مكالمة الفيديو');
+    if(payload.type==='end')showToast(privateVideoCallType==='voice'?'انتهت المكالمة الصوتية':'انتهت مكالمة الفيديو');
     return;
   }
   if(payload.type==='media-state'){
