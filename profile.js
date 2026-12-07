@@ -1652,6 +1652,7 @@ async function loadProfileBooks(uid=String(profileTargetUID||currentUser?.id||""
     const tab=document.getElementById("profileBooksTab");
     const panel=document.querySelector('.profile-panel[data-profile-panel="books"]');
     const grid=document.getElementById("profileBooksGrid");
+    const createButton=document.getElementById("profileBookCreateButton");
     if(!target){
         profileBooks=[];
         profileBooksTargetUID="";
@@ -1661,6 +1662,7 @@ async function loadProfileBooks(uid=String(profileTargetUID||currentUser?.id||""
         return [];
     }
     const isOwner=Boolean(currentUser?.id&&String(currentUser.id)===target);
+    if(createButton)createButton.hidden=!isOwner;
     if(grid)grid.innerHTML='<div class="profile-books-empty"><span class="material-icons">hourglass_top</span><strong>نرتّب دفاترك...</strong><p>يتم تحميل مجموعات الخلفيات الخاصة بهذا الحساب</p></div>';
     try{
         const query=supabase.from(PROFILE_BOOKS_TABLE)
