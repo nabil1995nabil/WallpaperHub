@@ -11,7 +11,7 @@
 <title>حسابي | WallpaperHub</title>
 
 
-<link rel="stylesheet" href="profile.css?v=20261130-private-uid-1">
+<link rel="stylesheet" href="profile.css?v=20261207-wallpaper-books-1">
 
 <link rel="stylesheet" href="css/theme.css">
 
@@ -326,6 +326,12 @@ alt="Avatar">
         <span>مفضلة</span>
     </button>
 
+    <button class="profile-tab" id="profileBooksTab" type="button" data-profile-tab="books">
+        <span class="material-icons">auto_stories</span>
+        <span>دفاتري</span>
+        <em id="profileBooksCount">0</em>
+    </button>
+
     <button class="profile-tab" type="button" data-profile-tab="downloads">
         <span class="material-icons">download</span>
         <span>تم تحميل</span>
@@ -422,6 +428,25 @@ alt="Avatar">
         <div class="profile-content">
             <div id="favoriteWallpapers" class="profile-grid"></div>
         </div>
+    </div>
+
+    <div class="profile-panel" data-profile-panel="books">
+        <section class="profile-books-hub" aria-label="دفاتر الخلفيات">
+            <header class="profile-books-heading">
+                <div>
+                    <span class="profile-books-kicker">WALLPAPER COLLECTIONS</span>
+                    <h2>دفاتر الخلفيات</h2>
+                    <p>اجمع خلفياتك المفضلة في دفاتر مرتبة وشارك مجموعاتك مع الآخرين</p>
+                </div>
+                <button id="profileBookCreateButton" class="profile-book-create" type="button">
+                    <span class="material-icons">add</span>
+                    <span>دفتر جديد</span>
+                </button>
+            </header>
+            <div id="profileBooksStatus" class="profile-books-status" aria-live="polite"></div>
+            <div id="profileBooksGrid" class="profile-books-grid"></div>
+            <section id="profileBookDetail" class="profile-book-detail" hidden></section>
+        </section>
     </div>
 
     <div class="profile-panel" data-profile-panel="downloads">
@@ -661,6 +686,37 @@ alt="Avatar">
     <button id="profileQrCopy" class="profile-primary-button" type="button">نسخ رابط الملف</button>
   </section>
 </div>
+
+<div id="profileBookEditor" class="profile-book-modal" hidden aria-hidden="true">
+    <button class="profile-book-modal-backdrop" type="button" data-profile-book-close="profileBookEditor" aria-label="إغلاق النافذة"></button>
+    <section class="profile-book-modal-panel" role="dialog" aria-modal="true" aria-labelledby="profileBookEditorTitle">
+        <header class="profile-book-modal-head">
+            <div><span class="profile-books-kicker">YOUR COLLECTION</span><h2 id="profileBookEditorTitle">إنشاء دفتر جديد</h2><p>اختر اسماً ووصفاً وغلافاً يعبّر عن مجموعتك</p></div>
+            <button type="button" class="profile-book-close" data-profile-book-close="profileBookEditor" aria-label="إغلاق"><span class="material-icons">close</span></button>
+        </header>
+        <label class="profile-book-field"><span>اسم الدفتر</span><input id="profileBookTitleInput" type="text" maxlength="70" placeholder="مثلاً: خلفيات الطبيعة"></label>
+        <label class="profile-book-field"><span>وصف قصير</span><textarea id="profileBookDescriptionInput" maxlength="240" rows="3" placeholder="ما الذي يميز هذه المجموعة؟"></textarea></label>
+        <div class="profile-book-form-row">
+            <label class="profile-book-field"><span>خصوصية الدفتر</span><select id="profileBookVisibilityInput"><option value="private">خاص · أنا فقط</option><option value="public">عام · يمكن للجميع رؤيته</option></select></label>
+            <label class="profile-book-field"><span>غلاف الدفتر</span><select id="profileBookCoverInput"><option value="">اختيار تلقائي من محتوى الدفتر</option></select></label>
+        </div>
+        <div id="profileBookCoverPreview" class="profile-book-cover-preview" hidden><img id="profileBookCoverPreviewImage" alt="معاينة غلاف الدفتر"><span>معاينة الغلاف</span></div>
+        <footer class="profile-book-modal-actions"><button type="button" class="profile-book-secondary" data-profile-book-close="profileBookEditor">إلغاء</button><button type="button" id="profileBookSaveButton" class="profile-book-primary">حفظ الدفتر</button></footer>
+    </section>
+</div>
+<div id="profileBookPicker" class="profile-book-modal" hidden aria-hidden="true">
+    <button class="profile-book-modal-backdrop" type="button" data-profile-book-close="profileBookPicker" aria-label="إغلاق النافذة"></button>
+    <section class="profile-book-modal-panel profile-book-picker-panel" role="dialog" aria-modal="true" aria-labelledby="profileBookPickerTitle">
+        <header class="profile-book-modal-head">
+            <div><span class="profile-books-kicker">ADD WALLPAPERS</span><h2 id="profileBookPickerTitle">أضف خلفيات إلى الدفتر</h2><p>اختر من مكتبة WallpaperHub. يمكنك إضافة أكثر من خلفية واحدة.</p></div>
+            <button type="button" class="profile-book-close" data-profile-book-close="profileBookPicker" aria-label="إغلاق"><span class="material-icons">close</span></button>
+        </header>
+        <label class="profile-book-search"><span class="material-icons">search</span><input id="profileBookSearchInput" type="search" placeholder="ابحث عن خلفية أو قسم..."></label>
+        <div id="profileBookPickerGrid" class="profile-book-picker-grid"></div>
+        <button type="button" id="profileBookPickerMore" class="profile-book-picker-more" hidden>عرض المزيد</button>
+    </section>
+</div>
+
 <div id="profileToast" class="profile-toast" role="status" aria-live="polite"></div>
 
 <div id="bottomNav"></div>
@@ -674,7 +730,7 @@ alt="Avatar">
 ========================== -->
 
 
-<script type="module" src="profile.js?v=20261130-private-uid-1"></script>
+<script type="module" src="profile.js?v=20261207-wallpaper-books-1"></script>
 <script src="founder-crown.js?v=20261120-premium-owner"></script>
 
 <script src="theme.js"></script>
