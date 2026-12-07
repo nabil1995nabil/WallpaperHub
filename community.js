@@ -1967,6 +1967,7 @@ async function openPrivateChat(member, conversationId = null){
 }
 
 function closePrivateChat(){
+  closePrivateChatSettings();
   clearPrivateRealtime();
   privateVideoCallChatOpen = false;
   privateConversationId = null;
@@ -4617,6 +4618,9 @@ window.addEventListener('focus', () => { refreshMemberFollowStates().catch(()=>{
 
 document.addEventListener('keydown',event => {
   if(event.key !== 'Escape') return;
+
+  const privateSettingsModal=$('#privateChatSettings');
+  if(privateSettingsModal && !privateSettingsModal.classList.contains('hidden')){closePrivateChatSettings();return;}
 
   const forumModal = $('.forum-modal.is-open');
   if(forumModal){ forumModalClose(forumModal.id); return; }
