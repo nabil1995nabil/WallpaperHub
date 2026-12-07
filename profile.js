@@ -902,6 +902,7 @@ async function loadPublicProfile(uid){
             if(section.visible&&section.container)renderWalls(section.container,section.ids);
             else if(section.container)section.container.innerHTML="";
         });
+        await loadProfileBooks(targetUID);
         await loadProfileMedals(targetUID);
         publicProfileLoaded=targetUID;
         updatePublicProfileActions();
@@ -1183,6 +1184,13 @@ if(initialViewCount) initialViewCount.textContent = "…";
 
 function resetGuestProfile() {
     resetProfileMedals();
+    profileBooks=[];
+    profileBooksTargetUID="";
+    profileBookUpdateCount();
+    const booksTab=document.getElementById("profileBooksTab");
+    const booksPanel=document.querySelector('.profile-panel[data-profile-panel="books"]');
+    if(booksTab)booksTab.hidden=true;
+    if(booksPanel)booksPanel.hidden=true;
     // 1. تصفير النصوص
     const textElements = {
         "userName": "زائر",
@@ -3402,6 +3410,7 @@ async function loadWallpapers(){
         // لا نربط إحصائيات الإعجابات بنجاح تحميل قائمة الخلفيات.
         // حتى لو تعطل endpoint الخلفيات، تُقرأ الإحصائيات مباشرة من Supabase.
         await renderProfile();
+        if(currentUser?.id&&!isPublicProfile)await loadProfileBooks(String(currentUser.id));
     }
 }
 
@@ -4117,6 +4126,10 @@ profileTabs.forEach(tab => {
         );
 
         if(panel) panel.classList.add("active");
+        if(target==="books"){
+            const targetUID=String(profileTargetUID||currentUser?.id||"").trim();
+            if(targetUID&&profileBooksTargetUID!==targetUID)void loadProfileBooks(targetUID);
+        }
     });
 });
 
