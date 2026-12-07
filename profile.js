@@ -1485,6 +1485,627 @@ function setProfileModal(id,open){
  document.body.classList.toggle("profile-overlay-open",Boolean(open));
  if(open){const target=modal.querySelector("button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])");setTimeout(()=>target?.focus(),30);}
 }
+
+
+const PROFILE_BOOKS_TABLE = "profile_wallpaper_books";
+const PROFILE_BOOK_ITEMS_TABLE = "profile_wallpaper_book_items";
+let profileBooks = [];
+let profileBooksTargetUID = "";
+let activeProfileBook = null;
+let activeProfileBookItems = [];
+let profileBookEditorId = null;
+let profileBookPickerVisible = 48;
+let profileBookPickerBusy = new Set();
+let profileBookRequestedId = "";
+
+function profileBookText(value){return String(value ?? "").trim();}
+function profileBookWallpaperId(wallpaper){
+    return String(wallpaper?.id ?? wallpaper?.wallpaperId ?? wallpaper?.wallpaper_id ?? wallpaper?.wallId ?? "").trim();
+}
+function profileBookFindWallpaper(id){
+    const key=String(id ?? "").trim();
+    return wallpapers.find(item=>profileBookWallpaperId(item)===key) || null;
+}
+function profileBookImageUrl(wallpaper){
+    if(!wallpaper)return "";
+    const source=String((String(wallpaper.type||"").toLowerCase()==="gif"?wallpaper.image:(wallpaper.thumbnail||wallpaper.image))||"").trim();
+    if(!source)return "";
+    return window.WallpaperHubSettings?.optimizeImageUrl(source)||source;
+}
+function profileBookTitle(wallpaper){
+    return String(wallpaper?.title||wallpaper?.name||wallpaper?.caption||("خلفية #"+profileBookWallpaperId(wallpaper))||"خلفية");
+}
+function profileBookNormalizeSearch(value){
+    return String(value||"").toLowerCase().trim().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه");
+}
+function profileBookIsOwner(book){
+    return Boolean(currentUser?.id && book?.owner_id && String(currentUser.id)===String(book.owner_id));
+}
+function profileBookButton(label,icon,className,handler){
+    const button=document.createElement("button");
+    button.type="button";
+    button.className=className||"profile-book-tool";
+    if(icon){
+        const symbol=document.createElement("span");
+        symbol.className="material-icons";
+        symbol.textContent=icon;
+        button.appendChild(symbol);
+    }
+    const text=document.createElement("span");
+    text.textContent=label;
+    button.appendChild(text);
+    button.addEventListener("click",handler);
+    return button;
+}
+function profileBookSetStatus(message,isError=false){
+    const status=document.getElementById("profileBooksStatus");
+    if(!status)return;
+    status.textContent=String(message||"");
+    status.classList.toggle("is-error",Boolean(isError));
+}
+function profileBookActivateTab(){
+    document.querySelectorAll(".profile-tab").forEach(tab=>tab.classList.toggle("active",tab.dataset.profileTab==="books"));
+    document.querySelectorAll(".profile-panel").forEach(panel=>panel.classList.toggle("active",panel.dataset.profilePanel==="books"));
+}
+function profileBookUpdateCount(){
+    const count=document.getElementById("profileBooksCount");
+    if(count)count.textContent=String(profileBooks.length);
+}
+function profileBookRenderEmpty(isOwner){
+    const grid=document.getElementById("profileBooksGrid");
+    if(!grid)return;
+    grid.replaceChildren();
+    const box=document.createElement("div");
+    box.className="profile-books-empty";
+    const icon=document.createElement("span");
+    icon.className="material-icons";
+    icon.textContent="auto_stories";
+    const title=document.createElement("strong");
+    title.textContent=isOwner?"لم تنشئ أي دفتر بعد":"لا توجد دفاتر عامة";
+    const description=document.createElement("p");
+    description.textContent=isOwner
+        ?"ابدأ بجمع الخلفيات التي تحبها في دفاتر خاصة أو شارك مجموعاتك مع مجتمع WallpaperHub."
+        :"لم يشارك صاحب هذا الملف أي دفتر عام حتى الآن.";
+    box.append(icon,title,description);
+    if(isOwner){
+        const create=profileBookButton("إنشاء أول دفتر","add","profile-book-primary",()=>openProfileBookEditor());
+        box.appendChild(create);
+    }
+    grid.appendChild(box);
+}
+function profileBookCreateCard(){
+    const card=document.createElement("button");
+    card.type="button";
+    card.className="profile-book-new-card";
+    const icon=document.createElement("span");
+    icon.className="material-icons";
+    icon.textContent="add";
+    const title=document.createElement("strong");
+    title.textContent="أنشئ دفترًا جديدًا";
+    const hint=document.createElement("small");
+    hint.textContent="رتّب صورك في مجموعة تحمل اسمك وذوقك";
+    card.append(icon,title,hint);
+    card.addEventListener("click",()=>openProfileBookEditor());
+    return card;
+}
+function profileBookRenderCard(book){
+    const card=document.createElement("button");
+    card.type="button";
+    card.className="profile-book-card";
+    card.setAttribute("aria-label","فتح دفتر "+String(book.title||""));
+    const cover=document.createElement("div");
+    cover.className="profile-book-card-cover";
+    const wallpaper=profileBookFindWallpaper(book.cover_wallpaper_id);
+    if(wallpaper){
+        const image=document.createElement("img");
+        image.src=profileBookImageUrl(wallpaper);
+        image.alt="";
+        image.loading="lazy";
+        image.onerror=()=>{image.remove();};
+        cover.appendChild(image);
+    }
+    const symbol=document.createElement("span");
+    symbol.className="profile-book-card-symbol";
+    symbol.innerHTML='<span class="material-icons">auto_stories</span>';
+    cover.appendChild(symbol);
+    const spine=document.createElement("span");
+    spine.className="profile-book-card-spine";
+    cover.appendChild(spine);
+    const coverTitle=document.createElement("strong");
+    coverTitle.className="profile-book-card-cover-title";
+    coverTitle.textContent=String(book.title||"دفتر جديد");
+    cover.appendChild(coverTitle);
+
+    const body=document.createElement("div");
+    body.className="profile-book-card-body";
+    const meta=document.createElement("div");
+    meta.className="profile-book-card-meta";
+    const count=document.createElement("span");
+    count.innerHTML='<span class="material-icons">photo_library</span>';
+    count.appendChild(document.createTextNode(String(Number(book.item_count)||0)+" خلفية"));
+    meta.appendChild(count);
+    if(profileBookIsOwner(book)){
+        const privacy=document.createElement("span");
+        privacy.className="profile-book-visibility";
+        privacy.textContent=book.visibility==="public"?"عام":"خاص";
+        meta.appendChild(privacy);
+    }
+    const title=document.createElement("h3");
+    title.textContent=String(book.title||"دفتر جديد");
+    const description=document.createElement("p");
+    description.textContent=String(book.description||"مجموعة خلفيات من WallpaperHub");
+    body.append(meta,title,description);
+    card.append(cover,body);
+    card.addEventListener("click",()=>openProfileBook(book.id));
+    return card;
+}
+async function loadProfileBooks(uid=String(profileTargetUID||currentUser?.id||"")){
+    const target=String(uid||"").trim();
+    const tab=document.getElementById("profileBooksTab");
+    const panel=document.querySelector('.profile-panel[data-profile-panel="books"]');
+    const grid=document.getElementById("profileBooksGrid");
+    if(!target){
+        profileBooks=[];
+        profileBooksTargetUID="";
+        profileBookUpdateCount();
+        if(tab)tab.hidden=true;
+        if(panel)panel.hidden=true;
+        return [];
+    }
+    const isOwner=Boolean(currentUser?.id&&String(currentUser.id)===target);
+    if(grid)grid.innerHTML='<div class="profile-books-empty"><span class="material-icons">hourglass_top</span><strong>نرتّب دفاترك...</strong><p>يتم تحميل مجموعات الخلفيات الخاصة بهذا الحساب</p></div>';
+    try{
+        const query=supabase.from(PROFILE_BOOKS_TABLE)
+            .select("id,owner_id,title,description,cover_wallpaper_id,visibility,created_at,updated_at,profile_wallpaper_book_items(count)")
+            .eq("owner_id",target)
+            .order("updated_at",{ascending:false});
+        if(!isOwner)query.eq("visibility","public");
+        const {data,error}=await query;
+        if(error)throw error;
+        profileBooks=(Array.isArray(data)?data:[]).map(book=>{
+            const relation=book.profile_wallpaper_book_items;
+            const itemCount=Array.isArray(relation)?Number(relation[0]?.count)||0:Number(relation?.count)||0;
+            return {...book,item_count:itemCount};
+        });
+        profileBooksTargetUID=target;
+        profileBookUpdateCount();
+        if(tab)tab.hidden=!isOwner&&!profileBooks.length&&!new URLSearchParams(location.search).get("book");
+        if(panel)panel.hidden=Boolean(tab?.hidden);
+        if(!profileBooks.length){
+            profileBookRenderEmpty(isOwner);
+        }else if(grid){
+            grid.replaceChildren();
+            profileBooks.forEach(book=>grid.appendChild(profileBookRenderCard(book)));
+            if(isOwner&&profileBooks.length<30)grid.appendChild(profileBookCreateCard());
+        }
+        profileBookSetStatus("");
+        const requested=new URLSearchParams(location.search).get("book");
+        if(requested&&requested!==profileBookRequestedId){
+            profileBookRequestedId=requested;
+            profileBookActivateTab();
+            await openProfileBook(requested,{fromSharedLink:true});
+        }
+        return profileBooks;
+    }catch(error){
+        console.warn("PROFILE BOOKS LOAD ERROR:",error?.message||error);
+        profileBooks=[];
+        profileBooksTargetUID=target;
+        profileBookUpdateCount();
+        if(tab)tab.hidden=!isOwner;
+        if(panel)panel.hidden=Boolean(tab?.hidden);
+        profileBookSetStatus(isOwner?"تعذر تحميل دفاترك. حدّث الصفحة وحاول مرة أخرى.":"تعذر تحميل الدفاتر العامة.",true);
+        if(grid)grid.replaceChildren();
+        if(isOwner)profileBookRenderEmpty(true);
+        const requested=new URLSearchParams(location.search).get("book");
+        if(requested){
+            profileBookActivateTab();
+            profileBookRenderUnavailableBook();
+        }
+        return [];
+    }
+}
+function profileBookRenderUnavailableBook(){
+    const detail=document.getElementById("profileBookDetail");
+    const grid=document.getElementById("profileBooksGrid");
+    if(grid)grid.hidden=true;
+    if(!detail)return;
+    detail.hidden=false;
+    detail.replaceChildren();
+    const empty=document.createElement("div");
+    empty.className="profile-books-empty";
+    const icon=document.createElement("span");
+    icon.className="material-icons";
+    icon.textContent="lock";
+    const title=document.createElement("strong");
+    title.textContent="هذا الدفتر غير متاح";
+    const description=document.createElement("p");
+    description.textContent="قد يكون الدفتر خاصاً أو لم يعد موجوداً.";
+    const back=profileBookButton("العودة إلى الدفاتر","arrow_forward","profile-book-tool",()=>{
+        detail.hidden=true;if(grid)grid.hidden=false;
+    });
+    empty.append(icon,title,description,back);
+    detail.appendChild(empty);
+}
+async function openProfileBook(bookId,options={}){
+    const book=profileBooks.find(item=>String(item.id)===String(bookId));
+    if(!book){
+        profileBookRenderUnavailableBook();
+        return;
+    }
+    activeProfileBook=book;
+    const detail=document.getElementById("profileBookDetail");
+    const grid=document.getElementById("profileBooksGrid");
+    if(grid)grid.hidden=true;
+    if(!detail)return;
+    detail.hidden=false;
+    detail.innerHTML='<div class="profile-books-empty"><span class="material-icons">hourglass_top</span><strong>نفتح الدفتر...</strong><p>يتم تجهيز الخلفيات</p></div>';
+    try{
+        const {data,error}=await supabase.from(PROFILE_BOOK_ITEMS_TABLE)
+            .select("id,wallpaper_id,sort_order,created_at")
+            .eq("book_id",book.id)
+            .order("sort_order",{ascending:true})
+            .order("created_at",{ascending:true});
+        if(error)throw error;
+        activeProfileBookItems=Array.isArray(data)?data:[];
+        profileBookRenderDetail();
+    }catch(error){
+        console.warn("PROFILE BOOK ITEMS LOAD ERROR:",error?.message||error);
+        detail.innerHTML='<div class="profile-books-empty"><span class="material-icons">error_outline</span><strong>تعذر فتح الدفتر</strong><p>تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.</p></div>';
+    }
+}
+function profileBookRenderDetail(){
+    const detail=document.getElementById("profileBookDetail");
+    if(!detail||!activeProfileBook)return;
+    detail.replaceChildren();
+    const book=activeProfileBook;
+    const owner=profileBookIsOwner(book);
+    const head=document.createElement("header");
+    head.className="profile-book-detail-head";
+    const back=profileBookButton("","arrow_forward","profile-book-back",()=>{
+        detail.hidden=true;
+        const grid=document.getElementById("profileBooksGrid");
+        if(grid)grid.hidden=false;
+        activeProfileBook=null;
+        activeProfileBookItems=[];
+    });
+    back.setAttribute("aria-label","العودة إلى الدفاتر");
+    const copy=document.createElement("div");
+    copy.className="profile-book-detail-copy";
+    const kicker=document.createElement("span");
+    kicker.className="profile-books-kicker";
+    kicker.textContent="WALLPAPER BOOK";
+    const title=document.createElement("h3");
+    title.textContent=String(book.title||"دفتر الخلفيات");
+    const description=document.createElement("p");
+    description.textContent=String(book.description||"مجموعة خلفيات مرتبة بعناية");
+    copy.append(kicker,title,description);
+    head.append(back,copy);
+    detail.appendChild(head);
+
+    const tools=document.createElement("div");
+    tools.className="profile-book-detail-tools";
+    if(owner){
+        tools.appendChild(profileBookButton("إضافة خلفيات","add_photo_alternate","profile-book-tool",()=>openProfileBookPicker()));
+        tools.appendChild(profileBookButton("تعديل الدفتر","edit","profile-book-tool",()=>openProfileBookEditor(book)));
+        tools.appendChild(profileBookButton("حذف الدفتر","delete","profile-book-tool is-danger",()=>deleteProfileBook(book)));
+    }
+    if(book.visibility==="public"){
+        tools.appendChild(profileBookButton("مشاركة الدفتر","share","profile-book-tool",()=>shareProfileBook(book)));
+    }
+    detail.appendChild(tools);
+
+    const hero=document.createElement("div");
+    hero.className="profile-book-detail-hero";
+    const cover=document.createElement("div");
+    cover.className="profile-book-detail-cover";
+    const coverWallpaper=profileBookFindWallpaper(book.cover_wallpaper_id);
+    if(coverWallpaper){
+        const image=document.createElement("img");
+        image.src=profileBookImageUrl(coverWallpaper);
+        image.alt="";
+        image.loading="lazy";
+        cover.appendChild(image);
+    }
+    const facts=document.createElement("div");
+    facts.className="profile-book-detail-facts";
+    const total=document.createElement("strong");
+    total.textContent=String(activeProfileBookItems.length)+" خلفية في هذا الدفتر";
+    const privacy=document.createElement("span");
+    privacy.textContent=book.visibility==="public"?"دفتر عام · يمكن مشاركته مع الآخرين":"دفتر خاص · لا يراه سواك";
+    facts.append(total,privacy);
+    hero.append(cover,facts);
+    detail.appendChild(hero);
+
+    const wallGrid=document.createElement("div");
+    wallGrid.className="profile-book-wall-grid";
+    activeProfileBookItems.forEach(item=>{
+        const wall=profileBookFindWallpaper(item.wallpaper_id);
+        if(!wall)return;
+        const card=document.createElement("article");
+        card.className="profile-book-wall-card";
+        card.tabIndex=0;
+        card.setAttribute("role","link");
+        const image=document.createElement("img");
+        image.src=profileBookImageUrl(wall);
+        image.alt=profileBookTitle(wall);
+        image.loading="lazy";
+        image.onerror=()=>{image.removeAttribute("src");image.alt="تعذر تحميل الخلفية";};
+        card.appendChild(image);
+        const open=()=>{location.href="/wallpaper.html?id="+encodeURIComponent(profileBookWallpaperId(wall));};
+        card.addEventListener("click",open);
+        card.addEventListener("keydown",event=>{
+            if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}
+        });
+        if(owner){
+            const remove=document.createElement("button");
+            remove.type="button";
+            remove.className="profile-book-wall-remove";
+            remove.title="إزالة الخلفية من الدفتر";
+            remove.setAttribute("aria-label","إزالة الخلفية من الدفتر");
+            remove.innerHTML='<span class="material-icons">close</span>';
+            remove.addEventListener("click",event=>{
+                event.stopPropagation();
+                removeProfileBookWallpaper(item);
+            });
+            card.appendChild(remove);
+        }
+        wallGrid.appendChild(card);
+    });
+    if(!wallGrid.children.length){
+        const empty=document.createElement("div");
+        empty.className="profile-books-empty";
+        const icon=document.createElement("span");icon.className="material-icons";icon.textContent="photo_library";
+        const title=document.createElement("strong");title.textContent="هذا الدفتر فارغ";
+        const text=document.createElement("p");text.textContent=owner?"أضف أول خلفية إلى مجموعتك وابدأ ترتيبها.":"لا توجد خلفيات ظاهرة في هذا الدفتر حالياً.";
+        empty.append(icon,title,text);
+        if(owner)empty.appendChild(profileBookButton("إضافة خلفيات","add_photo_alternate","profile-book-primary",()=>openProfileBookPicker()));
+        wallGrid.appendChild(empty);
+    }
+    detail.appendChild(wallGrid);
+}
+function profileBookRenderCoverOptions(selected=""){
+    const select=document.getElementById("profileBookCoverInput");
+    const preview=document.getElementById("profileBookCoverPreview");
+    const previewImage=document.getElementById("profileBookCoverPreviewImage");
+    if(!select)return;
+    select.replaceChildren();
+    const first=document.createElement("option");
+    first.value="";
+    first.textContent="اختيار تلقائي من محتوى الدفتر";
+    select.appendChild(first);
+    wallpapers.slice(0,1500).forEach(wall=>{
+        const id=profileBookWallpaperId(wall);
+        if(!id)return;
+        const option=document.createElement("option");
+        option.value=id;
+        option.textContent=profileBookTitle(wall);
+        select.appendChild(option);
+    });
+    select.value=String(selected||"");
+    const update=()=>{
+        const wall=profileBookFindWallpaper(select.value);
+        if(preview&&previewImage){
+            preview.hidden=!wall;
+            if(wall){previewImage.src=profileBookImageUrl(wall);}
+            else previewImage.removeAttribute("src");
+        }
+    };
+    select.onchange=update;
+    update();
+}
+function openProfileBookEditor(book=null){
+    if(!currentUser?.id||!isOwnProfile()){
+        profileToast("سجّل الدخول لإنشاء دفترك الخاص");
+        return;
+    }
+    profileBookEditorId=book?.id?String(book.id):null;
+    const title=document.getElementById("profileBookTitleInput");
+    const description=document.getElementById("profileBookDescriptionInput");
+    const visibility=document.getElementById("profileBookVisibilityInput");
+    const heading=document.getElementById("profileBookEditorTitle");
+    const save=document.getElementById("profileBookSaveButton");
+    if(title)title.value=String(book?.title||"");
+    if(description)description.value=String(book?.description||"");
+    if(visibility)visibility.value=book?.visibility==="public"?"public":"private";
+    if(heading)heading.textContent=book?"تعديل الدفتر":"إنشاء دفتر جديد";
+    if(save)save.textContent=book?"حفظ التعديلات":"حفظ الدفتر";
+    profileBookRenderCoverOptions(book?.cover_wallpaper_id||"");
+    setProfileModal("profileBookEditor",true);
+}
+async function saveProfileBook(){
+    if(!currentUser?.id||!isOwnProfile())return;
+    const title=profileBookText(document.getElementById("profileBookTitleInput")?.value);
+    const description=profileBookText(document.getElementById("profileBookDescriptionInput")?.value);
+    const visibility=document.getElementById("profileBookVisibilityInput")?.value==="public"?"public":"private";
+    const rawCover=String(document.getElementById("profileBookCoverInput")?.value||"").trim();
+    const numericCover=Number(rawCover);
+    const coverId=rawCover&&Number.isSafeInteger(numericCover)&&numericCover>0?numericCover:null;
+    if(!title){profileToast("اكتب اسماً للدفتر أولاً");return;}
+    if(title.length>70||description.length>240){profileToast("تحقق من طول الاسم والوصف");return;}
+    if(!profileBookEditorId&&profileBooks.length>=30){profileToast("وصلت إلى الحد الأقصى: 30 دفتراً");return;}
+    const save=document.getElementById("profileBookSaveButton");
+    if(save){save.disabled=true;save.textContent="جارٍ الحفظ...";}
+    try{
+        const payload={title,description,visibility,cover_wallpaper_id:coverId,updated_at:new Date().toISOString()};
+        let savedBook=null;
+        if(profileBookEditorId){
+            const result=await supabase.from(PROFILE_BOOKS_TABLE).update(payload)
+                .eq("id",profileBookEditorId).eq("owner_id",currentUser.id)
+                .select("id,owner_id,title,description,cover_wallpaper_id,visibility,created_at,updated_at").single();
+            if(result.error)throw result.error;
+            savedBook=result.data;
+        }else{
+            const result=await supabase.from(PROFILE_BOOKS_TABLE).insert({...payload,owner_id:currentUser.id})
+                .select("id,owner_id,title,description,cover_wallpaper_id,visibility,created_at,updated_at").single();
+            if(result.error)throw result.error;
+            savedBook=result.data;
+        }
+        setProfileModal("profileBookEditor",false);
+        profileToast(profileBookEditorId?"تم حفظ تعديلات الدفتر":"تم إنشاء الدفتر بنجاح");
+        await loadProfileBooks(String(currentUser.id));
+        if(savedBook?.id)await openProfileBook(savedBook.id);
+    }catch(error){
+        console.error("PROFILE BOOK SAVE ERROR:",error);
+        profileToast(error?.message||"تعذر حفظ الدفتر");
+    }finally{
+        if(save){save.disabled=false;save.textContent=profileBookEditorId?"حفظ التعديلات":"حفظ الدفتر";}
+    }
+}
+async function deleteProfileBook(book){
+    if(!profileBookIsOwner(book))return;
+    if(!window.confirm("سيتم حذف الدفتر وجميع الخلفيات المرتبطة به. هل تريد المتابعة؟"))return;
+    try{
+        const {error}=await supabase.from(PROFILE_BOOKS_TABLE).delete().eq("id",book.id).eq("owner_id",currentUser.id);
+        if(error)throw error;
+        activeProfileBook=null;activeProfileBookItems=[];
+        const detail=document.getElementById("profileBookDetail");
+        if(detail)detail.hidden=true;
+        const grid=document.getElementById("profileBooksGrid");
+        if(grid)grid.hidden=false;
+        await loadProfileBooks(String(currentUser.id));
+        profileToast("تم حذف الدفتر");
+    }catch(error){
+        console.error("PROFILE BOOK DELETE ERROR:",error);
+        profileToast(error?.message||"تعذر حذف الدفتر");
+    }
+}
+async function shareProfileBook(book){
+    if(!book||book.visibility!=="public")return;
+    const url=new URL("/profile.html",location.origin);
+    url.searchParams.set("uid",String(book.owner_id));
+    url.searchParams.set("book",String(book.id));
+    try{
+        if(navigator.share){
+            await navigator.share({title:String(book.title||"دفتر خلفيات"),text:"شاهد مجموعة الخلفيات هذه على WallpaperHub",url:url.href});
+        }else{
+            await navigator.clipboard.writeText(url.href);
+            profileToast("تم نسخ رابط الدفتر العام");
+        }
+    }catch(error){
+        if(error?.name==="AbortError")return;
+        try{
+            await navigator.clipboard.writeText(url.href);
+            profileToast("تم نسخ رابط الدفتر العام");
+        }catch(_){profileToast("تعذرت مشاركة الرابط");}
+    }
+}
+function openProfileBookPicker(){
+    if(!profileBookIsOwner(activeProfileBook))return;
+    profileBookPickerVisible=48;
+    const input=document.getElementById("profileBookSearchInput");
+    if(input)input.value="";
+    profileBookRenderPicker();
+    setProfileModal("profileBookPicker",true);
+}
+function profileBookRenderPicker(){
+    const grid=document.getElementById("profileBookPickerGrid");
+    const more=document.getElementById("profileBookPickerMore");
+    if(!grid)return;
+    grid.replaceChildren();
+    const query=profileBookNormalizeSearch(document.getElementById("profileBookSearchInput")?.value||"");
+    const added=new Set(activeProfileBookItems.map(item=>String(item.wallpaper_id)));
+    const filtered=wallpapers.filter(wall=>{
+        const tags=Array.isArray(wall.tags)?wall.tags.join(" "):String(wall.tags||"");
+        const haystack=profileBookNormalizeSearch([profileBookTitle(wall),wall.category,wall.type,wall.description,tags].join(" "));
+        return !query||haystack.includes(query);
+    });
+    const visible=filtered.slice(0,profileBookPickerVisible);
+    if(!visible.length){
+        const empty=document.createElement("div");
+        empty.className="profile-books-empty";
+        const title=document.createElement("strong");
+        title.textContent=query?"لا توجد نتائج مطابقة":"لا توجد خلفيات متاحة حالياً";
+        empty.appendChild(title);grid.appendChild(empty);
+    }
+    visible.forEach(wall=>{
+        const id=profileBookWallpaperId(wall);
+        const card=document.createElement("article");
+        card.className="profile-book-picker-card";
+        const image=document.createElement("img");
+        image.src=profileBookImageUrl(wall);
+        image.alt=profileBookTitle(wall);
+        image.loading="lazy";
+        image.onerror=()=>image.removeAttribute("src");
+        const body=document.createElement("div");
+        body.className="profile-book-picker-card-body";
+        const title=document.createElement("strong");
+        title.textContent=profileBookTitle(wall);
+        const meta=document.createElement("small");
+        meta.textContent=String(wall.category||wall.type||"خلفية");
+        const add=document.createElement("button");
+        add.type="button";
+        add.textContent=added.has(id)?"مضافة إلى الدفتر":"إضافة إلى الدفتر";
+        add.disabled=added.has(id)||profileBookPickerBusy.has(id)||activeProfileBookItems.length>=200;
+        add.addEventListener("click",()=>addProfileBookWallpaper(id,add));
+        body.append(title,meta,add);
+        card.append(image,body);
+        grid.appendChild(card);
+    });
+    if(more){
+        more.hidden=filtered.length<=visible.length;
+        more.disabled=visible.length>=filtered.length;
+    }
+}
+async function addProfileBookWallpaper(wallpaperId,button){
+    if(!profileBookIsOwner(activeProfileBook))return;
+    const id=String(wallpaperId||"");
+    const numericId=Number(id);
+    if(!Number.isSafeInteger(numericId)||numericId<=0||profileBookPickerBusy.has(id))return;
+    if(activeProfileBookItems.some(item=>String(item.wallpaper_id)===id)){profileToast("هذه الخلفية موجودة بالفعل");return;}
+    if(activeProfileBookItems.length>=200){profileToast("يمكن أن يحتوي الدفتر على 200 خلفية كحد أقصى");return;}
+    profileBookPickerBusy.add(id);
+    if(button){button.disabled=true;button.textContent="جارٍ الإضافة...";}
+    try{
+        const {error}=await supabase.from(PROFILE_BOOK_ITEMS_TABLE).insert({
+            book_id:activeProfileBook.id,
+            wallpaper_id:numericId,
+            sort_order:activeProfileBookItems.length
+        });
+        if(error)throw error;
+        await openProfileBook(activeProfileBook.id);
+        await loadProfileBooks(String(currentUser.id));
+        profileToast("تمت إضافة الخلفية إلى الدفتر");
+        profileBookRenderPicker();
+    }catch(error){
+        if(error?.code==="23505")profileToast("هذه الخلفية موجودة بالفعل");
+        else{
+            console.error("PROFILE BOOK ITEM ADD ERROR:",error);
+            profileToast(error?.message||"تعذرت إضافة الخلفية");
+        }
+    }finally{
+        profileBookPickerBusy.delete(id);
+        profileBookRenderPicker();
+    }
+}
+async function removeProfileBookWallpaper(item){
+    if(!profileBookIsOwner(activeProfileBook)||!item?.id)return;
+    if(!window.confirm("إزالة هذه الخلفية من الدفتر؟"))return;
+    try{
+        const {error}=await supabase.from(PROFILE_BOOK_ITEMS_TABLE).delete()
+            .eq("id",item.id).eq("book_id",activeProfileBook.id);
+        if(error)throw error;
+        await openProfileBook(activeProfileBook.id);
+        await loadProfileBooks(String(currentUser.id));
+        profileToast("تمت إزالة الخلفية من الدفتر");
+    }catch(error){
+        console.error("PROFILE BOOK ITEM REMOVE ERROR:",error);
+        profileToast(error?.message||"تعذرت إزالة الخلفية");
+    }
+}
+document.getElementById("profileBookCreateButton")?.addEventListener("click",()=>openProfileBookEditor());
+document.getElementById("profileBookSaveButton")?.addEventListener("click",saveProfileBook);
+document.getElementById("profileBookSearchInput")?.addEventListener("input",()=>{
+    profileBookPickerVisible=48;
+    profileBookRenderPicker();
+});
+document.getElementById("profileBookPickerMore")?.addEventListener("click",()=>{
+    profileBookPickerVisible+=48;
+    profileBookRenderPicker();
+});
+document.querySelectorAll("[data-profile-book-close]").forEach(button=>{
+    button.addEventListener("click",()=>setProfileModal(button.dataset.profileBookClose,false));
+});
+
 function closeProfileMenu(){
  const sheet=document.getElementById("profileMenuSheet");if(!sheet)return;
  sheet.hidden=true;sheet.classList.remove("is-open");sheet.setAttribute("aria-hidden","true");
