@@ -49,6 +49,14 @@ try {
 
 
 let currentUser = null;
+let profileBooks = [];
+let profileBooksTargetUID = "";
+let activeProfileBook = null;
+let activeProfileBookItems = [];
+let profileBookEditorId = null;
+let profileBookPickerVisible = 48;
+let profileBookPickerBusy = new Set();
+let profileBookRequestedId = "";
 
 
 /* ===================================================
@@ -1497,14 +1505,6 @@ function setProfileModal(id,open){
 
 const PROFILE_BOOKS_TABLE = "profile_wallpaper_books";
 const PROFILE_BOOK_ITEMS_TABLE = "profile_wallpaper_book_items";
-let profileBooks = [];
-let profileBooksTargetUID = "";
-let activeProfileBook = null;
-let activeProfileBookItems = [];
-let profileBookEditorId = null;
-let profileBookPickerVisible = 48;
-let profileBookPickerBusy = new Set();
-let profileBookRequestedId = "";
 
 function profileBookText(value){return String(value ?? "").trim();}
 function profileBookWallpaperId(wallpaper){
