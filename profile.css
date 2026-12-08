@@ -1,25 +1,25 @@
 /* WallpaperHub Profile — Quiet Cards / Soft Relief redesign
    Complete visual system replacement. Profile behaviour remains in profile.js. */
 :root{
-  --profile-bg:#e6e8ea;
-  --profile-page-background:#e6e8ea;
-  --profile-soft:#dfe2e4;
-  --profile-surface:#e8eaec;
-  --profile-panel:#eceeef;
-  --profile-text:#292d30;
-  --profile-heading:#3b454d;
-  --profile-muted:#747e85;
-  --profile-kicker:#6c8ba3;
-  --profile-link:#367eb5;
-  --profile-line:#d6dadd;
+  --profile-bg:#f3f4f6;
+  --profile-page-background:#f3f4f6;
+  --profile-soft:#e9edf0;
+  --profile-surface:#ffffff;
+  --profile-panel:#fafbfc;
+  --profile-text:#27313b;
+  --profile-heading:#34404b;
+  --profile-muted:#68737d;
+  --profile-kicker:#71869a;
+  --profile-link:#287fbd;
+  --profile-line:#dfe3e8;
   --profile-accent:#527f9f;
-  --profile-accent-soft:#dce9f2;
+  --profile-accent-soft:#e7f0f6;
   --profile-good:#668b7a;
   --profile-warn:#b38d50;
   --profile-danger:#c46d70;
-  --profile-shadow:9px 9px 20px rgba(174,178,181,.48),-9px -9px 20px rgba(255,255,255,.96);
-  --profile-shadow-small:5px 5px 11px rgba(174,178,181,.42),-5px -5px 11px rgba(255,255,255,.94);
-  --profile-inset:inset 4px 4px 9px rgba(174,178,181,.35),inset -4px -4px 9px rgba(255,255,255,.9);
+  --profile-shadow:none;
+  --profile-shadow-small:none;
+  --profile-inset:none;
   --profile-radius:22px;
 }
 *{box-sizing:border-box}
@@ -36,16 +36,16 @@ body.profile-page{
 }
 body.profile-page.profile-overlay-open{overflow:hidden}
 body.profile-page.dark{
-  --profile-bg:#111820;
-  --profile-page-background:#111820;
-  --profile-soft:#202a33;--profile-surface:#19232d;--profile-panel:#1d2934;
-  --profile-text:#edf1f4;--profile-heading:#e4ebf0;--profile-muted:#a0acb7;
-  --profile-kicker:#a5c4d9;--profile-link:#8fc6ee;--profile-line:#2b3946;
-  --profile-accent:#a8c7dc;--profile-accent-soft:#263c4d;
+  --profile-bg:#121820;
+  --profile-page-background:#121820;
+  --profile-soft:#202a33;--profile-surface:#1a2530;--profile-panel:#202b36;
+  --profile-text:#edf2f6;--profile-heading:#e5edf3;--profile-muted:#a2afba;
+  --profile-kicker:#a5c4d9;--profile-link:#8fc6ee;--profile-line:#33414d;
+  --profile-accent:#a8c7dc;--profile-accent-soft:#293c4b;
   --profile-good:#92b8a5;--profile-warn:#d2ae70;--profile-danger:#e09191;
-  --profile-shadow:8px 8px 20px rgba(0,0,0,.28),-7px -7px 18px rgba(255,255,255,.025);
-  --profile-shadow-small:4px 4px 11px rgba(0,0,0,.22),-4px -4px 11px rgba(255,255,255,.025);
-  --profile-inset:inset 4px 4px 9px rgba(0,0,0,.22),inset -4px -4px 9px rgba(255,255,255,.025);
+  --profile-shadow:none;
+  --profile-shadow-small:none;
+  --profile-inset:none;
   background:var(--profile-page-background)!important;color:var(--profile-text);
 }
 body.profile-page button,body.profile-page input,body.profile-page select,body.profile-page textarea{font:inherit}
@@ -867,3 +867,68 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 }
 .profile-medal-history-item.unlocked .profile-medal-history-name{color:var(--profile-heading)}
 .profile-medal-history-kicker{letter-spacing:1.8px}
+
+
+/* Temporary plain profile skin: keep structure and blue username, remove pearl relief. */
+body.profile-page *{
+  box-shadow:none!important;
+}
+body.profile-page .profile-header,
+body.profile-page .profile-cover,
+body.profile-page .profile-identity,
+body.profile-page .profile-stats,
+body.profile-page .profile-tabs,
+body.profile-page .profile-tab-content{
+  background:transparent;
+}
+body.profile-page .profile-header{
+  border-bottom-color:var(--profile-line);
+}
+body.profile-page .profile-avatar-box,
+body.profile-page .stat-card,
+body.profile-page .profile-tabs,
+body.profile-page .info-card,
+body.profile-page .profile-social-card,
+body.profile-page .profile-medal-history,
+body.profile-page .profile-medal-history-item,
+body.profile-page .identity-side-card,
+body.profile-page .profile-medals-trigger,
+body.profile-page .profile-sheet-panel,
+body.profile-page .profile-modal-panel,
+body.profile-page .edit-box,
+body.profile-page .profile-books-hub,
+body.profile-page .profile-book-card,
+body.profile-page .profile-book-modal-panel{
+  border:1px solid var(--profile-line);
+}
+body.profile-page .stat-card,
+body.profile-page .identity-side-card,
+body.profile-page .profile-medals-trigger,
+body.profile-page .profile-tabs,
+body.profile-page .profile-tab.active,
+body.profile-page .info-card,
+body.profile-page .profile-social-card,
+body.profile-page .profile-medal-history,
+body.profile-page .profile-medal-history-item,
+body.profile-page .profile-books-hub,
+body.profile-page .profile-book-card{
+  background:var(--profile-surface);
+}
+body.profile-page .profile-tab.active{
+  border-color:var(--profile-line);
+}
+body.profile-page .profile-avatar-box{
+  background:var(--profile-surface);
+}
+body.profile-page .profile-medal-history-badge,
+body.profile-page .stat-card .stat-icon{
+  background:var(--profile-soft);
+}
+body.profile-page .copy-profile-username{
+  background:var(--profile-accent-soft);
+  border-color:var(--profile-line);
+}
+body.profile-page.dark .profile-book-card-cover,
+body.profile-page.dark .cover-stage{
+  border-color:var(--profile-line);
+}
