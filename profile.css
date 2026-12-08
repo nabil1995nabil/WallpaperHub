@@ -2,9 +2,10 @@
    Complete visual system replacement. Profile behaviour remains in profile.js. */
 :root{
   --profile-bg:#e6e8ea;
+  --profile-page-background:linear-gradient(132deg,#eaebed 0%,#e4e6e8 42%,#e0e2e4 72%,#eceeef 100%);
   --profile-soft:#dfe2e4;
-  --profile-surface:#e6e8ea;
-  --profile-panel:#e6e8ea;
+  --profile-surface:#e8eaec;
+  --profile-panel:#eceeef;
   --profile-text:#292d30;
   --profile-muted:#777e83;
   --profile-line:#d6dadd;
@@ -19,11 +20,13 @@
   --profile-radius:22px;
 }
 *{box-sizing:border-box}
-html{background:var(--profile-bg);scroll-behavior:smooth}
+html{background:var(--profile-page-background);scroll-behavior:smooth}
 html.dark{background:#111820}
 body.profile-page{
   margin:0;min-height:100vh;overflow-x:hidden;
-  background:var(--profile-bg);color:var(--profile-text);
+  background:var(--profile-page-background);background-color:var(--profile-bg);
+  background-repeat:no-repeat;background-size:100% 100%;
+  color:var(--profile-text);
   font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
   line-height:1.55;
   padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));
@@ -31,7 +34,9 @@ body.profile-page{
 }
 body.profile-page.profile-overlay-open{overflow:hidden}
 body.profile-page.dark{
-  --profile-bg:#111820;--profile-soft:#202a33;--profile-surface:#19232d;--profile-panel:#1d2934;
+  --profile-bg:#111820;
+  --profile-page-background:linear-gradient(140deg,#121a22 0%,#18232d 48%,#202a33 100%);
+  --profile-soft:#202a33;--profile-surface:#19232d;--profile-panel:#1d2934;
   --profile-text:#edf1f4;--profile-muted:#a0acb7;--profile-line:#2b3946;
   --profile-accent:#b4c3d0;--profile-accent-soft:#283946;
   --profile-good:#92b8a5;--profile-warn:#d2ae70;--profile-danger:#e09191;
