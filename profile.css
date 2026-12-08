@@ -7,10 +7,13 @@
   --profile-surface:#e8eaec;
   --profile-panel:#eceeef;
   --profile-text:#292d30;
-  --profile-muted:#777e83;
+  --profile-heading:#3b454d;
+  --profile-muted:#747e85;
+  --profile-kicker:#6c8ba3;
+  --profile-link:#367eb5;
   --profile-line:#d6dadd;
-  --profile-accent:#788187;
-  --profile-accent-soft:#dfe3e5;
+  --profile-accent:#527f9f;
+  --profile-accent-soft:#dce9f2;
   --profile-good:#668b7a;
   --profile-warn:#b38d50;
   --profile-danger:#c46d70;
@@ -36,8 +39,9 @@ body.profile-page.dark{
   --profile-bg:#111820;
   --profile-page-background:#111820;
   --profile-soft:#202a33;--profile-surface:#19232d;--profile-panel:#1d2934;
-  --profile-text:#edf1f4;--profile-muted:#a0acb7;--profile-line:#2b3946;
-  --profile-accent:#b4c3d0;--profile-accent-soft:#283946;
+  --profile-text:#edf1f4;--profile-heading:#e4ebf0;--profile-muted:#a0acb7;
+  --profile-kicker:#a5c4d9;--profile-link:#8fc6ee;--profile-line:#2b3946;
+  --profile-accent:#a8c7dc;--profile-accent-soft:#263c4d;
   --profile-good:#92b8a5;--profile-warn:#d2ae70;--profile-danger:#e09191;
   --profile-shadow:8px 8px 20px rgba(0,0,0,.28),-7px -7px 18px rgba(255,255,255,.025);
   --profile-shadow-small:4px 4px 11px rgba(0,0,0,.22),-4px -4px 11px rgba(255,255,255,.025);
@@ -146,7 +150,26 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 }
 .verified-badge{width:20px;height:20px;display:inline-flex;flex:0 0 auto}
 .verified-badge svg{width:100%;height:100%}
-.identity-username{margin-top:6px;color:var(--profile-muted);font-size:12px;direction:ltr;text-align:right}
+.identity-username-row{
+  display:flex;align-items:center;justify-content:flex-start;gap:7px;
+  min-width:0;margin-top:6px;direction:rtl;
+}
+.identity-username{
+  min-width:0;margin:0;color:var(--profile-link);font-size:12px;font-weight:850;
+  direction:ltr;text-align:right;letter-spacing:.15px;overflow-wrap:anywhere;
+}
+.copy-profile-username{
+  width:29px;height:29px;min-width:29px;display:inline-grid;place-items:center;
+  padding:0;border:1px solid rgba(54,126,181,.18);border-radius:10px;
+  background:var(--profile-accent-soft);color:var(--profile-link);
+  box-shadow:var(--profile-shadow-small);
+  transition:transform .16s ease,background .16s ease,box-shadow .16s ease;
+}
+.copy-profile-username:hover{
+  transform:translateY(-1px);background:var(--profile-panel);box-shadow:var(--profile-shadow);
+}
+.copy-profile-username:active{transform:scale(.94)}
+.copy-profile-username .material-icons{font-size:16px}
 .identity-bio{max-width:640px;margin-top:12px;color:var(--profile-muted);font-size:13px;line-height:1.85;overflow-wrap:anywhere}
 .public-profile-actions{display:flex;align-items:center;gap:9px;margin-top:15px}
 .follow-profile-btn,.message-profile-btn,.hero-edit-profile,.profile-primary-button,.profile-secondary-button{
@@ -797,3 +820,50 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
     max-width:none;
   }
 }
+
+/* Profile typography palette — blue identity accents, graphite headings, soft slate details */
+.profile-header h2,
+.identity-name-row h1,
+.stat-card strong,
+.profile-social-head h3,
+.profile-medal-history-head h3,
+.profile-medal-history-name,
+.profile-books-heading h2,
+.profile-book-card-body h3,
+.profile-book-detail-copy h3,
+.profile-book-modal-head h2,
+.profile-modal-head h2,
+.profile-sheet-head h2,
+.edit-modal-head h2{
+  color:var(--profile-heading);
+}
+.profile-header h2:before,
+.profile-social-kicker,
+.profile-medal-history-kicker,
+.profile-books-kicker,
+.profile-books-heading .profile-books-kicker{
+  color:var(--profile-kicker);
+}
+.identity-bio,
+.stat-card>span:last-child,
+.info-card h4,
+.profile-social-caption,
+.profile-medal-history-desc,
+.profile-medal-history-date,
+.profile-books-heading p,
+.profile-book-card-body p,
+.profile-book-detail-copy p,
+.profile-book-detail-facts span{
+  color:var(--profile-muted);
+}
+.profile-tab{color:var(--profile-muted)}
+.profile-tab.active{color:var(--profile-link)}
+.profile-tab.active .material-icons{color:var(--profile-link)}
+.profile-follow-stats .follow-stat-icon{color:var(--profile-link)}
+.profile-points-value,.profile-social-link .material-icons{color:var(--profile-link)}
+.profile-medal-history-item.unlocked .profile-medal-history-badge{
+  background:var(--profile-accent-soft);
+  color:var(--profile-link);
+}
+.profile-medal-history-item.unlocked .profile-medal-history-name{color:var(--profile-heading)}
+.profile-medal-history-kicker{letter-spacing:1.8px}
