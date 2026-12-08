@@ -722,3 +722,78 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
   html{scroll-behavior:auto}
   .profile-page *, .profile-page *:before, .profile-page *:after{transition:none!important;animation:none!important}
 }
+
+/* Medal history — horizontal swipe gallery */
+.profile-medal-history-list{
+  display:flex;
+  flex-direction:row;
+  align-items:stretch;
+  gap:11px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding:5px 2px 12px;
+  margin-inline:-2px;
+  scroll-snap-type:x mandatory;
+  scroll-padding-inline:2px;
+  overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(120,129,135,.38) transparent;
+}
+.profile-medal-history-list::-webkit-scrollbar{height:5px}
+.profile-medal-history-list::-webkit-scrollbar-track{background:transparent}
+.profile-medal-history-list::-webkit-scrollbar-thumb{
+  border-radius:99px;
+  background:rgba(120,129,135,.35);
+}
+.profile-medal-history-item{
+  flex:0 0 250px;
+  min-width:0;
+  min-height:112px;
+  display:grid;
+  grid-template-columns:40px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;
+  align-items:center;
+  gap:8px 10px;
+  padding:12px;
+  scroll-snap-align:start;
+}
+.profile-medal-history-item>div:nth-of-type(1){
+  grid-column:2;
+  grid-row:1;
+  min-width:0;
+}
+.profile-medal-history-item>div:nth-of-type(2){
+  grid-column:1/-1;
+  grid-row:2;
+  max-width:none;
+  padding-top:7px;
+  border-top:1px solid var(--profile-line);
+  text-align:right;
+  font-size:9px;
+}
+.profile-medal-history-badge{
+  grid-column:1;
+  grid-row:1;
+  width:40px;
+  height:40px;
+  border-radius:13px;
+}
+.profile-medal-history-name{font-size:11px}
+.profile-medal-history-desc{font-size:9px}
+@media(max-width:520px){
+  .profile-medal-history-list{gap:8px;padding-bottom:10px}
+  .profile-medal-history-item{
+    flex-basis:min(232px,78vw);
+    min-height:108px;
+    grid-template-columns:36px minmax(0,1fr);
+    gap:7px 9px;
+    padding:10px;
+  }
+  .profile-medal-history-badge{width:36px;height:36px}
+  .profile-medal-history-item>div:nth-of-type(2){
+    grid-column:1/-1;
+    text-align:right;
+    max-width:none;
+  }
+}
