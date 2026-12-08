@@ -2,7 +2,7 @@
    Complete visual system replacement. Profile behaviour remains in profile.js. */
 :root{
   --profile-bg:#e6e8ea;
-  --profile-page-background:linear-gradient(132deg,#eaebed 0%,#e4e6e8 42%,#e0e2e4 72%,#eceeef 100%);
+  --profile-page-background:#e6e8ea;
   --profile-soft:#dfe2e4;
   --profile-surface:#e8eaec;
   --profile-panel:#eceeef;
@@ -24,8 +24,7 @@ html{background:var(--profile-page-background);scroll-behavior:smooth}
 html.dark{background:#111820}
 body.profile-page{
   margin:0;min-height:100vh;overflow-x:hidden;
-  background:var(--profile-page-background);background-color:var(--profile-bg);
-  background-repeat:no-repeat;background-size:100% 100%;
+  background:var(--profile-page-background)!important;
   color:var(--profile-text);
   font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
   line-height:1.55;
@@ -35,7 +34,7 @@ body.profile-page{
 body.profile-page.profile-overlay-open{overflow:hidden}
 body.profile-page.dark{
   --profile-bg:#111820;
-  --profile-page-background:linear-gradient(140deg,#121a22 0%,#18232d 48%,#202a33 100%);
+  --profile-page-background:#111820;
   --profile-soft:#202a33;--profile-surface:#19232d;--profile-panel:#1d2934;
   --profile-text:#edf1f4;--profile-muted:#a0acb7;--profile-line:#2b3946;
   --profile-accent:#b4c3d0;--profile-accent-soft:#283946;
@@ -43,7 +42,7 @@ body.profile-page.dark{
   --profile-shadow:8px 8px 20px rgba(0,0,0,.28),-7px -7px 18px rgba(255,255,255,.025);
   --profile-shadow-small:4px 4px 11px rgba(0,0,0,.22),-4px -4px 11px rgba(255,255,255,.025);
   --profile-inset:inset 4px 4px 9px rgba(0,0,0,.22),inset -4px -4px 9px rgba(255,255,255,.025);
-  background:var(--profile-bg);color:var(--profile-text);
+  background:var(--profile-page-background)!important;color:var(--profile-text);
 }
 body.profile-page button,body.profile-page input,body.profile-page select,body.profile-page textarea{font:inherit}
 body.profile-page button{cursor:pointer}
