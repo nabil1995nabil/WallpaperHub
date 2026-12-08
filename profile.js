@@ -2504,12 +2504,49 @@ document.getElementById(
 // ==========================
 const heroDisplayName = document.getElementById("heroDisplayName");
 const heroUsername = document.getElementById("heroUsername");
+const copyProfileUsernameBtn = document.getElementById("copyProfileUsernameBtn");
 const heroBio = document.getElementById("heroBio");
 const heroJoinDate = document.getElementById("heroJoinDate");
 const heroEditProfileBtn = document.getElementById("heroEditProfileBtn");
 const publicProfileActions = document.getElementById("publicProfileActions");
 const followProfileBtn = document.getElementById("followProfileBtn");
 const messageProfileBtn = document.getElementById("messageProfileBtn");
+
+async function copyProfileUsername(){
+    const username=String(heroUsername?.textContent||"").trim();
+    if(!username){
+        profileToast("لا يوجد اسم مستخدم لنسخه");
+        return;
+    }
+
+    try{
+        if(navigator.clipboard?.writeText){
+            try{
+                await navigator.clipboard.writeText(username);
+                profileToast("تم نسخ اسم المستخدم");
+                return;
+            }catch(_clipboardError){
+                // Fall through to the compatible selection-based copy method.
+            }
+        }
+
+        const field=document.createElement("textarea");
+        field.value=username;
+        field.setAttribute("readonly","");
+        field.style.position="fixed";
+        field.style.opacity="0";
+        field.style.pointerEvents="none";
+        document.body.appendChild(field);
+        field.select();
+        const copied=document.execCommand("copy");
+        field.remove();
+        if(!copied) throw new Error("copy failed");
+        profileToast("تم نسخ اسم المستخدم");
+    }catch(error){
+        profileToast("تعذر نسخ اسم المستخدم تلقائياً");
+    }
+}
+copyProfileUsernameBtn?.addEventListener("click",copyProfileUsername);
 
 // ======================================
 // Follow system — server-backed and session-verified
