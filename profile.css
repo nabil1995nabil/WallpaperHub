@@ -1,21 +1,21 @@
 /* WallpaperHub Profile — Quiet Cards / Soft Relief redesign
    Complete visual system replacement. Profile behaviour remains in profile.js. */
 :root{
-  --profile-bg:#f1f2f3;
-  --profile-soft:#e8eaec;
-  --profile-surface:#f7f8f9;
-  --profile-panel:#fbfcfc;
-  --profile-text:#272d34;
-  --profile-muted:#818a94;
-  --profile-line:#e2e5e8;
-  --profile-accent:#5e7185;
-  --profile-accent-soft:#e9eef2;
+  --profile-bg:#e6e8ea;
+  --profile-soft:#dfe2e4;
+  --profile-surface:#e6e8ea;
+  --profile-panel:#e6e8ea;
+  --profile-text:#292d30;
+  --profile-muted:#777e83;
+  --profile-line:#d6dadd;
+  --profile-accent:#788187;
+  --profile-accent-soft:#dfe3e5;
   --profile-good:#668b7a;
   --profile-warn:#b38d50;
   --profile-danger:#c46d70;
-  --profile-shadow:8px 8px 20px rgba(180,185,190,.34),-8px -8px 20px rgba(255,255,255,.92);
-  --profile-shadow-small:4px 4px 11px rgba(180,185,190,.28),-4px -4px 11px rgba(255,255,255,.9);
-  --profile-inset:inset 4px 4px 9px rgba(180,185,190,.26),inset -4px -4px 9px rgba(255,255,255,.88);
+  --profile-shadow:9px 9px 20px rgba(174,178,181,.48),-9px -9px 20px rgba(255,255,255,.96);
+  --profile-shadow-small:5px 5px 11px rgba(174,178,181,.42),-5px -5px 11px rgba(255,255,255,.94);
+  --profile-inset:inset 4px 4px 9px rgba(174,178,181,.35),inset -4px -4px 9px rgba(255,255,255,.9);
   --profile-radius:22px;
 }
 *{box-sizing:border-box}
@@ -126,7 +126,7 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 }
 .profile-avatar-crown{
   position:absolute;right:0;bottom:5px;width:31px;height:31px;display:grid;place-items:center;
-  border:3px solid var(--profile-surface);border-radius:50%;background:#f4e8c9;color:#a57d38;
+  border:3px solid var(--profile-surface);border-radius:50%;background:#e0e3e5;color:#788187;
   box-shadow:0 3px 10px rgba(0,0,0,.12);
 }
 .profile-avatar-crown .material-icons{font-size:16px}
@@ -197,7 +197,7 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 .premium-card.is-locked{opacity:.82}
 .premium-card.is-unlocked{border-color:rgba(102,139,122,.35)}
 .premium-card.is-owner{background:linear-gradient(145deg,var(--profile-surface),rgba(218,197,145,.12))}
-.premium-crown{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:13px;background:#f2ead7;color:#a57e3a;font-size:22px}
+.premium-crown{width:38px;height:38px;flex:0 0 auto;display:grid;place-items:center;border-radius:13px;background:#dfe2e4;color:#788187;font-size:22px}
 .identity-side-content{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
 .identity-side-content strong{font-size:12px;font-weight:850}
 .identity-side-content small{color:var(--profile-muted);font-size:9px}
@@ -225,9 +225,9 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 }
 .profile-medal-badge{
   width:43px;height:43px;border-radius:15px;background:var(--profile-surface);
-  box-shadow:var(--profile-inset);color:#a98a55;
+  box-shadow:var(--profile-inset);color:#788187;
 }
-.profile-medal.unlocked .profile-medal-badge{background:#f3ead5;color:#9a783e;box-shadow:var(--profile-shadow-small)}
+.profile-medal.unlocked .profile-medal-badge{background:#dfe2e4;color:#788187;box-shadow:var(--profile-shadow-small)}
 .profile-medal.locked .profile-medal-badge{opacity:.42;filter:grayscale(1)}
 .profile-medal-badge .material-icons{font-size:21px}
 .profile-medal img,.profile-medal-badge img{width:42px;height:42px;object-fit:contain}
