@@ -383,6 +383,99 @@ async function syncUserActionToSupabase(type, id){
         console.error("SUPABASE USER ACTION SYNC ERROR:", error);
     }
 }
+/* ===================================================
+   Private recommendation engagement tracking
+   Records only aggregate active time for the signed-in account.
+   =================================================== */
+let activeWallpaperInterest = null;
+
+function sendWallpaperInterestSeconds(wallpaperId, activeSeconds, state){
+    return (async()=>{
+        const {data,error} = await supabase.auth.getSession();
+        if(error || !data?.session?.access_token) return;
+
+        const response = await fetch("/api/recommendations/engagement",{
+            method:"POST",
+            headers:{
+                Authorization:"Bearer " + data.session.access_token,
+                "Content-Type":"application/json",
+                Accept:"application/json"
+            },
+            body:JSON.stringify({
+                wallpaperId:Number(wallpaperId),
+                activeSeconds:Number(activeSeconds)
+            }),
+            cache:"no-store",
+            keepalive:true
+        });
+        if(!response.ok){
+            const result = await response.json().catch(()=>({}));
+            throw new Error(result?.message || "Recommendation engagement request failed");
+        }
+    })().catch(error=>{
+        console.warn("WALLPAPER INTEREST TRACKING:",error?.message || error);
+    });
+}
+
+function flushWallpaperInterestTracking(){
+    const state = activeWallpaperInterest;
+    if(!state) return;
+
+    if(state.segmentStartedAt){
+        state.accumulatedMs += Math.max(0,Date.now()-state.segmentStartedAt);
+        state.segmentStartedAt = 0;
+    }
+
+    if(state.sending) return;
+    const seconds = Math.min(180,Math.floor(state.accumulatedMs/1000));
+    if(seconds<5) return;
+
+    state.accumulatedMs -= seconds*1000;
+    state.sending = true;
+    void sendWallpaperInterestSeconds(state.wallpaperId,seconds,state).finally(()=>{
+        state.sending = false;
+        if(state.accumulatedMs>=5000 && activeWallpaperInterest===state){
+            flushWallpaperInterestTracking();
+        }
+    });
+}
+
+function startWallpaperInterestTracking(wallpaperId){
+    const id = String(wallpaperId ?? "").trim();
+    if(!id) return;
+
+    if(activeWallpaperInterest?.wallpaperId===id){
+        if(!activeWallpaperInterest.segmentStartedAt && document.visibilityState==="visible"){
+            activeWallpaperInterest.segmentStartedAt = Date.now();
+        }
+        return;
+    }
+
+    flushWallpaperInterestTracking();
+    activeWallpaperInterest = {
+        wallpaperId:id,
+        accumulatedMs:0,
+        segmentStartedAt:document.visibilityState==="visible" ? Date.now() : 0,
+        sending:false
+    };
+}
+
+document.addEventListener("visibilitychange",()=>{
+    if(!activeWallpaperInterest) return;
+    if(document.visibilityState==="hidden"){
+        flushWallpaperInterestTracking();
+    }else if(!activeWallpaperInterest.segmentStartedAt){
+        activeWallpaperInterest.segmentStartedAt = Date.now();
+    }
+});
+window.addEventListener("pagehide",flushWallpaperInterestTracking);
+window.addEventListener("pageshow",()=>{
+    if(activeWallpaperInterest && !activeWallpaperInterest.segmentStartedAt &&
+       document.visibilityState==="visible"){
+        activeWallpaperInterest.segmentStartedAt = Date.now();
+    }
+});
+
 // ===============================
 // Normalize + Load Full Wallpaper Details
 // ===============================
@@ -2131,6 +2224,8 @@ function showWallpaper(){
 if(!currentWallpaper)
 
 return;
+
+startWallpaperInterestTracking(currentWallpaper.id);
 
 
 
