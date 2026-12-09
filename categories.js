@@ -145,7 +145,7 @@ function setupCategoryEvents(){
 async function initCategoryDirectory(){
  try{
   categoriesGrid.innerHTML='<div class="category-loading" role="status">جار تحميل دليل التصنيفات…</div>';
-  const response=await fetch("/data/categories.json?v=20261128-catalog-2",{cache:"no-store",headers:{Accept:"application/json"}});
+  const response=await fetch("/data/categories.json?v=20261209-daily-whispers-1",{cache:"no-store",headers:{Accept:"application/json"}});
   if(!response.ok)throw new Error("HTTP "+response.status);
   const data=await response.json();
   if(!Array.isArray(data.categories)||!data.categories.length)throw new Error("قائمة الأقسام فارغة");
