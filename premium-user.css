@@ -332,3 +332,51 @@ body.premium-page{
   .primary-action,.premium-gate-back,.premium-bottom-cta>a{background:#527f9f;color:#fff}
 }
 
+
+
+/* Real profile medals — data rendered from the same Supabase medals API as profile */
+.member-medals-section{min-width:0}
+.medals-count{
+  display:inline-flex;align-items:center;justify-content:center;min-width:62px;
+  padding:7px 10px;border:1px solid var(--premium-line);border-radius:10px;
+  background:var(--premium-card);color:var(--premium-blue);font-size:10px;font-weight:800;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.member-medals-status{margin:0 2px 10px;color:var(--premium-muted);font-size:10px;line-height:1.7}
+.earned-medals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.earned-medal-card{
+  display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px;
+  min-width:0;padding:13px;border:1px solid var(--premium-line);border-radius:16px;
+  background:var(--premium-card);
+}
+.earned-medal-icon{
+  display:grid;place-items:center;width:46px;height:46px;border-radius:13px;
+  background:#e7f0f6;color:var(--premium-blue);font-size:25px;
+}
+.earned-medal-copy{min-width:0}
+.earned-medal-copy strong{display:block;overflow:hidden;color:var(--premium-ink);font-size:12px;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.earned-medal-copy small{display:block;margin-top:3px;overflow:hidden;color:var(--premium-muted);font-size:9px;line-height:1.6;text-overflow:ellipsis}
+.earned-medal-state{
+  display:inline-flex;align-items:center;gap:4px;padding:5px 7px;border-radius:9px;
+  background:#e9f1ed;color:#527866;font-size:8px;font-weight:800;white-space:nowrap;
+}
+.earned-medal-state .material-icons{font-size:12px}
+.member-medals-empty{
+  padding:15px;border:1px dashed var(--premium-line);border-radius:14px;
+  color:var(--premium-muted);font-size:10px;line-height:1.8;text-align:center;
+}
+@media(max-width:520px){
+  .earned-medals-grid{gap:7px}
+  .earned-medal-card{grid-template-columns:36px minmax(0,1fr);gap:8px;padding:10px;border-radius:13px}
+  .earned-medal-icon{width:36px;height:36px;border-radius:10px;font-size:20px}
+  .earned-medal-copy strong{font-size:10px}
+  .earned-medal-copy small{font-size:8px}
+  .earned-medal-state{grid-column:2;justify-self:start;padding:3px 6px;font-size:7px}
+}
+@media(max-width:360px){.earned-medals-grid{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){
+  .medals-count,.earned-medal-card{background:var(--premium-card);border-color:var(--premium-line)}
+  .earned-medal-icon{background:#293c4b;color:var(--premium-blue)}
+  .earned-medal-state{background:#263a31;color:#92b8a5}
+  .member-medals-status,.earned-medal-copy strong{color:var(--premium-ink)}
+}
