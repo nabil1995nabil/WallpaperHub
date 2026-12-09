@@ -1062,3 +1062,7 @@ body.api-developer-page.dark .token-settings-button { background:var(--profile-p
   .token-project-control { gap:5px; }
   .token-project-save { padding:0 8px; }
 }
+
+/* Creation form rows span the full card width for balanced controls. */
+.create-card form > .field-row,
+.create-card form > .scopes-field { grid-column:1 / -1; }
