@@ -7151,22 +7151,27 @@ app.get("/api/recommendations", async (req, res) => {
             Math.max(Number.parseInt(req.query.limit,10) || 8,1),
             24
         );
+        // نبدأ بثلاث بطاقات فقط، ثم نضيف بطاقة مع كل خلفية جديدة يتصفحها المستخدم.
+        const recommendationLimit = Math.min(
+            limit,
+            Math.max(3,3 + groups.viewed.length - minimumViews)
+        );
 
         // تنويع البطاقات: لا نسمح لقسم واحد بالاستحواذ على القائمة كلها.
         const selected = [];
         const categoryCounts = new Map();
         for(const item of candidates){
-            if(selected.length>=limit) break;
+            if(selected.length>=recommendationLimit) break;
             const category = String(item.wall?.category || "other").trim().toLowerCase();
             const count = categoryCounts.get(category) || 0;
             if(count>=3) continue;
             selected.push(item);
             categoryCounts.set(category,count+1);
         }
-        if(selected.length<limit){
+        if(selected.length<recommendationLimit){
             const selectedIds = new Set(selected.map(item=>normalizeRecommendationId(item.wall.id)));
             for(const item of candidates){
-                if(selected.length>=limit) break;
+                if(selected.length>=recommendationLimit) break;
                 const id = normalizeRecommendationId(item.wall.id);
                 if(selectedIds.has(id)) continue;
                 selected.push(item);
@@ -7192,6 +7197,8 @@ app.get("/api/recommendations", async (req, res) => {
             ready:recommendations.length>0,
             minimumViews,
             remainingViews:0,
+            recommendationLimit,
+            recommendationsToAdd:Math.max(0,limit-recommendationLimit),
             signals,
             topCategories,
             recommendations
