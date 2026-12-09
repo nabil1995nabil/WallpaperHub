@@ -16,6 +16,45 @@ let authSubscription = null;
 let toastTimer = null;
 let activeLoad = 0;
 
+
+function setupDeveloperTabs() {
+    const tabs = Array.from(document.querySelectorAll("[data-dev-tab]"));
+    if (!tabs.length) return;
+
+    const panels = tabs.map(tab => document.getElementById(tab.dataset.devTab)).filter(Boolean);
+
+    const activate = (tab, moveFocus = false) => {
+        const targetId = tab.dataset.devTab;
+        tabs.forEach(item => {
+            const selected = item === tab;
+            item.classList.toggle("is-active", selected);
+            item.setAttribute("aria-selected", selected ? "true" : "false");
+            item.tabIndex = selected ? 0 : -1;
+        });
+        panels.forEach(panel => {
+            panel.hidden = panel.id !== targetId;
+        });
+        if (moveFocus) tab.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => activate(tab));
+        tab.addEventListener("keydown", event => {
+            let nextIndex = index;
+            if (event.key === "ArrowLeft") nextIndex = (index + 1) % tabs.length;
+            else if (event.key === "ArrowRight") nextIndex = (index - 1 + tabs.length) % tabs.length;
+            else if (event.key === "Home") nextIndex = 0;
+            else if (event.key === "End") nextIndex = tabs.length - 1;
+            else return;
+            event.preventDefault();
+            activate(tabs[nextIndex], true);
+        });
+    });
+
+    const initiallySelected = tabs.find(tab => tab.getAttribute("aria-selected") === "true") || tabs[0];
+    activate(initiallySelected);
+}
+
 function showToast(message, isError = false) {
     if (!toastNode) return;
     toastNode.textContent = String(message || "");
@@ -289,7 +328,7 @@ function normalizeDomain(value) {
 
 function showNewToken(secret, tokenName) {
     const layer = element("div", "one-time-layer");
-    const dialog = element("section", "one-time-paper");
+    const dialog = element("section", "one-time-card");
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-labelledby", "oneTimeTitle");
@@ -443,6 +482,7 @@ googleLoginBtn?.addEventListener("click", async () => {
     }
 });
 
+setupDeveloperTabs();
 bindDocumentation();
 
 window.addEventListener("beforeunload", () => {
