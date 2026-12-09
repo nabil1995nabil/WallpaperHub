@@ -189,7 +189,7 @@ function renderTokens(tokens) {
         const empty = element("div", "empty-note");
         empty.append(
             element("span", "", "✎"),
-            element("strong", "", "دفترك ما زال فارغاً"),
+            element("strong", "", "لا توجد مفاتيح حتى الآن"),
             element("small", "", "أنشئ أول مفتاح لتبدأ ربط تطبيقك بمكتبة الخلفيات.")
         );
         tokensList.append(empty);
@@ -444,12 +444,6 @@ googleLoginBtn?.addEventListener("click", async () => {
 });
 
 bindDocumentation();
-$("#todayStamp").textContent = "API JOURNAL · " + new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC"
-}).format(new Date()).toUpperCase();
 
 window.addEventListener("beforeunload", () => {
     try { authSubscription?.unsubscribe?.(); } catch (_error) {}
