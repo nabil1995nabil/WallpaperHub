@@ -504,6 +504,46 @@ function prepareUploadJobs(files){
 }
 
 let publisherSession = null;
+
+function setWallpaperHubPickControl(permissions){
+  const field = $("wallpaperHubPickField");
+  const button = $("wallpaperHubPickButton");
+  if(!field || !button) return;
+
+  const allowed = permissions?.canCurateOfficialPicks === true ||
+    (permissions?.owner === true && permissions?.admin !== true);
+
+  field.hidden = !allowed;
+  if(!allowed){
+    button.setAttribute("aria-pressed","false");
+    button.classList.remove("is-active");
+    const label = button.querySelector(".owner-pick-button-label");
+    const state = button.querySelector(".owner-pick-button-state");
+    if(label) label.textContent = "إضافة إلى ترشيحات WallpaperHub";
+    if(state) state.textContent = "غير مفعّل";
+  }
+}
+
+const wallpaperHubPickButton = $("wallpaperHubPickButton");
+if(wallpaperHubPickButton){
+  wallpaperHubPickButton.addEventListener("click",()=>{
+    const permissions = publisherSession?.permissions || {};
+    if(permissions.canCurateOfficialPicks !== true &&
+       !(permissions.owner === true && permissions.admin !== true)){
+      return;
+    }
+    const enabled = wallpaperHubPickButton.getAttribute("aria-pressed") !== "true";
+    wallpaperHubPickButton.setAttribute("aria-pressed",String(enabled));
+    wallpaperHubPickButton.classList.toggle("is-active",enabled);
+    const label = wallpaperHubPickButton.querySelector(".owner-pick-button-label");
+    const state = wallpaperHubPickButton.querySelector(".owner-pick-button-state");
+    if(label) label.textContent = enabled
+      ? "ستظهر في ترشيحات WallpaperHub"
+      : "إضافة إلى ترشيحات WallpaperHub";
+    if(state) state.textContent = enabled ? "مفعّل" : "غير مفعّل";
+  });
+}
+
 let telegramPublisherAccessToken = "";
 let telegramPublisherTokenExpiresAt = 0;
 function getTelegramWebApp(){
@@ -549,6 +589,7 @@ async function startGoogleLogin(){
 }
 
 function setProfileGate(message,loggedIn=false){
+  setWallpaperHubPickControl(null);
   const notice=$("roleNotice");
   const inTelegram = Boolean(getTelegramWebApp());
   notice.hidden=false;
@@ -629,6 +670,7 @@ async function loadPublisherSession(){
       }
 
       publisherSession=data;
+      setWallpaperHubPickControl(data.permissions || {});
       $("publishForm").hidden=false;
       const oldGate=$("publishLoginGate");if(oldGate)oldGate.hidden=true;
       $("roleTitle").textContent=data.permissions.canPublishDirectly?"النشر المباشر متاح لحسابك":"إرسال الخلفيات للمراجعة";
@@ -853,7 +895,11 @@ form.addEventListener("submit",async e=>{
           tags,colors,
           device:$("wallDevice").value,
           is360:$("is360").checked,
-          scheduledAt:$("scheduleAt").value||null
+          scheduledAt:$("scheduleAt").value||null,
+          wallpaperHubPick:Boolean(
+            publisherSession?.permissions?.canCurateOfficialPicks === true &&
+            wallpaperHubPickButton?.getAttribute("aria-pressed") === "true"
+          )
         };
         const endpoint=publisherSession.permissions.canPublishDirectly?"/api/wallpapers":"/api/publish/submissions";
         const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify(payload)});
@@ -896,6 +942,7 @@ supabase.auth.onAuthStateChange((event, session)=>{
     queueMicrotask(()=>loadPublisherSession());
   }else if(event==="SIGNED_OUT"){
     publisherSession=null;
+    setWallpaperHubPickControl(null);
     setProfileGate("تم تسجيل الخروج. سجّل الدخول مجدداً للمتابعة.");
   }
 });
