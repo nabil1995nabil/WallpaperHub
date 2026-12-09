@@ -9213,10 +9213,11 @@ async function verifyApiToken(req,res,next){
 
         const allowedOrigin = normalizeAllowedOrigin(apiToken.domain || "");
         if(allowedOrigin){
+            const rawOrigin = String(req.headers.origin || "").trim();
             const incomingOrigin = requestOrigin(req);
-            // Browser requests must match the registered origin. Server-to-server
-            // requests without Origin/Referer are allowed to use the secret key.
-            if(incomingOrigin && incomingOrigin !== allowedOrigin){
+            // Browser requests must match the registered origin. Reject malformed
+            // Origin values; server-to-server requests without Origin/Referer remain valid.
+            if((rawOrigin && !incomingOrigin) || (incomingOrigin && incomingOrigin !== allowedOrigin)){
                 return res.status(403).json({success:false,code:"API_ORIGIN_BLOCKED",message:"هذا المفتاح غير مفعّل لهذا النطاق."});
             }
         }
