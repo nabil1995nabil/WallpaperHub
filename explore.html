@@ -1,161 +1,97 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#fbfaf6">
-    <meta name="description" content="دفتر استكشاف WallpaperHub — صفحات من الصور والإلهام، مرتبة على طريقة ألبوم الذكريات.">
-    <meta name="robots" content="index,follow">
-    <link rel="canonical" href="https://wallpaperhub-morocco.vercel.app/explore.html">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="دفتر الاستكشاف | WallpaperHub">
-    <meta property="og:description" content="افتح صفحات من الصور والإلهام واكتشف خلفيتك القادمة.">
-    <meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/explore.html">
-    <title>دفتر الاستكشاف | WallpaperHub</title>
-    <link rel="preconnect" href="https://ik.imagekit.io" crossorigin>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/theme.css">
-    <link rel="stylesheet" href="bottom-nav.css">
-    <link rel="stylesheet" href="effects.css">
-    <link rel="stylesheet" href="explore.css?v=20261123-memory-notebook-2">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#edf1f5">
+<meta name="description" content="استكشف عوالم WallpaperHub في معرض ثلاثي الأبعاد واكتشف خلفيات جديدة.">
+<meta name="robots" content="index,follow">
+<link rel="canonical" href="https://wallpaperhub-morocco.vercel.app/explore.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="الاستكشاف ثلاثي الأبعاد | WallpaperHub">
+<meta property="og:description" content="ادخل إلى معرض WallpaperHub ثلاثي الأبعاد واكتشف خلفيتك القادمة.">
+<meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/explore.html">
+<title>الاستكشاف ثلاثي الأبعاد | WallpaperHub</title>
+<link rel="preconnect" href="https://ik.imagekit.io" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="bottom-nav.css">
+<link rel="stylesheet" href="effects.css">
+<link rel="stylesheet" href="explore.css?v=20261209-immersive-3d-1">
 </head>
 <body class="explore-body">
-    <div class="journal-shell">
-        <header class="journal-topbar">
-            <a class="journal-brand" href="home.html" aria-label="WallpaperHub — الرئيسية">
-                <span class="journal-brand-mark">W</span>
-                <span>Wallpaper<span class="brand-accent">Hub</span></span>
-            </a>
-            <div class="journal-top-actions">
-                <span class="journal-edition">THE INSPIRATION JOURNAL · 01</span>
-                <button id="randomWallpaperBtn" class="journal-random" type="button" aria-label="افتح ذكرى عشوائية" title="فاجئني">
-                    <span class="material-icons" aria-hidden="true">shuffle</span>
-                </button>
-            </div>
-        </header>
-
-        <main class="journal-page">
-            <div class="journal-page-edge" aria-hidden="true"></div>
-
-            <section class="journal-cover" aria-labelledby="exploreTitle">
-                <div class="cover-copy">
-                    <div class="cover-kicker"><span class="ink-dot"></span> دفتر الصور · صفحة الاستكشاف</div>
-                    <h1 id="exploreTitle">بعض الصور<br>تشبه <em>الذكريات.</em></h1>
-                    <p class="cover-intro">صفحات صغيرة تجمع أشياء جميلة من عوالم مختلفة. تصفّح بهدوء، فقد تجد الصورة التي تشبهك.</p>
-
-                    <form id="exploreSearchForm" class="journal-search" role="search">
-                        <span class="material-icons" aria-hidden="true">search</span>
-                        <input id="exploreSearchInput" type="search" autocomplete="off" placeholder="اكتب كلمة تبحث عنها..." aria-label="ابحث عن خلفية">
-                        <button id="clearExploreSearch" type="button" aria-label="مسح البحث" hidden>
-                            <span class="material-icons" aria-hidden="true">close</span>
-                        </button>
-                    </form>
-
-                    <div class="cover-handnote">
-                        <span class="handnote-star">✳</span>
-                        <span>لا تتعجل… أجمل الأشياء تُكتشف بالصدفة.</span>
-                    </div>
-                </div>
-
-                <a id="featuredWallpaperLink" class="hero-polaroid" href="all-wallpapers.html" aria-label="افتح الصورة المختارة">
-                    <span class="photo-tape hero-tape" aria-hidden="true"></span>
-                    <span class="hero-photo-frame">
-                        <img id="featuredWallpaperImage" src="/assets/logo/no-image.png" alt="" fetchpriority="high">
-                        <span class="hero-photo-number">01</span>
-                    </span>
-                    <span class="hero-polaroid-caption">
-                        <span class="caption-overline">صورة من هذا الدفتر</span>
-                        <strong id="featuredWallpaperTitle">نجهّز لك الصفحة الأولى...</strong>
-                        <small id="featuredWallpaperMeta">لقطة تستحق أن نتوقف عندها</small>
-                    </span>
-                    <span class="hero-sticker" aria-hidden="true">ذكريات<br>جميلة</span>
-                </a>
-
-                <span class="cover-vertical-note" aria-hidden="true">COLLECT MOMENTS · KEEP BEAUTY</span>
-                <span class="cover-page-number" aria-hidden="true">01 / 04</span>
-            </section>
-
-            <div class="paper-divider" aria-hidden="true"><span>✦</span><i></i><span>✦</span></div>
-
-            <section id="exploreSearchResults" class="journal-search-results" hidden aria-labelledby="searchResultsTitle">
-                <div class="journal-section-heading">
-                    <span class="section-overline">ملاحظة جديدة · SEARCH</span>
-                    <h2 id="searchResultsTitle">وجدنا لك بعض الصفحات</h2>
-                    <p id="searchResultsCount"></p>
-                </div>
-                <div id="searchResultsGrid" class="memory-collage search-collage" aria-live="polite"></div>
-                <p id="searchEmptyState" class="journal-empty" hidden>لم نعثر على صورة بهذا الوصف. جرّب كلمة مختلفة.</p>
-            </section>
-
-            <section class="journal-album" aria-labelledby="albumTitle">
-                <div class="journal-section-heading album-heading">
-                    <div>
-                        <span class="section-overline">02 · FROM THE COLLECTION</span>
-                        <h2 id="albumTitle">قصاصات من ألبومنا</h2>
-                        <p>أربع لقطات، وأربع حكايات صغيرة تحتفظ بها عيناك.</p>
-                    </div>
-                    <span class="album-handmark" aria-hidden="true">مختارة<br>بعناية</span>
-                </div>
-
-                <div id="curatedWallpaperGrid" class="memory-collage" aria-live="polite">
-                    <div class="memory-skeleton skeleton-one"></div>
-                    <div class="memory-skeleton skeleton-two"></div>
-                    <div class="memory-skeleton skeleton-three"></div>
-                    <div class="memory-skeleton skeleton-four"></div>
-                </div>
-
-                <div class="album-tailnote">
-                    <span class="tailnote-line"></span>
-                    <span>انتهت هذه الصفحة… لكن الألبوم ما زال مليئاً بالقصص.</span>
-                    <span class="tailnote-line"></span>
-                </div>
-            </section>
-
-            <section class="journal-index" aria-labelledby="indexTitle">
-                <div class="index-paperclip" aria-hidden="true"></div>
-                <div class="index-note-head">
-                    <span class="section-overline">03 · PAGE INDEX</span>
-                    <h2 id="indexTitle">إلى أي صفحة تريد الذهاب؟</h2>
-                    <p>اترك أثراً صغيراً، واختر العالم الذي يشبه مزاجك.</p>
-                </div>
-                <nav class="index-words" aria-label="فهرس التصنيفات">
-                    <a class="index-word index-nature" href="all-wallpapers.html?category=nature">الطبيعة <span>↗</span></a>
-                    <a class="index-word index-cars" href="all-wallpapers.html?category=cars">السيارات <span>↗</span></a>
-                    <a class="index-word index-anime" href="all-wallpapers.html?category=anime">الأنمي <span>↗</span></a>
-                    <a class="index-word index-space" href="all-wallpapers.html?category=space">الفضاء <span>↗</span></a>
-                    <a class="index-word index-games" href="all-wallpapers.html?category=games">الألعاب <span>↗</span></a>
-                    <a class="index-word index-amoled" href="all-wallpapers.html?category=amoled">AMOLED <span>↗</span></a>
-                    <a class="index-word index-all" href="categories.html">كل التصنيفات <span>↗</span></a>
-                </nav>
-                <span class="index-ink-stroke" aria-hidden="true"></span>
-            </section>
-
-            <section class="journal-last-page">
-                <span class="last-page-stamp">THE END?</span>
-                <p>كل شاشة لها حكاية.</p>
-                <h2>اكتب حكايتك<br><em>بخلفية جديدة.</em></h2>
-                <a href="all-wallpapers.html" class="last-page-link">افتح مكتبة الخلفيات <span class="material-icons" aria-hidden="true">north_east</span></a>
-                <span class="last-page-flower" aria-hidden="true">✳</span>
-            </section>
-
-            <div id="exploreFeedback" class="journal-feedback" role="status" hidden></div>
-
-            <footer class="journal-footer">
-                <span>WallpaperHub</span>
-                <span class="footer-dot">✳</span>
-                <span>صُنع ليبقى الجمال قريباً.</span>
-            </footer>
-        </main>
-    </div>
-
-    <div id="bottomNav"></div>
-
-    <script src="js/components.js"></script>
-    <script src="bottom-nav-20d.js?v=20261123-single-active-1"></script>
-    <script src="theme.js"></script>
-    <script type="module" src="explore.js?v=20261123-memory-notebook-2"></script>
-</body>
-</html>
+<div class="explore-shell">
+<header class="explore-topbar">
+<a class="explore-brand" href="home.html" aria-label="WallpaperHub — الرئيسية"><span class="brand-mark">W</span><span class="brand-name">Wallpaper<span>Hub</span></span></a>
+<div class="topbar-meta"><span class="topbar-edition">THE DIGITAL WORLDS</span><span class="topbar-live"><i></i> معرض مفتوح</span></div>
+<button id="randomWallpaperBtn" class="topbar-random" type="button" aria-label="افتح خلفية عشوائية" title="فاجئني"><span class="material-icons" aria-hidden="true">shuffle</span></button>
+</header>
+<main class="journal-page">
+<section class="explore-scene" aria-labelledby="exploreTitle">
+<div class="scene-grid" aria-hidden="true"></div><div class="scene-glow scene-glow-one" aria-hidden="true"></div><div class="scene-glow scene-glow-two" aria-hidden="true"></div>
+<div class="scene-orbit orbit-one" aria-hidden="true"></div><div class="scene-orbit orbit-two" aria-hidden="true"></div><div class="scene-floor" aria-hidden="true"></div>
+<div class="scene-copy">
+<span class="scene-kicker"><i></i> مساحة الاستكشاف · 3D GALLERY</span>
+<h1 id="exploreTitle">لا تتصفح الصور فقط…<br><em>ادخل إلى عوالمها.</em></h1>
+<p>معرض رقمي يتنفس بالعمق والحركة. اكتشف خلفيات من زوايا مختلفة، واختر المشهد الذي يشبهك.</p>
+<form id="exploreSearchForm" class="scene-search" role="search">
+<span class="material-icons" aria-hidden="true">search</span>
+<input id="exploreSearchInput" type="search" autocomplete="off" placeholder="ابحث عن عالم… طبيعة، أنمي، سيارات" aria-label="ابحث عن خلفية">
+<button id="clearExploreSearch" type="button" aria-label="مسح البحث" hidden><span class="material-icons" aria-hidden="true">close</span></button>
+</form>
+<div class="scene-actions"><a href="#worlds" class="scene-primary-action">اكتشف العوالم <span class="material-icons" aria-hidden="true">south</span></a><span class="scene-hint"><span class="material-icons" aria-hidden="true">3d_rotation</span> حرّك المؤشر لاستكشاف العمق</span></div>
+<div class="scene-facts"><div><strong>01</strong><span>عوالم متنوعة</span></div><i></i><div><strong>02</strong><span>صور مختارة</span></div><i></i><div><strong>∞</strong><span>إلهام متجدد</span></div></div>
+</div>
+<div class="scene-visual">
+<div class="scene-platform platform-back" aria-hidden="true"></div><div class="scene-platform platform-front" aria-hidden="true"></div>
+<div class="scene-floating-label label-top" aria-hidden="true"><span class="material-icons">blur_on</span> DEPTH MODE</div><div class="scene-floating-label label-bottom" aria-hidden="true"><span class="material-icons">auto_awesome</span> CURATED FOR YOU</div>
+<span class="scene-orbit-dot dot-one" aria-hidden="true"></span><span class="scene-orbit-dot dot-two" aria-hidden="true"></span>
+<a id="featuredWallpaperLink" class="scene-feature-card" href="all-wallpapers.html" aria-label="افتح الصورة المختارة">
+<span class="feature-card-topline"><span class="feature-card-dot"></span> FEATURED DISCOVERY <small>01 / 01</small></span>
+<span class="feature-image-wrap"><img id="featuredWallpaperImage" src="/assets/logo/no-image.png" alt="" fetchpriority="high"><span class="feature-image-shade"></span><span class="feature-image-tag"><span class="material-icons" aria-hidden="true">open_in_full</span> افتح المشهد</span></span>
+<span class="feature-card-caption"><small id="featuredWallpaperMeta">لقطة من مكتبة WallpaperHub</small><strong id="featuredWallpaperTitle">نجهّز لك عالماً جديداً…</strong><span class="feature-card-arrow material-icons" aria-hidden="true">north_west</span></span>
+</a>
+<div class="scene-mini-card mini-card-left" aria-hidden="true"><span class="material-icons">landscape</span><small>EXPLORE</small></div><div class="scene-mini-card mini-card-right" aria-hidden="true"><span class="material-icons">photo_camera</span><small>DISCOVER</small></div>
+</div>
+<span class="scene-corner-note" aria-hidden="true">WALLPAPERHUB / DIGITAL EXHIBITION</span>
+</section>
+<section id="exploreSearchResults" class="explore-search-results" hidden aria-labelledby="searchResultsTitle">
+<div class="section-heading"><div><span class="section-kicker">SEARCH PORTAL</span><h2 id="searchResultsTitle">نتائج من عوالم مختلفة</h2><p id="searchResultsCount"></p></div><span class="section-symbol material-icons" aria-hidden="true">travel_explore</span></div>
+<div id="searchResultsGrid" class="memory-collage search-collage" aria-live="polite"></div><p id="searchEmptyState" class="explore-empty" hidden>لم نعثر على صورة بهذا الوصف. جرّب كلمة مختلفة.</p>
+</section>
+<section class="discovery-section" aria-labelledby="discoveryTitle">
+<div class="section-heading"><div><span class="section-kicker">01 · SELECTED DIMENSIONS</span><h2 id="discoveryTitle">بوابة إلى مشاهد مختارة</h2><p>مجموعة تتغير مع كل زيارة، من مكتبة WallpaperHub.</p></div><span class="section-index">01—04</span></div>
+<div id="curatedWallpaperGrid" class="memory-collage" aria-live="polite"><div class="gallery-skeleton"></div><div class="gallery-skeleton"></div><div class="gallery-skeleton"></div><div class="gallery-skeleton"></div></div>
+<div class="gallery-footnote"><span></span> كل صورة نافذة إلى عالم مستقل <span></span></div>
+</section>
+<section class="worlds-section" id="worlds" aria-labelledby="worldsTitle">
+<div class="section-heading"><div><span class="section-kicker">02 · CHOOSE YOUR UNIVERSE</span><h2 id="worldsTitle">أي عالم تريد أن تزور؟</h2><p>اختر بوابة، وانتقل مباشرة إلى مجموعتها.</p></div><span class="section-symbol material-icons" aria-hidden="true">explore</span></div>
+<nav class="world-portals" aria-label="عوالم الخلفيات">
+<a class="world-portal portal-nature" href="all-wallpapers.html?category=nature"><span class="portal-visual"><span class="material-icons">forest</span><i></i></span><span class="portal-copy"><strong>الطبيعة</strong><small>NATURE WORLD</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-space" href="all-wallpapers.html?category=space"><span class="portal-visual"><span class="material-icons">rocket_launch</span><i></i></span><span class="portal-copy"><strong>الفضاء</strong><small>BEYOND EARTH</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-anime" href="all-wallpapers.html?category=anime"><span class="portal-visual"><span class="material-icons">auto_awesome</span><i></i></span><span class="portal-copy"><strong>الأنمي</strong><small>ANIME REALM</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-cars" href="all-wallpapers.html?category=cars"><span class="portal-visual"><span class="material-icons">directions_car</span><i></i></span><span class="portal-copy"><strong>السيارات</strong><small>VELOCITY</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-games" href="all-wallpapers.html?category=games"><span class="portal-visual"><span class="material-icons">sports_esports</span><i></i></span><span class="portal-copy"><strong>الألعاب</strong><small>GAME WORLDS</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-amoled" href="all-wallpapers.html?category=amoled"><span class="portal-visual"><span class="material-icons">dark_mode</span><i></i></span><span class="portal-copy"><strong>AMOLED</strong><small>PURE BLACK</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-religious" href="all-wallpapers.html?category=religious"><span class="portal-visual"><span class="material-icons">mosque</span><i></i></span><span class="portal-copy"><strong>الخلفيات الدينية</strong><small>PEACE & LIGHT</small></span><span class="portal-arrow material-icons">north_west</span></a>
+<a class="world-portal portal-all" href="categories.html"><span class="portal-visual"><span class="material-icons">apps</span><i></i></span><span class="portal-copy"><strong>كل التصنيفات</strong><small>ALL DIMENSIONS</small></span><span class="portal-arrow material-icons">north_west</span></a>
+</nav>
+</section>
+<section class="final-explore-panel">
+<div class="final-panel-orbit" aria-hidden="true"></div><span class="final-panel-kicker">YOUR SCREEN · YOUR WORLD</span>
+<h2>المشهد القادم<br><em>قد يكون لك.</em></h2><p>مكتبة كبيرة من الصور تنتظرك. افتح المعرض الكامل واختر خلفية تليق بشاشتك.</p>
+<a href="all-wallpapers.html" class="final-panel-link">دخول مكتبة الخلفيات <span class="material-icons" aria-hidden="true">arrow_back</span></a>
+</section>
+<div id="exploreFeedback" class="explore-feedback" role="status" hidden></div>
+<footer class="explore-footer"><a href="home.html">Wallpaper<span>Hub</span></a><span class="footer-separator"></span><span>اكتشف العالم من زاوية أخرى.</span><span class="footer-edition">3D / 2026</span></footer>
+</main></div>
+<div id="bottomNav"></div>
+<script src="js/components.js"></script>
+<script src="bottom-nav-20d.js?v=20261123-single-active-1"></script>
+<script src="theme.js"></script>
+<script src="js/performance-engine.js"></script>
+<script type="module" src="explore.js?v=20261209-immersive-3d-1"></script>
+</body></html>
