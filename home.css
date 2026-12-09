@@ -2042,3 +2042,77 @@ body.dark .home-recommendation-note[data-state="ready"]{
 @media(max-width:420px){
     .home-recommendation-note{font-size:11px;padding:9px 11px}
 }
+
+
+/* Official WallpaperHub picks — blue editorial identity. */
+.wallpaperhub-picks-section[hidden]{display:none!important}
+.wallpaperhub-picks-section .title{align-items:center}
+.wallpaperhub-picks-title{
+    color:#176bd2!important;
+    letter-spacing:-.25px;
+}
+.wallpaperhub-picks-title span{
+    color:#287ee7;
+    font-weight:950;
+}
+.wallpaperhub-picks-mark{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    flex:0 0 auto;
+    padding:7px 10px;
+    border:1px solid rgba(39,119,220,.2);
+    border-radius:999px;
+    color:#226fc9;
+    background:#eef5ff;
+    font-size:10px;
+    font-weight:850;
+    white-space:nowrap;
+}
+.wallpaperhub-picks-note{
+    margin:-5px 0 11px;
+    color:var(--muted);
+    font-size:12px;
+    line-height:1.75;
+}
+.wallpaperhub-pick-badge{
+    position:absolute;
+    z-index:4;
+    top:9px;
+    right:9px;
+    display:inline-flex;
+    align-items:center;
+    gap:4px;
+    max-width:calc(100% - 18px);
+    padding:6px 9px;
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,.35);
+    border-radius:999px;
+    color:#fff;
+    background:rgba(28,105,202,.94);
+    box-shadow:0 4px 12px rgba(16,64,125,.22);
+    font-size:9px;
+    font-weight:900;
+    line-height:1;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    pointer-events:none;
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+}
+body.dark .wallpaperhub-picks-title,
+body.dark .wallpaperhub-picks-title span{color:#78b3ff!important}
+body.dark .wallpaperhub-picks-mark{
+    border-color:rgba(107,168,244,.25);
+    color:#9dcaff;
+    background:rgba(46,104,176,.18);
+}
+body.dark .wallpaperhub-pick-badge{
+    border-color:rgba(255,255,255,.16);
+    background:rgba(24,91,177,.96);
+}
+@media(max-width:420px){
+    .wallpaperhub-picks-mark{padding:6px 8px;font-size:9px}
+    .wallpaperhub-picks-title{font-size:17px!important}
+    .wallpaperhub-picks-note{font-size:11px}
+}
