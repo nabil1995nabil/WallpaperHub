@@ -9,7 +9,7 @@ let homeCategoryCatalogPromise = null;
 async function ensureHomeCategoryCatalog(){
     if(homeCategoryCatalogPromise) return homeCategoryCatalogPromise;
     homeCategoryCatalogPromise = (async()=>{
-        const response = await fetch("/data/categories.json?v=20261128-catalog-2",{cache:"no-store",headers:{Accept:"application/json"}});
+        const response = await fetch("/data/categories.json?v=20261209-daily-whispers-1",{cache:"no-store",headers:{Accept:"application/json"}});
         if(!response.ok) throw new Error("تعذر تحميل الأقسام الموحدة");
         const data = await response.json();
         if(!Array.isArray(data.categories) || !data.categories.length) throw new Error("دليل الأقسام فارغ");
