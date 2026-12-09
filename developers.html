@@ -109,7 +109,7 @@
                 </div>
                 <div class="field-group"><label for="projectSelect">المشروع المرتبط</label><select id="projectSelect" name="projectId"><option value="">بدون مشروع محدد</option></select><small>يمكنك إنشاء المشاريع وإدارتها من قسم مفاتيحك الحالية.</small></div>
                 <div class="field-row">
-                  <div class="field-group"><label for="tokenEnvironment">بيئة المفتاح</label><select id="tokenEnvironment" name="environment"><option value="live" selected>إنتاج — Live</option><option value="test">تجربة — Test</option></select></div>
+                  <div class="field-group"><label for="tokenEnvironment">بيئة المفتاح</label><select id="tokenEnvironment" name="environment"><option value="live" selected>إنتاج — Live</option><option value="test">تجربة — Test</option></select><small>مفتاح Test منفصل للتجربة، لكنه يقرأ نفس مكتبة الخلفيات المنشورة ويستهلك حصته الخاصة.</small></div>
                   <div class="field-group"><label for="tokenExpiry">مدة الصلاحية</label><select id="tokenExpiry" name="expiresInDays"><option value="30">30 يوماً</option><option value="90" selected>90 يوماً</option><option value="365">سنة واحدة</option><option value="0">بدون انتهاء</option></select></div>
                 </div>
                 <div class="field-group scopes-field"><span class="field-label">صلاحيات المفتاح</span>
@@ -356,6 +356,6 @@ print(response.json()["data"])</code></pre><button class="small-copy" data-copy-
 
   <div id="apiToast" class="api-toast" role="status" aria-live="polite"></div>
   <script src="/theme.js?v=20261209-profile-theme"></script>
-  <script type="module" src="/developers.js?v=20261209-developer-suite-2"></script>
+  <script type="module" src="/developers.js?v=20261209-developer-suite-3"></script>
 </body>
 </html>
