@@ -179,6 +179,12 @@ document.getElementById("weatherTimeWallpapers");
 const recommendedContainer =
 document.getElementById("recommendedWallpapers");
 
+const wallpaperHubPicksSection =
+document.getElementById("wallpaperHubPicksSection");
+
+const wallpaperHubPicksContainer =
+document.getElementById("wallpaperHubPicks");
+
 const dynamicSections =
 document.getElementById("dynamicSections");
 
@@ -217,6 +223,7 @@ async function loadWallpapers() {
 
         initSlider(wallpapers);
         renderPopular();
+        renderWallpaperHubPicks();
         renderDownloaded();
         renderLiked();
         renderLatest();
@@ -487,6 +494,34 @@ function renderRecommended() {
     }
 
     recommendedContainer.innerHTML = source.map(createWallpaperCard).join("");
+}
+
+// =======================================
+// ترشيحات WallpaperHub الرسمية
+// لا تظهر إلا الخلفيات التي اختارها مالك الموقع من صفحة النشر.
+// =======================================
+function renderWallpaperHubPicks(){
+    if(!wallpaperHubPicksSection || !wallpaperHubPicksContainer) return;
+
+    const picks = (Array.isArray(wallpapers) ? wallpapers : [])
+        .filter(wall => wall?.isWallpaperHubPick === true)
+        .sort((a,b)=>Number(b.id || 0)-Number(a.id || 0))
+        .slice(0,12);
+
+    wallpaperHubPicksContainer.replaceChildren();
+    if(!picks.length){
+        wallpaperHubPicksSection.hidden = true;
+        return;
+    }
+
+    wallpaperHubPicksSection.hidden = false;
+    wallpaperHubPicksContainer.innerHTML = picks.map(createWallpaperCard).join("");
+    wallpaperHubPicksContainer.querySelectorAll(".wall-card").forEach(card=>{
+        const badge = document.createElement("span");
+        badge.className = "wallpaperhub-pick-badge";
+        badge.textContent = "✦ WallpaperHub";
+        card.appendChild(badge);
+    });
 }
 
 // =======================================
