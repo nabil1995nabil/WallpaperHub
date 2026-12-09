@@ -70,6 +70,11 @@
             <button class="developer-tab" id="tab-routes" type="button" role="tab" data-dev-tab="panel-routes" aria-controls="panel-routes" aria-selected="false" tabindex="-1">
               <span class="tab-icon" aria-hidden="true">⌘</span><span>دليل نقاط API</span>
             </button>
+            <button class="developer-tab" id="tab-logs" type="button" role="tab" data-dev-tab="panel-logs" aria-controls="panel-logs" aria-selected="false" tabindex="-1"><span class="tab-icon" aria-hidden="true">≋</span><span>سجل الطلبات</span></button>
+            <button class="developer-tab" id="tab-analytics" type="button" role="tab" data-dev-tab="panel-analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1"><span class="tab-icon" aria-hidden="true">▥</span><span>الإحصائيات</span></button>
+            <button class="developer-tab" id="tab-errors" type="button" role="tab" data-dev-tab="panel-errors" aria-controls="panel-errors" aria-selected="false" tabindex="-1"><span class="tab-icon" aria-hidden="true">ⓘ</span><span>دليل الأخطاء</span></button>
+            <button class="developer-tab" id="tab-updates" type="button" role="tab" data-dev-tab="panel-updates" aria-controls="panel-updates" aria-selected="false" tabindex="-1"><span class="tab-icon" aria-hidden="true">↻</span><span>تحديثات API</span></button>
+            <button class="developer-tab" id="tab-library" type="button" role="tab" data-dev-tab="panel-library" aria-controls="panel-library" aria-selected="false" tabindex="-1"><span class="tab-icon" aria-hidden="true">▤</span><span>مكتبة المشاريع</span></button>
           </nav>
 
           <div class="tab-panels">
@@ -102,7 +107,19 @@
                     <option value="200">200 خلفية يومياً</option>
                   </select>
                 </div>
-
+                <div class="field-group"><label for="projectSelect">المشروع المرتبط</label><select id="projectSelect" name="projectId"><option value="">بدون مشروع محدد</option></select><small>يمكنك إنشاء المشاريع وإدارتها من قسم مفاتيحك الحالية.</small></div>
+                <div class="field-row">
+                  <div class="field-group"><label for="tokenEnvironment">بيئة المفتاح</label><select id="tokenEnvironment" name="environment"><option value="live" selected>إنتاج — Live</option><option value="test">تجربة — Test</option></select></div>
+                  <div class="field-group"><label for="tokenExpiry">مدة الصلاحية</label><select id="tokenExpiry" name="expiresInDays"><option value="30">30 يوماً</option><option value="90" selected>90 يوماً</option><option value="365">سنة واحدة</option><option value="0">بدون انتهاء</option></select></div>
+                </div>
+                <div class="field-group scopes-field"><span class="field-label">صلاحيات المفتاح</span>
+                  <div class="scope-options">
+                    <label><input type="checkbox" name="tokenScope" value="read:wallpapers" checked><span>قراءة الخلفيات</span></label>
+                    <label><input type="checkbox" name="tokenScope" value="read:search" checked><span>البحث</span></label>
+                    <label><input type="checkbox" name="tokenScope" value="read:categories" checked><span>الأقسام</span></label>
+                    <label><input type="checkbox" name="tokenScope" value="read:trending" checked><span>الأكثر رواجاً</span></label>
+                  </div><small>يمكنك تقليل صلاحيات المفتاح حسب حاجة مشروعك.</small>
+                </div>
                 <button class="primary-action" type="submit" id="createTokenButton">
                   <span aria-hidden="true">＋</span><span>إنشاء المفتاح</span><b aria-hidden="true">↙</b>
                 </button>
@@ -121,6 +138,15 @@
               <div id="tokensList" class="tokens-list" aria-live="polite">
                 <div class="empty-note"><span>✎</span><strong>جاري تحميل المفاتيح...</strong><small>يتم جلب مفاتيح حسابك بأمان.</small></div>
               </div>
+              <section class="projects-manager" aria-labelledby="projectsTitle">
+                <div class="subsection-heading"><div><h3 id="projectsTitle">مشاريعك</h3><p>اجمع مفاتيح كل تطبيق في مشروع مستقل.</p></div><span class="soft-count" id="projectsCount">0 / 20</span></div>
+                <form id="createProjectForm" class="project-create-form">
+                  <div class="field-group"><label for="projectName">اسم المشروع</label><input id="projectName" name="name" type="text" minlength="2" maxlength="80" placeholder="مثال: تطبيق Android" required></div>
+                  <div class="field-group"><label for="projectDescription">وصف مختصر (اختياري)</label><input id="projectDescription" name="description" type="text" maxlength="500" placeholder="الغرض من هذا المشروع"></div>
+                  <button class="primary-action compact-action" type="submit" id="createProjectButton">إنشاء مشروع</button>
+                </form>
+                <div id="projectsList" class="projects-list" aria-live="polite"><div class="empty-note">جاري تحميل المشاريع...</div></div>
+              </section>
             </section>
             </section>
             <section class="tab-panel" id="panel-quick" role="tabpanel" aria-labelledby="tab-quick" hidden>
@@ -163,6 +189,28 @@ console.log(result.data, result.pagination, result.remaining);</code></pre>
               <div><b>03</b><span>تُحسب الحصة بعدد الخلفيات المعادة فعلياً، وليس بعدد الطلبات، ويُعاد ضبطها يومياً بتوقيت UTC.</span></div>
             </div>
           </section>
+
+              <section class="surface-card playground-card" aria-labelledby="playgroundTitle">
+                <div class="section-heading"><div><h2 id="playgroundTitle">مختبر API التفاعلي</h2><p>جرّب نقاط API مباشرة، وشاهد الاستجابة وزمن التنفيذ.</p></div><span class="live-mark">LIVE TEST</span></div>
+                <div class="field-group"><label for="playgroundKey">مفتاح API</label><input id="playgroundKey" type="password" autocomplete="off" spellcheck="false" placeholder="wall_live_… أو wall_test_…"><small>يُستخدم في هذه الجلسة فقط، ولا يُحفظ في المتصفح أو يُرسل إلى سجلات الموقع.</small></div>
+                <div class="field-row"><div class="field-group"><label for="playgroundEndpoint">نقطة API</label><select id="playgroundEndpoint"><option value="wallpapers">قائمة الخلفيات</option><option value="search">البحث</option><option value="categories">الأقسام</option><option value="random">خلفيات عشوائية</option><option value="trending">الأكثر رواجاً</option><option value="detail">تفاصيل خلفية</option></select></div><div class="field-group"><label for="playgroundWallpaperId">معرّف الخلفية (للتفاصيل)</label><input id="playgroundWallpaperId" type="number" min="1" step="1" placeholder="مثال: 125"></div></div>
+                <div class="field-row"><div class="field-group"><label for="playgroundSearch">عبارة البحث</label><input id="playgroundSearch" maxlength="120" placeholder="Nature, cars..."></div><div class="field-group"><label for="playgroundCategory">القسم</label><input id="playgroundCategory" maxlength="80" placeholder="nature أو اسم القسم"></div></div>
+                <div class="field-row field-row-three"><div class="field-group"><label for="playgroundDevice">الجهاز</label><select id="playgroundDevice"><option value="all">الكل</option><option value="phone">هاتف</option><option value="desktop">حاسوب</option><option value="tablet">لوحي</option></select></div><div class="field-group"><label for="playgroundQuality">الجودة</label><select id="playgroundQuality"><option value="">الكل</option><option value="hd">HD</option><option value="fhd">FHD</option><option value="2k">2K</option><option value="4k">4K</option></select></div><div class="field-group"><label for="playgroundLimit">عدد النتائج</label><select id="playgroundLimit"><option>5</option><option selected>10</option><option>20</option><option>50</option></select></div></div>
+                <div class="playground-actions"><button id="runPlayground" class="primary-action" type="button">تنفيذ الطلب</button><button id="clearPlayground" class="secondary-action" type="button">مسح النتيجة</button></div>
+                <div class="playground-result-head"><strong>الاستجابة</strong><span id="playgroundMeta">لم يتم تنفيذ طلب بعد</span></div>
+                <pre class="code-block response-code"><code id="playgroundResponse">{
+  "message": "اختر نقطة API وأدخل مفتاحك، ثم اضغط تنفيذ الطلب."
+}</code></pre>
+              </section>
+              <section class="surface-card generator-card" aria-labelledby="generatorTitle">
+                <div class="section-heading"><div><h2 id="generatorTitle">مولّد الأكواد</h2><p>حوّل إعداد الطلب إلى مثال جاهز بلغتك المفضلة.</p></div></div>
+                <div class="field-row"><div class="field-group"><label for="codeLanguage">لغة البرمجة</label><select id="codeLanguage"><option value="javascript">JavaScript / Browser</option><option value="node">Node.js</option><option value="python">Python</option><option value="php">PHP</option><option value="dart">Dart / Flutter</option><option value="kotlin">Kotlin / Android</option><option value="swift">Swift / iOS</option><option value="curl">cURL</option></select></div><div class="field-group"><label for="codeEndpoint">نقطة API</label><select id="codeEndpoint"><option value="wallpapers">قائمة الخلفيات</option><option value="search">البحث</option><option value="random">خلفيات عشوائية</option><option value="trending">الأكثر رواجاً</option><option value="categories">الأقسام</option><option value="detail">تفاصيل خلفية</option></select></div></div>
+                <div class="field-group"><label for="codeSearch">عبارة بحث اختيارية</label><input id="codeSearch" maxlength="120" placeholder="nature"></div>
+                <button id="generateCode" class="secondary-action" type="button">إنشاء الكود</button>
+                <div class="code-heading"><span>الكود الجاهز</span><button class="small-copy" id="copyGeneratedCode" type="button">نسخ الكود</button></div>
+                <pre class="code-block"><code id="generatedCode">اختر اللغة ونقطة API ثم أنشئ الكود.</code></pre>
+                <p class="helper-note">استبدل YOUR_API_KEY في خادمك بمتغير بيئة. لا تضع مفاتيح الإنتاج داخل كود واجهة عامة.</p>
+              </section>
             </section>
             <section class="tab-panel" id="panel-routes" role="tabpanel" aria-labelledby="tab-routes" hidden>
 <section class="surface-card api-routes-panel" aria-labelledby="routesTitle">
@@ -209,6 +257,79 @@ print(response.json()["data"])</code></pre>
   --data-urlencode "limit=5" \
   --header "X-API-Key: YOUR_API_KEY"</code></pre>
           </section>
+            </section>
+
+            <section class="tab-panel" id="panel-logs" role="tabpanel" aria-labelledby="tab-logs" hidden>
+              <section class="surface-card" aria-labelledby="logsTitle">
+                <div class="section-heading"><div><h2 id="logsTitle">سجل طلبات API</h2><p>تابع المسار وحالة الاستجابة وزمن التنفيذ لكل طلب موثّق.</p></div><button class="secondary-action" id="refreshLogs" type="button">تحديث السجل</button></div>
+                <div class="field-row"><div class="field-group"><label for="logsDays">الفترة</label><select id="logsDays"><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يوماً</option></select></div><div class="field-group"><label for="logsStatus">الحالة</label><select id="logsStatus"><option value="all">كل الطلبات</option><option value="success">الناجحة فقط</option><option value="errors">الأخطاء فقط</option></select></div><div class="field-group"><label for="logsToken">المفتاح</label><select id="logsToken"><option value="">كل المفاتيح</option></select></div></div>
+                <div id="apiLogsList" class="api-logs-list" aria-live="polite"><div class="empty-note">سجّل الدخول لعرض طلبات مفاتيحك.</div></div>
+                <p class="helper-note">تُحفظ بيانات تقنية محدودة لمدة تصل إلى 90 يوماً. لا يتم تخزين مفاتيح API أو معاملات البحث أو عناوين IP في هذا السجل.</p>
+              </section>
+            </section>
+
+            <section class="tab-panel" id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" hidden>
+              <section class="surface-card" aria-labelledby="analyticsTitle">
+                <div class="section-heading"><div><h2 id="analyticsTitle">إحصائيات الاستخدام</h2><p>صورة واضحة عن نشاط مفاتيحك واستقرار الطلبات.</p></div><select id="analyticsDays" class="inline-select"><option value="7">7 أيام</option><option value="30" selected>30 يوماً</option></select></div>
+                <div class="analytics-stat-grid"><article class="analytics-stat"><small>إجمالي الطلبات</small><strong id="analyticsRequests">—</strong></article><article class="analytics-stat"><small>طلبات ناجحة</small><strong id="analyticsSuccesses">—</strong></article><article class="analytics-stat"><small>الأخطاء</small><strong id="analyticsErrors">—</strong></article><article class="analytics-stat"><small>متوسط الاستجابة</small><strong id="analyticsLatency">—</strong></article></div>
+                <div class="analytics-chart-wrap"><h3>الطلبات اليومية</h3><div id="analyticsChart" class="analytics-chart"><div class="empty-note">لا توجد بيانات بعد.</div></div></div>
+                <div class="analytics-chart-wrap"><h3>أكثر نقاط API استخداماً</h3><div id="analyticsRoutes" class="analytics-routes"><div class="empty-note">لا توجد بيانات بعد.</div></div></div>
+                <p class="helper-note">تعتمد الإحصائيات على الطلبات التي تم التحقق من مفتاحها. قد لا تشمل المحاولات بمفتاح غير صالح قبل التعرف على صاحبه.</p>
+              </section>
+            </section>
+
+            <section class="tab-panel" id="panel-errors" role="tabpanel" aria-labelledby="tab-errors" hidden>
+              <section class="surface-card" aria-labelledby="errorsTitle"><div class="section-heading"><div><h2 id="errorsTitle">دليل الأخطاء والحلول</h2><p>ابحث برمز HTTP أو اسم الخطأ لمعرفة السبب والخطوة المناسبة.</p></div></div>
+                <div class="field-group"><label for="errorSearch">بحث في الأخطاء</label><input id="errorSearch" type="search" placeholder="مثال: 401 أو API_SCOPE_DENIED"></div>
+                <div id="apiErrorsList" class="api-errors-list" aria-live="polite"></div>
+              </section>
+            </section>
+
+            <section class="tab-panel" id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" hidden>
+              <section class="surface-card" aria-labelledby="updatesTitle"><div class="section-heading"><div><h2 id="updatesTitle">سجل تحديثات API</h2><p>التغييرات المنشورة التي تهم المطورين والتكاملات.</p></div><span class="soft-count">API v1</span></div>
+                <div class="release-timeline">
+                  <article class="release-item"><span class="release-date">09 ديسمبر 2026</span><div><h3>إثراء API وإدارة المفاتيح</h3><p>تصفية الخلفيات حسب القسم والجهاز والجودة والنوع، والفرز والصفحات، مع البحث والتفاصيل والعشوائي والرائج. إضافة المشاريع وصلاحيات المفاتيح وبيئتي Live وTest وتواريخ الانتهاء.</p><span class="release-tag">تحسينات وميزات</span></div></article>
+                  <article class="release-item"><span class="release-date">23 نوفمبر 2026</span><div><h3>تعزيز أمان مفاتيح API</h3><p>تخزين بصمة SHA-256 بدلاً من المفتاح الواضح، وإظهار السر مرة واحدة، وإتاحة التجديد وإبطال المفتاح السابق، مع حماية حدود الاستهلاك.</p><span class="release-tag">أمان</span></div></article>
+                  <article class="release-item"><span class="release-date">الإصدار الأول</span><div><h3>واجهة المطورين</h3><p>إنشاء مفاتيح وصول للتطبيقات، تحديد النطاق والحصة اليومية، وقراءة مكتبة الخلفيات عبر نقاط API المخصصة.</p><span class="release-tag">إطلاق أولي</span></div></article>
+                </div>
+              </section>
+            </section>
+
+            <section class="tab-panel" id="panel-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+              <section class="surface-card" aria-labelledby="libraryTitle"><div class="section-heading"><div><h2 id="libraryTitle">مكتبة المشاريع والأمثلة</h2><p>نماذج بداية تساعدك على بناء تطبيقك وربطه بمكتبة WallpaperHub.</p></div></div>
+                <div class="sample-project-grid">
+                  <article class="sample-project"><div class="sample-project-head"><span>01 · Web</span><h3>معرض خلفيات JavaScript</h3></div><p>جلب أحدث الخلفيات وعرضها في صفحة ويب.</p><pre class="code-block"><code id="sampleWeb">const API_BASE = "https://wallpaperhub-morocco.vercel.app";
+const response = await fetch(API_BASE + "/api/v1/wallpapers?limit=12", {
+  headers: { "X-API-Key": process.env.WALLPAPERHUB_API_KEY }
+});
+const result = await response.json();
+console.log(result.data);</code></pre><button class="small-copy" data-copy-sample="sampleWeb" type="button">نسخ المثال</button></article>
+                  <article class="sample-project"><div class="sample-project-head"><span>02 · Python</span><h3>بحث خلفيات Python</h3></div><p>البحث عن خلفيات وإرجاع النتائج بصيغة JSON.</p><pre class="code-block"><code id="samplePython">import os, requests
+response = requests.get(
+    "https://wallpaperhub-morocco.vercel.app/api/v1/search",
+    params={"q": "nature", "limit": 10},
+    headers={"X-API-Key": os.environ["WALLPAPERHUB_API_KEY"]},
+    timeout=15
+)
+response.raise_for_status()
+print(response.json()["data"])</code></pre><button class="small-copy" data-copy-sample="samplePython" type="button">نسخ المثال</button></article>
+                  <article class="sample-project"><div class="sample-project-head"><span>03 · Flutter</span><h3>تطبيق Flutter / Dart</h3></div><p>نفّذ هذا الطلب من خادم موثوق أو Cloud Function، وليس من واجهة التطبيق بمفتاح إنتاج مكشوف.</p><pre class="code-block"><code id="sampleDart">final uri = Uri.https(
+  'wallpaperhub-morocco.vercel.app',
+  '/api/v1/wallpapers',
+  {'limit': '12'},
+);
+
+// Place this request in a trusted backend.
+// Never embed a production API key in a public mobile app.</code></pre><button class="small-copy" data-copy-sample="sampleDart" type="button">نسخ المثال</button></article>
+                  <article class="sample-project"><div class="sample-project-head"><span>04 · Android</span><h3>Android / Kotlin</h3></div><p>قالب اتصال يعتمد على OkHttp، مع الاحتفاظ بالمفتاح على الخادم.</p><pre class="code-block"><code id="sampleKotlin">val request = Request.Builder()
+    .url("https://wallpaperhub-morocco.vercel.app/api/v1/wallpapers?limit=12")
+    // Add X-API-Key from your trusted backend only.
+    .get()
+    .build()
+// Do not ship your production API key inside the APK.</code></pre><button class="small-copy" data-copy-sample="sampleKotlin" type="button">نسخ المثال</button></article>
+                </div>
+                <div class="security-note"><span>تذكير أمني</span> تطبيقات المتصفح والهواتف يمكن استخراج أسرارها من ملفاتها. استخدم خادماً وسيطاً لحفظ مفاتيح الإنتاج، ولا تضع المفتاح في GitHub أو داخل التطبيق المنشور.</div>
+              </section>
             </section>
           </div>
 
