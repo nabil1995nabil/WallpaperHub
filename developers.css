@@ -199,3 +199,22 @@ body.dark .field-group input,body.dark .field-group select,body.dark .token-item
 body.dark .stat-note,body.dark .account-note{background:#2b362e;border-color:#48554b}
 body.dark .stat-note strong,body.dark .token-usage-head strong{color:#dbe8dc}
 body.dark .notebook-paper{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 35px,rgba(173,197,183,.08) 36px,transparent 37px)}
+
+
+/* Developer API v2 documentation */
+.api-routes-panel{margin-top:16px;padding:18px;border:1px solid #e2e8e1;border-radius:12px;background:rgba(255,255,252,.91);box-shadow:0 5px 16px rgba(43,66,56,.035)}
+.api-routes-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.api-route-item{min-width:0;padding:11px;border:1px solid #e3eae3;border-radius:9px;background:#fbfcf9}
+.api-route-item .method-badge{display:inline-block;margin-bottom:7px}
+.api-route-item code{display:block;overflow-wrap:anywhere;color:#486b76;font:700 10px/1.7 ui-monospace,Consolas,monospace;direction:ltr;text-align:left}
+.api-route-item p{margin:4px 0 0;color:#8f9c93;font-size:9px;line-height:1.8}
+.api-params-note{margin-top:13px;padding:12px;border-right:3px solid #91af9b;border-radius:0 8px 8px 0;background:#f4f8f2}
+.api-params-note strong{display:block;margin-bottom:5px;color:#5e7d69;font-size:10px}
+.api-params-note p{margin:4px 0;color:#87958a;font-size:9px;line-height:1.9}
+.api-params-note code{color:#527887;font:700 9px ui-monospace,Consolas,monospace;direction:ltr}
+body.dark .api-routes-panel{background:rgba(37,48,41,.94);border-color:#465349}
+body.dark .api-route-item{background:#28342c;border-color:#4a594d}
+body.dark .api-route-item code,body.dark .api-params-note code{color:#b5d1d4}
+body.dark .api-route-item p,body.dark .api-params-note p{color:#aab7ab}
+body.dark .api-params-note{background:#29362d;border-color:#91af9b}
+@media(max-width:560px){.api-routes-panel{padding:13px}.api-routes-grid{grid-template-columns:1fr}.api-route-item code{font-size:9px}}
