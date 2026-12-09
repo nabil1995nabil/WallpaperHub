@@ -6917,6 +6917,20 @@ function buildRecommendationProfile(wallpapers, groups){
     const byId = new Map(
         wallpapers.map(w => [normalizeRecommendationId(w.id), w])
     );
+    const interestById = new Map(
+        (Array.isArray(groups.interests) ? groups.interests : [])
+            .map(row => [normalizeRecommendationId(row.wallpaper_id), row])
+            .filter(([id]) => Boolean(id))
+    );
+
+    // التصفح الحقيقي هو الإشارة الأساسية، ومدة المشاهدة والتكرار يزيدان وزنها تدريجياً.
+    for(const item of groups.viewed){
+        const row = interestById.get(item);
+        const repeatViews = Math.max(0, Math.min(4, Number(row?.view_count || 1) - 1));
+        const activeSeconds = Math.max(0, Math.min(240, Number(row?.active_seconds || 0)));
+        const weight = Math.min(4.5, 1.15 + repeatViews * 0.35 + (activeSeconds / 60) * 0.55);
+        addProfileSignal(profile, byId.get(item), weight);
+    }
 
     for(const item of groups.published){
         addProfileSignal(profile, byId.get(item), 5.0);
@@ -6936,7 +6950,6 @@ function buildRecommendationProfile(wallpapers, groups){
 
     return profile;
 }
-
 function mergeRecommendationIds(values){
     return [...new Set(
         (Array.isArray(values) ? values : [])
@@ -6945,140 +6958,256 @@ function mergeRecommendationIds(values){
     )];
 }
 
+app.post("/api/recommendations/engagement", async (req, res) => {
+    try{
+        res.set("Cache-Control","no-store");
+        const user = await getAuthenticatedUser(req);
+        if(!user){
+            return res.status(401).json({success:false,tracked:false,message:"سجّل الدخول لتفعيل التوصيات على حسابك."});
+        }
+
+        const userId = String(user.id).trim();
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"wallpaper-recommendation-engagement",
+            ipPerMinute:60,ipPerDay:1200,
+            userId:userId,userPerMinute:30,userPerDay:500
+        })) return;
+
+        const wallpaperId = Number(req.body?.wallpaperId);
+        const activeSeconds = Number.parseInt(req.body?.activeSeconds,10);
+        if(!Number.isSafeInteger(wallpaperId) || wallpaperId<=0){
+            return res.status(400).json({success:false,tracked:false,message:"معرّف الخلفية غير صالح."});
+        }
+        if(!Number.isFinite(activeSeconds) || activeSeconds<5 || activeSeconds>180){
+            return res.status(400).json({success:false,tracked:false,message:"مدة المشاهدة غير صالحة."});
+        }
+
+        const {error} = await supabase.rpc("record_user_wallpaper_interest",{
+            p_user_id:userId,
+            p_wallpaper_id:wallpaperId,
+            p_count_view:false,
+            p_active_seconds:activeSeconds
+        });
+        if(error) throw error;
+
+        return res.json({success:true,tracked:true});
+    }catch(error){
+        console.warn("WALLPAPER RECOMMENDATION ENGAGEMENT ERROR:",error?.message||error);
+        return res.status(500).json({success:false,tracked:false,message:"تعذر حفظ وقت المشاهدة حالياً."});
+    }
+});
+
 app.get("/api/recommendations", async (req, res) => {
     try{
         const authenticatedUser = await getAuthenticatedUser(req);
-        if(!authenticatedUser){
-            return res.status(401).json({
-                success:false,
-                authenticated:false,
-                recommendations:[]
-            });
-        }
+        const userId = authenticatedUser ? String(authenticatedUser.id).trim() : "";
 
-        const userId = String(authenticatedUser.id).trim();
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"wallpaper-recommendations",
+            ipPerMinute:30,ipPerDay:1000,
+            userId:userId || undefined,userPerMinute:20,userPerDay:300
+        })) return;
 
-        // المفضلة القديمة في الواجهة قد تكون محفوظة في localStorage.
-        const clientFavoriteIds = String(req.query.favorites || "")
+        const parseClientIds = (value, max=180) => String(value || "")
             .split(",")
+            .slice(0,max)
             .map(normalizeRecommendationId)
-            .filter(Boolean)
-            .slice(0, 200);
+            .filter(id => Number(id)>0);
 
-        const { data: syncRow, error: syncError } = await supabase
-            .from("user_profile_sync")
-            .select("favorite_ids,download_ids,view_ids")
-            .eq("user_id", userId)
-            .maybeSingle();
+        // يسمح للزائر بالتوصيات المحلية على جهازه، بينما تبقى بيانات الحساب خاصة به.
+        const clientFavoriteIds = parseClientIds(req.query.favorites,180);
+        const clientViewedIds = parseClientIds(req.query.views,220);
+        const clientDownloadedIds = parseClientIds(req.query.downloads,180);
 
-        if(syncError) throw syncError;
+        let syncRow = null;
+        if(authenticatedUser){
+            const {data,error} = await supabase
+                .from("user_profile_sync")
+                .select("favorite_ids,download_ids,view_ids")
+                .eq("user_id",userId)
+                .maybeSingle();
+            if(error) throw error;
+            syncRow = data;
+        }
 
         const favoriteIds = mergeRecommendationIds([
             ...(Array.isArray(syncRow?.favorite_ids) ? syncRow.favorite_ids : []),
             ...clientFavoriteIds
         ]);
 
-        const downloadedIds = mergeRecommendationIds(
-            Array.isArray(syncRow?.download_ids) ? syncRow.download_ids : []
-        );
+        const downloadedIds = mergeRecommendationIds([
+            ...(Array.isArray(syncRow?.download_ids) ? syncRow.download_ids : []),
+            ...clientDownloadedIds
+        ]);
+
+        const legacyViewedIds = mergeRecommendationIds([
+            ...(Array.isArray(syncRow?.view_ids) ? syncRow.view_ids : []),
+            ...clientViewedIds
+        ]);
 
         let likedIds = [];
-        try{
-            const { data: likeRows, error: likesError } = await supabase
-                .from("likes")
-                .select("wallpaper_id")
-                .eq("user_id", userId)
-                .limit(1000);
+        let interestRows = [];
+        if(authenticatedUser){
+            try{
+                const {data:likeRows,error:likesError} = await supabase
+                    .from("likes")
+                    .select("wallpaper_id")
+                    .eq("user_id",userId)
+                    .limit(1000);
+                if(likesError) throw likesError;
+                likedIds = (likeRows || [])
+                    .map(row => normalizeRecommendationId(row.wallpaper_id))
+                    .filter(Boolean);
+            }catch(likesError){
+                console.log("RECOMMENDATION LIKES ERROR:",likesError.message);
+            }
 
-            if(likesError) throw likesError;
-
-            likedIds = (likeRows || [])
-                .map(row => normalizeRecommendationId(row.wallpaper_id))
-                .filter(Boolean);
-        }catch(likesError){
-            console.log("RECOMMENDATION LIKES ERROR:", likesError.message);
+            const {data:interestData,error:interestError} = await supabase
+                .from("user_wallpaper_interest")
+                .select("wallpaper_id,category,view_count,active_seconds,last_viewed_at")
+                .eq("user_id",userId)
+                .order("last_viewed_at",{ascending:false})
+                .limit(500);
+            if(interestError) throw interestError;
+            interestRows = Array.isArray(interestData) ? interestData : [];
         }
 
         const allWallpapers = await getWallpapersFromSupabase();
+        const wallpaperById = new Map(
+            allWallpapers.map(w => [normalizeRecommendationId(w.id),w])
+        );
 
-        const publishedIds = allWallpapers
-            .filter(w => String(w.userId || w.ownerUID || "") === userId)
-            .map(w => normalizeRecommendationId(w.id))
+        const publishedIds = authenticatedUser
+            ? allWallpapers
+                .filter(w => String(w.userId || w.ownerUID || "") === userId)
+                .map(w => normalizeRecommendationId(w.id))
+                .filter(Boolean)
+            : [];
+
+        const interestIds = interestRows
+            .map(row => normalizeRecommendationId(row.wallpaper_id))
             .filter(Boolean);
+
+        const viewedIds = mergeRecommendationIds([
+            ...legacyViewedIds,
+            ...interestIds
+        ]).filter(id => wallpaperById.has(id));
+
+        const validInterestRows = interestRows.filter(row =>
+            wallpaperById.has(normalizeRecommendationId(row.wallpaper_id))
+        );
 
         const groups = {
             published:mergeRecommendationIds(publishedIds),
             favorites:mergeRecommendationIds(favoriteIds),
             liked:mergeRecommendationIds(likedIds),
-            downloaded:mergeRecommendationIds(downloadedIds)
+            downloaded:mergeRecommendationIds(downloadedIds),
+            viewed:viewedIds,
+            interests:validInterestRows
         };
 
+        const minimumViews = 5;
+        const signals = {
+            viewed:groups.viewed.length,
+            favorites:groups.favorites.length,
+            liked:groups.liked.length,
+            downloaded:groups.downloaded.length,
+            published:groups.published.length
+        };
+
+        // لا نعرض صوراً افتراضية بعد أول نقرة؛ ننتظر بيانات تصفح كافية.
+        if(groups.viewed.length < minimumViews){
+            return res.set("Cache-Control","private, no-store").json({
+                success:true,
+                authenticated:Boolean(authenticatedUser),
+                personalized:false,
+                ready:false,
+                minimumViews,
+                remainingViews:Math.max(0,minimumViews-groups.viewed.length),
+                signals,
+                topCategories:[],
+                recommendations:[]
+            });
+        }
+
+        const profile = buildRecommendationProfile(allWallpapers,groups);
         const interactedIds = new Set([
             ...groups.published,
             ...groups.favorites,
             ...groups.liked,
-            ...groups.downloaded
+            ...groups.downloaded,
+            ...groups.viewed
         ]);
-
-        const profile = buildRecommendationProfile(allWallpapers, groups);
-
-        const hasProfile =
-            profile.tags.size > 0 ||
-            profile.categories.size > 0 ||
-            profile.colors.size > 0;
 
         const candidates = allWallpapers
             .filter(w => !interactedIds.has(normalizeRecommendationId(w.id)))
             .map(w => ({
                 wall:w,
-                score:hasProfile
-                    ? recommendationFeatureScore(profile, w)
-                    : (
-                        Math.log1p(Number(w.downloads || 0)) * 0.8 +
-                        Math.log1p(Number(w.likes || 0)) * 0.6 +
-                        Math.log1p(Number(w.views || 0)) * 0.25
-                    )
+                score:recommendationFeatureScore(profile,w)
             }))
-            .sort((a,b) => b.score - a.score);
+            .sort((a,b) => b.score-a.score);
 
         const limit = Math.min(
-            Math.max(Number.parseInt(req.query.limit,10) || 8, 1),
+            Math.max(Number.parseInt(req.query.limit,10) || 8,1),
             24
         );
 
-        const recommendations = candidates
-            .slice(0, limit)
-            .map(item => ({
-                ...item.wall,
-                recommendationScore:Number(item.score.toFixed(4)),
-                recommendationReason:hasProfile
-                    ? "مشابه لما تفاعلت معه"
-                    : "مقترحات شائعة حتى يبدأ النظام بالتعلم"
-            }));
+        // تنويع البطاقات: لا نسمح لقسم واحد بالاستحواذ على القائمة كلها.
+        const selected = [];
+        const categoryCounts = new Map();
+        for(const item of candidates){
+            if(selected.length>=limit) break;
+            const category = String(item.wall?.category || "other").trim().toLowerCase();
+            const count = categoryCounts.get(category) || 0;
+            if(count>=3) continue;
+            selected.push(item);
+            categoryCounts.set(category,count+1);
+        }
+        if(selected.length<limit){
+            const selectedIds = new Set(selected.map(item=>normalizeRecommendationId(item.wall.id)));
+            for(const item of candidates){
+                if(selected.length>=limit) break;
+                const id = normalizeRecommendationId(item.wall.id);
+                if(selectedIds.has(id)) continue;
+                selected.push(item);
+                selectedIds.add(id);
+            }
+        }
 
-        return res.json({
+        const topCategories = [...profile.categories.entries()]
+            .sort((a,b)=>b[1]-a[1])
+            .slice(0,3)
+            .map(([category,weight])=>({category,weight:Number(weight.toFixed(2))}));
+
+        const recommendations = selected.map(item => ({
+            ...item.wall,
+            recommendationScore:Number(item.score.toFixed(4)),
+            recommendationReason:"من الأقسام التي تتصفحها أكثر"
+        }));
+
+        return res.set("Cache-Control","private, no-store").json({
             success:true,
-            authenticated:true,
-            personalized:hasProfile,
-            signals:{
-                published:groups.published.length,
-                favorites:groups.favorites.length,
-                liked:groups.liked.length,
-                downloaded:groups.downloaded.length
-            },
+            authenticated:Boolean(authenticatedUser),
+            personalized:true,
+            ready:recommendations.length>0,
+            minimumViews,
+            remainingViews:0,
+            signals,
+            topCategories,
             recommendations
         });
     }catch(error){
-        console.log("RECOMMENDATIONS ERROR:", error);
+        console.log("RECOMMENDATIONS ERROR:",error);
         return res.status(500).json({
             success:false,
             authenticated:false,
+            personalized:false,
+            ready:false,
             recommendations:[],
             message:error.message || "Failed to build recommendations"
         });
     }
 });
-
 // ======================================
 // Public Categories API
 // يرجع عدد الخلفيات الحقيقي لكل قسم من Supabase.
@@ -7535,6 +7664,14 @@ app.post("/api/wallpapers/:id/view",async(req,res)=>{
   if(error){if(error.code==="23503"||/wallpaper not found/i.test(String(error.message||"")))return res.status(404).json({success:false,message:"الخلفية غير موجودة"});throw error;}
   const row=Array.isArray(data)?data[0]:data;
   if(!row)return res.status(404).json({success:false,message:"الخلفية غير موجودة"});
+  if(viewer && row.recorded===true){
+   try{
+    const {error:interestError}=await supabase.rpc("record_user_wallpaper_interest",{
+     p_user_id:String(viewer.id),p_wallpaper_id:wallpaperId,p_count_view:true,p_active_seconds:0
+    });
+    if(interestError)console.warn("RECOMMENDATION VIEW SIGNAL ERROR:",interestError.message);
+   }catch(interestError){console.warn("RECOMMENDATION VIEW SIGNAL ERROR:",interestError?.message||interestError);}
+  }
   return res.json({success:true,recorded:row.recorded===true,views:Number(row.total_views||0)});
  }catch(error){console.error("RECORD WALLPAPER VIEW ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر تسجيل المشاهدة حالياً"});}
 });
