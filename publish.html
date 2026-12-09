@@ -8,7 +8,7 @@
   <title>WallpaperHub | نشر الخلفيات</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="publish.css?v=20261128-unified-catalog">
+  <link rel="stylesheet" href="publish.css?v=20261209-owner-curation-1">
 </head>
 <body>
   <header class="topbar">
@@ -92,6 +92,22 @@
             <label for="scheduleAt">جدولة النشر <span class="optional">اختياري</span></label>
             <input id="scheduleAt" type="datetime-local">
             <p class="helper">يُحفظ وقت الجدولة في بيانات المسودة؛ النشر التلقائي يحتاج دعماً من السيرفر.</p>
+          </div>
+
+          <div class="owner-pick-field" id="wallpaperHubPickField" hidden>
+            <div class="owner-pick-heading">
+              <span class="owner-pick-lock">✦</span>
+              <div>
+                <strong>ترشيح رسمي من WallpaperHub</strong>
+                <small>خاص بمالك الموقع فقط — لا يظهر للمشرفين أو الأعضاء</small>
+              </div>
+            </div>
+            <button type="button" class="owner-pick-button" id="wallpaperHubPickButton" aria-pressed="false">
+              <span class="owner-pick-button-icon" aria-hidden="true">✦</span>
+              <span class="owner-pick-button-label">إضافة إلى ترشيحات WallpaperHub</span>
+              <span class="owner-pick-button-state">غير مفعّل</span>
+            </button>
+            <p class="owner-pick-help">عند تفعيله، ستظهر الخلفية المنشورة في القسم الرسمي الأزرق بالصفحة الرئيسية. ينطبق الاختيار على كل الصور في دفعة النشر الحالية.</p>
           </div>
         </section>
 
@@ -183,6 +199,6 @@
     <footer>WallpaperHub Publish Studio <span>•</span> واجهة نشر مستقلة</footer>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="publish.js?v=20261128-unified-catalog"></script>
+  <script type="module" src="publish.js?v=20261209-owner-curation-1"></script>
 </body>
 </html>
