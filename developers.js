@@ -220,6 +220,9 @@ function makeTokenCard(token) {
     bar.style.width = Math.min(100, (used / dailyLimit) * 100) + "%";
     track.append(bar);
     usage.append(usageHead, track);
+    if (used >= Math.ceil(dailyLimit * 0.8)) {
+        usage.append(element("small", "token-quota-warning", "تنبيه: استهلكت " + Math.round(used / dailyLimit * 100) + "% من الحصة اليومية."));
+    }
 
     const foot = element("div", "token-foot");
     foot.append(
