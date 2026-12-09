@@ -9391,6 +9391,58 @@ app.get("/api/tokens/:userId", async (req,res) => {
     }
 });
 
+
+app.patch("/api/tokens/:id/settings",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{scope:"developer-token-change",ipPerMinute:15,ipPerDay:100,userId:user.id,userPerMinute:10,userPerDay:60}))return;
+        const id=Number(req.params.id);
+        if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,code:"INVALID_TOKEN_ID",message:"معرّف المفتاح غير صالح."});
+        const {data:existing,error:lookupError}=await supabase.from("api_tokens")
+            .select("id,project_id,scopes,expires_at").eq("id",id).eq("user_id",String(user.id)).maybeSingle();
+        if(lookupError)throw lookupError;
+        if(!existing)return res.status(404).json({success:false,code:"TOKEN_NOT_FOUND",message:"لم نعثر على هذا المفتاح في حسابك."});
+
+        const patch={};
+        if(Object.prototype.hasOwnProperty.call(req.body||{},"projectId")){
+            const raw=req.body.projectId;
+            const projectId=raw===null||raw===""?null:Number(raw);
+            if(projectId!==null){
+                if(!Number.isSafeInteger(projectId)||projectId<=0)return res.status(400).json({success:false,code:"INVALID_PROJECT_ID",message:"المشروع المحدد غير صالح."});
+                const {data:project,error:projectError}=await supabase.from("developer_api_projects")
+                    .select("id").eq("id",projectId).eq("user_id",String(user.id)).maybeSingle();
+                if(projectError)throw projectError;
+                if(!project)return res.status(404).json({success:false,code:"PROJECT_NOT_FOUND",message:"المشروع المحدد غير موجود في حسابك."});
+            }
+            patch.project_id=projectId;
+        }
+        if(Object.prototype.hasOwnProperty.call(req.body||{},"scopes")){
+            const allowed=new Set(["read:wallpapers","read:search","read:categories","read:trending"]);
+            if(!Array.isArray(req.body.scopes))return res.status(400).json({success:false,code:"INVALID_SCOPES",message:"قائمة الصلاحيات غير صالحة."});
+            const scopes=[...new Set(req.body.scopes.map(value=>String(value||"")).filter(value=>allowed.has(value)))];
+            if(!scopes.length)return res.status(400).json({success:false,code:"INVALID_SCOPES",message:"اختر صلاحية واحدة على الأقل."});
+            patch.scopes=scopes;
+        }
+        if(Object.prototype.hasOwnProperty.call(req.body||{},"expiresInDays")){
+            const days=Number(req.body.expiresInDays);
+            if(![0,30,90,365].includes(days))return res.status(400).json({success:false,code:"INVALID_EXPIRY",message:"اختر مدة صلاحية صحيحة."});
+            patch.expires_at=days===0?null:new Date(Date.now()+days*86400000).toISOString();
+        }
+        if(!Object.keys(patch).length)return res.status(400).json({success:false,code:"EMPTY_TOKEN_UPDATE",message:"لا توجد إعدادات لتحديثها."});
+        const {data,error}=await supabase.from("api_tokens").update(patch)
+            .eq("id",id).eq("user_id",String(user.id))
+            .select(DEVELOPER_API_TOKEN_COLUMNS).maybeSingle();
+        if(error)throw error;
+        if(!data)return res.status(404).json({success:false,code:"TOKEN_NOT_FOUND",message:"لم نعثر على هذا المفتاح في حسابك."});
+        return res.json({success:true,token:tokenResponse(data)});
+    }catch(error){
+        console.error("DEVELOPER TOKEN SETTINGS ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"TOKEN_SETTINGS_FAILED",message:"تعذر حفظ إعدادات المفتاح حالياً."});
+    }
+});
+
 app.patch("/api/tokens/:id/status", async (req,res) => {
     setDeveloperPrivateResponse(res);
     try{
@@ -9438,7 +9490,13 @@ app.post("/api/tokens/:id/rotate", async (req,res) => {
             return res.status(400).json({success:false,code:"INVALID_TOKEN_ID",message:"معرّف المفتاح غير صالح."});
         }
 
-        const secret = createTokenValue();
+        const {data:existing,error:lookupError} = await supabase
+            .from("api_tokens")
+            .select("id,environment")
+            .eq("id",id).eq("user_id",String(user.id)).maybeSingle();
+        if(lookupError)throw lookupError;
+        if(!existing)return res.status(404).json({success:false,code:"TOKEN_NOT_FOUND",message:"لم نعثر على هذا المفتاح في حسابك."});
+        const secret = createTokenValue(existing.environment === "test" ? "test" : "live");
         const {data,error} = await supabase
             .from("api_tokens")
             .update({token:"",token_hash:hashApiToken(secret)})
