@@ -1012,3 +1012,53 @@ body.api-developer-page.dark .developer-tabs { scrollbar-color:var(--profile-lin
   .scope-options { grid-template-columns:1fr; }
   .project-actions button { flex:1; }
 }
+
+/* Per-key project assignment and permission controls */
+.token-project-control {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:10px 0 5px;
+}
+.token-project-select {
+  min-width:0;
+  flex:1 1 auto;
+  height:34px;
+  padding:0 9px;
+  border:1px solid var(--profile-line);
+  border-radius:8px;
+  background:var(--profile-panel);
+  color:var(--profile-text);
+  font-size:9px;
+}
+.token-project-save,.token-settings-button {
+  min-height:34px;
+  padding:0 10px;
+  border:1px solid var(--profile-line);
+  border-radius:8px;
+  background:var(--profile-panel);
+  color:var(--profile-accent);
+  font-size:8px;
+  font-weight:850;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.token-project-save:hover,.token-settings-button:hover {
+  border-color:var(--profile-accent);
+  background:var(--profile-accent-soft);
+}
+.token-settings-button { width:100%;margin:3px 0 9px; }
+.token-project-save:disabled,.token-settings-button:disabled { opacity:.55;cursor:wait; }
+.token-quota-warning {
+  margin-top:7px;
+  color:var(--profile-warn);
+  font-size:8px;
+  font-weight:850;
+}
+body.api-developer-page.dark .token-project-select,
+body.api-developer-page.dark .token-project-save,
+body.api-developer-page.dark .token-settings-button { background:var(--profile-panel); }
+@media (max-width:560px) {
+  .token-project-control { gap:5px; }
+  .token-project-save { padding:0 8px; }
+}
