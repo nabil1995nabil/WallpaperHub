@@ -26,6 +26,17 @@ function setProfileLinks(uid){
   });
 }
 
+/* Premium-page access state is separate from the blue account-verification badge. */
+function setMemberAccessStatus(access){
+  const badge=$("#memberPremiumStatus");
+  if(!badge) return;
+  if(access?.isOwner===true){
+    badge.innerHTML='<span class="material-icons" aria-hidden="true">workspace_premium</span> مالك WallpaperHub · وصول دائم';
+  }else{
+    badge.innerHTML='<span class="material-icons" aria-hidden="true">stars</span> صفحة المستخدم المميز مفتوحة';
+  }
+}
+
 function setMemberIdentity(profile){
   const name = String(profile.full_name || profile.username || "مستخدم WallpaperHub").trim();
   const username = String(profile.username || "").trim();
