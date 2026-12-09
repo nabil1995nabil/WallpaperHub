@@ -218,3 +218,7 @@ body.dark .api-route-item code,body.dark .api-params-note code{color:#b5d1d4}
 body.dark .api-route-item p,body.dark .api-params-note p{color:#aab7ab}
 body.dark .api-params-note{background:#29362d;border-color:#91af9b}
 @media(max-width:560px){.api-routes-panel{padding:13px}.api-routes-grid{grid-template-columns:1fr}.api-route-item code{font-size:9px}}
+
+.token-actions{flex-wrap:wrap}
+.token-action{flex:1 1 auto}
+.api-status-note{margin-top:10px}
