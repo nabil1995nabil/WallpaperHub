@@ -60,7 +60,7 @@ function getImageUrl(item){
   return window.WallpaperHubSettings?.optimizeImageUrl?.(raw)||raw;
  }
  if(raw.startsWith("assets/"))return "/"+raw;
- return "/assets/wallpapers/"+raw.replace(/^\/+ /,"").replace(/^\/+/, "");
+ return "/assets/wallpapers/"+raw.replace(/^\/+/, "");
 }
 function rememberWallpaper(item){
  const id=wallpaperId(item);
