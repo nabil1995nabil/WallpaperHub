@@ -2008,3 +2008,37 @@ html[data-wh-page="home"][data-wh-home-layout="two-rows"] .wall-grid > .wall-car
  .home-events-masthead{font-size:6px}
 }
 @media(prefers-reduced-motion:reduce){.home-events-cta{transition:none}}
+
+
+/* Personalized recommendations — learning state, without random fallback images. */
+.home-recommendation-note{
+    display:block;
+    width:100%;
+    min-height:40px;
+    margin:-4px 0 13px;
+    padding:10px 13px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    color:var(--muted);
+    background:var(--surface);
+    font-size:12px;
+    font-weight:650;
+    line-height:1.8;
+    transition:background .2s ease,border-color .2s ease,color .2s ease;
+}
+.home-recommendation-note[data-state="ready"]{
+    border-color:rgba(91,93,245,.16);
+    color:var(--text);
+    background:var(--primary-soft);
+}
+.home-recommendation-note[data-state="notice"]{
+    border-style:dashed;
+}
+body.dark .home-recommendation-note[data-state="ready"]{
+    border-color:rgba(143,148,255,.22);
+    color:#e7e9ff;
+    background:#1d2140;
+}
+@media(max-width:420px){
+    .home-recommendation-note{font-size:11px;padding:9px 11px}
+}
