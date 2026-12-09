@@ -9097,6 +9097,44 @@ app.patch("/api/tokens/:id/status", async (req,res) => {
     }
 });
 
+app.post("/api/tokens/:id/rotate", async (req,res) => {
+    setDeveloperPrivateResponse(res);
+    try{
+        const user = await getAuthenticatedUser(req);
+        if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"developer-token-change",
+            ipPerMinute:15,ipPerDay:100,
+            userId:user.id,userPerMinute:10,userPerDay:60
+        })) return;
+
+        const id = Number(req.params.id);
+        if(!Number.isSafeInteger(id) || id<=0){
+            return res.status(400).json({success:false,code:"INVALID_TOKEN_ID",message:"معرّف المفتاح غير صالح."});
+        }
+
+        const secret = createTokenValue();
+        const {data,error} = await supabase
+            .from("api_tokens")
+            .update({token:"",token_hash:hashApiToken(secret)})
+            .eq("id",id)
+            .eq("user_id",String(user.id))
+            .select(DEVELOPER_API_TOKEN_COLUMNS)
+            .maybeSingle();
+        if(error) throw error;
+        if(!data) return res.status(404).json({success:false,code:"TOKEN_NOT_FOUND",message:"لم نعثر على هذا المفتاح في حسابك."});
+
+        return res.json({
+            success:true,
+            token:{...tokenResponse(data),token:secret},
+            message:"تم تجديد المفتاح. المفتاح السابق لم يعد صالحاً؛ احفظ الجديد الآن."
+        });
+    }catch(error){
+        console.error("ROTATE DEVELOPER TOKEN ERROR:",error?.message || error);
+        return res.status(500).json({success:false,code:"TOKEN_ROTATE_FAILED",message:"تعذر تجديد المفتاح حالياً."});
+    }
+});
+
 app.delete("/api/tokens/:id", async (req,res) => {
     setDeveloperPrivateResponse(res);
     try{
