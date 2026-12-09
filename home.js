@@ -246,6 +246,13 @@ window.addEventListener("wallpaperhub:settings-loaded", () => {
     if(document.visibilityState === "visible") void loadWallpapers();
 });
 
+// عند الرجوع من صفحة الخلفية عبر زر الرجوع، حدّث التوصيات من سجل التصفح الجديد.
+window.addEventListener("pageshow", event => {
+    if(event.persisted && document.visibilityState === "visible"){
+        void loadPersonalizedRecommendations();
+    }
+});
+
 // =======================================
 // إنشاء بطاقة الخلفية// =======================================
 // إنشاء بطاقة الخلفية
@@ -284,7 +291,8 @@ function createWallpaperCard(wall) {
     }else{
         cardAction = "openWallpaper('" + String(wall.id ?? "").replace(/'/g,"%27") + "')";
     }
-    return '<div class="wall-card" onclick="' + cardAction + '">' + mediaHTML + '</div>';
+    const wallpaperCardId = escapeHomeHtml(wall.id ?? wall.image ?? "");
+    return '<div class="wall-card" data-wallpaper-id="' + wallpaperCardId + '" onclick="' + cardAction + '">' + mediaHTML + '</div>';
 }
 
 window.toggleFavorite =
@@ -454,11 +462,20 @@ function renderRecommended() {
         return;
     }
 
-    const source = personalizedRecommendations.slice(0,8);
+    const alreadyVisibleIds = new Set(
+        Array.from(document.querySelectorAll(".wall-grid .wall-card[data-wallpaper-id]"))
+            .filter(card=>!recommendedContainer.contains(card))
+            .map(card=>String(card.dataset.wallpaperId || ""))
+            .filter(Boolean)
+    );
+    const source = personalizedRecommendations
+        .filter(wall=>!alreadyVisibleIds.has(String(wall?.id ?? "")))
+        .slice(0,8);
+
     if(!source.length){
         if(note){
             note.dataset.state = "notice";
-            note.textContent = "تعرّفنا على اهتماماتك، لكن لا توجد خلفيات جديدة كافية الآن. ستتجدد الاقتراحات مع إضافة خلفيات أخرى.";
+            note.textContent = "تعرّفنا على اهتماماتك، لكن الخلفيات المقترحة ظهرت بالفعل في أقسام أخرى من الرئيسية أو لا توجد خلفيات جديدة كافية الآن. سنجددها مع استمرار التصفح وإضافة خلفيات أخرى.";
         }
         return;
     }
