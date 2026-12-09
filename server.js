@@ -938,13 +938,31 @@ function whIsAllowedApiOrigin(origin){
     return Boolean(deploymentHost && origin === "https://" + deploymentHost);
 }
 
-app.use(cors({
+const whSiteCors = cors({
     origin:(origin,callback)=>callback(null,whIsAllowedApiOrigin(origin)),
     credentials:false,
     methods:["GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"],
     allowedHeaders:["Content-Type","Authorization","X-AI-Publish-Secret"],
     maxAge:600
-}));
+});
+
+// Developer API has its own CORS policy. The API key's saved domain is checked
+// after preflight by verifyApiToken; OPTIONS itself never grants access to data.
+const whDeveloperApiCors = cors({
+    origin:(origin,callback)=>callback(null,Boolean(origin)),
+    credentials:false,
+    methods:["GET","OPTIONS"],
+    allowedHeaders:["Accept","Content-Type","X-API-Key"],
+    maxAge:600
+});
+
+app.use((req,res,next)=>{
+    const path = String(req.path || "");
+    if(path === "/api/v1" || path.startsWith("/api/v1/")){
+        return whDeveloperApiCors(req,res,next);
+    }
+    return whSiteCors(req,res,next);
+});
 
 app.use(express.json({
     limit:"20mb"
@@ -8958,10 +8976,10 @@ app.post("/api/tokens/create", async (req,res) => {
     try{
         const user = await getAuthenticatedUser(req);
         if(!user) return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
-        if(!await enforceApiRateLimit(req,res,{scope:"developer-token-create",ipPerMinute:5,ipPerDay:20,userId:user.id,userPerMinute:3,userPerDay:10})) return;
         if(!await enforceApiRateLimit(req,res,{
-            scope:"developer-token-create",ipPerMinute:8,ipPerDay:30,
-            userId:user.id,userPerMinute:4,userPerDay:15
+            scope:"developer-token-create",
+            ipPerMinute:5,ipPerDay:20,
+            userId:user.id,userPerMinute:3,userPerDay:10
         })) return;
 
         const appName = String(req.body?.appName || "").trim();
@@ -9158,10 +9176,19 @@ async function verifyApiToken(req,res,next){
         const allowedOrigin = normalizeAllowedOrigin(apiToken.domain || "");
         if(allowedOrigin){
             const incomingOrigin = requestOrigin(req);
-            if(!incomingOrigin || incomingOrigin !== allowedOrigin){
+            // Browser requests must match the registered origin. Server-to-server
+            // requests without Origin/Referer are allowed to use the secret key.
+            if(incomingOrigin && incomingOrigin !== allowedOrigin){
                 return res.status(403).json({success:false,code:"API_ORIGIN_BLOCKED",message:"هذا المفتاح غير مفعّل لهذا النطاق."});
             }
         }
+
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"developer-public-api",
+            ipPerMinute:90,ipPerDay:3000,
+            userId:"api-token:"+String(apiToken.id),
+            userPerMinute:120,userPerDay:3000
+        })) return;
 
         req.apiToken = apiToken;
         req.apiTokenToday = new Date().toISOString().slice(0,10);
@@ -10454,56 +10481,362 @@ app.post(
 // The database function locks the token row, so concurrent requests cannot
 // overrun the quota or allocate the same offset twice.
 // ======================================
-app.get("/api/v1/wallpapers",verifyApiToken,async(req,res)=>{
+// ======================================
+// Developer API v2 — read-only wallpaper catalog endpoints.
+// Daily quota is charged by the number of wallpaper records returned,
+// not by the size of the catalog or by the number of pages requested.
+// ======================================
+
+function normalizeDeveloperApiText(value){
+    return String(value ?? "").trim().toLowerCase()
+        .replace(/[أإآ]/g,"ا")
+        .replace(/ة/g,"ه")
+        .replace(/ى/g,"ي")
+        .replace(/[ًٌٍَُِّْـ]/g,"");
+}
+
+function parseDeveloperApiInteger(value,fallback,min,max){
+    if(value === undefined || value === null || value === "") return fallback;
+    const raw = String(value).trim();
+    if(!/^\d+$/.test(raw)) return null;
+    const number = Number(raw);
+    return Number.isSafeInteger(number) && number >= min && number <= max ? number : null;
+}
+
+function getDeveloperApiCategory(value){
+    const wanted = normalizeDeveloperApiText(value);
+    const categories = Array.isArray(WALLPAPER_CATEGORY_CATALOG?.categories)
+        ? WALLPAPER_CATEGORY_CATALOG.categories : [];
+    return categories.find(item=>normalizeDeveloperApiText(item.id)===wanted)
+        || categories.find(item=>{
+            const names = [item.name,item.nameEn,...(Array.isArray(item.aliases)?item.aliases:[])];
+            return names.some(name=>normalizeDeveloperApiText(name)===wanted);
+        }) || null;
+}
+
+function developerApiQuality(resolution){
+    const values = String(resolution || "").match(/\d+/g);
+    if(!values || values.length < 2) return "unknown";
+    const first = Number(values[0]);
+    const second = Number(values[1]);
+    if(!first || !second) return "unknown";
+    const maxSide = Math.max(first,second);
+    const minSide = Math.min(first,second);
+    if(maxSide >= 3840 || minSide >= 2160) return "4k";
+    if(maxSide >= 2560 || minSide >= 1440) return "2k";
+    if(maxSide >= 1920 || minSide >= 1080) return "fhd";
+    return "hd";
+}
+
+function getDeveloperApiFilters(req,res,options={}){
+    const defaultLimit = Number.isInteger(options.defaultLimit) ? options.defaultLimit : 20;
+    const limit = parseDeveloperApiInteger(req.query?.limit,defaultLimit,1,50);
+    const offset = parseDeveloperApiInteger(req.query?.offset,0,0,1000000);
+    if(limit === null || offset === null){
+        res.status(400).json({success:false,code:"INVALID_PAGINATION",message:"قيمة limit يجب أن تكون بين 1 و50، وقيمة offset بين 0 و1000000."});
+        return null;
+    }
+
+    const search = String(req.query?.search ?? req.query?.q ?? "").trim();
+    if(search.length > 120){
+        res.status(400).json({success:false,code:"SEARCH_TOO_LONG",message:"عبارة البحث طويلة جداً. الحد الأقصى 120 حرفاً."});
+        return null;
+    }
+
+    let category = null;
+    if(req.query?.category){
+        category = getDeveloperApiCategory(req.query.category);
+        if(!category){
+            res.status(400).json({success:false,code:"UNKNOWN_CATEGORY",message:"القسم المطلوب غير موجود في دليل WallpaperHub."});
+            return null;
+        }
+    }
+
+    const device = String(req.query?.device || "all").trim().toLowerCase();
+    if(!WALLPAPER_DEVICE_IDS.has(device)){
+        res.status(400).json({success:false,code:"INVALID_DEVICE",message:"الجهاز يجب أن يكون all أو phone أو desktop أو tablet."});
+        return null;
+    }
+
+    const quality = String(req.query?.quality || "").trim().toLowerCase();
+    if(quality && !["hd","fhd","2k","4k"].includes(quality)){
+        res.status(400).json({success:false,code:"INVALID_QUALITY",message:"الجودة يجب أن تكون HD أو FHD أو 2K أو 4K."});
+        return null;
+    }
+
+    const type = String(req.query?.type || "").trim().toLowerCase();
+    if(type.length > 24){
+        res.status(400).json({success:false,code:"INVALID_TYPE",message:"نوع الخلفية غير صالح."});
+        return null;
+    }
+
+    const requestedSort = String(req.query?.sort || options.defaultSort || "latest").trim().toLowerCase();
+    const sort = options.forceSort ? String(options.defaultSort || "latest") : requestedSort;
+    if(!["latest","downloads","likes","views","rating","trending"].includes(sort)){
+        res.status(400).json({success:false,code:"INVALID_SORT",message:"الترتيب يجب أن يكون latest أو downloads أو likes أو views أو rating أو trending."});
+        return null;
+    }
+
+    return {limit,offset,search,category,device,quality,type,sort};
+}
+
+function filterDeveloperWallpapers(wallpapers,filters){
+    const search = normalizeDeveloperApiText(filters.search);
+    const category = filters.category;
+    const categoryNames = category ? [
+        category.id,category.name,category.nameEn,
+        ...(Array.isArray(category.aliases)?category.aliases:[])
+    ].map(normalizeDeveloperApiText) : [];
+
+    const result = (Array.isArray(wallpapers)?wallpapers:[]).filter(wallpaper=>{
+        if(!wallpaper) return false;
+
+        if(category && !categoryNames.includes(normalizeDeveloperApiText(wallpaper.category))) return false;
+
+        if(filters.device !== "all"){
+            const targetDevice = String(wallpaper.device || "all").trim().toLowerCase();
+            if(targetDevice !== "all" && targetDevice !== filters.device) return false;
+        }
+
+        if(filters.quality && developerApiQuality(wallpaper.resolution) !== filters.quality) return false;
+        if(filters.type && String(wallpaper.type || "image").toLowerCase() !== filters.type) return false;
+
+        if(search){
+            const searchable = [
+                wallpaper.title,wallpaper.category,wallpaper.author,
+                wallpaper.aiDescription,wallpaper.location,wallpaper.camera,
+                wallpaper.software,
+                ...(Array.isArray(wallpaper.tags)?wallpaper.tags:[]),
+                ...(Array.isArray(wallpaper.colors)?wallpaper.colors:[])
+            ].map(normalizeDeveloperApiText).join(" ");
+            if(!searchable.includes(search)) return false;
+        }
+        return true;
+    });
+
+    const score = wallpaper =>
+        (wallpaper.popular ? 100000000 : 0)
+        + (Number(wallpaper.downloads)||0)*1000
+        + (Number(wallpaper.likes)||0)*100
+        + (Number(wallpaper.views)||0);
+
+    result.sort((a,b)=>{
+        if(filters.sort === "downloads") return (Number(b.downloads)||0)-(Number(a.downloads)||0);
+        if(filters.sort === "likes") return (Number(b.likes)||0)-(Number(a.likes)||0);
+        if(filters.sort === "views") return (Number(b.views)||0)-(Number(a.views)||0);
+        if(filters.sort === "rating") return (Number(b.rating)||0)-(Number(a.rating)||0);
+        if(filters.sort === "trending") return score(b)-score(a);
+        return (Number(b.id)||0)-(Number(a.id)||0);
+    });
+    return result;
+}
+
+// Keep account identifiers and internal moderation/ownership fields out of the public API.
+function developerApiWallpaperPayload(wallpaper){
+    return {
+        id:Number(wallpaper.id),
+        title:String(wallpaper.title || ""),
+        category:String(wallpaper.category || "other"),
+        device:String(wallpaper.device || "all"),
+        image:String(wallpaper.image || ""),
+        thumbnail:String(wallpaper.thumbnail || wallpaper.image || ""),
+        resolution:String(wallpaper.resolution || ""),
+        size:String(wallpaper.size || ""),
+        downloads:Number(wallpaper.downloads)||0,
+        likes:Number(wallpaper.likes)||0,
+        views:Number(wallpaper.views)||0,
+        rating:Number(wallpaper.rating)||0,
+        ratingCount:Number(wallpaper.ratingCount)||0,
+        author:String(wallpaper.author || "WallpaperHub"),
+        date:String(wallpaper.date || ""),
+        colors:Array.isArray(wallpaper.colors)?wallpaper.colors:[],
+        tags:Array.isArray(wallpaper.tags)?wallpaper.tags:[],
+        featured:Boolean(wallpaper.featured),
+        isWallpaperHubPick:Boolean(wallpaper.isWallpaperHubPick),
+        todayWallpaper:Boolean(wallpaper.todayWallpaper),
+        popular:Boolean(wallpaper.popular),
+        type:String(wallpaper.type || "image"),
+        animated:Boolean(wallpaper.animated),
+        is360:Boolean(wallpaper.is360),
+        source:String(wallpaper.source || "")
+    };
+}
+
+function currentDeveloperApiQuota(token,today){
+    const dailyLimit = Math.max(1,Math.min(200,Number(token?.daily_limit)||200));
+    const usedToday = token?.last_request_date === today ? Math.max(0,Number(token?.requests)||0) : 0;
+    return {
+        dailyLimit,
+        usedToday,
+        remaining:Math.max(0,dailyLimit-usedToday),
+        granted:0
+    };
+}
+
+async function reserveDeveloperApiQuota(req,count){
+    const current = currentDeveloperApiQuota(req.apiToken,req.apiTokenToday);
+    if(count <= 0) return current;
+
+    const {data,error} = await supabase.rpc("claim_developer_api_quota",{
+        p_token_id:req.apiToken.id,
+        p_today:req.apiTokenToday,
+        p_max_items:count
+    });
+    if(error) throw error;
+    const quota = Array.isArray(data)?data[0]:data;
+    if(!quota) throw new Error("API_QUOTA_UNAVAILABLE");
+
+    const granted = Math.max(0,Number(quota.granted)||0);
+    const usedToday = Math.max(0,Number(quota.used)||0);
+    const remaining = Math.max(0,Number(quota.remaining)||0);
+    return {granted,usedToday,remaining,dailyLimit:usedToday+remaining};
+}
+
+function sendDeveloperApiQuotaExceeded(res,quota){
+    return res.status(429).json({
+        success:false,
+        code:"DAILY_WALLPAPER_LIMIT_REACHED",
+        message:"تم استهلاك الحصة اليومية لهذا المفتاح. حاول غداً.",
+        dailyLimit:quota.dailyLimit,
+        usedToday:quota.usedToday,
+        remaining:quota.remaining
+    });
+}
+
+function sendDeveloperWallpaperList(req,res,items,total,filters,quota){
+    const rows = items.slice(0,quota.granted).map(developerApiWallpaperPayload);
+    return res.json({
+        success:true,
+        developer:req.apiToken.app_name || "WallpaperHub Developer",
+        count:rows.length,
+        dailyLimit:quota.dailyLimit,
+        usedToday:quota.usedToday,
+        remaining:quota.remaining,
+        pagination:{
+            limit:filters.limit,
+            offset:filters.offset,
+            total,
+            hasMore:filters.offset+rows.length<total
+        },
+        data:rows
+    });
+}
+
+async function handleDeveloperWallpaperList(req,res,options={}){
     try{
-        const allWallpapers = await getWallpapersFromSupabase();
-        const dailyLimit = Math.max(1,Math.min(200,Number(req.apiToken.daily_limit) || 200));
-        const maxItems = Math.min(Array.isArray(allWallpapers) ? allWallpapers.length : 0,dailyLimit);
-
-        const {data:quotaData,error:quotaError} = await supabase.rpc("claim_developer_api_quota",{
-            p_token_id:req.apiToken.id,
-            p_today:req.apiTokenToday,
-            p_max_items:maxItems
-        });
-        if(quotaError) throw quotaError;
-
-        const quota = Array.isArray(quotaData) ? quotaData[0] : quotaData;
-        if(!quota){
-            return res.status(503).json({success:false,code:"API_QUOTA_UNAVAILABLE",message:"تعذر تحديث الحصة اليومية."});
+        const filters = getDeveloperApiFilters(req,res,options);
+        if(!filters) return;
+        const all = await getWallpapersFromSupabase();
+        const filtered = filterDeveloperWallpapers(all,filters);
+        const page = filtered.slice(filters.offset,filters.offset+filters.limit);
+        const quota = await reserveDeveloperApiQuota(req,page.length);
+        if(page.length>0 && quota.granted===0 && quota.remaining===0){
+            return sendDeveloperApiQuotaExceeded(res,quota);
         }
-
-        const granted = Math.max(0,Number(quota.granted) || 0);
-        const usedToday = Math.max(0,Number(quota.used) || 0);
-        const remaining = Math.max(0,Number(quota.remaining) || 0);
-        const actualDailyLimit = usedToday + remaining;
-
-        if(granted === 0 && remaining === 0){
-            return res.status(429).json({
-                success:false,
-                code:"DAILY_WALLPAPER_LIMIT_REACHED",
-                message:"تم استهلاك الحصة اليومية لهذا المفتاح. حاول غداً.",
-                dailyLimit:actualDailyLimit,
-                usedToday,
-                remaining:0
-            });
-        }
-
-        const start = Math.max(0,usedToday - granted);
-        const wallpapers = (Array.isArray(allWallpapers) ? allWallpapers : []).slice(start,start + granted);
-
-        return res.json({
-            success:true,
-            developer:req.apiToken.app_name || "WallpaperHub Developer",
-            count:wallpapers.length,
-            dailyLimit:actualDailyLimit,
-            usedToday,
-            remaining,
-            data:wallpapers
-        });
+        return sendDeveloperWallpaperList(req,res,page,filtered.length,filters,quota);
     }catch(error){
         console.error("DEVELOPER WALLPAPERS API ERROR:",error?.message || error);
         return res.status(503).json({success:false,code:"DEVELOPER_API_UNAVAILABLE",message:"تعذر تحميل بيانات API حالياً. حاول لاحقاً."});
     }
+}
+
+app.get("/api/v1/categories",verifyApiToken,(req,res)=>{
+    const groups = Array.isArray(WALLPAPER_CATEGORY_CATALOG?.groups)?WALLPAPER_CATEGORY_CATALOG.groups:[];
+    const categories = Array.isArray(WALLPAPER_CATEGORY_CATALOG?.categories)?WALLPAPER_CATEGORY_CATALOG.categories:[];
+    return res.json({
+        success:true,
+        count:categories.length,
+        groups:groups.map(group=>({id:group.id,title:group.title,icon:group.icon})),
+        data:categories.map(category=>({
+            id:category.id,
+            name:category.name,
+            nameEn:category.nameEn || "",
+            group:category.group || "",
+            icon:category.icon || "",
+            emoji:category.emoji || "",
+            accent:category.accent || "",
+            description:category.description || "",
+            aliases:Array.isArray(category.aliases)?category.aliases:[]
+        }))
+    });
+});
+
+app.get("/api/v1/wallpapers/random",verifyApiToken,async(req,res)=>{
+    try{
+        const filters = getDeveloperApiFilters(req,res,{defaultLimit:8});
+        if(!filters) return;
+        const all = await getWallpapersFromSupabase();
+        const pool = filterDeveloperWallpapers(all,filters);
+        // Partial Fisher–Yates shuffle: only shuffle the requested sample.
+        const sample = pool.slice();
+        const count = Math.min(filters.limit,sample.length);
+        for(let i=0;i<count;i++){
+            const j = i + Math.floor(Math.random()*(sample.length-i));
+            [sample[i],sample[j]] = [sample[j],sample[i]];
+        }
+        const selected = sample.slice(0,count);
+        const quota = await reserveDeveloperApiQuota(req,selected.length);
+        if(selected.length>0 && quota.granted===0 && quota.remaining===0){
+            return sendDeveloperApiQuotaExceeded(res,quota);
+        }
+        const rows = selected.slice(0,quota.granted).map(developerApiWallpaperPayload);
+        return res.json({
+            success:true,
+            developer:req.apiToken.app_name || "WallpaperHub Developer",
+            count:rows.length,
+            dailyLimit:quota.dailyLimit,
+            usedToday:quota.usedToday,
+            remaining:quota.remaining,
+            data:rows
+        });
+    }catch(error){
+        console.error("DEVELOPER RANDOM WALLPAPERS API ERROR:",error?.message || error);
+        return res.status(503).json({success:false,code:"DEVELOPER_API_UNAVAILABLE",message:"تعذر تحميل الخلفيات العشوائية حالياً."});
+    }
+});
+
+app.get("/api/v1/wallpapers/:id",verifyApiToken,async(req,res)=>{
+    try{
+        const id = Number(req.params.id);
+        if(!Number.isSafeInteger(id) || id<=0){
+            return res.status(400).json({success:false,code:"INVALID_WALLPAPER_ID",message:"معرّف الخلفية غير صالح."});
+        }
+        const wallpaper = await getWallpaperFromSupabase(id);
+        if(!wallpaper) return res.status(404).json({success:false,code:"WALLPAPER_NOT_FOUND",message:"لم نعثر على هذه الخلفية."});
+
+        const quota = await reserveDeveloperApiQuota(req,1);
+        if(quota.granted===0){
+            return sendDeveloperApiQuotaExceeded(res,quota);
+        }
+        return res.json({
+            success:true,
+            developer:req.apiToken.app_name || "WallpaperHub Developer",
+            count:1,
+            dailyLimit:quota.dailyLimit,
+            usedToday:quota.usedToday,
+            remaining:quota.remaining,
+            data:developerApiWallpaperPayload(wallpaper)
+        });
+    }catch(error){
+        console.error("DEVELOPER WALLPAPER DETAIL API ERROR:",error?.message || error);
+        return res.status(503).json({success:false,code:"DEVELOPER_API_UNAVAILABLE",message:"تعذر تحميل تفاصيل الخلفية حالياً."});
+    }
+});
+
+app.get("/api/v1/search",verifyApiToken,async(req,res)=>{
+    const query = String(req.query?.q ?? req.query?.search ?? "").trim();
+    if(!query){
+        return res.status(400).json({success:false,code:"SEARCH_REQUIRED",message:"أرسل عبارة البحث في q أو search."});
+    }
+    return handleDeveloperWallpaperList(req,res,{defaultLimit:20});
+});
+
+app.get("/api/v1/trending",verifyApiToken,async(req,res)=>{
+    return handleDeveloperWallpaperList(req,res,{defaultLimit:20,defaultSort:"trending",forceSort:true});
+});
+
+app.get("/api/v1/wallpapers",verifyApiToken,async(req,res)=>{
+    return handleDeveloperWallpaperList(req,res,{defaultLimit:20});
 });
 
 // Wallhaven Import
