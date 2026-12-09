@@ -65,7 +65,7 @@
               <span class="verified-mark material-icons" id="memberVerified" aria-label="حساب موثق" hidden>verified</span>
             </div>
             <p id="memberUsername">@wallpaperhub</p>
-            <span class="member-status"><span class="material-icons" aria-hidden="true">workspace_premium</span> ملف المستخدم</span>
+            <span class="member-status" id="memberPremiumStatus"><span class="material-icons" aria-hidden="true">workspace_premium</span> جارٍ التحقق من الشارات</span>
           </div>
           <a class="open-profile-icon" id="openProfileIcon" href="profile.html" aria-label="فتح الملف الشخصي"><span class="material-icons">north_west</span></a>
         </div>
@@ -76,6 +76,19 @@
         </div>
       </article>
       <p class="preview-note" id="previewStatus" role="status">يتم تحميل بيانات الملف الشخصي…</p>
+    </section>
+
+    <section class="member-medals-section" aria-labelledby="memberMedalsTitle">
+      <div class="section-heading">
+        <div>
+          <span class="section-eyebrow">PROFILE MEDALS</span>
+          <h2 id="memberMedalsTitle">شارات البروفايل الحقيقية</h2>
+          <p>هذه الشارات نفسها المسجلة في حسابك وتظهر في صفحة البروفايل.</p>
+        </div>
+        <span class="medals-count" id="memberMedalsCount">جارٍ التحميل</span>
+      </div>
+      <p class="member-medals-status" id="memberMedalsStatus" role="status" aria-live="polite">يتم جلب الشارات من حسابك…</p>
+      <div class="earned-medals-grid" id="memberMedalsGrid"></div>
     </section>
 
     <section class="features-section" id="premium-features" aria-labelledby="featuresTitle">
