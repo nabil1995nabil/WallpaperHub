@@ -313,6 +313,8 @@ function bindDocumentation() {
     $("#endpointPath").textContent = endpoint;
     $("#copyEndpoint").addEventListener("click", () => copyText(endpoint, "تم نسخ رابط API."));
     $("#copyExample").addEventListener("click", () => copyText($("#sampleCode").textContent, "تم نسخ المثال."));
+    $("#copyPythonExample")?.addEventListener("click", () => copyText($("#pythonSample").textContent, "تم نسخ مثال Python."));
+    $("#copyCurlExample")?.addEventListener("click", () => copyText($("#curlSample").textContent, "تم نسخ مثال cURL."));
 }
 
 async function handleCreateToken(event) {
