@@ -4481,6 +4481,7 @@ function wallpaperFromDb(row){
         colors: Array.isArray(row.colors) ? row.colors : [],
         tags: Array.isArray(row.tags) ? row.tags : [],
         featured: Boolean(row.featured),
+        isWallpaperHubPick: row.wallpaperhub_pick === true,
         todayWallpaper: Boolean(row.today_wallpaper),
         popular: Boolean(row.popular),
         type: row.type ?? "image",
@@ -4525,6 +4526,7 @@ function wallpaperToDb(w){
         colors: Array.isArray(w.colors) ? w.colors : [],
         tags: Array.isArray(w.tags) ? w.tags : [],
         featured: Boolean(w.featured),
+        wallpaperhub_pick: Boolean(w.wallpaperHubPick),
         today_wallpaper: Boolean(w.todayWallpaper),
         popular: Boolean(w.popular),
         type: w.type ?? "image",
@@ -8258,7 +8260,7 @@ app.get("/api/publish/session", async (req,res)=>{
                 avatar_url:avatarUrl
             },
             points:{total:0,perWallpaper:0.1},
-            permissions:{owner,admin,canPublishDirectly:owner||admin,mode:(owner||admin)?"direct":"review"}
+            permissions:{owner,admin,canPublishDirectly:owner||admin,canCurateOfficialPicks:owner,mode:(owner||admin)?"direct":"review"}
         });
     }catch(error){
         console.error("PUBLISH SESSION ERROR:",error);
@@ -8566,6 +8568,10 @@ app.post(
             const featureBan=await getActiveFeatureBan(publisher.id,"publish_ban");
             if(featureBan.active) return res.status(403).json({success:false,code:"PUBLISH_RESTRICTED",message:"تم منعك من نشر الخلفيات",until:featureBan.until,reason:featureBan.reason});
             const body = req.body || {};
+            const requestedWallpaperHubPick = body.wallpaperHubPick === true;
+            if(requestedWallpaperHubPick && !isSiteOwnerUser(publisher)){
+                return res.status(403).json({success:false,code:"OWNER_ONLY_WALLPAPERHUB_PICK",message:"هذا الاختيار خاص بمالك WallpaperHub فقط."});
+            }
             const image = String(body.image || "").trim();
             const thumbnail = String(body.thumbnail || image).trim();
             const title = String(body.title || "").trim();
@@ -8636,6 +8642,7 @@ app.post(
                 colors: mergedColors,
                 tags: mergedTags,
                 featured: Boolean(body.featured),
+                wallpaperHubPick: requestedWallpaperHubPick && isSiteOwnerUser(publisher),
                 todayWallpaper: Boolean(body.todayWallpaper),
                 popular: Boolean(body.popular),
                 type: body.type || "image",
