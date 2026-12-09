@@ -19,6 +19,9 @@ let cachedTokens = [];
 let cachedProjects = [];
 let loadingLogs = false;
 let loadingAnalytics = false;
+let projectsLoadId = 0;
+let logsLoadId = 0;
+let analyticsLoadId = 0;
 
 
 function setupDeveloperTabs() {
@@ -545,11 +548,24 @@ function updateAuthView(user) {
         const label = currentUser.email || currentUser.user_metadata?.full_name || "حساب WallpaperHub";
         $("#currentAccountLabel").textContent = label;
         if (oldId !== currentUser.id) {
+            cachedTokens = [];
+            cachedProjects = [];
+            renderTokens([]);
+            renderProjects();
+            logsLoadId++;
+            analyticsLoadId++;
             loadTokens();
             loadProjects();
         }
     } else {
         activeLoad++;
+        projectsLoadId++;
+        logsLoadId++;
+        analyticsLoadId++;
+        cachedTokens = [];
+        cachedProjects = [];
+        renderTokens([]);
+        renderProjects();
     }
 }
 
@@ -659,15 +675,19 @@ function renderProjects() {
 
 async function loadProjects() {
     if (!currentUser) return;
+    const loadId = ++projectsLoadId;
+    const ownerId = currentUser.id;
     const list = $("#projectsList");
     if (list) list.replaceChildren(element("div", "empty-note", "جاري تحميل المشاريع..."));
     try {
         const response = await apiFetch("/api/developer/projects", { method: "GET" });
         const data = await readResponse(response);
+        if (loadId !== projectsLoadId || currentUser?.id !== ownerId) return;
         cachedProjects = Array.isArray(data.projects) ? data.projects : [];
         renderProjects();
         if (cachedTokens.length) renderTokens(cachedTokens);
     } catch (error) {
+        if (loadId !== projectsLoadId || currentUser?.id !== ownerId) return;
         console.error("DEVELOPER PROJECTS:", error);
         if (list) list.replaceChildren(element("div", "empty-note", error.message || "تعذر تحميل المشاريع."));
     }
@@ -697,7 +717,9 @@ async function createProject(event) {
 }
 
 async function loadApiLogs() {
-    if (!currentUser || loadingLogs) return;
+    if (!currentUser) return;
+    const loadId = ++logsLoadId;
+    const ownerId = currentUser.id;
     loadingLogs = true;
     const list = $("#apiLogsList");
     const button = $("#refreshLogs");
@@ -708,6 +730,7 @@ async function loadApiLogs() {
         if ($("#logsToken")?.value) params.set("tokenId", $("#logsToken").value);
         const response = await apiFetch("/api/developer/api-logs?" + params.toString(), { method: "GET" });
         const data = await readResponse(response);
+        if (loadId !== logsLoadId || currentUser?.id !== ownerId) return;
         const rows = Array.isArray(data.logs) ? data.logs : [];
         if (!rows.length) {
             list.replaceChildren(element("div", "empty-note", "لا توجد طلبات في الفترة المحددة حتى الآن."));
@@ -730,16 +753,21 @@ async function loadApiLogs() {
             list.append(row);
         });
     } catch (error) {
+        if (loadId !== logsLoadId || currentUser?.id !== ownerId) return;
         console.error("DEVELOPER API LOGS:", error);
         list.replaceChildren(element("div", "empty-note", error.message || "تعذر تحميل سجل الطلبات."));
     } finally {
-        loadingLogs = false;
-        if (button) button.disabled = false;
+        if (loadId === logsLoadId) {
+            loadingLogs = false;
+            if (button) button.disabled = false;
+        }
     }
 }
 
 async function loadApiAnalytics() {
-    if (!currentUser || loadingAnalytics) return;
+    if (!currentUser) return;
+    const loadId = ++analyticsLoadId;
+    const ownerId = currentUser.id;
     loadingAnalytics = true;
     const chart = $("#analyticsChart");
     const routes = $("#analyticsRoutes");
@@ -748,6 +776,7 @@ async function loadApiAnalytics() {
         const days = $("#analyticsDays")?.value || "30";
         const response = await apiFetch("/api/developer/api-analytics?days=" + encodeURIComponent(days), { method: "GET" });
         const data = await readResponse(response);
+        if (loadId !== analyticsLoadId || currentUser?.id !== ownerId) return;
         const totals = data.totals || {};
         $("#analyticsRequests").textContent = Number(totals.requests || 0).toLocaleString("ar-MA");
         $("#analyticsSuccesses").textContent = Number(totals.successes || 0).toLocaleString("ar-MA");
@@ -783,10 +812,11 @@ async function loadApiAnalytics() {
             routes.append(row);
         });
     } catch (error) {
+        if (loadId !== analyticsLoadId || currentUser?.id !== ownerId) return;
         console.error("DEVELOPER API ANALYTICS:", error);
         if (chart) chart.replaceChildren(element("div", "empty-note", error.message || "تعذر تحميل الإحصائيات."));
     } finally {
-        loadingAnalytics = false;
+        if (loadId === analyticsLoadId) loadingAnalytics = false;
     }
 }
 
