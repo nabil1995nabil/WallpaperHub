@@ -64,6 +64,7 @@ function isGifMedia(wallpaper){
 let wallpapers = [];
 let personalizedRecommendations = [];
 let recommendationsLoaded = false;
+let recommendationState = {ready:false, viewedCount:0, minimumViews:5, remainingViews:5, topCategories:[], error:false};
 let popularWallpaperCache = [];
 let likedWallpaperCache = [];
 
@@ -92,16 +93,15 @@ function getSupabaseAccessTokenFromBrowser(){
     return "";
 }
 
-function getLocalFavoriteIdsForRecommendations(){
+function getLocalActivityIdsForRecommendations(storageKey, limit=180){
+    if(["views","downloads"].includes(String(storageKey)) &&
+       window.WallpaperHubSettings?.keepLocalActivity?.() === false){
+        return [];
+    }
     try{
-        const favorites = JSON.parse(
-            localStorage.getItem("favorites") || "[]"
-        );
-        if(!Array.isArray(favorites)) return [];
-        return favorites
-            .map(id => String(id))
-            .filter(Boolean)
-            .slice(0,200);
+        const values = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        if(!Array.isArray(values)) return [];
+        return [...new Set(values.map(value=>String(value)).filter(Boolean))].slice(-limit);
     }catch(_error){
         return [];
     }
@@ -109,50 +109,60 @@ function getLocalFavoriteIdsForRecommendations(){
 
 async function loadPersonalizedRecommendations(){
     recommendationsLoaded = false;
+    recommendationState = {
+        ready:false,
+        viewedCount:0,
+        minimumViews:5,
+        remainingViews:5,
+        topCategories:[],
+        error:false
+    };
 
     if(!recommendedContainer) return;
+    renderRecommended();
 
     const token = getSupabaseAccessTokenFromBrowser();
-
-    // الزائر غير المسجل: يبقى السلوك القديم كاحتياط.
-    if(!token){
-        personalizedRecommendations = [];
-        recommendationsLoaded = true;
-        renderRecommended();
-        return;
-    }
+    const views = getLocalActivityIdsForRecommendations("views",180);
+    const favorites = getLocalActivityIdsForRecommendations("favorites",180);
+    const downloads = getLocalActivityIdsForRecommendations("downloads",180);
+    const params = new URLSearchParams();
+    params.set("limit","8");
+    if(views.length) params.set("views",views.join(","));
+    if(favorites.length) params.set("favorites",favorites.join(","));
+    if(downloads.length) params.set("downloads",downloads.join(","));
 
     try{
-        const favorites = getLocalFavoriteIdsForRecommendations();
-        const params = new URLSearchParams();
-        params.set("limit","8");
-        if(favorites.length){
-            params.set("favorites",favorites.join(","));
-        }
+        const headers = {Accept:"application/json"};
+        if(token) headers.Authorization = "Bearer " + token;
 
         const response = await fetch(
             "/api/recommendations?" + params.toString(),
-            {
-                headers:{
-                    "Authorization":"Bearer " + token
-                },
-                cache:"no-store"
-            }
+            {headers,cache:"no-store"}
         );
 
         if(!response.ok) throw new Error("Recommendations API " + response.status);
 
         const data = await response.json();
-        personalizedRecommendations =
-            Array.isArray(data?.recommendations)
-                ? data.recommendations
-                : [];
+        personalizedRecommendations = Array.isArray(data?.recommendations)
+            ? data.recommendations
+            : [];
+
+        const signals = data?.signals || {};
+        recommendationState = {
+            ready:data?.ready === true,
+            viewedCount:Number(signals.viewed || 0),
+            minimumViews:Number(data?.minimumViews || 5),
+            remainingViews:Number(data?.remainingViews || 0),
+            topCategories:Array.isArray(data?.topCategories) ? data.topCategories : [],
+            error:false
+        };
 
         recommendationsLoaded = true;
         renderRecommended();
     }catch(error){
-        console.warn("PERSONALIZED RECOMMENDATIONS ERROR:", error);
+        console.warn("PERSONALIZED RECOMMENDATIONS ERROR:",error);
         personalizedRecommendations = [];
+        recommendationState.error = true;
         recommendationsLoaded = true;
         renderRecommended();
     }
@@ -410,18 +420,53 @@ document.addEventListener("DOMContentLoaded", () => {
 // =======================================
 
 function renderRecommended() {
+    if(!recommendedContainer) return;
 
-    if (!recommendedContainer) return;
+    const note = document.getElementById("recommendedNote");
+    recommendedContainer.replaceChildren();
 
-    recommendedContainer.innerHTML = "";
+    if(!recommendationsLoaded){
+        if(note){
+            note.dataset.state = "learning";
+            note.textContent = "نتعرّف على ذوقك من الخلفيات التي تفتحها. لن نعرض صوراً عشوائية قبل أن تتكوّن لدينا فكرة واضحة.";
+        }
+        return;
+    }
 
-    const source =
-        personalizedRecommendations.length
-            ? personalizedRecommendations
-            : wallpapers.filter(w => w.featured).slice(0,8);
+    if(recommendationState.error){
+        if(note){
+            note.dataset.state = "notice";
+            note.textContent = "تعذّر تحديث توصياتك الآن. سيحاول الموقع مجدداً عند زيارتك القادمة.";
+        }
+        return;
+    }
 
-    recommendedContainer.innerHTML = source.slice(0,8).map(createWallpaperCard).join("");
+    if(!recommendationState.ready){
+        const remaining = Math.max(0,Number(recommendationState.remainingViews || 0));
+        if(note){
+            note.dataset.state = "learning";
+            note.textContent = recommendationState.viewedCount > 0
+                ? "فتحْتَ " + recommendationState.viewedCount + " خلفيات مختلفة. تصفّح " + remaining + " أخرى على الأقل لنبدأ اختيار خلفيات تشبه ذوقك."
+                : "تصفّح بعض الخلفيات وافتح خمس صور مختلفة على الأقل. بعدها سنبدأ اختيار خلفيات من الأقسام التي تفضّلها، دون تكرار ما شاهدته.";
+        }
+        return;
+    }
 
+    const source = personalizedRecommendations.slice(0,8);
+    if(!source.length){
+        if(note){
+            note.dataset.state = "notice";
+            note.textContent = "تعرّفنا على اهتماماتك، لكن لا توجد خلفيات جديدة كافية الآن. ستتجدد الاقتراحات مع إضافة خلفيات أخرى.";
+        }
+        return;
+    }
+
+    if(note){
+        note.dataset.state = "ready";
+        note.textContent = "اختيرت هذه الخلفيات حسب الأقسام التي تتصفحها ومدة مشاهدتك لها، مع تنويع النتائج وإخفاء الصور التي شاهدتها من قبل.";
+    }
+
+    recommendedContainer.innerHTML = source.map(createWallpaperCard).join("");
 }
 
 // =======================================
