@@ -579,14 +579,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .developer-main { width: calc(100% - 20px); margin-top: 7px; }
   .page-heading { align-items: flex-start; }
   .developer-tabs {
-    display: flex;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    gap: 5px;
+    padding: 5px;
   }
-  .developer-tabs::-webkit-scrollbar { display: none; }
-  .developer-tab { flex: 0 0 auto; min-width: 136px; }
+  .developer-tab {
+    min-width: 0;
+    min-height: 59px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 2px;
+    font-size: 8px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+  }
+  .tab-icon { width: 23px; height: 23px; flex-basis: 23px; }
   .stats-strip { gap: 7px; }
   .stat-note { flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px; }
   .stat-icon { width: 30px; height: 30px; flex-basis: 30px; }
@@ -608,9 +616,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .stat-icon { width: 26px; height: 26px; flex-basis: 26px; font-size: 13px; }
   .stat-note small { font-size: 7px; }
   .stat-note strong { font-size: 16px; }
-  .developer-tabs { gap: 6px; padding: 5px; border-radius: 12px; }
-  .developer-tab { min-width: 129px; min-height: 43px; gap: 6px; padding: 7px 9px; font-size: 9px; }
-  .tab-icon { width: 23px; height: 23px; flex-basis: 23px; font-size: 12px; }
+  .developer-tabs { gap: 4px; padding: 4px; border-radius: 12px; }
+  .developer-tab { min-width: 0; min-height: 58px; gap: 4px; padding: 6px 2px; font-size: 7.5px; }
+  .tab-icon { width: 21px; height: 21px; flex-basis: 21px; font-size: 11px; }
   .surface-card { padding: 14px; border-radius: 13px; }
   .section-heading { gap: 8px; margin-bottom: 13px; }
   .section-heading h2 { font-size: 14px; }
