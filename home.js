@@ -153,6 +153,8 @@ async function loadPersonalizedRecommendations(){
             viewedCount:Number(signals.viewed || 0),
             minimumViews:Number(data?.minimumViews || 5),
             remainingViews:Number(data?.remainingViews || 0),
+            recommendationLimit:Number(data?.recommendationLimit || 0),
+            recommendationsToAdd:Number(data?.recommendationsToAdd || 0),
             topCategories:Array.isArray(data?.topCategories) ? data.topCategories : [],
             error:false
         };
@@ -463,7 +465,8 @@ function renderRecommended() {
 
     if(note){
         note.dataset.state = "ready";
-        note.textContent = "اختيرت هذه الخلفيات حسب الأقسام التي تتصفحها ومدة مشاهدتك لها، مع تنويع النتائج وإخفاء الصور التي شاهدتها من قبل.";
+        const extra = Math.max(0,Number(recommendationState.recommendationsToAdd || 0));
+        note.textContent = "هذه أول " + source.length + " خلفيات مختارة من ذوقك. كلما واصلت تصفّح خلفيات مختلفة سنضيف اقتراحات جديدة (باقي " + extra + ") دون إعادة الصور التي شاهدتها.";
     }
 
     recommendedContainer.innerHTML = source.map(createWallpaperCard).join("");
