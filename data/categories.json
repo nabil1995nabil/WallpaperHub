@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "groups": [
     {
       "id": "faith",
@@ -488,6 +488,19 @@
         "الوان"
       ],
       "emoji": "🎨"
+    },
+    {
+      "id": "daily-whispers",
+      "name": "همسات يومية",
+      "nameEn": "Daily Whispers",
+      "icon": "chat_bubble_outline",
+      "group": "art",
+      "accent": "#bd79a8",
+      "emoji": "💬",
+      "aliases": [
+        "daily whispers",
+        "همسات يومية"
+      ]
     },
     {
       "id": "snow",
