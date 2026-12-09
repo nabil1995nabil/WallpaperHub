@@ -227,6 +227,67 @@ function makeTokenCard(token) {
         element("span", "", "أنشئ: " + formatDate(token.created))
     );
 
+    const projectControl = element("div", "token-project-control");
+    const projectSelect = element("select", "token-project-select");
+    projectSelect.setAttribute("aria-label", "مشروع المفتاح");
+    const noProject = element("option", "", "بدون مشروع");
+    noProject.value = "";
+    projectSelect.append(noProject);
+    cachedProjects.forEach(item => {
+        const option = element("option", "", item.name);
+        option.value = String(item.id);
+        if (Number(item.id) === Number(token.projectId)) option.selected = true;
+        projectSelect.append(option);
+    });
+    const saveProject = element("button", "token-project-save", "حفظ المشروع");
+    saveProject.type = "button";
+    saveProject.addEventListener("click", async () => {
+        saveProject.disabled = true;
+        try {
+            const projectId = projectSelect.value ? Number(projectSelect.value) : null;
+            const response = await apiFetch("/api/tokens/" + encodeURIComponent(token.id) + "/settings", {
+                method: "PATCH", body: JSON.stringify({ projectId })
+            });
+            await readResponse(response);
+            showToast("تم تحديث ارتباط المفتاح بالمشروع.");
+            await loadTokens();
+        } catch (error) {
+            showToast(error.message || "تعذر تحديث المشروع.", true);
+            saveProject.disabled = false;
+        }
+    });
+    projectControl.append(projectSelect, saveProject);
+
+    const settings = element("button", "token-settings-button", "تعديل الصلاحيات والمدة");
+    settings.type = "button";
+    settings.addEventListener("click", async () => {
+        const currentScopes = Array.isArray(token.scopes) ? token.scopes : ["read:wallpapers","read:search","read:categories","read:trending"];
+        const scopesText = window.prompt(
+            "أدخل الصلاحيات مفصولة بفاصلة:\nread:wallpapers, read:search, read:categories, read:trending",
+            currentScopes.join(", ")
+        );
+        if (scopesText === null) return;
+        const scopes = [...new Set(scopesText.split(",").map(value => value.trim()).filter(Boolean))];
+        const currentDays = token.expiresAt ? Math.max(0,Math.ceil((Date.parse(token.expiresAt)-Date.now())/86400000)) : 0;
+        const defaultDays = [30,90,365].includes(currentDays) ? currentDays : (token.expiresAt ? 90 : 0);
+        const expiryText = window.prompt("مدة الصلاحية بالأيام: 30 أو 90 أو 365 أو 0 بدون انتهاء", String(defaultDays));
+        if (expiryText === null) return;
+        const expiresInDays = Number(expiryText);
+        if (![0,30,90,365].includes(expiresInDays)) return showToast("اختر 0 أو 30 أو 90 أو 365 يوماً.", true);
+        settings.disabled = true;
+        try {
+            const response = await apiFetch("/api/tokens/" + encodeURIComponent(token.id) + "/settings", {
+                method: "PATCH", body: JSON.stringify({ scopes, expiresInDays })
+            });
+            await readResponse(response);
+            showToast("تم تحديث صلاحيات المفتاح ومدة صلاحيته.");
+            await loadTokens();
+        } catch (error) {
+            showToast(error.message || "تعذر تحديث إعدادات المفتاح.", true);
+            settings.disabled = false;
+        }
+    });
+
     const actions = element("div", "token-actions");
     const toggle = element("button", "token-action", token.active ? "إيقاف مؤقت" : "تفعيل");
     toggle.type = "button";
@@ -238,7 +299,7 @@ function makeTokenCard(token) {
     remove.type = "button";
     remove.addEventListener("click", () => deleteToken(token, remove));
     actions.append(toggle, rotate, remove);
-    card.append(top, meta, usage, foot, actions);
+    card.append(top, meta, projectControl, settings, usage, foot, actions);
     return card;
 }
 
