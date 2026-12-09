@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 5646,
+  "count": 5647,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -5030,6 +5030,7 @@
     "مفتاح Gemini غير مضبوط على الخادم.",
     "مفتاح ImageKit",
     "مفتاح ImageKit غير مضبوط على الخادم.",
+    "مفتاح Test منفصل للتجربة، لكنه يقرأ نفس مكتبة الخلفيات المنشورة ويستهلك حصته الخاصة.",
     "مفتوح",
     "مفضلة",
     "مفعّل",
