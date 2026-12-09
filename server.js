@@ -9164,6 +9164,108 @@ app.get("/api/developer/api-analytics",async(req,res)=>{
     }
 });
 
+
+app.post("/api/developer/playground",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"developer-playground",
+            ipPerMinute:8,ipPerDay:80,
+            userId:user.id,userPerMinute:8,userPerDay:60
+        }))return;
+
+        const secret=String(req.body?.token||"").trim();
+        if(!/^wall_(live|test)_[a-f0-9]{64}$/i.test(secret)){
+            return res.status(400).json({success:false,code:"INVALID_PLAYGROUND_KEY",message:"أدخل مفتاحاً صحيحاً بصيغة wall_live أو wall_test."});
+        }
+        const digest=hashApiToken(secret);
+        const {data:token,error:tokenError}=await supabase.from("api_tokens")
+            .select(DEVELOPER_API_TOKEN_COLUMNS)
+            .eq("token_hash",digest).eq("user_id",String(user.id)).maybeSingle();
+        if(tokenError)throw tokenError;
+        if(!token)return res.status(404).json({success:false,code:"PLAYGROUND_KEY_NOT_OWNED",message:"المفتاح غير موجود ضمن مفاتيح حسابك. استخدم مفتاحاً أنشأته من هنا."});
+        if(!token.active)return res.status(401).json({success:false,code:"API_KEY_INVALID",message:"هذا المفتاح متوقف حالياً."});
+        const expiresAt=token.expires_at?Date.parse(token.expires_at):0;
+        if(expiresAt&&Number.isFinite(expiresAt)&&expiresAt<=Date.now()){
+            return res.status(401).json({success:false,code:"API_KEY_EXPIRED",message:"انتهت صلاحية هذا المفتاح. جدّده أولاً."});
+        }
+
+        const endpoint=String(req.body?.endpoint||"wallpapers");
+        const allowedEndpoints=new Set(["wallpapers","search","categories","random","trending","detail"]);
+        if(!allowedEndpoints.has(endpoint))return res.status(400).json({success:false,code:"INVALID_PLAYGROUND_ENDPOINT",message:"نقطة API المحددة غير مدعومة."});
+        const path=endpoint==="categories"?"/api/v1/categories"
+            :endpoint==="search"?"/api/v1/search"
+            :endpoint==="random"?"/api/v1/wallpapers/random"
+            :endpoint==="trending"?"/api/v1/trending"
+            :endpoint==="detail"?"/api/v1/wallpapers/"+encodeURIComponent(String(req.body?.id||""))
+            :"/api/v1/wallpapers";
+        const requiredScope=endpoint==="categories"?"read:categories"
+            :endpoint==="search"?"read:search"
+            :endpoint==="trending"?"read:trending":"read:wallpapers";
+        const scopes=Array.isArray(token.scopes)?token.scopes:["read:wallpapers","read:search","read:categories","read:trending"];
+        if(!scopes.includes(requiredScope))return res.status(403).json({success:false,code:"API_SCOPE_DENIED",message:"المفتاح لا يملك صلاحية نقطة API المحددة."});
+
+        const query=new URLSearchParams();
+        if(["wallpapers","random","search","trending"].includes(endpoint)){
+            const limit=Number(req.body?.limit||10);
+            if(!Number.isInteger(limit)||limit<1||limit>50)return res.status(400).json({success:false,code:"INVALID_PAGINATION",message:"عدد النتائج يجب أن يكون بين 1 و50."});
+            query.set("limit",String(limit));
+            const search=String(req.body?.search||"").trim().slice(0,120);
+            const category=String(req.body?.category||"").trim().slice(0,80);
+            const device=String(req.body?.device||"all");
+            const quality=String(req.body?.quality||"");
+            if(search)query.set(endpoint==="search"?"q":"search",search);
+            if(category)query.set("category",category);
+            if(["all","phone","desktop","tablet"].includes(device))query.set("device",device);
+            if(["","hd","fhd","2k","4k"].includes(quality)&&quality)query.set("quality",quality);
+        }
+        if(endpoint==="detail"){
+            const id=Number(req.body?.id);
+            if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,code:"INVALID_WALLPAPER_ID",message:"أدخل معرّف خلفية صحيحاً."});
+        }
+
+        let baseUrl="";
+        if(process.env.VERCEL_URL){
+            const deploymentHost=String(process.env.VERCEL_URL).replace("https://","").replace("http://","");
+            baseUrl="https://"+deploymentHost;
+        }else if(String(process.env.NODE_ENV||"").toLowerCase()==="production"){
+            baseUrl="https://wallpaperhub-morocco.vercel.app";
+        }else{
+            const host=String(req.get("host")||"localhost:3000");
+            baseUrl=(req.secure?"https://":"http://")+host;
+        }
+        const target=new URL(path,baseUrl);
+        target.search=query.toString();
+        const started=Date.now();
+        const upstream=await fetch(target.href,{
+            method:"GET",
+            headers:{"X-API-Key":secret,"Accept":"application/json"},
+            signal:controller.signal
+        });
+        const payload=await upstream.json().catch(()=>({success:false,message:"استجابة API ليست JSON صالحاً."}));
+        const durationMs=Date.now()-started;
+        return res.status(200).json({
+            success:true,
+            upstreamStatus:upstream.status,
+            durationMs,
+            endpoint:target.pathname+target.search,
+            response:payload
+        });
+    }catch(error){
+        if(error?.name==="AbortError"){
+            return res.status(504).json({success:false,code:"PLAYGROUND_TIMEOUT",message:"تجاوز الطلب مهلة المختبر. جرّب تقليل عدد النتائج."});
+        }
+        console.error("DEVELOPER PLAYGROUND ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"PLAYGROUND_FAILED",message:"تعذر تنفيذ الطلب التجريبي حالياً."});
+    }finally{
+        clearTimeout(timeout);
+    }
+});
+
 app.post("/api/tokens/create", async (req,res) => {
     setDeveloperPrivateResponse(res);
     try{
