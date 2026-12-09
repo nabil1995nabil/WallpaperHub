@@ -8900,8 +8900,9 @@ app.delete(
 // ======================================
 
 
-function createTokenValue(){
-    return "wall_live_" + crypto.randomBytes(32).toString("hex");
+function createTokenValue(environment="live"){
+    const safeEnvironment = environment === "test" ? "test" : "live";
+    return "wall_" + safeEnvironment + "_" + crypto.randomBytes(32).toString("hex");
 }
 
 function hashApiToken(value){
@@ -8950,7 +8951,7 @@ function requestOrigin(req){
 const DEVELOPER_API_DAILY_LIMITS = new Set([20,50,100,200]);
 const DEVELOPER_API_MAX_ACTIVE_TOKENS = 5;
 const DEVELOPER_API_TOKEN_COLUMNS =
-    "id,user_id,app_name,domain,daily_limit,requests,last_request_date,last_used,active,created_at";
+    "id,user_id,app_name,domain,daily_limit,requests,last_request_date,last_used,active,created_at,project_id,environment,scopes,expires_at";
 
 function tokenResponse(token){
     return {
@@ -8962,7 +8963,11 @@ function tokenResponse(token){
         lastRequestDate:token.last_request_date || null,
         lastUsed:token.last_used || null,
         active:Boolean(token.active),
-        created:token.created_at || null
+        created:token.created_at || null,
+        projectId:token.project_id === null || token.project_id === undefined ? null : Number(token.project_id),
+        environment:token.environment === "test" ? "test" : "live",
+        scopes:Array.isArray(token.scopes) ? token.scopes : ["read:wallpapers","read:search","read:categories","read:trending"],
+        expiresAt:token.expires_at || null
     };
 }
 
@@ -8970,6 +8975,194 @@ function setDeveloperPrivateResponse(res){
     res.set("Cache-Control","private, no-store, max-age=0");
     res.set("Pragma","no-cache");
 }
+
+
+function developerManagementRateLimit(req,res,user,scope="developer-management"){
+    return enforceApiRateLimit(req,res,{
+        scope,
+        ipPerMinute:30,ipPerDay:300,
+        userId:user.id,userPerMinute:20,userPerDay:180
+    });
+}
+
+app.get("/api/developer/projects",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await developerManagementRateLimit(req,res,user,"developer-project-list"))return;
+        const {data,error}=await supabase.from("developer_api_projects")
+            .select("id,name,description,created_at,updated_at")
+            .eq("user_id",String(user.id)).order("name",{ascending:true}).limit(50);
+        if(error)throw error;
+        return res.json({success:true,projects:data||[]});
+    }catch(error){
+        console.error("DEVELOPER PROJECT LIST ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"PROJECT_LIST_FAILED",message:"تعذر تحميل المشاريع حالياً."});
+    }
+});
+
+app.post("/api/developer/projects",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await developerManagementRateLimit(req,res,user,"developer-project-create"))return;
+        const name=String(req.body?.name||"").trim();
+        const description=String(req.body?.description||"").trim().slice(0,500);
+        if(name.length<2||name.length>80)return res.status(400).json({success:false,code:"INVALID_PROJECT_NAME",message:"اسم المشروع يجب أن يكون بين حرفين و80 حرفاً."});
+        const {count,error:countError}=await supabase.from("developer_api_projects")
+            .select("id",{count:"exact",head:true}).eq("user_id",String(user.id));
+        if(countError)throw countError;
+        if(Number(count||0)>=20)return res.status(429).json({success:false,code:"PROJECT_LIMIT_REACHED",message:"وصلت إلى الحد الأقصى وهو 20 مشروعاً."});
+        const {data,error}=await supabase.from("developer_api_projects")
+            .insert({user_id:String(user.id),name,description})
+            .select("id,name,description,created_at,updated_at").single();
+        if(error){
+            if(error.code==="23505")return res.status(409).json({success:false,code:"PROJECT_NAME_EXISTS",message:"يوجد مشروع بهذا الاسم بالفعل."});
+            throw error;
+        }
+        return res.status(201).json({success:true,project:data});
+    }catch(error){
+        console.error("DEVELOPER PROJECT CREATE ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"PROJECT_CREATE_FAILED",message:"تعذر إنشاء المشروع حالياً."});
+    }
+});
+
+app.patch("/api/developer/projects/:id",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await developerManagementRateLimit(req,res,user,"developer-project-update"))return;
+        const id=Number(req.params.id);
+        if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,code:"INVALID_PROJECT_ID",message:"معرّف المشروع غير صالح."});
+        const patch={updated_at:new Date().toISOString()};
+        if(req.body?.name!==undefined){
+            const name=String(req.body.name||"").trim();
+            if(name.length<2||name.length>80)return res.status(400).json({success:false,code:"INVALID_PROJECT_NAME",message:"اسم المشروع يجب أن يكون بين حرفين و80 حرفاً."});
+            patch.name=name;
+        }
+        if(req.body?.description!==undefined)patch.description=String(req.body.description||"").trim().slice(0,500);
+        if(Object.keys(patch).length===1)return res.status(400).json({success:false,code:"EMPTY_PROJECT_UPDATE",message:"لا توجد تغييرات لحفظها."});
+        const {data,error}=await supabase.from("developer_api_projects").update(patch)
+            .eq("id",id).eq("user_id",String(user.id))
+            .select("id,name,description,created_at,updated_at").maybeSingle();
+        if(error){
+            if(error.code==="23505")return res.status(409).json({success:false,code:"PROJECT_NAME_EXISTS",message:"يوجد مشروع بهذا الاسم بالفعل."});
+            throw error;
+        }
+        if(!data)return res.status(404).json({success:false,code:"PROJECT_NOT_FOUND",message:"المشروع غير موجود في حسابك."});
+        return res.json({success:true,project:data});
+    }catch(error){
+        console.error("DEVELOPER PROJECT UPDATE ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"PROJECT_UPDATE_FAILED",message:"تعذر تحديث المشروع حالياً."});
+    }
+});
+
+app.delete("/api/developer/projects/:id",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await developerManagementRateLimit(req,res,user,"developer-project-delete"))return;
+        const id=Number(req.params.id);
+        if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,code:"INVALID_PROJECT_ID",message:"معرّف المشروع غير صالح."});
+        const {data,error}=await supabase.from("developer_api_projects").delete()
+            .eq("id",id).eq("user_id",String(user.id)).select("id").maybeSingle();
+        if(error)throw error;
+        if(!data)return res.status(404).json({success:false,code:"PROJECT_NOT_FOUND",message:"المشروع غير موجود في حسابك."});
+        return res.json({success:true,id:data.id,tokensDetached:true});
+    }catch(error){
+        console.error("DEVELOPER PROJECT DELETE ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"PROJECT_DELETE_FAILED",message:"تعذر حذف المشروع حالياً."});
+    }
+});
+
+app.get("/api/developer/api-logs",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await developerManagementRateLimit(req,res,user,"developer-api-logs"))return;
+        const days=Number(req.query?.days)===30?30:7;
+        const since=new Date(Date.now()-days*86400000).toISOString();
+        const retention=new Date(Date.now()-90*86400000).toISOString();
+        const uid=String(user.id);
+        const {error:cleanupError}=await supabase.from("developer_api_request_logs").delete()
+            .eq("user_id",uid).lt("created_at",retention);
+        if(cleanupError)console.warn("DEVELOPER API LOG RETENTION:",cleanupError.message);
+        let query=supabase.from("developer_api_request_logs")
+            .select("id,token_id,route,method,status_code,duration_ms,created_at")
+            .eq("user_id",uid).gte("created_at",since)
+            .order("created_at",{ascending:false}).limit(120);
+        const tokenId=Number(req.query?.tokenId);
+        if(Number.isSafeInteger(tokenId)&&tokenId>0)query=query.eq("token_id",tokenId);
+        const status=String(req.query?.status||"");
+        if(status==="errors")query=query.gte("status_code",400);
+        else if(status==="success")query=query.lt("status_code",400);
+        const {data,error}=await query;
+        if(error)throw error;
+        const tokensResult=await supabase.from("api_tokens")
+            .select("id,app_name,environment").eq("user_id",uid).limit(50);
+        if(tokensResult.error)throw tokensResult.error;
+        const tokenMap=new Map((tokensResult.data||[]).map(item=>[Number(item.id),{
+            appName:String(item.app_name||"مفتاح API"),
+            environment:item.environment==="test"?"test":"live"
+        }]));
+        return res.json({
+            success:true,days,logs:(data||[]).map(row=>({
+                id:row.id,tokenId:row.token_id,tokenName:tokenMap.get(Number(row.token_id))?.appName||"مفتاح محذوف",
+                environment:tokenMap.get(Number(row.token_id))?.environment||null,
+                route:String(row.route||""),method:String(row.method||"GET"),
+                status:Number(row.status_code)||0,durationMs:Number(row.duration_ms)||0,
+                createdAt:row.created_at||null
+            }))
+        });
+    }catch(error){
+        console.error("DEVELOPER API LOGS ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"API_LOGS_FAILED",message:"تعذر تحميل سجل الطلبات حالياً."});
+    }
+});
+
+app.get("/api/developer/api-analytics",async(req,res)=>{
+    setDeveloperPrivateResponse(res);
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,code:"AUTH_REQUIRED",message:"سجّل الدخول أولاً."});
+        if(!await developerManagementRateLimit(req,res,user,"developer-api-analytics"))return;
+        const days=Number(req.query?.days)===7?7:30;
+        const since=new Date(Date.now()-days*86400000).toISOString();
+        const [dailyResult,topResult]=await Promise.all([
+            supabase.rpc("get_developer_api_analytics",{p_user_id:String(user.id),p_since:since}),
+            supabase.rpc("get_developer_api_top_endpoints",{p_user_id:String(user.id),p_since:since})
+        ]);
+        if(dailyResult.error)throw dailyResult.error;
+        if(topResult.error)throw topResult.error;
+        const daily=(dailyResult.data||[]).map(row=>({
+            day:row.day,requests:Number(row.request_count)||0,
+            errors:Number(row.error_count)||0,averageLatencyMs:Number(row.average_latency_ms)||0
+        }));
+        const topEndpoints=(topResult.data||[]).map(row=>({
+            route:String(row.route||""),method:String(row.method||"GET"),
+            requests:Number(row.request_count)||0,errors:Number(row.error_count)||0,
+            averageLatencyMs:Number(row.average_latency_ms)||0
+        }));
+        const requests=daily.reduce((sum,row)=>sum+row.requests,0);
+        const errors=daily.reduce((sum,row)=>sum+row.errors,0);
+        const weightedLatency=daily.reduce((sum,row)=>sum+(row.averageLatencyMs*row.requests),0);
+        return res.json({
+            success:true,days,
+            totals:{requests,errors,successes:Math.max(0,requests-errors),
+                errorRate:requests?Math.round(errors/requests*1000)/10:0,
+                averageLatencyMs:requests?Math.round(weightedLatency/requests):0},
+            daily,topEndpoints
+        });
+    }catch(error){
+        console.error("DEVELOPER API ANALYTICS ERROR:",error?.message||error);
+        return res.status(500).json({success:false,code:"API_ANALYTICS_FAILED",message:"تعذر تحميل الإحصائيات حالياً."});
+    }
+});
 
 app.post("/api/tokens/create", async (req,res) => {
     setDeveloperPrivateResponse(res);
@@ -8986,6 +9179,14 @@ app.post("/api/tokens/create", async (req,res) => {
         const domainInput = String(req.body?.domain || "").trim();
         const domain = normalizeAllowedOrigin(domainInput);
         const dailyLimit = Number(req.body?.dailyLimit);
+        const projectIdRaw = req.body?.projectId;
+        const projectId = projectIdRaw === null || projectIdRaw === undefined || projectIdRaw === "" ? null : Number(projectIdRaw);
+        const environment = req.body?.environment === "test" ? "test" : "live";
+        const allowedScopes = new Set(["read:wallpapers","read:search","read:categories","read:trending"]);
+        const scopes = Array.isArray(req.body?.scopes)
+            ? [...new Set(req.body.scopes.map(value=>String(value||"")).filter(value=>allowedScopes.has(value)))]
+            : ["read:wallpapers","read:search","read:categories","read:trending"];
+        const expiresInDays = Number(req.body?.expiresInDays ?? 0);
 
         if(appName.length < 2 || appName.length > 60){
             return res.status(400).json({success:false,code:"INVALID_APP_NAME",message:"اسم التطبيق يجب أن يكون بين حرفين و60 حرفاً."});
@@ -8995,6 +9196,21 @@ app.post("/api/tokens/create", async (req,res) => {
         }
         if(!DEVELOPER_API_DAILY_LIMITS.has(dailyLimit)){
             return res.status(400).json({success:false,code:"INVALID_DAILY_LIMIT",message:"اختر حداً يومياً من الخيارات المتاحة."});
+        }
+        if(![0,30,90,365].includes(expiresInDays)){
+            return res.status(400).json({success:false,code:"INVALID_EXPIRY",message:"اختر مدة صلاحية صحيحة."});
+        }
+        if(!scopes.length){
+            return res.status(400).json({success:false,code:"INVALID_SCOPES",message:"اختر صلاحية واحدة على الأقل للمفتاح."});
+        }
+        if(projectId!==null){
+            if(!Number.isSafeInteger(projectId)||projectId<=0){
+                return res.status(400).json({success:false,code:"INVALID_PROJECT_ID",message:"المشروع المحدد غير صالح."});
+            }
+            const {data:project,error:projectError}=await supabase.from("developer_api_projects")
+                .select("id").eq("id",projectId).eq("user_id",String(user.id)).maybeSingle();
+            if(projectError)throw projectError;
+            if(!project)return res.status(404).json({success:false,code:"PROJECT_NOT_FOUND",message:"المشروع المحدد غير موجود في حسابك."});
         }
 
         const {count,error:countError} = await supabase
@@ -9011,11 +9227,18 @@ app.post("/api/tokens/create", async (req,res) => {
             });
         }
 
-        const secret = createTokenValue();
+        const secret = createTokenValue(environment);
+        const expiresAt = expiresInDays > 0
+            ? new Date(Date.now() + expiresInDays * 86400000).toISOString()
+            : null;
         const payload = {
             user_id:String(user.id),
             app_name:appName,
             domain,
+            project_id:projectId,
+            environment,
+            scopes,
+            expires_at:expiresAt,
             token:"",
             token_hash:hashApiToken(secret),
             daily_limit:dailyLimit,
@@ -9163,6 +9386,29 @@ app.delete("/api/tokens/:id", async (req,res) => {
     }
 });
 
+
+function trackDeveloperApiRequest(req,res,apiToken){
+    if(!apiToken || !apiToken.id || !apiToken.user_id)return;
+    const startedAt=Date.now();
+    const route=String(req.path||req.originalUrl||"").split("?")[0].slice(0,200);
+    const method=String(req.method||"GET").toUpperCase().slice(0,12);
+    let recorded=false;
+    res.once("finish",()=>{
+        if(recorded)return;
+        recorded=true;
+        const record={
+            user_id:String(apiToken.user_id),
+            token_id:Number(apiToken.id),
+            route,method,
+            status_code:Math.max(100,Math.min(599,Number(res.statusCode)||500)),
+            duration_ms:Math.max(0,Math.min(120000,Date.now()-startedAt))
+        };
+        Promise.resolve(supabase.from("developer_api_request_logs").insert(record))
+            .then(({error})=>{if(error)console.warn("DEVELOPER API REQUEST LOG:",error.message||error);})
+            .catch(error=>console.warn("DEVELOPER API REQUEST LOG:",error?.message||error));
+    });
+}
+
 // API-key authentication for public developer endpoints.
 // The API key itself is never returned by list endpoints and is stored as SHA-256 only.
 async function verifyApiToken(req,res,next){
@@ -9174,7 +9420,7 @@ async function verifyApiToken(req,res,next){
         }
 
         const supplied = String(req.get("X-API-Key") || "").trim();
-        if(!supplied || supplied.length < 20 || supplied.length > 128 || !supplied.startsWith("wall_live_")){
+        if(!/^wall_(live|test)_[a-f0-9]{64}$/i.test(supplied)){
             return res.status(401).json({success:false,code:"API_KEY_REQUIRED",message:"مفتاح API غير موجود أو غير صالح."});
         }
 
@@ -9209,6 +9455,22 @@ async function verifyApiToken(req,res,next){
 
         if(!apiToken || !apiToken.active){
             return res.status(401).json({success:false,code:"API_KEY_INVALID",message:"مفتاح API غير صالح أو متوقف."});
+        }
+
+        trackDeveloperApiRequest(req,res,apiToken);
+        const expiresAt = apiToken.expires_at ? Date.parse(apiToken.expires_at) : 0;
+        if(expiresAt && Number.isFinite(expiresAt) && expiresAt <= Date.now()){
+            return res.status(401).json({success:false,code:"API_KEY_EXPIRED",message:"انتهت صلاحية مفتاح API. جدّده من مركز المطورين."});
+        }
+
+        const path = String(req.path || "");
+        const requiredScope = path === "/api/v1/categories" ? "read:categories"
+            : path === "/api/v1/search" ? "read:search"
+            : path === "/api/v1/trending" ? "read:trending"
+            : "read:wallpapers";
+        const scopes = Array.isArray(apiToken.scopes) ? apiToken.scopes : ["read:wallpapers","read:search","read:categories","read:trending"];
+        if(!scopes.includes(requiredScope)){
+            return res.status(403).json({success:false,code:"API_SCOPE_DENIED",message:"هذا المفتاح لا يملك صلاحية الوصول إلى نقطة API المطلوبة."});
         }
 
         const allowedOrigin = normalizeAllowedOrigin(apiToken.domain || "");
