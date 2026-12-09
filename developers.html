@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/developers.css?v=20261209-api-v2">
+  <link rel="stylesheet" href="/developers.css?v=20261209-api-v2-rotate">
 </head>
 <body class="api-developer-page">
   <div class="page-wash" aria-hidden="true"></div>
@@ -103,7 +103,7 @@
             <section class="paper-card tokens-card" aria-labelledby="tokensTitle">
               <div class="section-heading">
                 <span class="section-number">02</span>
-                <div><h2 id="tokensTitle">مفاتيحك الحالية</h2><p>تحكم في التفعيل، والحصة، والحذف.</p></div>
+                <div><h2 id="tokensTitle">مفاتيحك الحالية</h2><p>أوقف المفتاح أو جدده أو احذفه، وتابع استهلاكه اليومي.</p></div>
                 <span class="max-count">حتى 5 نشطة</span>
               </div>
               <div id="tokensList" class="tokens-list" aria-live="polite">
@@ -173,6 +173,12 @@ console.log(result.data, result.pagination, result.remaining);</code></pre>
               <p>الترتيب: <code>latest</code> أو <code>downloads</code> أو <code>likes</code> أو <code>views</code> أو <code>rating</code> أو <code>trending</code>. حجم الصفحة من 1 إلى 50 عبر <code>limit</code>، والانتقال عبر <code>offset</code>.</p>
             </div>
 
+            <div class="api-params-note api-status-note">
+              <strong>أمان المفتاح وأكواد الاستجابة</strong>
+              <p>يمكنك تجديد المفتاح من بطاقته؛ عند التجديد يُلغى المفتاح القديم فوراً ويظهر الجديد مرة واحدة فقط. استبدله في إعدادات تطبيقك قبل مواصلة الطلبات.</p>
+              <p><code>400</code> بيانات أو مرشحات غير صالحة، <code>401</code> مفتاح مفقود أو غير صحيح، <code>403</code> النطاق لا يطابق المفتاح، <code>429</code> نفاد الحصة اليومية أو حد الطلبات، و<code>503</code> تعذر مؤقت من الخادم.</p>
+            </div>
+
             <div class="code-heading"><span>مثال Python</span><button class="small-copy" id="copyPythonExample" type="button">نسخ المثال</button></div>
             <pre class="code-paper"><code id="pythonSample">import requests
 
@@ -215,6 +221,6 @@ print(response.json()["data"])</code></pre>
   </section>
 
   <div id="apiToast" class="api-toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/developers.js?v=20261209-api-v2"></script>
+  <script type="module" src="/developers.js?v=20261209-api-v2-rotate"></script>
 </body>
 </html>
