@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f7f8f5">
+  <meta name="theme-color" content="#f3f4f6">
   <meta name="description" content="إدارة مفاتيح API الخاصة بك والوصول الآمن إلى مكتبة خلفيات WallpaperHub.">
-  <title>دفتر API للمطورين | WallpaperHub</title>
+  <title>مركز المطورين | WallpaperHub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/theme.css?v=20261209-profile-palette">
-  <link rel="stylesheet" href="/developers.css?v=20261209-profile-colors-1">
+  <link rel="stylesheet" href="/developers.css?v=20261209-developer-cards-2">
 </head>
 <body class="api-developer-page">
   <div class="page-wash" aria-hidden="true"></div>
@@ -27,19 +27,13 @@
       </div>
     </header>
 
-    <main class="notebook" aria-labelledby="pageTitle">
-      <div class="notebook-rings" aria-hidden="true"></div>
-      <div class="notebook-paper">
-        <div class="paper-inner">
-          <div class="paper-topline">
-            <span>WALLPAPERHUB / DEVELOPER NOTES</span>
-            <span id="todayStamp">API JOURNAL · 01</span>
-          </div>
+    <main class="developer-main" aria-labelledby="pageTitle">
+      <div class="developer-shell">
 
           <section class="page-heading">
             <div class="heading-copy">
-              <span class="eyebrow"><i></i> دفتر المطوّر</span>
-              <h1 id="pageTitle">مفاتيح API، <em>بترتيب واضح.</em></h1>
+              <span class="eyebrow"><i></i> مركز المطورين</span>
+              <h1 id="pageTitle">مفاتيح API، <em>وتكاملاتك في مكان واحد.</em></h1>
               <p>أنشئ مفاتيح تطبيقاتك، تابع استهلاكها، وأدر صلاحياتها من مكان واحد.</p>
             </div>
             <div class="account-note">
@@ -64,9 +58,9 @@
           </section>
 
           <div class="workspace">
-            <section class="paper-card create-card" aria-labelledby="createTitle">
+            <section class="surface-card create-card" aria-labelledby="createTitle">
               <div class="section-heading">
-                <span class="section-number">01</span>
+                
                 <div><h2 id="createTitle">إنشاء مفتاح جديد</h2><p>أضف تطبيقاً وحدد نطاقه وحصته اليومية.</p></div>
               </div>
 
@@ -98,25 +92,25 @@
                 </button>
               </form>
 
-              <div class="pencil-note"><span>ملاحظة أمان</span> يظهر المفتاح كاملاً مرة واحدة فقط عند إنشائه. خزّنه في متغيرات الخادم، ولا تضعه داخل كود الواجهة العامة.</div>
+              <div class="security-note"><span>ملاحظة أمان</span> يظهر المفتاح كاملاً مرة واحدة فقط عند إنشائه. خزّنه في متغيرات الخادم، ولا تضعه داخل كود الواجهة العامة.</div>
             </section>
 
-            <section class="paper-card tokens-card" aria-labelledby="tokensTitle">
+            <section class="surface-card tokens-card" aria-labelledby="tokensTitle">
               <div class="section-heading">
-                <span class="section-number">02</span>
+                
                 <div><h2 id="tokensTitle">مفاتيحك الحالية</h2><p>أوقف المفتاح أو جدده أو احذفه، وتابع استهلاكه اليومي.</p></div>
                 <span class="max-count">حتى 5 نشطة</span>
               </div>
               <div id="tokensList" class="tokens-list" aria-live="polite">
-                <div class="empty-note"><span>✎</span><strong>جاري تجهيز الدفتر...</strong><small>يتم جلب مفاتيح حسابك بأمان.</small></div>
+                <div class="empty-note"><span>✎</span><strong>جاري تحميل المفاتيح...</strong><small>يتم جلب مفاتيح حسابك بأمان.</small></div>
               </div>
             </section>
           </div>
 
-          <section class="paper-card docs-card" aria-labelledby="docsTitle">
+          <section class="surface-card docs-card" aria-labelledby="docsTitle">
             <div class="section-heading">
-              <span class="section-number">03</span>
-              <div><h2 id="docsTitle">ورقة الاستخدام السريع</h2><p>طلب واحد للوصول إلى الخلفيات المنشورة.</p></div>
+              
+              <div><h2 id="docsTitle">الاستخدام السريع</h2><p>طلب واحد للوصول إلى الخلفيات المنشورة.</p></div>
             </div>
 
             <div class="endpoint-row">
@@ -153,9 +147,9 @@ console.log(result.data, result.pagination, result.remaining);</code></pre>
             </div>
           </section>
 
-          <section class="paper-card api-routes-panel" aria-labelledby="routesTitle">
+          <section class="surface-card api-routes-panel" aria-labelledby="routesTitle">
             <div class="section-heading">
-              <span class="section-number">04</span>
+              
               <div><h2 id="routesTitle">دليل نقاط API</h2><p>المسارات المتاحة للمفتاح نفسه، وكلها للقراءة فقط.</p></div>
             </div>
 
@@ -198,21 +192,19 @@ print(response.json()["data"])</code></pre>
   --header "X-API-Key: YOUR_API_KEY"</code></pre>
           </section>
 
-          <footer class="notebook-footer">
-            <span>WALLPAPERHUB · PRIVATE DEVELOPER NOTES</span>
+          <footer class="developer-footer">
+            <span>WALLPAPERHUB · DEVELOPER CENTER</span>
             <span>احتفظ بمفاتيحك بعيداً عن المستودعات العامة.</span>
           </footer>
-        </div>
       </div>
     </main>
   </div>
 
   <section id="loginPopup" class="auth-overlay" hidden aria-labelledby="loginTitle">
     <div class="auth-paper" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
-      <span class="auth-stamp">W / AUTH</span>
       <span class="auth-icon" aria-hidden="true">⌑</span>
       <span class="eyebrow">DEVELOPER ACCESS</span>
-      <h1 id="loginTitle">افتح دفتر المطوّر</h1>
+      <h1 id="loginTitle">سجّل الدخول لمساحة المطورين</h1>
       <p id="authMessage">سجّل الدخول بحساب WallpaperHub لإدارة مفاتيح API الخاصة بك.</p>
       <button id="googleLoginBtn" class="google-login-btn" type="button">
         <span class="google-g">G</span><span>المتابعة باستخدام Google</span><b aria-hidden="true">←</b>
