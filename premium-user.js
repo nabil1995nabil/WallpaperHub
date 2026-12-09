@@ -26,93 +26,6 @@ function setProfileLinks(uid){
   });
 }
 
-function escapeMedalText(value){
-  return String(value ?? "")
-    .replace(/&/g,"&amp;")
-    .replace(/</g,"&lt;")
-    .replace(/>/g,"&gt;")
-    .replace(/"/g,"&quot;")
-    .replace(/'/g,"&#039;");
-}
-
-function formatMedalAwardDate(value){
-  if(!value) return "تاريخ المنح غير متوفر";
-  const date=new Date(value);
-  if(Number.isNaN(date.getTime())) return "تاريخ المنح غير متوفر";
-  return new Intl.DateTimeFormat("ar-MA",{year:"numeric",month:"short",day:"numeric"}).format(date);
-}
-
-function setMemberPremiumStatus(access){
-  const badge=$("#memberPremiumStatus");
-  if(!badge) return;
-  if(access?.isOwner===true){
-    badge.innerHTML='<span class="material-icons" aria-hidden="true">workspace_premium</span> مالك WallpaperHub · وصول دائم';
-    return;
-  }
-  badge.innerHTML='<span class="material-icons" aria-hidden="true">workspace_premium</span> جميع شارات البروفايل مكتملة';
-}
-
-function renderRealProfileMedals(payload){
-  const grid=$("#memberMedalsGrid");
-  const count=$("#memberMedalsCount");
-  const status=$("#memberMedalsStatus");
-  if(!grid) return;
-
-  const catalog=Array.isArray(payload?.medals)?payload.medals:[];
-  const owned=Array.isArray(payload?.owned)?payload.owned:[];
-  const ownedMap=new Map(owned.map(item=>{
-    const key=String(item?.key ?? item?.medal_key ?? "").trim();
-    return key ? [key,item] : null;
-  }).filter(Boolean));
-  const earned=catalog.filter(item=>{
-    const key=String(item?.key ?? item?.medal_key ?? "").trim();
-    return key && ownedMap.has(key);
-  });
-
-  if(count) count.textContent=earned.length+" / "+catalog.length;
-  if(!earned.length){
-    if(status) status.textContent=payload?.visible===false
-      ? "إظهار الشارات متوقف من إعدادات خصوصية البروفايل."
-      : "لا توجد شارات مكتسبة مسجلة لهذا الحساب حتى الآن.";
-    grid.innerHTML='<div class="member-medals-empty">لا توجد شارات مكتسبة لعرضها حالياً.</div>';
-    return;
-  }
-
-  if(status) status.textContent="هذه هي الشارات المكتسبة فعلياً في البروفايل، ويتم تحديثها من نفس مصدر البيانات.";
-  grid.innerHTML=earned.map(medal=>{
-    const key=String(medal.key ?? medal.medal_key ?? "").trim();
-    const earnedData=ownedMap.get(key)||{};
-    const title=escapeMedalText(medal.title || medal.name || key);
-    const description=escapeMedalText(medal.description || "شارة مكتسبة في WallpaperHub");
-    const icon=escapeMedalText(medal.icon || "workspace_premium");
-    const date=escapeMedalText(formatMedalAwardDate(earnedData.awarded_at || earnedData.awardedAt));
-    return `<article class="earned-medal-card" data-medal-key="${escapeMedalText(key)}">
-      <span class="earned-medal-icon material-icons" aria-hidden="true">${icon}</span>
-      <span class="earned-medal-copy"><strong>${title}</strong><small>${description}<br>${date}</small></span>
-      <span class="earned-medal-state"><span class="material-icons" aria-hidden="true">check_circle</span> مكتسبة</span>
-    </article>`;
-  }).join("");
-}
-
-async function loadRealProfileMedals(uid){
-  const status=$("#memberMedalsStatus");
-  const grid=$("#memberMedalsGrid");
-  try{
-    const response=await fetch(`/api/users/${encodeURIComponent(uid)}/medals`,{
-      method:"GET",headers:{Accept:"application/json"},cache:"no-store"
-    });
-    const payload=await response.json().catch(()=>({}));
-    if(!response.ok || payload?.success!==true || payload?.visible!==true){
-      throw new Error(payload?.message || "تعذر تحميل شارات البروفايل");
-    }
-    renderRealProfileMedals(payload);
-  }catch(error){
-    console.warn("PREMIUM PROFILE MEDALS:",error);
-    if(status) status.textContent="تعذر جلب الشارات الحقيقية من البروفايل.";
-    if(grid) grid.innerHTML='<div class="member-medals-empty">تعذر تحميل الشارات الآن. أعد فتح الصفحة لاحقاً.</div>';
-  }
-}
-
 function setMemberIdentity(profile){
   const name = String(profile.full_name || profile.username || "مستخدم WallpaperHub").trim();
   const username = String(profile.username || "").trim();
@@ -138,7 +51,15 @@ function setMemberIdentity(profile){
     avatarImage.removeAttribute("src");
   }
 
-  $("#memberVerified").hidden = profile.is_verified !== true;
+  const verifiedValue=profile.is_verified;
+  const isVerified=verifiedValue===true || verifiedValue===1 || verifiedValue==="1" ||
+    String(verifiedValue || "").trim().toLowerCase()==="true";
+  const verifiedBadge=$("#memberVerified");
+  if(verifiedBadge){
+    verifiedBadge.hidden=!isVerified;
+    verifiedBadge.setAttribute("aria-hidden",String(!isVerified));
+    verifiedBadge.title="حساب موثق من إدارة WallpaperHub";
+  }
 
   const coverElement = $("#memberCover");
   if(cover){
@@ -208,8 +129,7 @@ async function loadPremiumProfile(){
       throw new Error(payload?.message || "تعذر تحميل بيانات الملف الشخصي");
     }
     setMemberIdentity(payload.user);
-    setMemberPremiumStatus(access);
-    await loadRealProfileMedals(activeProfileUID);
+    setMemberAccessStatus(access);
     $("#previewStatus").textContent = access.isOwner
       ? "مرحباً بمالك WallpaperHub — لديك وصول دائم."
       : "تم فتح الصفحة بعد اكتمال جميع الشارات.";
