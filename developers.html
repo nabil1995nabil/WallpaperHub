@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/developers.css?v=20261123-api-notebook-1">
+  <link rel="stylesheet" href="/developers.css?v=20261209-api-v2">
 </head>
 <body class="api-developer-page">
   <div class="page-wash" aria-hidden="true"></div>
@@ -125,20 +125,70 @@
             </div>
 
             <div class="code-heading"><span>مثال JavaScript</span><button class="small-copy" id="copyExample" type="button">نسخ المثال</button></div>
-            <pre class="code-paper"><code id="sampleCode">const response = await fetch("/api/v1/wallpapers", {
-  headers: {
-    "X-API-Key": "YOUR_API_KEY"
-  }
+            <pre class="code-paper"><code id="sampleCode">const API_BASE = "https://wallpaperhub-morocco.vercel.app";
+const url = new URL(API_BASE + "/api/v1/wallpapers");
+
+url.search = new URLSearchParams({
+  search: "nature",
+  category: "nature",
+  device: "phone",
+  quality: "4k",
+  sort: "latest",
+  limit: "20",
+  offset: "0"
+});
+
+const response = await fetch(url, {
+  headers: { "X-API-Key": "YOUR_API_KEY" }
 });
 
 const result = await response.json();
-console.log(result.data);</code></pre>
+console.log(result.data, result.pagination, result.remaining);</code></pre>
 
             <div class="docs-footnotes">
               <div><b>01</b><span>أرسل المفتاح في ترويسة <code>X-API-Key</code> فقط، ولا تضعه في الرابط.</span></div>
-              <div><b>02</b><span>طلبات المتصفح تحتاج إلى النطاق الذي اخترته عند إنشاء المفتاح.</span></div>
-              <div><b>03</b><span>الاستهلاك محسوب بعدد الخلفيات المعادة، ويُعاد ضبطه يومياً بتوقيت UTC.</span></div>
+              <div><b>02</b><span>طلبات المتصفح يجب أن تأتي من النطاق الذي سجلته مع المفتاح. طلبات الخادم إلى الخادم لا تحتاج إلى Origin.</span></div>
+              <div><b>03</b><span>تُحسب الحصة بعدد الخلفيات المعادة فعلياً، وليس بعدد الطلبات، ويُعاد ضبطها يومياً بتوقيت UTC.</span></div>
             </div>
+          </section>
+
+          <section class="paper-card api-routes-panel" aria-labelledby="routesTitle">
+            <div class="section-heading">
+              <span class="section-number">04</span>
+              <div><h2 id="routesTitle">دليل نقاط API</h2><p>المسارات المتاحة للمفتاح نفسه، وكلها للقراءة فقط.</p></div>
+            </div>
+
+            <div class="api-routes-grid">
+              <article class="api-route-item"><span class="method-badge">GET</span><code>/api/v1/categories</code><p>قائمة الأقسام وأسماؤها ومجموعاتها.</p></article>
+              <article class="api-route-item"><span class="method-badge">GET</span><code>/api/v1/wallpapers</code><p>الخلفيات مع البحث والتصفية والترتيب والصفحات.</p></article>
+              <article class="api-route-item"><span class="method-badge">GET</span><code>/api/v1/wallpapers/:id</code><p>تفاصيل خلفية واحدة باستعمال معرّفها.</p></article>
+              <article class="api-route-item"><span class="method-badge">GET</span><code>/api/v1/search?q=...</code><p>البحث في العناوين والوسوم والبيانات المتاحة.</p></article>
+              <article class="api-route-item"><span class="method-badge">GET</span><code>/api/v1/wallpapers/random</code><p>عينة عشوائية مع إمكانية تحديد القسم والجهاز.</p></article>
+              <article class="api-route-item"><span class="method-badge">GET</span><code>/api/v1/trending</code><p>الخلفيات ذات الشعبية والتفاعل الأعلى.</p></article>
+            </div>
+
+            <div class="api-params-note">
+              <strong>مرشحات الخلفيات</strong>
+              <p><code>search</code> أو <code>q</code> للبحث، <code>category</code> للقسم، <code>device</code> للجهاز، <code>quality</code> للجودة، <code>type</code> للنوع، و<code>sort</code> للترتيب.</p>
+              <p>الترتيب: <code>latest</code> أو <code>downloads</code> أو <code>likes</code> أو <code>views</code> أو <code>rating</code> أو <code>trending</code>. حجم الصفحة من 1 إلى 50 عبر <code>limit</code>، والانتقال عبر <code>offset</code>.</p>
+            </div>
+
+            <div class="code-heading"><span>مثال Python</span><button class="small-copy" id="copyPythonExample" type="button">نسخ المثال</button></div>
+            <pre class="code-paper"><code id="pythonSample">import requests
+
+response = requests.get(
+    "https://wallpaperhub-morocco.vercel.app/api/v1/search",
+    params={"q": "nature", "limit": 10},
+    headers={"X-API-Key": "YOUR_API_KEY"},
+    timeout=15
+)
+response.raise_for_status()
+print(response.json()["data"])</code></pre>
+
+            <div class="code-heading"><span>مثال cURL</span><button class="small-copy" id="copyCurlExample" type="button">نسخ المثال</button></div>
+            <pre class="code-paper"><code id="curlSample">curl --get "https://wallpaperhub-morocco.vercel.app/api/v1/wallpapers/random" \\
+  --data-urlencode "limit=5" \\
+  --header "X-API-Key: YOUR_API_KEY"</code></pre>
           </section>
 
           <footer class="notebook-footer">
@@ -165,6 +215,6 @@ console.log(result.data);</code></pre>
   </section>
 
   <div id="apiToast" class="api-toast" role="status" aria-live="polite"></div>
-  <script type="module" src="/developers.js?v=20261123-api-notebook-1"></script>
+  <script type="module" src="/developers.js?v=20261209-api-v2"></script>
 </body>
 </html>
