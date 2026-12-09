@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/theme.css?v=20261209-profile-palette">
-  <link rel="stylesheet" href="/developers.css?v=20261209-developer-cards-2">
+  <link rel="stylesheet" href="/developers.css?v=20261209-developer-tabs-1">
 </head>
 <body class="api-developer-page">
   <div class="page-wash" aria-hidden="true"></div>
@@ -33,7 +33,7 @@
           <section class="page-heading">
             <div class="heading-copy">
               <span class="eyebrow"><i></i> مركز المطورين</span>
-              <h1 id="pageTitle">مفاتيح API، <em>وتكاملاتك في مكان واحد.</em></h1>
+              <h1 id="pageTitle">إدارة مفاتيح API، <em>بسهولة ووضوح.</em></h1>
               <p>أنشئ مفاتيح تطبيقاتك، تابع استهلاكها، وأدر صلاحياتها من مكان واحد.</p>
             </div>
             <div class="account-note">
@@ -57,8 +57,24 @@
             </article>
           </section>
 
-          <div class="workspace">
-            <section class="surface-card create-card" aria-labelledby="createTitle">
+          <nav class="developer-tabs" role="tablist" aria-label="أقسام مساحة المطورين">
+            <button class="developer-tab is-active" id="tab-create" type="button" role="tab" data-dev-tab="panel-create" aria-controls="panel-create" aria-selected="true" tabindex="0">
+              <span class="tab-icon" aria-hidden="true">＋</span><span>إنشاء مفتاح</span>
+            </button>
+            <button class="developer-tab" id="tab-tokens" type="button" role="tab" data-dev-tab="panel-tokens" aria-controls="panel-tokens" aria-selected="false" tabindex="-1">
+              <span class="tab-icon" aria-hidden="true">◈</span><span>مفاتيحك الحالية</span>
+            </button>
+            <button class="developer-tab" id="tab-quick" type="button" role="tab" data-dev-tab="panel-quick" aria-controls="panel-quick" aria-selected="false" tabindex="-1">
+              <span class="tab-icon" aria-hidden="true">&lt;/&gt;</span><span>استخدام سريع</span>
+            </button>
+            <button class="developer-tab" id="tab-routes" type="button" role="tab" data-dev-tab="panel-routes" aria-controls="panel-routes" aria-selected="false" tabindex="-1">
+              <span class="tab-icon" aria-hidden="true">⌘</span><span>دليل نقاط API</span>
+            </button>
+          </nav>
+
+          <div class="tab-panels">
+            <section class="tab-panel" id="panel-create" role="tabpanel" aria-labelledby="tab-create">
+<section class="surface-card create-card" aria-labelledby="createTitle">
               <div class="section-heading">
                 
                 <div><h2 id="createTitle">إنشاء مفتاح جديد</h2><p>أضف تطبيقاً وحدد نطاقه وحصته اليومية.</p></div>
@@ -94,8 +110,9 @@
 
               <div class="security-note"><span>ملاحظة أمان</span> يظهر المفتاح كاملاً مرة واحدة فقط عند إنشائه. خزّنه في متغيرات الخادم، ولا تضعه داخل كود الواجهة العامة.</div>
             </section>
-
-            <section class="surface-card tokens-card" aria-labelledby="tokensTitle">
+            </section>
+            <section class="tab-panel" id="panel-tokens" role="tabpanel" aria-labelledby="tab-tokens" hidden>
+<section class="surface-card tokens-card" aria-labelledby="tokensTitle">
               <div class="section-heading">
                 
                 <div><h2 id="tokensTitle">مفاتيحك الحالية</h2><p>أوقف المفتاح أو جدده أو احذفه، وتابع استهلاكه اليومي.</p></div>
@@ -105,9 +122,9 @@
                 <div class="empty-note"><span>✎</span><strong>جاري تحميل المفاتيح...</strong><small>يتم جلب مفاتيح حسابك بأمان.</small></div>
               </div>
             </section>
-          </div>
-
-          <section class="surface-card docs-card" aria-labelledby="docsTitle">
+            </section>
+            <section class="tab-panel" id="panel-quick" role="tabpanel" aria-labelledby="tab-quick" hidden>
+<section class="surface-card docs-card" aria-labelledby="docsTitle">
             <div class="section-heading">
               
               <div><h2 id="docsTitle">الاستخدام السريع</h2><p>طلب واحد للوصول إلى الخلفيات المنشورة.</p></div>
@@ -120,7 +137,7 @@
             </div>
 
             <div class="code-heading"><span>مثال JavaScript</span><button class="small-copy" id="copyExample" type="button">نسخ المثال</button></div>
-            <pre class="code-paper"><code id="sampleCode">const API_BASE = "https://wallpaperhub-morocco.vercel.app";
+            <pre class="code-block"><code id="sampleCode">const API_BASE = "https://wallpaperhub-morocco.vercel.app";
 const url = new URL(API_BASE + "/api/v1/wallpapers");
 
 url.search = new URLSearchParams({
@@ -146,8 +163,9 @@ console.log(result.data, result.pagination, result.remaining);</code></pre>
               <div><b>03</b><span>تُحسب الحصة بعدد الخلفيات المعادة فعلياً، وليس بعدد الطلبات، ويُعاد ضبطها يومياً بتوقيت UTC.</span></div>
             </div>
           </section>
-
-          <section class="surface-card api-routes-panel" aria-labelledby="routesTitle">
+            </section>
+            <section class="tab-panel" id="panel-routes" role="tabpanel" aria-labelledby="tab-routes" hidden>
+<section class="surface-card api-routes-panel" aria-labelledby="routesTitle">
             <div class="section-heading">
               
               <div><h2 id="routesTitle">دليل نقاط API</h2><p>المسارات المتاحة للمفتاح نفسه، وكلها للقراءة فقط.</p></div>
@@ -175,7 +193,7 @@ console.log(result.data, result.pagination, result.remaining);</code></pre>
             </div>
 
             <div class="code-heading"><span>مثال Python</span><button class="small-copy" id="copyPythonExample" type="button">نسخ المثال</button></div>
-            <pre class="code-paper"><code id="pythonSample">import requests
+            <pre class="code-block"><code id="pythonSample">import requests
 
 response = requests.get(
     "https://wallpaperhub-morocco.vercel.app/api/v1/search",
@@ -187,10 +205,12 @@ response.raise_for_status()
 print(response.json()["data"])</code></pre>
 
             <div class="code-heading"><span>مثال cURL</span><button class="small-copy" id="copyCurlExample" type="button">نسخ المثال</button></div>
-            <pre class="code-paper"><code id="curlSample">curl --get "https://wallpaperhub-morocco.vercel.app/api/v1/wallpapers/random" \
+            <pre class="code-block"><code id="curlSample">curl --get "https://wallpaperhub-morocco.vercel.app/api/v1/wallpapers/random" \
   --data-urlencode "limit=5" \
   --header "X-API-Key: YOUR_API_KEY"</code></pre>
           </section>
+            </section>
+          </div>
 
           <footer class="developer-footer">
             <span>WALLPAPERHUB · DEVELOPER CENTER</span>
@@ -215,6 +235,6 @@ print(response.json()["data"])</code></pre>
 
   <div id="apiToast" class="api-toast" role="status" aria-live="polite"></div>
   <script src="/theme.js?v=20261209-profile-theme"></script>
-  <script type="module" src="/developers.js?v=20261209-api-v2-rotate"></script>
+  <script type="module" src="/developers.js?v=20261209-developer-tabs-1"></script>
 </body>
 </html>
