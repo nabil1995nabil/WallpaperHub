@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link rel="stylesheet" href="premium-user.css?v=20261209-real-profile-medals-1">
+  <link rel="stylesheet" href="premium-user.css?v=20261209-blue-verification-1">
 </head>
 <body class="premium-page">
   <header class="premium-header">
@@ -62,10 +62,10 @@
           <div class="member-details">
             <div class="member-name-line">
               <h3 id="memberName">جارٍ تحميل الحساب…</h3>
-              <span class="verified-mark material-icons" id="memberVerified" aria-label="حساب موثق" hidden>verified</span>
+              <span class="verified-mark material-icons" id="memberVerified" role="img" aria-label="حساب موثق" title="حساب موثق من إدارة WallpaperHub" hidden>verified</span>
             </div>
             <p id="memberUsername">@wallpaperhub</p>
-            <span class="member-status" id="memberPremiumStatus"><span class="material-icons" aria-hidden="true">workspace_premium</span> جارٍ التحقق من الشارات</span>
+            <span class="member-status" id="memberPremiumStatus"><span class="material-icons" aria-hidden="true">stars</span> جارٍ التحقق من الوصول المميز</span>
           </div>
           <a class="open-profile-icon" id="openProfileIcon" href="profile.html" aria-label="فتح الملف الشخصي"><span class="material-icons">north_west</span></a>
         </div>
@@ -78,19 +78,6 @@
       <p class="preview-note" id="previewStatus" role="status">يتم تحميل بيانات الملف الشخصي…</p>
     </section>
 
-    <section class="member-medals-section" aria-labelledby="memberMedalsTitle">
-      <div class="section-heading">
-        <div>
-          <span class="section-eyebrow">PROFILE MEDALS</span>
-          <h2 id="memberMedalsTitle">شارات البروفايل الحقيقية</h2>
-          <p>هذه الشارات نفسها المسجلة في حسابك وتظهر في صفحة البروفايل.</p>
-        </div>
-        <span class="medals-count" id="memberMedalsCount">جارٍ التحميل</span>
-      </div>
-      <p class="member-medals-status" id="memberMedalsStatus" role="status" aria-live="polite">يتم جلب الشارات من حسابك…</p>
-      <div class="earned-medals-grid" id="memberMedalsGrid"></div>
-    </section>
-
     <section class="features-section" id="premium-features" aria-labelledby="featuresTitle">
       <div class="section-heading">
         <div><span class="section-eyebrow">THE EXPERIENCE</span><h2 id="featuresTitle">تجربة المستخدم المميز</h2><p>عناصر تساعد على إبراز الحساب وتنظيم حضوره</p></div>
@@ -101,8 +88,8 @@
           <h3>هوية بصرية خاصة</h3><p>عرض الاسم والصورة والنبذة داخل بطاقة موحدة وأنيقة.</p>
         </article>
         <article class="feature-card">
-          <span class="feature-icon feature-blue material-icons" aria-hidden="true">verified</span>
-          <h3>حالة التوثيق</h3><p>إظهار علامة التوثيق عند توفرها على الحساب فعلياً.</p>
+          <span class="feature-icon feature-blue material-icons" aria-hidden="true">shield</span>
+          <h3>شارة التوثيق الزرقاء</h3><p>تظهر بجانب اسم المستخدم فقط عندما يكون حسابه موثقاً فعلياً في البروفايل.</p>
         </article>
         <article class="feature-card">
           <span class="feature-icon feature-purple material-icons" aria-hidden="true">military_tech</span>
@@ -135,6 +122,6 @@
   </main>
 
   <div class="premium-toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="premium-user.js?v=20261209-real-profile-medals-1"></script>
+  <script type="module" src="premium-user.js?v=20261209-blue-verification-1"></script>
 </body>
 </html>
