@@ -9183,10 +9183,25 @@ app.post("/api/developer/playground",async(req,res)=>{
             return res.status(400).json({success:false,code:"INVALID_PLAYGROUND_KEY",message:"أدخل مفتاحاً صحيحاً بصيغة wall_live أو wall_test."});
         }
         const digest=hashApiToken(secret);
-        const {data:token,error:tokenError}=await supabase.from("api_tokens")
+        const {data:hashedToken,error:tokenError}=await supabase.from("api_tokens")
             .select(DEVELOPER_API_TOKEN_COLUMNS)
             .eq("token_hash",digest).eq("user_id",String(user.id)).maybeSingle();
         if(tokenError)throw tokenError;
+        let token=hashedToken||null;
+        if(!token){
+            const {data:legacyToken,error:legacyError}=await supabase.from("api_tokens")
+                .select(DEVELOPER_API_TOKEN_COLUMNS+",token")
+                .eq("token",secret).eq("user_id",String(user.id)).maybeSingle();
+            if(legacyError)throw legacyError;
+            if(legacyToken&&legacyToken.token===secret){
+                token={...legacyToken};
+                delete token.token;
+                const {error:upgradeError}=await supabase.from("api_tokens")
+                    .update({token_hash:digest,token:""})
+                    .eq("id",legacyToken.id).eq("user_id",String(user.id)).eq("token",secret);
+                if(upgradeError)throw upgradeError;
+            }
+        }
         if(!token)return res.status(404).json({success:false,code:"PLAYGROUND_KEY_NOT_OWNED",message:"المفتاح غير موجود ضمن مفاتيح حسابك. استخدم مفتاحاً أنشأته من هنا."});
         if(!token.active)return res.status(401).json({success:false,code:"API_KEY_INVALID",message:"هذا المفتاح متوقف حالياً."});
         const expiresAt=token.expires_at?Date.parse(token.expires_at):0;
