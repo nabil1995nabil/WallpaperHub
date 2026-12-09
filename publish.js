@@ -37,7 +37,7 @@ function populateWallpaperCategories(){
   wallpaperCategoryCatalogPromise = (async()=>{
     const select = $("wallCategory");
     try{
-      const response = await fetch("/data/categories.json?v=20261128-catalog-2", {cache:"no-store",headers:{Accept:"application/json"}});
+      const response = await fetch("/data/categories.json?v=20261209-daily-whispers-1", {cache:"no-store",headers:{Accept:"application/json"}});
       if(!response.ok) throw new Error("HTTP " + response.status);
       const catalog = await response.json();
       if(!Array.isArray(catalog.categories) || !catalog.categories.length) throw new Error("قائمة الأقسام فارغة");
