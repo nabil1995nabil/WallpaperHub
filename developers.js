@@ -172,10 +172,13 @@ function makeTokenCard(token) {
     const toggle = element("button", "token-action", token.active ? "إيقاف مؤقت" : "تفعيل");
     toggle.type = "button";
     toggle.addEventListener("click", () => updateTokenStatus(token, !token.active, toggle));
+    const rotate = element("button", "token-action", "تجديد المفتاح");
+    rotate.type = "button";
+    rotate.addEventListener("click", () => rotateToken(token, rotate));
     const remove = element("button", "token-action is-danger", "حذف المفتاح");
     remove.type = "button";
     remove.addEventListener("click", () => deleteToken(token, remove));
-    actions.append(toggle, remove);
+    actions.append(toggle, rotate, remove);
     card.append(top, usage, foot, actions);
     return card;
 }
@@ -229,6 +232,28 @@ async function updateTokenStatus(token, active, button) {
     } catch (error) {
         console.error("API TOKEN STATUS:", error);
         showToast(error.message || "تعذر تحديث المفتاح.", true);
+        button.disabled = false;
+    }
+}
+
+async function rotateToken(token, button) {
+    const accepted = window.confirm(
+        "سيتم إبطال المفتاح الحالي فوراً وإنشاء مفتاح جديد. يجب تحديث إعدادات تطبيقك بالمفتاح الجديد. هل تريد المتابعة؟"
+    );
+    if (!accepted) return;
+    button.disabled = true;
+    try {
+        const response = await apiFetch("/api/tokens/" + encodeURIComponent(token.id) + "/rotate", {
+            method: "POST"
+        });
+        const data = await readResponse(response);
+        if (!data.token?.token) throw new Error("تم تجديد المفتاح لكن لم نستلم قيمته.");
+        showToast("تم تجديد المفتاح وإبطال القديم.");
+        showNewToken(data.token.token, data.token.appName || token.appName);
+        await loadTokens();
+    } catch (error) {
+        console.error("API TOKEN ROTATE:", error);
+        showToast(error.message || "تعذر تجديد المفتاح.", true);
         button.disabled = false;
     }
 }
