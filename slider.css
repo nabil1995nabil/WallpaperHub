@@ -50,7 +50,6 @@
     user-select: none;
     -webkit-user-select: none;
     transform: translateZ(0);
-    box-shadow: 0 30px 70px -28px rgba(0,0,0,.7);
 }
 
 /* ---------- الشرائح: تتوسع من موقع البطاقة ---------- */
@@ -320,9 +319,6 @@
 .mini-card.active{
     filter: none;
     transform: translateY(-14px) scale(1.04);
-    box-shadow:
-        0 0 0 2px rgba(255,255,255,.95),
-        0 24px 50px rgba(0,0,0,.55);
 }
 
 @keyframes miniIn{
