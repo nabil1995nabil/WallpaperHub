@@ -249,46 +249,140 @@
   </div>
 </section>
 
-<!-- ==================================================
-     8. أطلس فعاليات مجتمع WallpaperHub
-================================================== -->
-<section class="home-events-atlas" aria-labelledby="homeEventsTitle">
-  <div class="home-events-paper">
-    <div class="home-events-masthead"><span>WALLPAPERHUB · WORLD EVENTS</span><span>دفتر الرحلات المجتمعية</span><span>ATLAS / 01</span></div>
-    <div class="home-events-body">
-      <div class="home-events-copy">
-        <span class="home-events-kicker"><i></i> لقاءات تصنع الذكريات</span>
-        <h2 id="homeEventsTitle">على خريطة العالم،<br><em>لنا موعد.</em></h2>
-        <p>ورش، تحديات، لقاءات وفعاليات تجمع مبدعي WallpaperHub من مدن مختلفة. اختر وجهتك واترك لنا مقعداً لك.</p>
-        <div class="home-events-stats"><span><b id="homeEventsCount">—</b><small>فعالية منشورة</small></span><i></i><span><b id="homeEventsCities">—</b><small>مدينة مشاركة</small></span></div>
-        <a href="/events.html" class="home-events-cta"><span class="material-icons" aria-hidden="true">explore</span><span>افتح أطلس الفعاليات</span><span class="material-icons home-events-arrow" aria-hidden="true">arrow_back</span></a>
+<!-- 8. World Events Map — digital globe -->
+<section class="home-events-atlas world-events-spotlight" aria-labelledby="homeEventsTitle">
+  <div class="world-events-layout">
+    <div class="world-events-copy">
+      <div class="world-events-eyebrow">
+        <span class="world-events-live-dot" aria-hidden="true"></span>
+        <span>WALLPAPERHUB GLOBAL</span>
+        <small>COMMUNITY NETWORK</small>
       </div>
-      <div class="home-events-map" aria-hidden="true">
-        <svg viewBox="0 0 700 350">
-          <defs><pattern id="homeEventDots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#967d55" opacity=".26"/></pattern></defs>
-          <rect width="700" height="350" fill="url(#homeEventDots)"/>
-          <g fill="#b7a27c" stroke="#987f59" stroke-width="1.4" opacity=".85">
-            <path d="M30 91l32-30 34-7 26-24 45 8 22-10 36 18 11 29 31 18 7 29-24 18-29 4-13 25-28 3-10 29-30 8-17-17-8-39-24-13-6-26-33-16-14-22-30-11z"/>
-            <path d="M132 196l25 3 19 26-1 37 22 28-8 35-20 19-19-14-7-34-22-29-4-40z"/>
-            <path d="M241 74l24-15 45 3 25-12 50 7 26 26 42 7 10 26-28 20-34-8-18 20-33-9-26 16-33-13-10-30-34-10-21-22z"/>
-            <path d="M298 168l27-14 23 11 12 28-10 33-17 29-14 42-29 15-19-22 2-37-18-27 10-38z"/>
-            <path d="M421 79l36-27 52 7 30-20 49 9 24 26 43 10 15 24-20 23-36-4-14 24-34 6-14 30-30-8-15-24-28 4-10-24-35-3-13-20-31-4z"/>
-            <path d="M498 179l37-17 34 20 20 25-10 42-27 23-11 37-32 12-23-22-3-40-24-26z"/>
+
+      <h2 id="homeEventsTitle">العالم أقرب مما تتخيل…<br><strong>ولنا موعد في كل مكان.</strong></h2>
+      <p>اكتشف الفعاليات والورش والتحديات واللقاءات التي تجمع أعضاء WallpaperHub من مدن مختلفة. وجهتك القادمة تبدأ من هنا.</p>
+
+      <div class="world-events-stats" aria-label="إحصائيات الفعاليات">
+        <div class="world-events-stat">
+          <span class="world-events-stat-icon"><i class="material-icons" aria-hidden="true">event_available</i></span>
+          <span><b id="homeEventsCount">—</b><small>فعالية منشورة</small></span>
+        </div>
+        <div class="world-events-stat-divider" aria-hidden="true"></div>
+        <div class="world-events-stat">
+          <span class="world-events-stat-icon world-events-stat-icon-city"><i class="material-icons" aria-hidden="true">location_city</i></span>
+          <span><b id="homeEventsCities">—</b><small>مدينة مشاركة</small></span>
+        </div>
+      </div>
+
+      <a href="/events.html" class="world-events-cta">
+        <span>اكتشف خريطة الفعاليات</span>
+        <i class="material-icons" aria-hidden="true">explore</i>
+      </a>
+    </div>
+
+    <div class="world-map-visual" aria-label="رسم توضيحي لخريطة العالم ونقاط تواصل المجتمع">
+      <div class="world-map-visual-header">
+        <span><i></i> GLOBAL CONNECTIONS</span>
+        <b>WORLD / 01</b>
+      </div>
+
+      <div class="world-globe-stage" aria-hidden="true">
+        <span class="world-globe-halo world-globe-halo-one"></span>
+        <span class="world-globe-halo world-globe-halo-two"></span>
+        <svg class="world-globe-svg" viewBox="0 0 720 500" role="presentation" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <radialGradient id="worldSphereFill" cx="34%" cy="28%" r="76%">
+              <stop offset="0" stop-color="#1a668b"/>
+              <stop offset=".48" stop-color="#123b68"/>
+              <stop offset="1" stop-color="#101b45"/>
+            </radialGradient>
+            <linearGradient id="worldLandFill" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#82f4ee"/>
+              <stop offset=".52" stop-color="#6c9df5"/>
+              <stop offset="1" stop-color="#a18aff"/>
+            </linearGradient>
+            <linearGradient id="worldRouteLine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#63f2e7" stop-opacity=".12"/>
+              <stop offset=".52" stop-color="#8eefff"/>
+              <stop offset="1" stop-color="#a98cff" stop-opacity=".22"/>
+            </linearGradient>
+            <filter id="worldSphereGlow" x="-35%" y="-35%" width="170%" height="170%">
+              <feGaussianBlur stdDeviation="13"/>
+            </filter>
+            <clipPath id="worldSphereClip">
+              <circle cx="360" cy="250" r="204"/>
+            </clipPath>
+          </defs>
+
+          <circle cx="360" cy="250" r="220" fill="#397dd8" opacity=".14" filter="url(#worldSphereGlow)"/>
+          <circle cx="360" cy="250" r="211" fill="url(#worldSphereFill)" stroke="#8ee8ff" stroke-opacity=".58" stroke-width="1.5"/>
+          <g clip-path="url(#worldSphereClip)">
+            <circle cx="360" cy="250" r="204" fill="url(#worldSphereFill)"/>
+            <g class="world-globe-grid">
+              <ellipse cx="360" cy="250" rx="194" ry="55"/>
+              <ellipse cx="360" cy="250" rx="198" ry="111"/>
+              <ellipse cx="360" cy="250" rx="201" ry="161"/>
+              <ellipse cx="360" cy="250" rx="68" ry="202"/>
+              <ellipse cx="360" cy="250" rx="132" ry="202"/>
+              <path d="M157 250h406M176 168h368M176 332h368"/>
+            </g>
+
+            <g class="world-globe-land" fill="url(#worldLandFill)">
+              <path d="M183 137 205 105 248 89 275 101 293 125 319 132 329 154 311 173 284 175 274 198 252 208 242 237 220 239 207 218 189 204 177 174Z"/>
+              <path d="m270 229 23 7 16 23-4 32-13 24-5 36-18 35-15-21-4-38-15-31 7-39Z"/>
+              <path d="m325 137 27-20 30 2 18 16-10 19-31 7-20-8Z"/>
+              <path d="m354 174 28-12 37 8 19 20-10 17-26 7-9 27-19 19-17-14-10-31-18-16Z"/>
+              <path d="m383 231 21 8 18 31-4 42-16 32-14 39-20 21-15-32 7-36-12-35 5-37Z"/>
+              <path d="m410 117 28-23 44 3 26-17 44 13 28 27 32 7 20 29-16 22-31-7-18 20-37-2-21 24-26-11-24 8-19-25-29-2-17-25Z"/>
+              <path d="m539 270 27-13 34 13 16 25-10 27-33 10-28-18-18-24Z"/>
+              <path d="m596 347 17-8 15 11-4 17-20 7-15-12Z"/>
+              <path d="m179 80 21-12 18 5-7 17-25 7Z"/>
+              <path d="m462 379 19-8 11 9-8 15-21 2-12-8Z"/>
+            </g>
+
+            <g class="world-globe-routes" fill="none" stroke="url(#worldRouteLine)" stroke-width="2">
+              <path d="M242 205Q346 82 461 164"/>
+              <path d="M292 288Q391 346 506 221"/>
+              <path d="M350 183Q446 89 545 189"/>
+              <path d="M241 205Q344 283 421 365"/>
+            </g>
+            <g class="world-globe-route-dashes" fill="none" stroke="#b5c9ff" stroke-opacity=".46" stroke-width="1.1" stroke-dasharray="4 8">
+              <path d="M242 205Q346 82 461 164"/>
+              <path d="M292 288Q391 346 506 221"/>
+            </g>
+            <g class="world-globe-points">
+              <circle class="world-map-point world-map-point-main" cx="350" cy="183" r="7"/>
+              <circle class="world-map-point" cx="242" cy="205" r="5"/>
+              <circle class="world-map-point" cx="461" cy="164" r="5"/>
+              <circle class="world-map-point" cx="506" cy="221" r="5"/>
+              <circle class="world-map-point" cx="421" cy="365" r="5"/>
+            </g>
           </g>
-          <g fill="none" stroke="#9b835b" stroke-width="1" stroke-dasharray="4 7" opacity=".5"><path d="M92 149Q290 32 515 140T642 205"/><path d="M177 275Q360 335 528 205"/></g>
-          <g class="home-event-map-markers"><circle cx="361" cy="132" r="6"/><circle cx="340" cy="146" r="5"/><circle cx="386" cy="153" r="5"/><circle cx="472" cy="124" r="5"/><circle cx="513" cy="203" r="5"/></g>
-          <g fill="#826b45" font-family="Georgia,serif" font-size="10" letter-spacing="2"><text x="560" y="330">W.H / MOROCCO</text><text x="31" y="324">LAT 34°N · LONG 6°W</text></g>
+          <circle cx="360" cy="250" r="204" fill="none" stroke="#8cecf1" stroke-opacity=".3" stroke-width="1"/>
+          <ellipse class="world-globe-orbit" cx="360" cy="250" rx="252" ry="91" transform="rotate(-24 360 250)" fill="none" stroke="#79cfff" stroke-opacity=".35" stroke-width="1.2"/>
         </svg>
-        <div class="home-events-map-stamp"><span>WORLD</span><b>MEET<br>HERE</b><small>✦ 2026 ✦</small></div>
-        <div class="home-events-map-caption"><span>نقاط تلتقي عندها الحكايات</span><i>✦</i></div>
+
+        <span class="world-map-city world-map-city-morocco"><i></i> MOROCCO</span>
+        <span class="world-map-city world-map-city-europe"><i></i> EUROPE</span>
+        <span class="world-map-city world-map-city-asia"><i></i> ASIA</span>
+        <span class="world-map-coordinate">31°N · 7°W</span>
+      </div>
+
+      <div class="world-map-visual-footer">
+        <span><b></b> CONNECTIONS WITHOUT BORDERS</span>
+        <span>✦ WALLPAPERHUB</span>
       </div>
     </div>
-    <div class="home-events-next" id="homeNextEvent">
-      <span class="material-icons" aria-hidden="true">event_note</span>
-      <div><small>أقرب موعد على خريطتنا</small><b id="homeNextTitle">ننتظر نشر فعاليتنا القادمة</b><span id="homeNextMeta">تابع الأطلس لاكتشاف اللقاءات الجديدة.</span></div>
-      <a href="/events.html" aria-label="عرض الفعاليات القادمة"><span class="material-icons">arrow_back</span></a>
+  </div>
+
+  <div class="world-events-next" id="homeNextEvent">
+    <span class="world-events-next-icon"><i class="material-icons" aria-hidden="true">calendar_month</i></span>
+    <div class="world-events-next-copy">
+      <small>أقرب موعد في مجتمعنا</small>
+      <b id="homeNextTitle">ننتظر نشر فعاليتنا القادمة</b>
+      <span id="homeNextMeta">تابع الخريطة لاكتشاف اللقاءات الجديدة.</span>
     </div>
-    <div class="home-events-footer"><span>01 / COMMUNITY JOURNEYS</span><span>كل لقاء يضيف نقطة جديدة إلى خريطتنا.</span><span>WALLPAPERHUB</span></div>
+    <a href="/events.html" aria-label="عرض الفعاليات القادمة"><i class="material-icons" aria-hidden="true">arrow_back</i></a>
   </div>
 </section>
 
