@@ -14298,6 +14298,9 @@ app.post("/api/community/messages", async (req, res) => {
         }
 
         let messageId = crypto.randomUUID();
+        const clientMessageId=String(req.body?.clientMessageId||"").trim();
+        const clientMessageIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        if(!communityVoiceEvent && clientMessageIdPattern.test(clientMessageId)) messageId=clientMessageId;
         if(communityVoiceEvent?.type === "end"){
             const digest = crypto.createHash("sha1")
                 .update("wallpaperhub:voice-call-end:" + String(communityVoiceEvent.callId))
@@ -14385,9 +14388,10 @@ app.post("/api/community/messages", async (req, res) => {
             throw error;
         }
 
-        const profile =
-            await getCommunityProfileSafe(user.id) ||
-            communityFallbackProfile(user);
+        let profile=null;
+        try{ profile=await getCommunityProfileSafe(user.id); }
+        catch(profileError){ console.warn("COMMUNITY MESSAGE PROFILE FALLBACK:",profileError?.message||profileError); }
+        profile=profile||communityFallbackProfile(user);
 
         const message = communityMessageResponse(
             {
@@ -14411,27 +14415,30 @@ app.post("/api/community/messages", async (req, res) => {
         );
 
         if(replyToId){
-            const {data:replyTarget,error:replyTargetError} = await supabase
-                .from("community_messages")
-                .select(
-                    "id,user_id,content,image_url,file_url,file_name,file_type,file_size,created_at,deleted_at"
-                )
-                .eq("id",replyToId)
-                .maybeSingle();
-
-            if(replyTargetError) throw replyTargetError;
-
-            if(replyTarget){
-                const replyProfiles = await getCommunityProfiles([replyTarget.user_id]);
-                message.replyTo = communityReplyPreview(
-                    replyTarget,
-                    replyProfiles.get(String(replyTarget.user_id))
-                );
+            try{
+                const {data:replyTarget,error:replyTargetError} = await supabase
+                    .from("community_messages")
+                    .select(
+                        "id,user_id,content,image_url,file_url,file_name,file_type,file_size,created_at,deleted_at"
+                    )
+                    .eq("id",replyToId)
+                    .maybeSingle();
+                if(replyTargetError) throw replyTargetError;
+                if(replyTarget){
+                    const replyProfiles = await getCommunityProfiles([replyTarget.user_id]);
+                    message.replyTo = communityReplyPreview(
+                        replyTarget,
+                        replyProfiles.get(String(replyTarget.user_id))
+                    );
+                }
+            }catch(replyPreviewError){
+                console.warn("COMMUNITY REPLY PREVIEW SKIPPED:",replyPreviewError?.message||replyPreviewError);
             }
         }
 
+        // Ancillary notifications must not delay the sender's acknowledgement.
         if(replyToId){
-            try{
+            Promise.resolve().then(async()=>{
                 const {data:replyOwner,error:replyOwnerError}=await supabase
                     .from("community_messages").select("user_id").eq("id",replyToId).maybeSingle();
                 if(replyOwnerError) throw replyOwnerError;
@@ -14440,9 +14447,10 @@ app.post("/api/community/messages", async (req, res) => {
                     messageId:messageId,
                     message:`${user.user_metadata?.full_name || user.user_metadata?.name || "عضو"} رد على رسالتك في المجتمع.`
                 });
-            }catch(notificationError){console.log("COMMUNITY REPLY NOTIFICATION ERROR:",notificationError?.message || notificationError)}
+            }).catch(notificationError=>console.log("COMMUNITY REPLY NOTIFICATION ERROR:",notificationError?.message||notificationError));
         }
-        await notifyCommunityMentions(content,user,messageId);
+        Promise.resolve().then(()=>notifyCommunityMentions(content,user,messageId))
+            .catch(notificationError=>console.log("COMMUNITY MENTION NOTIFICATION ERROR:",notificationError?.message||notificationError));
 
         let communityPushTitle = "رسالة جديدة في المجتمع";
         let communityPushBody = content || (media?.imageUrl ? "📷 أرسل صورة في المجتمع" : fileMedia?.fileName ? `📎 أرسل ملفًا: ${fileMedia.fileName}` : "أرسل مرفقًا في المجتمع");
@@ -14517,12 +14525,17 @@ app.post("/api/community/rooms/:roomId/messages",async(req,res)=>{
         const review=await moderateUserContent({user,contentType:"community_room_message",text:content,imageUrl});
         if(review.blocked)return contentModerationBlockedResponse(res,review);
 
-        const {data:message,error}=await supabase.from("community_room_messages").insert({
+        const clientMessageId=String(req.body?.clientMessageId||"").trim();
+        const clientMessageIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const messagePayload={
             room_id:roomId,user_id:String(user.id),content,
             image_url:imageUrl||null,
             sender_name:String(membership.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"عضو").slice(0,80),
             sender_avatar:String(membership.avatar_url||"").trim()||null
-        }).select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at").single();
+        };
+        if(clientMessageIdPattern.test(clientMessageId)) messagePayload.id=clientMessageId;
+        const {data:message,error}=await supabase.from("community_room_messages").insert(messagePayload)
+            .select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at").single();
         if(error)throw error;
         return res.status(201).json({success:true,message});
     }catch(error){
