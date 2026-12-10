@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261207-private-chat-controls-2">
+  <link rel="stylesheet" href="community.css?v=20261210-live-hub-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -23,21 +23,17 @@
 
     <main class="main">
       <header class="topbar">
-        <div class="mobile-brand">
-          <span class="brand-mark"><span class="material-icons-round">wallpaper</span></span>
-          <strong>Wallpaper<span>Hub</span></strong>
+        <div class="topbar-brand">
+          <a class="mobile-brand" href="/home.html" aria-label="العودة إلى WallpaperHub">
+            <span class="brand-mark"><span class="material-icons-round">wallpaper</span></span>
+            <span class="brand-wordmark"><strong>Wallpaper<span>Hub</span></strong><small>THE CREATIVE COMMUNITY</small></span>
+          </a>
+          <span class="topbar-context"><i></i> مساحة المبدعين</span>
         </div>
-
         <div class="top-actions">
-          <button class="video-shortcut" id="voiceShortcut" type="button" aria-label="بدء مكالمة فيديو" title="مكالمة فيديو">
-            <span class="material-icons-round" aria-hidden="true">videocam</span>
-          </button>
-          <button class="voice-shortcut" id="voiceRoomShortcut" type="button" aria-label="فتح الغرفة الصوتية" title="الغرفة الصوتية">
-            <span class="material-icons-round" aria-hidden="true">mic</span>
-          </button>
+          <span class="topbar-label">COMMUNITY / 01</span>
           <button class="profile-button" id="profileButton" type="button" aria-label="الملف الشخصي">
-            <span class="avatar-fallback">U</span>
-            <span class="online-dot"></span>
+            <span class="avatar-fallback">U</span><span class="online-dot"></span>
           </button>
         </div>
       </header>
@@ -68,24 +64,47 @@
       </section>
 
       <section class="community-hero community-hero-switch" id="communityHero" aria-label="مجتمع WallpaperHub">
-        <!-- الواجهة الافتراضية: تظهر عند دخول صفحة المجتمع -->
         <div class="hero-mode hero-normal" id="normalHero">
           <div class="hero-copy">
-            <span class="eyebrow">W A L L P A P E R H U B</span>
-            <h1>مجتمع <em>WallpaperHub</em></h1>
-            <p>شارك، ناقش، واكتشف مع عشاق الخلفيات من جميع أنحاء العالم.</p>
-</div>
-
-          <div class="hero-art" aria-hidden="true">
-            <div class="hero-card hero-card-back"></div>
-            <div class="hero-card hero-card-front"></div>
-            <div class="hero-bubble"><span class="material-icons-round">groups</span></div>
-            <span class="spark spark-a">✦</span>
-            <span class="spark spark-b">✧</span>
-            <span class="hero-note">Good<br>Wallpapers<br>Better People</span>
+            <div class="hero-kicker"><i></i><span>WALLPAPERHUB · COMMUNITY SPACE</span></div>
+            <h1>هنا لا تكتفي بمشاهدة الإبداع.<br><em>كن جزءاً منه.</em></h1>
+            <p>تعرّف على أشخاص يشاركونك الشغف، افتح نقاشاً، وادخل لقاءً صوتياً أو مرئياً في مساحة صُممت لتجمع المبدعين.</p>
+            <div class="hero-actions">
+              <button class="hero-action hero-action-primary voice-shortcut" id="voiceRoomShortcut" type="button" aria-label="فتح الغرفة الصوتية">
+                <span class="hero-action-icon"><span class="material-icons-round">graphic_eq</span></span>
+                <span class="hero-action-copy"><b>ادخل الغرفة الصوتية</b><small>تحدث مباشرة مع المجتمع</small></span>
+                <span class="material-icons-round hero-action-arrow">arrow_back</span>
+              </button>
+              <button class="hero-action hero-action-secondary video-shortcut" id="voiceShortcut" type="button" aria-label="بدء مكالمة فيديو">
+                <span class="material-icons-round">videocam</span><span>ابدأ لقاء فيديو</span>
+              </button>
+            </div>
+            <div class="hero-footnote"><span>01</span><i></i> من فكرة بسيطة تبدأ المحادثة.</div>
+          </div>
+          <div class="hero-visual" aria-hidden="true">
+            <div class="hero-visual-grid"></div>
+            <div class="hero-orbit hero-orbit-one"></div><div class="hero-orbit hero-orbit-two"></div>
+            <div class="hero-orbit-dot hero-orbit-dot-one"></div><div class="hero-orbit-dot hero-orbit-dot-two"></div>
+            <div class="hero-core">
+              <span class="hero-core-icon"><span class="material-icons-round">forum</span></span>
+              <b>WH</b><small>TOGETHER</small>
+            </div>
+            <div class="hero-float-card hero-chat-float">
+              <span class="hero-float-icon"><span class="material-icons-round">forum</span></span>
+              <span><b>نقاشات مفتوحة</b><small>كل فكرة لها مساحة</small></span>
+            </div>
+            <div class="hero-float-card hero-audio-float">
+              <span class="hero-float-icon audio"><span class="material-icons-round">graphic_eq</span></span>
+              <span><b>جلسات صوتية</b><small>اسمع، شارك، وتواصل</small></span>
+              <span class="hero-waveform"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </div>
+            <div class="hero-visual-caption">CONNECT / CREATE / SHARE</div>
           </div>
         </div>
-
+        <div class="hero-bottomline">
+          <span><b>مساحتك تبدأ هنا</b><small>دردشة · أعضاء · منتديات · لقاءات مباشرة</small></span>
+          <a href="#generalPanel">اكتشف المحادثة <span class="material-icons-round">arrow_back</span></a>
+        </div>
       </section>
 <section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true" dir="rtl">
   <header class="video-call-topline">
@@ -142,28 +161,26 @@
 </section>
 
 <section class="room-tabs" role="tablist" aria-label="أقسام المجتمع">
+        <div class="room-tabs-intro"><span>YOUR SPACES</span><b>استكشف المجتمع</b></div>
         <button class="room-tab active" data-tab="general" role="tab" aria-selected="true">
-          <span class="tab-icon"><span class="material-icons-round">public</span></span>
-          <span><b>الغرفة العامة</b><small>النقاشات والمنشورات العامة</small></span>
-        </button>
-<button class="room-tab" data-tab="members" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">group</span></span>
-          <span><b>الأعضاء</b><small>اكتشف أعضاء المجتمع</small></span>
-        </button>
-
-        <button class="room-tab" data-tab="files" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">folder</span></span>
-          <span><b>الملفات المشتركة</b><small>صور وملفات المجتمع</small></span>
-        </button>
-
-        <button class="room-tab" data-tab="topics" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">add</span></span>
-          <span><b>مواضيع أخرى</b><small>اقترح نقاشًا جديدًا</small></span>
-        </button>
-
-        <button class="room-tab" data-tab="rooms" role="tab" aria-selected="false">
           <span class="tab-icon"><span class="material-icons-round">forum</span></span>
-          <span><b>منتدياتي</b><small>أنشئ منتداك وأدر أعضاءه</small></span>
+          <span><b>الغرفة العامة</b><small>النقاشات المباشرة</small></span>
+        </button>
+        <button class="room-tab" data-tab="members" role="tab" aria-selected="false">
+          <span class="tab-icon"><span class="material-icons-round">group</span></span>
+          <span><b>الأعضاء</b><small>تعرّف على المبدعين</small></span>
+        </button>
+        <button class="room-tab" data-tab="files" role="tab" aria-selected="false">
+          <span class="tab-icon"><span class="material-icons-round">folder_open</span></span>
+          <span><b>الملفات</b><small>مشاركات المجتمع</small></span>
+        </button>
+        <button class="room-tab" data-tab="topics" role="tab" aria-selected="false">
+          <span class="tab-icon"><span class="material-icons-round">lightbulb</span></span>
+          <span><b>المواضيع</b><small>أفكار ونقاشات</small></span>
+        </button>
+        <button class="room-tab" data-tab="rooms" role="tab" aria-selected="false">
+          <span class="tab-icon"><span class="material-icons-round">space_dashboard</span></span>
+          <span><b>منتدياتي</b><small>مساحاتك الخاصة</small></span>
         </button>
       </section>
 
