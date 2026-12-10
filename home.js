@@ -67,6 +67,7 @@ let otherWallpapersLoading = false;
 let otherWallpapersLoaded = false;
 let otherWallpapersObserver = null;
 let homeCategoryObserver = null;
+let recommendationObserver = null;
 let personalizedRecommendations = [];
 let recommendationsLoaded = false;
 let recommendationState = {ready:false, viewedCount:0, minimumViews:5, remainingViews:5, topCategories:[], error:false};
@@ -219,6 +220,35 @@ document.getElementById("downloadedWallpapers");
 const otherWallpapersContainer =
 document.getElementById("otherWallpapers");
 
+function schedulePersonalizedRecommendations() {
+    if (!recommendedContainer) return;
+
+    const target = recommendedContainer.closest(".wall-section") || recommendedContainer;
+    if (!("IntersectionObserver" in window)) {
+        void loadPersonalizedRecommendations().catch(error => {
+            console.warn("HOME RECOMMENDATIONS:", error);
+        });
+        return;
+    }
+
+    if (recommendationObserver) {
+        recommendationObserver.disconnect();
+        recommendationObserver = null;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (recommendationObserver === observer) recommendationObserver = null;
+        void loadPersonalizedRecommendations().catch(error => {
+            console.warn("HOME RECOMMENDATIONS:", error);
+        });
+    }, { rootMargin: "650px 0px", threshold: 0.01 });
+
+    recommendationObserver = observer;
+    observer.observe(target);
+}
+
 // =======================================
 // تحميل البيانات — طلب واحد في الوقت نفسه
 // =======================================
@@ -269,7 +299,7 @@ function loadWallpapers() {
 
             void createDynamicSections().catch(error => console.warn("HOME DYNAMIC SECTIONS:", error));
             scheduleOtherWallpapers();
-            void loadPersonalizedRecommendations().catch(error => console.warn("HOME RECOMMENDATIONS:", error));
+            schedulePersonalizedRecommendations();
             return wallpapers;
         } catch (error) {
             console.error("API wallpapers error:", error);
