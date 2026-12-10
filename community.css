@@ -221,6 +221,28 @@ body.voice-room-open.voice-chat-view .feed{min-height:52svh;max-height:none;over
   font-size: 9px;
 }
 
+.message-row.is-pending .message-bubble { opacity: .86; }
+.message-send-status,
+.forum-message-send-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+}
+.message-send-status::before,
+.forum-message-send-status::before {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  content: "";
+  animation: community-message-send-spin .8s linear infinite;
+}
+@keyframes community-message-send-spin { to { transform: rotate(360deg); } }
+
 .message-follow-button,
 .member-follow-button {
   min-height:22px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
@@ -821,6 +843,7 @@ body.voice-room-open.voice-chat-view .feed{min-height:52svh;max-height:none;over
 .forum-message-meta b { color: var(--muted-strong); font-size: 9px; }
 .forum-message-bubble { max-width: 100%; padding: 9px 11px; color: var(--ink); background: var(--surface-soft); border-radius: 4px 12px 12px 12px; font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; white-space: pre-wrap; }
 .forum-message.is-mine .forum-message-bubble { color: #fff; background: linear-gradient(125deg,#655ce8,#5c70d6); border-radius: 12px 4px 12px 12px; }
+.forum-message.is-pending .forum-message-bubble { opacity: .86; }
 .forum-message-image { display: block; max-width: min(100%,300px); max-height: 320px; margin-top: 6px; border-radius: 9px; cursor: zoom-in; }
 .forum-message-actions button { padding: 2px 6px; color: var(--danger); background: transparent; border: 0; cursor: pointer; font-size: 8px; }
 .forum-composer { display: flex; flex-direction: column; gap: 7px; padding: 11px; border-top: 1px solid var(--line); }
