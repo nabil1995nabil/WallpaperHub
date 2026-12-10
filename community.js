@@ -1047,12 +1047,20 @@ function renderMessage(message){
   }
 
   stack.append(meta,bubble);
-  setupMessageReactionUI(message,stack,meta);
+  if(message.sending){
+    row.classList.add('is-pending');
+    const status=document.createElement('small');
+    status.className='message-send-status';
+    status.textContent='جارٍ الإرسال…';
+    stack.appendChild(status);
+  }else{
+    setupMessageReactionUI(message,stack,meta);
+  }
 
   row.innerHTML = avatarMarkup(user);
   row.append(stack);
 
-  bindMessageLongPress(row,message);
+  if(!message.sending) bindMessageLongPress(row,message);
 
   return row;
 }
@@ -1489,40 +1497,114 @@ function clearPendingPrivateImage(){
   clearFilePreview('#privateAttachmentPreview','#privateAttachmentPreviewImage');
 }
 
+function createCommunityClientMessageId(){
+  const bytes=new Uint8Array(16);
+  if(window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for(let index=0;index<bytes.length;index++) bytes[index]=Math.floor(Math.random()*256);
+  bytes[6]=(bytes[6]&0x0f)|0x40;
+  bytes[8]=(bytes[8]&0x3f)|0x80;
+  const hex=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
+  return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+
+function replacePendingCommunityMessage(localId,savedMessage){
+  const index=communityMessagesCache.findIndex(message=>String(message?.id)===String(localId));
+  if(index>=0) communityMessagesCache[index]=savedMessage;
+  else if(!hasMessage(savedMessage?.id)) communityMessagesCache.push(savedMessage);
+
+  const oldRow=feed.querySelector(`[data-id="${CSS.escape(String(localId))}"]`);
+  if(oldRow) oldRow.replaceWith(renderMessage(savedMessage));
+  else if(activeTab==='general'&&(!activeCommunityTopic||messageMatchesCommunityTopic(savedMessage,activeCommunityTopic))){
+    const welcome=feed.querySelector('.welcome');if(welcome)welcome.remove();
+    feed.appendChild(renderMessage(savedMessage));
+    feed.scrollTop=feed.scrollHeight;
+  }
+  updateMessageCount();
+  renderTrendingTopics();
+  if(activeTab==='files') renderSharedFiles();
+}
+
+function removePendingCommunityMessage(localId){
+  communityMessagesCache=communityMessagesCache.filter(message=>String(message?.id)!==String(localId));
+  feed.querySelector(`[data-id="${CSS.escape(String(localId))}"]`)?.remove();
+  if(activeTab==='general') renderGeneralCommunityFeed(false);
+  else updateMessageCount();
+  if(activeTab==='files') renderSharedFiles();
+  renderTrendingTopics();
+}
+
 async function sendMessage(){
-  const content = input.value.trim();
-  if((!content && !pendingImageData && !pendingFileData) || !currentUser || send.disabled) return;
+  const content=input.value.trim();
+  const imageData=pendingImageData||null;
+  const fileData=pendingFileData?{...pendingFileData}:null;
+  const replySnapshot=activeReply?{...activeReply,user:{...(activeReply.user||{})}}:null;
+  if((!content&&!imageData&&!fileData)||!currentUser||send.disabled) return;
+  if(!ensureCommunityPermission('write')) return;
 
-  const moderation = await loadCommunityModeration({silent:true});
-  if(!moderation || !ensureCommunityPermission('write')) return;
+  const clientMessageId=createCommunityClientMessageId();
+  const metadata=currentUser.user_metadata||{};
+  const ownProfile=membersCache.find(member=>String(member?.id||'')===String(currentUser.id))||{};
+  const senderName=String(ownProfile.name||metadata.full_name||metadata.name||metadata.username||currentUser.email?.split('@')[0]||'عضو');
+  const senderAvatar=safeAvatarUrl(ownProfile.avatarUrl||metadata.avatar_url||metadata.avatarUrl||metadata.picture||'');
+  const localMessage={
+    id:clientMessageId,
+    userId:String(currentUser.id),
+    text:content||(fileData?`📎 ${fileData.name||'ملف'}`:''),
+    imageUrl:imageData||'',
+    fileName:fileData?.name||'',
+    fileType:fileData?.mime||'',
+    fileSize:Number(fileData?.size||0),
+    createdAt:new Date().toISOString(),
+    replyToId:replySnapshot?.id?String(replySnapshot.id):null,
+    replyTo:replySnapshot,
+    user:{id:String(currentUser.id),name:senderName,username:String(ownProfile.username||metadata.username||''),avatarUrl:senderAvatar},
+    sending:true
+  };
 
-  send.disabled = true;
+  // Show the message immediately while the server verifies and stores it.
+  addRealtimeMessage(localMessage);
+  input.value='';
+  clearPendingImage();
+  clearReplyTarget();
+  input.focus();
 
   try{
-    const result = await fetchJson('/api/community/messages',{
+    const result=await fetchJson('/api/community/messages',{
       method:'POST',
       headers:{
         'Content-Type':'application/json',
         ...(await authHeaders())
       },
       body:JSON.stringify({
+        clientMessageId,
         content,
-        imageData: pendingImageData || null,
-        fileData: pendingFileData || null,
-        replyToId: activeReply?.id ? String(activeReply.id) : null
+        imageData,
+        fileData,
+        replyToId:replySnapshot?.id?String(replySnapshot.id):null
       })
     });
 
-    if(result?.message){
-      addRealtimeMessage(result.message);
+    if(result?.message) replacePendingCommunityMessage(clientMessageId,result.message);
+    else{
+      removePendingCommunityMessage(clientMessageId);
+      if(!result?.duplicate) throw new Error('لم يؤكد الخادم حفظ الرسالة');
     }
-
-    input.value = '';
-    clearPendingImage();
-    clearReplyTarget();
-    input.focus();
   }catch(error){
-    showToast(error.message);
+    try{
+      const recovered=await fetchJson(`/api/community/messages/${encodeURIComponent(clientMessageId)}`,{headers:await authHeaders()});
+      if(recovered?.message){
+        replacePendingCommunityMessage(clientMessageId,recovered.message);
+        showToast('تم إرسال الرسالة');
+        return;
+      }
+    }catch(_recoveryError){}
+    removePendingCommunityMessage(clientMessageId);
+    if(!input.value.trim()&&!pendingImageData&&!pendingFileData){
+      input.value=content;
+      if(imageData){pendingImageData=imageData;showPendingImage(imageData,'#attachmentPreview','#attachmentPreviewImage');}
+      if(fileData){pendingFileData=fileData;showPendingFile(fileData,'#attachmentPreview');}
+    }
+    showToast(error.message||'تعذر إرسال الرسالة');
   }finally{
     updateComposerState();
   }
@@ -2784,7 +2866,6 @@ let activeCommunityRoomRole = 'member';
 let activeCommunityRoomMembers = [];
 let roomMessagesChannel = null;
 let roomMembersChannel = null;
-let roomMessageBusy = false;
 let processingRoomInvite = false;
 
 function forumIsOwner(){ return activeCommunityRoomRole === 'owner'; }
@@ -2996,8 +3077,15 @@ function renderCommunityRoomMessage(message){
     }
   }
   content.append(meta,bubble);
+  if(message.sending){
+    row.classList.add('is-pending');
+    const status=document.createElement('small');
+    status.className='forum-message-send-status';
+    status.textContent='جارٍ الإرسال…';
+    content.appendChild(status);
+  }
   const canDelete=mine||['owner','admin','moderator'].includes(activeCommunityRoomRole);
-  if(canDelete){
+  if(canDelete&&!message.sending){
     const actions=document.createElement('div');actions.className='forum-message-actions';
     const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>deleteCommunityRoomMessage(message.id,row));
     actions.appendChild(remove);content.appendChild(actions);
@@ -3209,23 +3297,71 @@ $('#forumDeleteRoom')?.addEventListener('click',async()=>{
   try{await forumRpc('delete_community_room',{p_room_id:activeCommunityRoom.id});forumModalClose('roomSettingsModal');await closeCommunityRoomView();showToast('تم حذف المنتدى');}
   catch(error){showToast(error.message||'تعذر حذف المنتدى');}
 });
+function replacePendingCommunityRoomMessage(localId,savedMessage,roomId){
+  if(!activeCommunityRoom||String(activeCommunityRoom.id)!==String(roomId))return;
+  const target=$('#forumFeed');
+  const oldRow=target?.querySelector(`[data-id="${CSS.escape(String(localId))}"]`);
+  if(oldRow) oldRow.replaceWith(renderCommunityRoomMessage(savedMessage));
+  else addCommunityRoomRealtimeMessage(savedMessage);
+}
+
+function removePendingCommunityRoomMessage(localId,roomId){
+  if(!activeCommunityRoom||String(activeCommunityRoom.id)!==String(roomId))return;
+  const target=$('#forumFeed');
+  target?.querySelector(`[data-id="${CSS.escape(String(localId))}"]`)?.remove();
+  if(target&&!target.querySelector('.forum-message')){
+    target.innerHTML='<div class="forum-empty-state forum-empty-large"><span class="material-icons-round">forum</span><b>بداية مساحة جديدة</b><p>اكتب أول رسالة وابدأ النقاش مع أعضاء المنتدى.</p></div>';
+  }
+}
+
 $('#forumComposer')?.addEventListener('submit',async event=>{
   event.preventDefault();
-  const text=$('#forumMessage').value.trim();
-  if(!text || !activeCommunityRoom || !currentUser || roomMessageBusy)return;
+  const field=$('#forumMessage');
+  const text=field.value.trim();
+  if(!text||!activeCommunityRoom||!currentUser)return;
   if(!communityModeration.canWrite){showToast('الكتابة في المجتمع موقوفة لحسابك');return;}
-  roomMessageBusy=true;$('#forumSend').disabled=true;
+
+  const roomId=String(activeCommunityRoom.id);
+  const clientMessageId=createCommunityClientMessageId();
+  const metadata=currentUser.user_metadata||{};
+  const profile=membersCache.find(member=>String(member?.id||'')===String(currentUser.id))||{};
+  const localMessage={
+    id:clientMessageId,room_id:roomId,user_id:String(currentUser.id),content:text,image_url:null,
+    sender_name:String(profile.name||metadata.full_name||metadata.name||metadata.username||currentUser.email?.split('@')[0]||'عضو'),
+    sender_avatar:safeAvatarUrl(profile.avatarUrl||metadata.avatar_url||metadata.avatarUrl||metadata.picture||'')||null,
+    created_at:new Date().toISOString(),sending:true
+  };
+  addCommunityRoomRealtimeMessage(localMessage);
+  field.value='';
+  field.focus();
+
   try{
     const sessionResult=await supabaseClient.auth.getSession();
     const token=sessionResult?.data?.session?.access_token;
     if(!token)throw new Error('انتهت جلسة الدخول. سجّل الدخول من جديد.');
-    const response=await fetchJson('/api/community/rooms/'+encodeURIComponent(activeCommunityRoom.id)+'/messages',{
+    const response=await fetchJson('/api/community/rooms/'+encodeURIComponent(roomId)+'/messages',{
       method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-      body:JSON.stringify({content:text})
+      body:JSON.stringify({content:text,clientMessageId})
     });
-    addCommunityRoomRealtimeMessage(response.message);$('#forumMessage').value='';$('#forumMessage').focus();
-  }catch(error){showToast(error.message||'تعذر إرسال الرسالة');}
-  finally{roomMessageBusy=false;$('#forumSend').disabled=false;}
+    if(response?.message) replacePendingCommunityRoomMessage(clientMessageId,response.message,roomId);
+    else throw new Error('لم يؤكد الخادم حفظ الرسالة');
+  }catch(error){
+    let recovered=null;
+    try{
+      const {data,error:recoveryError}=await supabaseClient.from('community_room_messages')
+        .select('id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at')
+        .eq('id',clientMessageId).eq('room_id',roomId).maybeSingle();
+      if(!recoveryError) recovered=data;
+    }catch(_recoveryError){}
+    if(recovered){
+      replacePendingCommunityRoomMessage(clientMessageId,recovered,roomId);
+      showToast('تم إرسال الرسالة');
+      return;
+    }
+    removePendingCommunityRoomMessage(clientMessageId,roomId);
+    if(activeCommunityRoom&&String(activeCommunityRoom.id)===roomId&&!field.value.trim())field.value=text;
+    showToast(error.message||'تعذر إرسال الرسالة');
+  }
 });
 
 
