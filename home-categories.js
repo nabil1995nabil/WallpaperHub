@@ -4,25 +4,45 @@
 
 let HOME_CATEGORY_DEFINITIONS = [];
 let CATEGORY_ALIASES = {};
-let homeCategoryCatalogPromise = null;
+let homeCategoryCatalogPromise = window.WallpaperHubHomeCategoryCatalogPromise || null;
 
-async function ensureHomeCategoryCatalog(){
-    if(homeCategoryCatalogPromise) return homeCategoryCatalogPromise;
-    homeCategoryCatalogPromise = (async()=>{
-        const response = await fetch("/data/categories.json?v=20261209-daily-whispers-1",{cache:"no-store",headers:{Accept:"application/json"}});
-        if(!response.ok) throw new Error("تعذر تحميل الأقسام الموحدة");
-        const data = await response.json();
-        if(!Array.isArray(data.categories) || !data.categories.length) throw new Error("دليل الأقسام فارغ");
-        HOME_CATEGORY_DEFINITIONS = data.categories.map(item=>({
-            key:item.id,
-            title:item.name,
-            emoji:item.emoji || "",
-            aliases:Array.isArray(item.aliases) ? item.aliases : []
+async function ensureHomeCategoryCatalog() {
+    let request = window.WallpaperHubHomeCategoryCatalogPromise || homeCategoryCatalogPromise;
+
+    if (!request) {
+        request = fetch("/data/categories.json?v=20261210-home-stability-1", {
+            cache: "default",
+            headers: { Accept: "application/json" }
+        }).then(response => {
+            if (!response.ok) throw new Error("تعذر تحميل الأقسام الموحدة");
+            return response.json();
+        });
+        window.WallpaperHubHomeCategoryCatalogPromise = request;
+    }
+
+    homeCategoryCatalogPromise = request;
+
+    try {
+        const data = await request;
+        if (!Array.isArray(data.categories) || !data.categories.length) {
+            throw new Error("دليل الأقسام فارغ");
+        }
+
+        HOME_CATEGORY_DEFINITIONS = data.categories.map(item => ({
+            key: item.id,
+            title: item.name,
+            emoji: item.emoji || "",
+            aliases: Array.isArray(item.aliases) ? item.aliases : []
         }));
-        CATEGORY_ALIASES = Object.fromEntries(HOME_CATEGORY_DEFINITIONS.map(item=>[item.key,item.aliases]));
+        CATEGORY_ALIASES = Object.fromEntries(HOME_CATEGORY_DEFINITIONS.map(item => [item.key, item.aliases]));
         return data;
-    })();
-    return homeCategoryCatalogPromise;
+    } catch (error) {
+        if (homeCategoryCatalogPromise === request) homeCategoryCatalogPromise = null;
+        if (window.WallpaperHubHomeCategoryCatalogPromise === request) {
+            window.WallpaperHubHomeCategoryCatalogPromise = null;
+        }
+        throw error;
+    }
 }
 
 function normalizeCategory(value) {
