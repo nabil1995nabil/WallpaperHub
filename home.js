@@ -297,9 +297,11 @@ function loadWallpapers() {
             runHomeTask("weather and time", renderWeatherTime);
             runHomeTask("recommendation placeholder", renderRecommended);
 
-            void createDynamicSections().catch(error => console.warn("HOME DYNAMIC SECTIONS:", error));
-            scheduleOtherWallpapers();
-            schedulePersonalizedRecommendations();
+            runHomeTask("dynamic sections", () => {
+                void createDynamicSections().catch(error => console.warn("HOME DYNAMIC SECTIONS:", error));
+            });
+            runHomeTask("other wallpapers observer", scheduleOtherWallpapers);
+            runHomeTask("recommendation observer", schedulePersonalizedRecommendations);
             return wallpapers;
         } catch (error) {
             console.error("API wallpapers error:", error);
