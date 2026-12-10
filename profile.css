@@ -932,3 +932,343 @@ body.profile-page.dark .profile-book-card-cover,
 body.profile-page.dark .cover-stage{
   border-color:var(--profile-line);
 }
+
+/* Responsive profile layout: desktop and tablet refinement.
+   This layer changes presentation only; profile.js hooks and markup stay intact. */
+@media (min-width:1025px) {
+  body.profile-page {
+    --profile-page-background:#f4f6f8;
+    --profile-bg:#eff3f6;
+    padding-bottom:120px;
+  }
+
+  .profile-header,
+  .profile-cover,
+  .profile-identity,
+  .profile-stats,
+  .profile-tabs,
+  .profile-tab-content {
+    width:min(calc(100% - 80px),1420px);
+  }
+
+  .profile-header {
+    min-height:78px;
+    padding:12px 4px;
+  }
+
+  .profile-header h2 {font-size:16px}
+  .profile-cover {margin-top:26px}
+
+  .cover-stage {
+    height:clamp(270px,22vw,360px);
+    border-radius:30px;
+  }
+
+  .profile-avatar-box {
+    width:146px;
+    height:146px;
+    right:clamp(28px,4vw,64px);
+    bottom:-67px;
+    padding:8px;
+  }
+
+  .profile-identity {
+    grid-template-columns:minmax(0,1.55fr) minmax(290px,.72fr);
+    align-items:start;
+    gap:clamp(28px,3.5vw,52px);
+    padding-top:94px;
+    padding-bottom:30px;
+  }
+
+  .identity-main {padding-inline:6px}
+
+  .identity-name-row h1 {
+    font-size:clamp(30px,2.8vw,42px);
+    letter-spacing:-1.1px;
+  }
+
+  .identity-bio {
+    max-width:760px;
+    margin-top:14px;
+    font-size:14px;
+  }
+
+  .public-profile-actions {gap:12px;margin-top:18px}
+  .profile-follow-stats {gap:10px;margin-top:16px}
+
+  .follow-stat-item {
+    min-height:42px;
+    padding:8px 13px;
+    font-size:11px;
+  }
+
+  .follow-stat-item strong {font-size:14px}
+
+  .hero-edit-profile {
+    min-height:46px;
+    margin-top:18px;
+    padding:10px 17px;
+    font-size:12px;
+  }
+
+  #profilePointsBtn {
+    width:min(100%,300px);
+    min-height:48px;
+    margin-top:12px;
+    font-size:13px;
+  }
+
+  .identity-side-stack {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    align-content:start;
+    gap:12px;
+  }
+
+  .identity-side-card,
+  .profile-medals-trigger {
+    min-height:76px;
+    padding:14px 16px;
+    border-radius:18px;
+  }
+
+  .identity-side-content strong {font-size:13px}
+  .identity-side-content small {font-size:10px}
+
+  .profile-medals-inline-panel {
+    grid-column:1/-1;
+    padding:18px;
+    border-radius:19px;
+  }
+
+  .profile-medals-page {grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .profile-medal-badge {width:48px;height:48px}
+
+  .profile-stats {
+    gap:16px;
+    margin-top:8px;
+    margin-bottom:28px;
+  }
+
+  .stat-card {
+    min-height:126px;
+    gap:7px;
+    padding:18px 20px;
+    border-radius:21px;
+  }
+
+  .stat-card .stat-icon {width:40px;height:40px;font-size:20px}
+  .stat-card strong {font-size:28px}
+  .stat-card>span:last-child {font-size:11px}
+
+  .profile-tabs {
+    gap:9px;
+    margin-top:8px;
+    margin-bottom:21px;
+    padding:8px;
+    border-radius:20px;
+  }
+
+  .profile-tab {
+    min-height:48px;
+    gap:9px;
+    padding:10px 18px;
+    font-size:12px;
+  }
+
+  .profile-tab .material-icons {font-size:19px}
+  .profile-tab em {min-width:22px;height:22px;font-size:10px}
+  .profile-tab-content {min-height:230px}
+
+  .profile-panel[data-profile-panel="info"].active {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:18px;
+  }
+
+  .user-info {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:13px;
+  }
+
+  .info-card {
+    min-height:94px;
+    gap:13px;
+    padding:16px 18px;
+    border-radius:18px;
+  }
+
+  .info-card>.material-icons,
+  .uid-title {
+    width:42px;
+    height:42px;
+    font-size:19px;
+  }
+
+  .info-card h4 {font-size:10px}
+  .info-card p {font-size:12px}
+
+  .profile-social-card,
+  .profile-medal-history {
+    min-height:100%;
+    padding:20px;
+    border-radius:21px;
+  }
+
+  .profile-social-head h3,
+  .profile-medal-history-head h3 {font-size:16px}
+
+  .profile-social-caption {font-size:11px}
+
+  .profile-social-link {
+    min-height:42px;
+    padding:8px 13px;
+    font-size:11px;
+  }
+
+  .profile-medal-history-list {gap:10px}
+  .profile-medal-history-item {min-height:118px;padding:13px}
+  .profile-medal-history-name {font-size:11px}
+  .profile-medal-history-desc,
+  .profile-medal-history-date {font-size:9px}
+
+  .profile-grid {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:16px;
+  }
+
+  .profile-wall-card {border-radius:19px}
+
+  .profile-books-hub {
+    padding:28px;
+    border-radius:26px;
+  }
+
+  .profile-books-heading {margin-bottom:22px}
+  .profile-books-heading h2 {font-size:23px}
+  .profile-books-heading p {font-size:12px}
+
+  .profile-books-grid {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:16px;
+  }
+
+  .profile-book-card {border-radius:19px}
+  .profile-book-card-body {padding:15px 16px 17px}
+  .profile-book-card-body h3 {font-size:14px}
+  .profile-book-card-body p {font-size:10px}
+  .profile-book-wall-grid {grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+
+  .profile-sheet {align-items:center}
+  .profile-sheet-panel {
+    width:min(100%,620px);
+    max-height:min(82vh,780px);
+    border-radius:24px;
+  }
+}
+
+@media (min-width:1280px) {
+  .profile-grid {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .profile-books-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+@media (min-width:681px) and (max-width:1024px) {
+  body.profile-page {padding-bottom:112px}
+
+  .profile-header,
+  .profile-cover,
+  .profile-identity,
+  .profile-stats,
+  .profile-tabs,
+  .profile-tab-content {
+    width:min(calc(100% - 48px),980px);
+  }
+
+  .profile-header {min-height:68px}
+  .profile-cover {margin-top:19px}
+
+  .cover-stage {
+    height:clamp(220px,28vw,290px);
+    border-radius:24px;
+  }
+
+  .profile-avatar-box {
+    width:116px;
+    height:116px;
+    right:26px;
+    bottom:-53px;
+    padding:7px;
+  }
+
+  .profile-identity {
+    grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr);
+    gap:20px;
+    padding-top:76px;
+    padding-bottom:23px;
+  }
+
+  .identity-name-row h1 {font-size:clamp(25px,3.3vw,33px)}
+  .identity-bio {font-size:12px}
+  .identity-side-stack {display:flex;flex-direction:column;gap:8px}
+  .identity-side-card,.profile-medals-trigger {min-height:59px;padding:9px 12px}
+  .profile-medals-inline-panel {padding:12px}
+  .profile-medals-page {grid-template-columns:repeat(4,minmax(0,1fr))}
+
+  .profile-stats {gap:11px;margin-bottom:20px}
+  .stat-card {min-height:100px;padding:13px 14px}
+  .stat-card strong {font-size:22px}
+
+  .profile-tabs {gap:5px;padding:6px;margin-bottom:16px}
+  .profile-tab {min-height:42px;padding:8px 11px;font-size:10px}
+  .profile-tab .material-icons {font-size:16px}
+
+  .profile-panel[data-profile-panel="info"].active {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+  }
+
+  .user-info {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:9px;
+  }
+
+  .info-card {min-height:74px;padding:11px 12px;gap:9px}
+  .profile-social-card,.profile-medal-history {padding:14px}
+  .profile-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .profile-books-hub {padding:18px}
+  .profile-books-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+  .profile-book-wall-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .profile-sheet {align-items:center}
+  .profile-sheet-panel {border-radius:22px}
+}
+
+@media (min-width:681px) and (max-width:760px) {
+  .profile-header,
+  .profile-cover,
+  .profile-identity,
+  .profile-stats,
+  .profile-tabs,
+  .profile-tab-content {
+    width:calc(100% - 36px);
+  }
+
+  .cover-stage {height:218px}
+  .profile-avatar-box {width:104px;height:104px;right:18px;bottom:-47px}
+  .profile-identity {
+    grid-template-columns:minmax(0,1fr);
+    gap:14px;
+    padding-top:67px;
+  }
+
+  .identity-side-stack {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+  }
+
+  .profile-medals-inline-panel {grid-column:1/-1}
+  .profile-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .stat-card {min-height:92px}
+  .user-info {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .profile-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
