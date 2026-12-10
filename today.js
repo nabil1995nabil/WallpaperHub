@@ -219,7 +219,7 @@ async function loadTodayComponent() {
     try {
         const response = await fetch(
             "/today.html?v=" + encodeURIComponent(TODAY_COMPONENT_VERSION),
-            { cache: "reload" }
+            { cache: "default" }
         );
         if (!response.ok) throw new Error("Today component returned " + response.status);
 
@@ -478,10 +478,38 @@ function initTodayAIOrb() {
     if (canvas) createTodayAIOrb(canvas);
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
+async function startTodayComponent() {
     const loaded = await loadTodayComponent();
     if (!loaded) return;
 
     initTodayAIOrb();
     await loadTodayWallpaper();
-});
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const container = document.getElementById("todaySection");
+    if (!container) return;
+
+    let started = false;
+    const startOnce = () => {
+        if (started) return;
+        started = true;
+        void startTodayComponent().catch(error => {
+            console.warn("Today component initialization failed:", error);
+        });
+    };
+
+    if (!("IntersectionObserver" in window)) {
+        startOnce();
+        return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        startOnce();
+    }, { rootMargin: "600px 0px", threshold: 0.01 });
+
+    observer.observe(container);
+    window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+}, { once: true });
