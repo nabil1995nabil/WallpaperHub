@@ -112,67 +112,81 @@ function getLocalActivityIdsForRecommendations(storageKey, limit=180){
     }
 }
 
-async function loadPersonalizedRecommendations(){
-    recommendationsLoaded = false;
-    recommendationState = {
-        ready:false,
-        viewedCount:0,
-        minimumViews:5,
-        remainingViews:5,
-        topCategories:[],
-        error:false
-    };
+let recommendationLoadPromise = null;
 
-    if(!recommendedContainer) return;
-    renderRecommended();
+function loadPersonalizedRecommendations() {
+    if (recommendationLoadPromise) return recommendationLoadPromise;
 
-    const token = getSupabaseAccessTokenFromBrowser();
-    const views = getLocalActivityIdsForRecommendations("views",180);
-    const favorites = getLocalActivityIdsForRecommendations("favorites",180);
-    const downloads = getLocalActivityIdsForRecommendations("downloads",180);
-    const params = new URLSearchParams();
-    params.set("limit","8");
-    if(views.length) params.set("views",views.join(","));
-    if(favorites.length) params.set("favorites",favorites.join(","));
-    if(downloads.length) params.set("downloads",downloads.join(","));
-
-    try{
-        const headers = {Accept:"application/json"};
-        if(token) headers.Authorization = "Bearer " + token;
-
-        const response = await fetch(
-            "/api/recommendations?" + params.toString(),
-            {headers,cache:"no-store"}
-        );
-
-        if(!response.ok) throw new Error("Recommendations API " + response.status);
-
-        const data = await response.json();
-        personalizedRecommendations = Array.isArray(data?.recommendations)
-            ? data.recommendations
-            : [];
-
-        const signals = data?.signals || {};
+    const request = (async () => {
+        recommendationsLoaded = false;
         recommendationState = {
-            ready:data?.ready === true,
-            viewedCount:Number(signals.viewed || 0),
-            minimumViews:Number(data?.minimumViews || 5),
-            remainingViews:Number(data?.remainingViews || 0),
-            recommendationLimit:Number(data?.recommendationLimit || 0),
-            recommendationsToAdd:Number(data?.recommendationsToAdd || 0),
-            topCategories:Array.isArray(data?.topCategories) ? data.topCategories : [],
-            error:false
+            ready: false,
+            viewedCount: 0,
+            minimumViews: 5,
+            remainingViews: 5,
+            topCategories: [],
+            error: false
         };
 
-        recommendationsLoaded = true;
+        if (!recommendedContainer) return;
         renderRecommended();
-    }catch(error){
-        console.warn("PERSONALIZED RECOMMENDATIONS ERROR:",error);
-        personalizedRecommendations = [];
-        recommendationState.error = true;
-        recommendationsLoaded = true;
-        renderRecommended();
-    }
+
+        const token = getSupabaseAccessTokenFromBrowser();
+        const views = getLocalActivityIdsForRecommendations("views", 180);
+        const favorites = getLocalActivityIdsForRecommendations("favorites", 180);
+        const downloads = getLocalActivityIdsForRecommendations("downloads", 180);
+        const params = new URLSearchParams();
+        params.set("limit", "8");
+        if (views.length) params.set("views", views.join(","));
+        if (favorites.length) params.set("favorites", favorites.join(","));
+        if (downloads.length) params.set("downloads", downloads.join(","));
+
+        try {
+            const headers = { Accept: "application/json" };
+            if (token) headers.Authorization = "Bearer " + token;
+
+            const response = await fetch(
+                "/api/recommendations?" + params.toString(),
+                { headers, cache: "no-store" }
+            );
+
+            if (!response.ok) throw new Error("Recommendations API " + response.status);
+
+            const data = await response.json();
+            personalizedRecommendations = Array.isArray(data?.recommendations)
+                ? data.recommendations
+                : [];
+
+            const signals = data?.signals || {};
+            recommendationState = {
+                ready: data?.ready === true,
+                viewedCount: Number(signals.viewed || 0),
+                minimumViews: Number(data?.minimumViews || 5),
+                remainingViews: Number(data?.remainingViews || 0),
+                recommendationLimit: Number(data?.recommendationLimit || 0),
+                recommendationsToAdd: Number(data?.recommendationsToAdd || 0),
+                topCategories: Array.isArray(data?.topCategories) ? data.topCategories : [],
+                error: false
+            };
+
+            recommendationsLoaded = true;
+            renderRecommended();
+        } catch (error) {
+            console.warn("PERSONALIZED RECOMMENDATIONS ERROR:", error);
+            personalizedRecommendations = [];
+            recommendationState.error = true;
+            recommendationsLoaded = true;
+            renderRecommended();
+        }
+    })();
+
+    recommendationLoadPromise = request;
+    const clearInFlight = () => {
+        if (recommendationLoadPromise === request) recommendationLoadPromise = null;
+    };
+    request.then(clearInFlight, clearInFlight);
+
+    return request;
 }
 
 const latestContainer =
