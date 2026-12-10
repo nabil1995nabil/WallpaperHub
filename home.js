@@ -62,6 +62,11 @@ function isGifMedia(wallpaper){
 
 
 let wallpapers = [];
+let wallpaperLoadPromise = null;
+let otherWallpapersLoading = false;
+let otherWallpapersLoaded = false;
+let otherWallpapersObserver = null;
+let homeCategoryObserver = null;
 let personalizedRecommendations = [];
 let recommendationsLoaded = false;
 let recommendationState = {ready:false, viewedCount:0, minimumViews:5, remainingViews:5, topCategories:[], error:false};
@@ -201,49 +206,82 @@ const otherWallpapersContainer =
 document.getElementById("otherWallpapers");
 
 // =======================================
-// تحميل البيانات
+// تحميل البيانات — طلب واحد في الوقت نفسه
 // =======================================
-async function loadWallpapers() {
+function runHomeTask(name, callback) {
     try {
-        const response = await fetch("/api/wallpapers", {
-            method:"GET",
-            headers:{Accept:"application/json"},
-            cache:"default"
-        });
-        if(!response.ok) throw new Error("Wallpapers API " + response.status);
-        const data = await response.json();
-        if(!Array.isArray(data)) throw new Error("Wallpapers API returned an invalid response");
-
-        wallpapers = data;
-        window.WallpaperHubHomeWallpapers = wallpapers;
-        window.dispatchEvent(new CustomEvent("wallpaperhub:home-wallpapers-ready", {detail:{wallpapers}}));
-        popularWallpaperCache = wallpapers.slice().sort((a,b)=>(Number(b.downloads)||0)-(Number(a.downloads)||0));
-        likedWallpaperCache = wallpapers.slice().sort((a,b)=>(Number(b.likes)||0)-(Number(a.likes)||0));
-        if(typeof window.renderHomeCategories === "function") window.renderHomeCategories(wallpapers);
-
-        initSlider(wallpapers);
-        renderPopular();
-        renderWallpaperHubPicks();
-        renderDownloaded();
-        renderLiked();
-        renderLatest();
-        renderWeatherTime();
-        renderRecommended();
-        createDynamicSections();
-        scheduleOtherWallpapers();
-        void loadPersonalizedRecommendations();
-        return wallpapers;
-    } catch(error) {
-        console.error("API wallpapers error:",error);
-        wallpapers = [];
-        popularWallpaperCache = [];
-        likedWallpaperCache = [];
-        window.WallpaperHubHomeWallpapers = wallpapers;
-        window.dispatchEvent(new CustomEvent("wallpaperhub:home-wallpapers-ready", {detail:{wallpapers}}));
-        if(typeof window.renderHomeCategories === "function") window.renderHomeCategories(wallpapers);
-        renderRecommended();
-        return wallpapers;
+        callback();
+    } catch (error) {
+        console.error("HOME " + name + " INIT ERROR:", error);
     }
+}
+
+function loadWallpapers() {
+    if (wallpaperLoadPromise) return wallpaperLoadPromise;
+
+    const request = (async () => {
+        try {
+            const response = await fetch("/api/wallpapers", {
+                method: "GET",
+                headers: { Accept: "application/json" },
+                cache: "default"
+            });
+            if (!response.ok) throw new Error("Wallpapers API " + response.status);
+
+            const data = await response.json();
+            if (!Array.isArray(data)) throw new Error("Wallpapers API returned an invalid response");
+
+            wallpapers = data;
+            window.WallpaperHubHomeWallpapers = wallpapers;
+            window.dispatchEvent(new CustomEvent("wallpaperhub:home-wallpapers-ready", { detail: { wallpapers } }));
+
+            popularWallpaperCache = wallpapers.slice().sort((a, b) => (Number(b.downloads) || 0) - (Number(a.downloads) || 0));
+            likedWallpaperCache = wallpapers.slice().sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0));
+
+            // A widget failure must never discard successfully loaded wallpaper data.
+            runHomeTask("categories", () => {
+                if (typeof window.renderHomeCategories === "function") window.renderHomeCategories(wallpapers);
+            });
+            runHomeTask("slider", () => {
+                if (typeof window.initSlider === "function") window.initSlider(wallpapers);
+            });
+            runHomeTask("popular wallpapers", renderPopular);
+            runHomeTask("official picks", renderWallpaperHubPicks);
+            runHomeTask("downloaded wallpapers", renderDownloaded);
+            runHomeTask("liked wallpapers", renderLiked);
+            runHomeTask("latest wallpapers", renderLatest);
+            runHomeTask("weather and time", renderWeatherTime);
+            runHomeTask("recommendation placeholder", renderRecommended);
+
+            void createDynamicSections().catch(error => console.warn("HOME DYNAMIC SECTIONS:", error));
+            scheduleOtherWallpapers();
+            void loadPersonalizedRecommendations().catch(error => console.warn("HOME RECOMMENDATIONS:", error));
+            return wallpapers;
+        } catch (error) {
+            console.error("API wallpapers error:", error);
+            wallpapers = [];
+            popularWallpaperCache = [];
+            likedWallpaperCache = [];
+            window.WallpaperHubHomeWallpapers = wallpapers;
+            window.dispatchEvent(new CustomEvent("wallpaperhub:home-wallpapers-ready", { detail: { wallpapers } }));
+            runHomeTask("categories fallback", () => {
+                if (typeof window.renderHomeCategories === "function") window.renderHomeCategories(wallpapers);
+            });
+            runHomeTask("recommendation fallback", renderRecommended);
+            return wallpapers;
+        }
+    })();
+
+    wallpaperLoadPromise = request;
+    // Share the same request with the Today component and category strip.
+    window.WallpaperHubHomeWallpapersPromise = request;
+
+    const clearInFlight = () => {
+        if (wallpaperLoadPromise === request) wallpaperLoadPromise = null;
+    };
+    request.then(clearInFlight, clearInFlight);
+
+    return request;
 }
 
 window.addEventListener("wallpaperhub:refresh-content", () => {
@@ -313,22 +351,12 @@ function renderLatest() {
 
     if (!latestContainer) return;
 
-    latestContainer.innerHTML = "";
-
-    wallpapers
-
-    .slice()
-
-    .reverse()
-
-    .slice(0,8)
-
-    .forEach(wall => {
-
-        latestContainer.innerHTML +=
-        createWallpaperCard(wall);
-
-    });
+    latestContainer.innerHTML = wallpapers
+        .slice()
+        .reverse()
+        .slice(0, 8)
+        .map(createWallpaperCard)
+        .join("");
 
 }
 
@@ -422,15 +450,7 @@ function renderWeatherTime() {
     }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    const viewAll = document.getElementById("weatherTimeViewAll");
-    if (viewAll) {
-        viewAll.addEventListener("click", event => {
-            // رابط "عرض الكل" سيتصل بصفحة التصفية الخاصة في المرحلة التالية.
-            event.preventDefault();
-        });
-    }
-});
+// رابط "عرض الكل" يبقى رابطاً عادياً حتى يعمل الانتقال إلى صفحة الخلفيات.
 
 // =======================================
 // المقترحة
@@ -532,20 +552,38 @@ let homeWallpaperCategoryCatalog = [];
 let categoryNames = {};
 let homeWallpaperCategoryPromise = null;
 
-function ensureHomeWallpaperCategoryCatalog(){
-    if(homeWallpaperCategoryPromise) return homeWallpaperCategoryPromise;
-    homeWallpaperCategoryPromise = (async()=>{
-        const response = await fetch("/data/categories.json?v=20261209-daily-whispers-1",{cache:"no-store",headers:{Accept:"application/json"}});
-        if(!response.ok) throw new Error("تعذر تحميل تصنيفات الصفحة الرئيسية");
-        const data = await response.json();
-        if(!Array.isArray(data.categories) || !data.categories.length) throw new Error("دليل الأقسام فارغ");
+function ensureHomeWallpaperCategoryCatalog() {
+    if (homeWallpaperCategoryPromise) return homeWallpaperCategoryPromise;
+
+    const sharedPromise = window.WallpaperHubHomeCategoryCatalogPromise;
+    const request = sharedPromise || fetch("/data/categories.json?v=20261210-home-stability-1", {
+        cache: "default",
+        headers: { Accept: "application/json" }
+    }).then(response => {
+        if (!response.ok) throw new Error("تعذر تحميل تصنيفات الصفحة الرئيسية");
+        return response.json();
+    });
+
+    if (!sharedPromise) window.WallpaperHubHomeCategoryCatalogPromise = request;
+
+    homeWallpaperCategoryPromise = request.then(data => {
+        if (!Array.isArray(data.categories) || !data.categories.length) {
+            throw new Error("دليل الأقسام فارغ");
+        }
         homeWallpaperCategoryCatalog = data.categories;
-        categoryNames = Object.fromEntries(homeWallpaperCategoryCatalog.map(item=>[
+        categoryNames = Object.fromEntries(homeWallpaperCategoryCatalog.map(item => [
             item.id,
-            (item.emoji ? item.emoji+" " : "") + item.name
+            (item.emoji ? item.emoji + " " : "") + item.name
         ]));
         return data;
-    })();
+    }).catch(error => {
+        homeWallpaperCategoryPromise = null;
+        if (window.WallpaperHubHomeCategoryCatalogPromise === request) {
+            window.WallpaperHubHomeCategoryCatalogPromise = null;
+        }
+        throw error;
+    });
+
     return homeWallpaperCategoryPromise;
 }
 
@@ -553,15 +591,16 @@ function ensureHomeWallpaperCategoryCatalog(){
 // خلفيات أخرى — جلب الصور من Pixabay عبر API الخادم
 // =======================================
 async function renderOtherWallpapers() {
-    if (!otherWallpapersContainer) return;
+    if (!otherWallpapersContainer || otherWallpapersLoading || otherWallpapersLoaded) return;
 
+    otherWallpapersLoading = true;
     otherWallpapersContainer.innerHTML =
-        '<div class="other-wallpapers-loading">جاري تحميل خلفيات جديدة…</div>';
+        '<div class="other-wallpapers-loading" role="status">جاري تحميل خلفيات جديدة…</div>';
 
     try {
         const response = await fetch(
             "/api/pixabay-wallpapers?q=wallpaper%20backgrounds&per_page=12",
-            { cache: "no-store" }
+            { cache: "default", headers: { Accept: "application/json" } }
         );
         if (!response.ok) throw new Error("Pixabay API " + response.status);
 
@@ -569,14 +608,17 @@ async function renderOtherWallpapers() {
         const items = Array.isArray(data?.wallpapers) ? data.wallpapers : [];
         if (!items.length) throw new Error("No Pixabay images returned");
 
-        otherWallpapersContainer.innerHTML = "";
-        items.slice(0, 12).forEach(wall => {
-            otherWallpapersContainer.insertAdjacentHTML("beforeend", createWallpaperCard(wall));
-        });
+        otherWallpapersContainer.innerHTML = items
+            .slice(0, 12)
+            .map(createWallpaperCard)
+            .join("");
+        otherWallpapersLoaded = true;
     } catch (error) {
         console.warn("PIXABAY WALLPAPERS ERROR:", error);
         otherWallpapersContainer.innerHTML =
-            '<div class="other-wallpapers-empty">تعذر تحميل الصور الجديدة حالياً. جرّب مرة أخرى لاحقاً.</div>';
+            '<div class="other-wallpapers-empty" role="status">تعذر تحميل الصور الجديدة حالياً. جرّب مرة أخرى لاحقاً.</div>';
+    } finally {
+        otherWallpapersLoading = false;
     }
 }
 
@@ -595,16 +637,22 @@ async function createDynamicSections() {
     }
     dynamicSections.replaceChildren();
     const categories = homeWallpaperCategoryCatalog.map(item=>item.id);
+    if (homeCategoryObserver) {
+        homeCategoryObserver.disconnect();
+        homeCategoryObserver = null;
+    }
+
     let observer = null;
-    if("IntersectionObserver" in window){
-        observer = new IntersectionObserver(entries=>{
-            entries.forEach(entry=>{
-                if(!entry.isIntersecting) return;
-                const category=entry.target.dataset.homeCategory;
-                if(category) renderCategory(category);
+    if ("IntersectionObserver" in window) {
+        observer = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+                if (!entry.isIntersecting || !entry.target.isConnected) return;
+                const category = entry.target.dataset.homeCategory;
+                if (category) renderCategory(category);
                 observer.unobserve(entry.target);
             });
-        },{rootMargin:"850px 0px",threshold:0.01});
+        }, { rootMargin: "700px 0px", threshold: 0.01 });
+        homeCategoryObserver = observer;
     }
     categories.forEach(category=>{
         const definition=homeWallpaperCategoryCatalog.find(item=>item.id===category);
@@ -651,14 +699,27 @@ function renderCategory(category) {
     container.innerHTML=matches.slice().reverse().slice(0,6).map(createWallpaperCard).join("");
 }
 
-function scheduleOtherWallpapers(){
-    if(!otherWallpapersContainer) return;
-    if(!("IntersectionObserver" in window)){ void renderOtherWallpapers(); return; }
-    const observer=new IntersectionObserver(entries=>{
-        if(!entries.some(entry=>entry.isIntersecting)) return;
-        observer.disconnect();
+function scheduleOtherWallpapers() {
+    if (!otherWallpapersContainer || otherWallpapersLoaded || otherWallpapersLoading) return;
+
+    if (otherWallpapersObserver) {
+        otherWallpapersObserver.disconnect();
+        otherWallpapersObserver = null;
+    }
+
+    if (!("IntersectionObserver" in window)) {
         void renderOtherWallpapers();
-    },{rootMargin:"700px 0px",threshold:0.01});
+        return;
+    }
+
+    const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        if (otherWallpapersObserver === observer) otherWallpapersObserver = null;
+        void renderOtherWallpapers();
+    }, { rootMargin: "600px 0px", threshold: 0.01 });
+
+    otherWallpapersObserver = observer;
     observer.observe(otherWallpapersContainer);
 }
 
@@ -857,10 +918,9 @@ if(navItems.length && indicator){
 // =======================================
 
 document.addEventListener("DOMContentLoaded", () => {
-    if(!window.WallpaperHubHomeWallpapersPromise){
-        window.WallpaperHubHomeWallpapersPromise = loadWallpapers();
-    }
-},{once:true});
+    // loadWallpapers is single-flight, so this is safe if settings loaded it first.
+    void loadWallpapers();
+}, { once: true });
 
 
 /* =========================================================
@@ -1025,10 +1085,27 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    if(document.readyState==="loading"){
-        document.addEventListener("DOMContentLoaded",loadCommunityCreations,{once:true});
-    }else{
-        loadCommunityCreations();
+    function scheduleCommunityCreations() {
+        const section = document.getElementById("communityCreationsShowcase");
+        if (!section || !("IntersectionObserver" in window)) {
+            void loadCommunityCreations();
+            return;
+        }
+
+        const observer = new IntersectionObserver(entries => {
+            if (!entries.some(entry => entry.isIntersecting)) return;
+            observer.disconnect();
+            void loadCommunityCreations();
+        }, { rootMargin: "650px 0px", threshold: 0.01 });
+
+        observer.observe(section);
+        window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", scheduleCommunityCreations, { once: true });
+    } else {
+        scheduleCommunityCreations();
     }
 })();
 
@@ -1106,29 +1183,44 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Number.isFinite(date.getTime())) return "";
     return new Intl.DateTimeFormat("ar-MA",{weekday:"short",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",timeZone:"Africa/Casablanca"}).format(date);
   };
-  fetch("/api/events?limit=60",{cache:"no-store"})
-    .then(response => { if(!response.ok) throw new Error("تعذر تحميل الفعاليات"); return response.json(); })
+  const loadEvents = () => fetch("/api/events?limit=60", { cache: "default", headers: { Accept: "application/json" } })
+    .then(response => { if (!response.ok) throw new Error("تعذر تحميل الفعاليات"); return response.json(); })
     .then(data => {
       const items = Array.isArray(data) ? data : [];
       const now = Date.now();
-      const upcoming = items.filter(item => new Date(item.starts_at).getTime() >= now)
-        .sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
-      const uniqueCities = new Set(items.map(item=>String(item.city || "").trim()).filter(Boolean));
+      const upcoming = items
+        .filter(item => Number.isFinite(new Date(item.starts_at).getTime()) && new Date(item.starts_at).getTime() >= now)
+        .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+      const uniqueCities = new Set(items.map(item => String(item.city || "").trim()).filter(Boolean));
       count.textContent = items.length.toLocaleString("ar");
       cities.textContent = uniqueCities.size.toLocaleString("ar");
       if (upcoming.length) {
         const next = upcoming[0];
         title.textContent = next.title || "فعالية جديدة";
-        meta.textContent = [fmt(next.starts_at),[next.city,next.country].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
+        meta.textContent = [fmt(next.starts_at), [next.city, next.country].filter(Boolean).join(" · ")].filter(Boolean).join(" — ");
       } else {
         title.textContent = items.length ? "لا توجد مواعيد قادمة حالياً" : "ننتظر نشر فعاليتنا الأولى";
         meta.textContent = "افتح أطلس الفعاليات لمتابعة الإعلانات الجديدة.";
       }
     })
     .catch(error => {
-      console.warn("HOME EVENTS:",error);
-      count.textContent = "—";cities.textContent = "—";
+      console.warn("HOME EVENTS:", error);
+      count.textContent = "—";
+      cities.textContent = "—";
       title.textContent = "اكتشف فعاليات مجتمعنا";
       meta.textContent = "افتح الأطلس لمتابعة اللقاءات القادمة.";
     });
+
+  const section = document.querySelector(".home-events-atlas");
+  if (section && "IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void loadEvents();
+    }, { rootMargin: "650px 0px", threshold: 0.01 });
+    observer.observe(section);
+    window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+  } else {
+    void loadEvents();
+  }
 })();
