@@ -253,7 +253,7 @@ console.log(result.data, result.pagination, result.remainingThisHour);</code></p
             <div class="api-params-note">
               <strong>مرشحات الخلفيات والصور</strong>
               <p><code>search</code> أو <code>q</code> للبحث، <code>category</code> للقسم، <code>device</code> للجهاز، <code>quality</code> للجودة، <code>type</code> للنوع، و<code>sort</code> للترتيب.</p>
-              <p><code>imageSize</code> يحدد نسخة الصورة: <code>small</code> (480px)، <code>medium</code> (720px)، <code>large</code> (1080px)، أو <code>original</code>. يجب أن يكون الحجم والقسم ضمن صلاحيات المفتاح؛ وإلا يعيد API حالة <code>403</code>.</p>
+              <p><code>imageSize</code> يحدد نسخة الصورة: <code>small</code> (480px)، <code>medium</code> (720px)، <code>large</code> (1080px)، أو <code>original</code>. يجب أن يكون الحجم والقسم ضمن صلاحيات المفتاح؛ وإلا يعيد API حالة <code>403</code>. احذف <code>category</code> لجلب الخلفيات من جميع الأقسام المسموح بها للمفتاح؛ وإذا حددت قسماً فسيقتصر الطلب عليه.</p>
               <p>لكل مفتاح 20 خلفية خلال نافذة متحركة قدرها 60 دقيقة. تتضمن الاستجابة <code>hourlyLimit</code> و<code>usedThisHour</code> و<code>remainingThisHour</code> و<code>resetsAt</code>. حجم الصفحة من 1 إلى 50 عبر <code>limit</code>، والانتقال عبر <code>offset</code>.</p>
             </div>
 
