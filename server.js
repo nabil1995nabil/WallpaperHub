@@ -11080,6 +11080,26 @@ app.post(
 // not by the size of the catalog or by the number of pages requested.
 // ======================================
 
+const DEVELOPER_API_CATALOG_CACHE_TTL_MS = 15000;
+let developerApiCatalogCache = null;
+let developerApiCatalogCacheExpiresAt = 0;
+let developerApiCatalogLoadPromise = null;
+
+async function getDeveloperApiWallpaperCatalog(){
+    const now=Date.now();
+    if(Array.isArray(developerApiCatalogCache)&&now<developerApiCatalogCacheExpiresAt) return developerApiCatalogCache;
+    if(developerApiCatalogLoadPromise) return developerApiCatalogLoadPromise;
+    const request=(async()=>{
+        const rows=await getWallpapersFromSupabase();
+        developerApiCatalogCache=Array.isArray(rows)?rows:[];
+        developerApiCatalogCacheExpiresAt=Date.now()+DEVELOPER_API_CATALOG_CACHE_TTL_MS;
+        return developerApiCatalogCache;
+    })();
+    developerApiCatalogLoadPromise=request;
+    try{return await request;}
+    finally{if(developerApiCatalogLoadPromise===request)developerApiCatalogLoadPromise=null;}
+}
+
 function normalizeDeveloperApiText(value){
     return String(value ?? "").trim().toLowerCase()
         .replace(/[أإآ]/g,"ا")
@@ -11232,12 +11252,15 @@ function filterDeveloperWallpapers(wallpapers,filters){
         + (Number(wallpaper.likes)||0)*100
         + (Number(wallpaper.views)||0);
 
+    const compareDescending=(left,right)=>right-left;
     result.sort((a,b)=>{
-        if(filters.sort === "downloads") return (Number(b.downloads)||0)-(Number(a.downloads)||0);
-        if(filters.sort === "likes") return (Number(b.likes)||0)-(Number(a.likes)||0);
-        if(filters.sort === "views") return (Number(b.views)||0)-(Number(a.views)||0);
-        if(filters.sort === "rating") return (Number(b.rating)||0)-(Number(a.rating)||0);
-        if(filters.sort === "trending") return score(b)-score(a);
+        let primary=0;
+        if(filters.sort === "downloads") primary=compareDescending(Number(a.downloads)||0,Number(b.downloads)||0);
+        else if(filters.sort === "likes") primary=compareDescending(Number(a.likes)||0,Number(b.likes)||0);
+        else if(filters.sort === "views") primary=compareDescending(Number(a.views)||0,Number(b.views)||0);
+        else if(filters.sort === "rating") primary=compareDescending(Number(a.rating)||0,Number(b.rating)||0);
+        else if(filters.sort === "trending") primary=compareDescending(score(a),score(b));
+        if(primary!==0) return primary;
         return (Number(b.id)||0)-(Number(a.id)||0);
     });
     return result;
@@ -11380,7 +11403,7 @@ async function handleDeveloperWallpaperList(req,res,options={}){
     try{
         const filters = getDeveloperApiFilters(req,res,options);
         if(!filters) return;
-        const all = await getWallpapersFromSupabase();
+        const all = await getDeveloperApiWallpaperCatalog();
         const filtered = filterDeveloperWallpapers(all,filters);
         const page = filtered.slice(filters.offset,filters.offset+filters.limit);
         const quota = await reserveDeveloperApiQuota(req,page.length);
@@ -11423,7 +11446,7 @@ app.get("/api/v1/wallpapers/random",verifyApiToken,async(req,res)=>{
     try{
         const filters = getDeveloperApiFilters(req,res,{defaultLimit:8});
         if(!filters) return;
-        const all = await getWallpapersFromSupabase();
+        const all = await getDeveloperApiWallpaperCatalog();
         const pool = filterDeveloperWallpapers(all,filters);
         // Partial Fisher–Yates shuffle: only shuffle the requested sample.
         const sample = pool.slice();
