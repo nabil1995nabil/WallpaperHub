@@ -65,9 +65,18 @@ function sliderImageUrl(value,width=1440){
 function sliderOriginalImageUrl(value){
     const image=String(value || "").trim();
     if(!image) return "/assets/logo/no-image.png";
-    if(/^(https?:|data:|blob:|\\/\\/)/i.test(image) || image.startsWith("/")) return image;
+    if(
+        image.startsWith("http:") ||
+        image.startsWith("https:") ||
+        image.startsWith("data:") ||
+        image.startsWith("blob:") ||
+        image.startsWith("//") ||
+        image.startsWith("/")
+    ) return image;
     if(image.startsWith("assets/")) return image;
-    return "assets/wallpapers/" + image.replace(/^\\/+/, "");
+    let relative=image;
+    while(relative.startsWith("/")) relative=relative.slice(1);
+    return "assets/wallpapers/" + relative;
 }
 
 function initSlider(data){
