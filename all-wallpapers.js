@@ -93,6 +93,7 @@ let wallpaperHasMore = true;
 let wallpaperPagePromise = null;
 let wallpaperRenderedCount = 0;
 let wallpaperLoadInProgress = false;
+let wallpaperLoadError = false;
 let wallpaperLoadObserver = null;
 let wallpaperSearchTimer = null;
 
@@ -864,6 +865,7 @@ function syncWallpaperLoadMoreUi(){
     if(loadMoreSpinner) loadMoreSpinner.hidden=!wallpaperLoadInProgress;
     if(loadMoreText){
         if(wallpaperLoadInProgress) loadMoreText.textContent="جارٍ تحميل دفعة جديدة من الخلفيات…";
+        else if(wallpaperLoadError) loadMoreText.textContent="تعذر التحميل. اضغط لإعادة المحاولة.";
         else if(wallpaperRenderedCount<visibleWallpapers.length) loadMoreText.textContent="مرّر للأسفل لعرض بقية هذه الدفعة";
         else if(wallpaperHasMore) loadMoreText.textContent="اقتربت من نهاية الصور المعروضة — سنحمّل المزيد تلقائياً";
         else loadMoreText.textContent="";
@@ -871,7 +873,7 @@ function syncWallpaperLoadMoreUi(){
     if(loadMoreButton){
         loadMoreButton.disabled=wallpaperLoadInProgress||!needsMore;
         loadMoreButton.textContent=wallpaperLoadInProgress?"جارٍ التحميل…":
-            (wallpaperRenderedCount<visibleWallpapers.length?"عرض المزيد":"تحميل خلفيات إضافية");
+            (wallpaperLoadError?"إعادة المحاولة":(wallpaperRenderedCount<visibleWallpapers.length?"عرض المزيد":"تحميل خلفيات إضافية"));
     }
 }
 
@@ -912,6 +914,7 @@ function checkWallpaperLoadPosition(){
 async function loadMoreWallpaperContent(){
     if(wallpaperLoadInProgress) return;
     wallpaperLoadInProgress=true;
+    wallpaperLoadError=false;
     syncWallpaperLoadMoreUi();
     try{
         if(wallpaperRenderedCount<visibleWallpapers.length){
@@ -925,7 +928,7 @@ async function loadMoreWallpaperContent(){
         }
     }catch(error){
         console.warn("LOAD MORE WALLPAPERS ERROR:",error?.message||error);
-        if(loadMoreText) loadMoreText.textContent="تعذر التحميل. اضغط لإعادة المحاولة.";
+        wallpaperLoadError=true;
     }finally{
         wallpaperLoadInProgress=false;
         syncWallpaperLoadMoreUi();
