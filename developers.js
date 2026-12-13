@@ -611,6 +611,7 @@ async function loadDeveloperCategoryCatalog() {
             developerCategoryCatalog = Array.isArray(data.categories) ? data.categories : [];
             developerCategoryGroups = Array.isArray(data.groups) ? data.groups : [];
             renderApiCategoryPicker();
+            if (cachedTokens.length) renderTokens(cachedTokens);
         } catch (error) {
             console.error("DEVELOPER CATEGORY CATALOG:", error);
             const container = $("#apiCategoryGroups");
