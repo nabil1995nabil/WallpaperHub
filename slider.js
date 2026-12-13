@@ -27,14 +27,30 @@ function escHtml(value){
     }[c]));
 }
 
-function sliderImageUrl(value){
+function sliderImageUrl(value,width=1440){
     const image=String(value || "").trim();
     if(!image) return "/assets/logo/no-image.png";
-    if(/^https?:\/\//i.test(image)) return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
+    if(/^https?:\/\//i.test(image)){
+        try{
+            const url=new URL(image);
+            if(url.hostname==="ik.imagekit.io" &&
+               !url.searchParams.has("ik-s") &&
+               !url.searchParams.has("ik-t") &&
+               !url.searchParams.has("tr") &&
+               !url.pathname.includes("/tr:")){
+                const parts=url.pathname.split("/").filter(Boolean);
+                if(parts.length>=2){
+                    parts.splice(1,0,"tr:w-"+Math.max(240,Math.min(1600,Number(width)||1440))+",q-78,f-auto");
+                    url.pathname="/"+parts.join("/");
+                    return url.href;
+                }
+            }
+        }catch(_error){}
+        return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
+    }
     if(/^(data:|blob:|\/\/)/i.test(image) || image.startsWith("/") || image.startsWith("assets/")) return image;
     return "assets/wallpapers/" + image;
 }
-
 // =======================================
 // تهيئة السلايدر// =======================================
 // تهيئة السلايدر
@@ -201,7 +217,7 @@ function createMiniCards(){
         card.className="mini-card";
         card.setAttribute("aria-label","الخلفية " + (index+1));
         const image=document.createElement("img");
-        image.src=sliderImageUrl(wall.thumbnail || wall.image);
+        image.src=sliderImageUrl(wall.thumbnail || wall.image,360);
         image.alt="";
         image.loading="lazy";
         image.decoding="async";
