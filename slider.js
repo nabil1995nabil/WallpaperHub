@@ -30,6 +30,11 @@ function escHtml(value){
 function sliderImageUrl(value,width=1440){
     const image=String(value || "").trim();
     if(!image) return "/assets/logo/no-image.png";
+
+    // Preserve local asset paths and non-HTTP browser URLs as before.
+    if(/^(data:|blob:|\/\/)/i.test(image) || image.startsWith("/") || image.startsWith("assets/")) return image;
+    if(!/^https?:\/\//i.test(image)) return "assets/wallpapers/" + image.replace(/^\/+/, "");
+
     try{
         const url=new URL(image);
         const host=url.hostname.toLowerCase();
@@ -52,46 +57,7 @@ function sliderImageUrl(value,width=1440){
         }
     }catch(_error){}
     return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
-}// =======================================
-// تهيئة السلايدر// =======================================
-// تهيئة السلايدر
-// =======================================
-
-function initSlider(data){
-    const slider=document.getElementById("sliderContent");
-    if(!slider || !Array.isArray(data) || !data.length) return;
-    sliderItems=data.slice().reverse().slice(0,8);
-    slider.replaceChildren();
-
-    sliderItems.forEach((wall,index)=>{
-        const slide=document.createElement("div");
-        slide.className="slide" + (index===0 ? " active" : "");
-        const imageUrl=escHtml(sliderImageUrl(wall.image || wall.thumbnail));
-        const imageSource=index===0 ? 'src="' + imageUrl + '" fetchpriority="high"' : 'data-src="' + imageUrl + '"';
-        slide.innerHTML='<img ' + imageSource + ' alt="' + escHtml(wall.title || "Wallpaper") + '" draggable="false" loading="' + (index===0 ? "eager" : "lazy") + '" decoding="async" onerror="this.onerror=null;this.src=\'/assets/logo/no-image.png\'">' +
-            '<div class="slider-info"><div class="slider-category">' + escHtml(wall.category || "") + '</div><h3 class="slider-title">' + escHtml(wall.title || "") + '</h3><button type="button" class="slider-view-button">عرض الخلفية</button></div>';
-        slide.querySelector(".slider-view-button").onclick=event=>{event.stopPropagation();openWallpaper(wall.id);};
-        slider.appendChild(slide);
-    });
-
-    const total=String(sliderItems.length).padStart(2,"0");
-    slider.insertAdjacentHTML("beforeend",'<div class="slider-counter"><b>01</b><span>/ ' + total + '</span></div><div class="slider-progress"><span></span></div>');
-    const progress=slider.querySelector(".slider-progress");
-    if(progress) progress.style.setProperty("--slider-duration",SLIDER_DURATION + "ms");
-
-    createSliderDots();
-    createMiniCards();
-    bindSliderArrows();
-    if(!sliderBound){
-        bindMainSliderSwipe();
-        bindHoverPause();
-        bindSliderVisibility();
-        sliderBound=true;
-    }
-    showSlider(0,false);
-    startAutoSlider(sliderItems.length);
 }
-
 // =======================================
 // عرض خلفية معينة// =======================================
 // عرض خلفية معينة
