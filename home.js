@@ -5,24 +5,35 @@ console.log("HOME JS LOADED");
 // =======================================
 
 function optimizeHomeThumbnailUrl(value) {
-    const original = String(value || "");
+    const original = String(value || "").trim();
+    if (!original) return original;
     try {
         const url = new URL(original);
-        if (url.hostname !== "ik.imagekit.io" ||
-            url.searchParams.has("ik-s") ||
-            url.searchParams.has("ik-t") ||
-            url.searchParams.has("tr") ||
-            url.pathname.includes("/tr:")) return original;
-        const parts = url.pathname.split("/").filter(Boolean);
-        if (parts.length < 2) return original;
-        parts.splice(1, 0, "tr:w-520,q-78,f-auto");
-        url.pathname = "/" + parts.join("/");
-        return url.href;
+        const host = url.hostname.toLowerCase();
+        const signedKeys = ["sig","signature","token","expires","x-amz-signature","ik-s","ik-t"];
+        if (signedKeys.some(key => url.searchParams.has(key))) return original;
+
+        if (host === "ik.imagekit.io") {
+            if (url.searchParams.has("tr") || url.pathname.includes("/tr:")) return original;
+            const parts = url.pathname.split("/").filter(Boolean);
+            if (parts.length < 2) return original;
+            parts.splice(1, 0, "tr:w-520,q-78,f-auto");
+            url.pathname = "/" + parts.join("/");
+            return url.href;
+        }
+
+        if (host === "cdn.dbbyte.com") {
+            url.searchParams.set("w", String(520));
+            url.searchParams.set("f", "webp");
+            url.searchParams.set("q", "78");
+            return url.href;
+        }
+
+        return original;
     } catch (_) {
         return original;
     }
 }
-
 function getImageUrl(image) {
     if(!image) return "/assets/logo/no-image.png";
     const value=String(image).trim();
