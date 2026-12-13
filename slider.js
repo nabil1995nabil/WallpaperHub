@@ -59,6 +59,132 @@ function sliderImageUrl(value,width=1440){
     return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
 }
 // =======================================
+// تهيئة السلايدر الرئيسي
+// =======================================
+
+function sliderOriginalImageUrl(value){
+    const image=String(value || "").trim();
+    if(!image) return "/assets/logo/no-image.png";
+    if(/^(https?:|data:|blob:|\\/\\/)/i.test(image) || image.startsWith("/")) return image;
+    if(image.startsWith("assets/")) return image;
+    return "assets/wallpapers/" + image.replace(/^\\/+/, "");
+}
+
+function initSlider(data){
+    const slider=document.getElementById("sliderContent");
+    if(!slider) return;
+
+    // home.js passes an ascending copy; reverse it so the newest image is first.
+    sliderItems=(Array.isArray(data)?data:[])
+        .slice()
+        .reverse()
+        .filter(wall=>wall && (wall.image || wall.thumbnail));
+
+    clearInterval(sliderTimer);
+    slider.replaceChildren();
+
+    if(!sliderItems.length){
+        const empty=document.createElement("div");
+        empty.className="slider-empty-state";
+        empty.textContent="لا توجد خلفيات متاحة للعرض حالياً.";
+        slider.appendChild(empty);
+        document.getElementById("miniCards")?.replaceChildren();
+        document.getElementById("sliderDots")?.replaceChildren();
+        return;
+    }
+
+    const fragment=document.createDocumentFragment();
+
+    sliderItems.forEach((wall,index)=>{
+        const slide=document.createElement("div");
+        slide.className="slide";
+
+        const image=document.createElement("img");
+        const primary=sliderOriginalImageUrl(wall.image || wall.thumbnail);
+        const thumbnail=sliderOriginalImageUrl(wall.thumbnail || "");
+        image.dataset.src=primary;
+        if(thumbnail && thumbnail!==primary) image.dataset.fallbackSrc=thumbnail;
+        image.alt=String(wall.title || "Wallpaper");
+        image.decoding="async";
+        image.loading=index===0?"eager":"lazy";
+        image.draggable=false;
+        image.addEventListener("error",()=>{
+            const fallback=image.dataset.fallbackSrc;
+            if(fallback && !image.dataset.fallbackTried){
+                image.dataset.fallbackTried="1";
+                image.src=fallback;
+                delete image.dataset.fallbackSrc;
+                return;
+            }
+            image.onerror=null;
+            image.src="/assets/logo/no-image.png";
+        });
+        slide.appendChild(image);
+
+        const info=document.createElement("div");
+        info.className="slider-info";
+
+        const category=document.createElement("div");
+        category.className="slider-category";
+        category.textContent=String(wall.category || "");
+        info.appendChild(category);
+
+        const title=document.createElement("h2");
+        title.className="slider-title";
+        title.textContent=String(wall.title || "");
+        if(title.textContent) info.appendChild(title);
+
+        const viewButton=document.createElement("button");
+        viewButton.type="button";
+        viewButton.className="slider-view-button";
+        viewButton.textContent="عرض الخلفية";
+        viewButton.addEventListener("click",event=>{
+            event.preventDefault();
+            event.stopPropagation();
+            if(wall.id!=null && typeof window.openWallpaper==="function"){
+                window.openWallpaper(wall.id);
+            }
+        });
+        info.appendChild(viewButton);
+        slide.appendChild(info);
+        fragment.appendChild(slide);
+    });
+
+    const progress=document.createElement("div");
+    progress.className="slider-progress";
+    progress.setAttribute("aria-hidden","true");
+    progress.appendChild(document.createElement("span"));
+    fragment.appendChild(progress);
+
+    const counter=document.createElement("div");
+    counter.className="slider-counter";
+    counter.setAttribute("aria-label","عدد الخلفيات");
+    const current=document.createElement("b");
+    current.textContent="01";
+    counter.appendChild(current);
+    const total=document.createElement("span");
+    total.textContent="/ " + String(sliderItems.length).padStart(2,"0");
+    counter.appendChild(total);
+    fragment.appendChild(counter);
+
+    slider.appendChild(fragment);
+
+    createMiniCards();
+    createSliderDots();
+    bindSliderArrows();
+
+    if(!sliderBound){
+        bindMainSliderSwipe();
+        bindHoverPause();
+        bindSliderVisibility();
+        sliderBound=true;
+    }
+
+    showSlider(0,false);
+    startAutoSlider(sliderItems.length);
+}
+
+// =======================================
 // عرض خلفية معينة// =======================================
 // عرض خلفية معينة
 // =======================================
