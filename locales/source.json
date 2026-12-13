@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 5711,
+  "count": 5712,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -4524,6 +4524,7 @@
     "لا توجد خلفيات متاحة",
     "لا توجد خلفيات متاحة حالياً",
     "لا توجد خلفيات متاحة حالياً. جرّب مرة أخرى بعد قليل.",
+    "لا توجد خلفيات متاحة للعرض حالياً.",
     "لا توجد خلفيات مطابقة",
     "لا توجد خلفيات مفضلة",
     "لا توجد خلفيات منشورة مسجلة لهذا الحساب.",
