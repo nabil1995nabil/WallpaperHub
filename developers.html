@@ -251,9 +251,10 @@ console.log(result.data, result.pagination, result.remainingThisHour);</code></p
             </div>
 
             <div class="api-params-note">
-              <strong>مرشحات الخلفيات</strong>
+              <strong>مرشحات الخلفيات والصور</strong>
               <p><code>search</code> أو <code>q</code> للبحث، <code>category</code> للقسم، <code>device</code> للجهاز، <code>quality</code> للجودة، <code>type</code> للنوع، و<code>sort</code> للترتيب.</p>
-              <p>الترتيب: <code>latest</code> أو <code>downloads</code> أو <code>likes</code> أو <code>views</code> أو <code>rating</code> أو <code>trending</code>. حجم الصفحة من 1 إلى 50 عبر <code>limit</code>، والانتقال عبر <code>offset</code>.</p>
+              <p><code>imageSize</code> يحدد نسخة الصورة: <code>small</code> (480px)، <code>medium</code> (720px)، <code>large</code> (1080px)، أو <code>original</code>. يجب أن يكون الحجم والقسم ضمن صلاحيات المفتاح؛ وإلا يعيد API حالة <code>403</code>.</p>
+              <p>لكل مفتاح 20 خلفية خلال نافذة متحركة قدرها 60 دقيقة. تتضمن الاستجابة <code>hourlyLimit</code> و<code>usedThisHour</code> و<code>remainingThisHour</code> و<code>resetsAt</code>. حجم الصفحة من 1 إلى 50 عبر <code>limit</code>، والانتقال عبر <code>offset</code>.</p>
             </div>
 
             <div class="api-params-note api-status-note">
@@ -267,7 +268,7 @@ console.log(result.data, result.pagination, result.remainingThisHour);</code></p
 
 response = requests.get(
     "https://wallpaperhub-morocco.vercel.app/api/v1/search",
-    params={"q": "nature", "limit": 10},
+    params={"q": "nature", "limit": 10, "imageSize": "medium"},
     headers={"X-API-Key": "YOUR_API_KEY"},
     timeout=15
 )
