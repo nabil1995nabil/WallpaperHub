@@ -2162,3 +2162,23 @@ body.dark .wallpaperhub-pick-badge{
 @media (prefers-reduced-motion:reduce) {
   .community-spotlight-live-dot,.community-visual-node { animation:none!important; }
 }
+
+
+/* Progressive homepage data feed and section-level loading states. */
+.home-more-section[hidden]{display:none!important}
+.home-more-caption{color:var(--muted);font-size:11px;font-weight:700;white-space:nowrap}
+.home-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.home-more-grid .wall-card{width:100%;min-width:0;flex:none;aspect-ratio:2/3;border-radius:17px}
+.home-more-grid .wall-card img{width:100%;height:100%;object-fit:cover}
+.home-load-more-sentinel{display:flex;min-height:72px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 12px 22px;color:var(--muted);font-size:11px;text-align:center}
+.home-load-more-sentinel[hidden],.home-mini-spinner[hidden],.home-category-loading[hidden]{display:none!important}
+.home-mini-spinner{width:19px;height:19px;flex:0 0 19px;border:2px solid rgba(112,125,151,.2);border-top-color:#5c6be8;border-radius:50%;animation:homeMiniSpin .75s linear infinite}
+.home-load-more-button{min-height:38px;padding:0 17px;border:1px solid rgba(91,105,225,.18);border-radius:12px;background:rgba(91,105,225,.08);color:#5260d9;font-size:11px;font-weight:850;cursor:pointer}
+.home-load-more-button:disabled{opacity:.55;cursor:wait}
+.home-category-loading{display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;margin:-4px 0 9px;color:var(--muted);font-size:10px}
+.home-category-empty{display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:10px;border-radius:13px;background:var(--surface);color:var(--muted);font-size:11px;text-align:center}
+.home-category-retry{border:0;background:transparent;color:#5865db;font:inherit;font-weight:800;cursor:pointer}
+@keyframes homeMiniSpin{to{transform:rotate(360deg)}}
+@media(min-width:600px){.home-more-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.home-more-grid .wall-card{border-radius:19px}}
+@media(min-width:1100px){.home-more-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}}
+@media(prefers-reduced-motion:reduce){.home-mini-spinner{animation:none}}
