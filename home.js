@@ -4,10 +4,33 @@ console.log("HOME JS LOADED");
 // WallpaperHub Home
 // =======================================
 
+function optimizeHomeThumbnailUrl(value) {
+    const original = String(value || "");
+    try {
+        const url = new URL(original);
+        if (url.hostname !== "ik.imagekit.io" ||
+            url.searchParams.has("ik-s") ||
+            url.searchParams.has("ik-t") ||
+            url.searchParams.has("tr") ||
+            url.pathname.includes("/tr:")) return original;
+        const parts = url.pathname.split("/").filter(Boolean);
+        if (parts.length < 2) return original;
+        parts.splice(1, 0, "tr:w-520,q-78,f-auto");
+        url.pathname = "/" + parts.join("/");
+        return url.href;
+    } catch (_) {
+        return original;
+    }
+}
+
 function getImageUrl(image) {
     if(!image) return "/assets/logo/no-image.png";
     const value=String(image).trim();
-    if(/^(https?:|data:|blob:|\/\/)/i.test(value) || value.startsWith("/")) return window.WallpaperHubSettings?.optimizeImageUrl(value) || value;
+    if (/^https?:\/\//i.test(value)) {
+        const optimized = optimizeHomeThumbnailUrl(value);
+        return window.WallpaperHubSettings?.optimizeImageUrl(optimized) || optimized;
+    }
+    if(/^(data:|blob:|\/\/)/i.test(value) || value.startsWith("/")) return value;
     if(value.startsWith("assets/")) return value;
     return "assets/wallpapers/" + value;
 }
