@@ -520,20 +520,45 @@ async function loadMoreHomeWallpapers() {
     }
 }
 
+let homeMoreScrollFramePending = false;
+
+function checkHomeMoreScrollPosition() {
+    if (homeMoreScrollFramePending || !homeMoreSentinel || homeMoreSentinel.hidden) return;
+    homeMoreScrollFramePending = true;
+    requestAnimationFrame(() => {
+        homeMoreScrollFramePending = false;
+        if (homeMoreSentinel && !homeMoreSentinel.hidden &&
+            homeMoreSentinel.getBoundingClientRect().top < window.innerHeight + 650) {
+            void loadMoreHomeWallpapers();
+        }
+    });
+}
+
 function setupHomeMoreObserver() {
     if (!homeMoreSentinel) return;
     if (homeMoreObserver) homeMoreObserver.disconnect();
 
-    homeMoreObserver = new IntersectionObserver(entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
-            void loadMoreHomeWallpapers();
-        }
-    }, { rootMargin: "650px 0px", threshold: 0.01 });
-
     syncHomeMoreUi();
-    if (!homeMoreSentinel.hidden) homeMoreObserver.observe(homeMoreSentinel);
-    window.addEventListener("pagehide", () => homeMoreObserver?.disconnect(), { once: true });
+    if (homeMoreSentinel.hidden) return;
+
+    if ("IntersectionObserver" in window) {
+        homeMoreObserver = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                void loadMoreHomeWallpapers();
+            }
+        }, { rootMargin: "650px 0px", threshold: 0.01 });
+        homeMoreObserver.observe(homeMoreSentinel);
+        window.addEventListener("pagehide", () => homeMoreObserver?.disconnect(), { once: true });
+    } else {
+        window.addEventListener("scroll", checkHomeMoreScrollPosition, { passive: true });
+        checkHomeMoreScrollPosition();
+        window.addEventListener("pagehide", () => {
+            window.removeEventListener("scroll", checkHomeMoreScrollPosition);
+        }, { once: true });
+    }
 }
+
+homeMoreButton?.addEventListener("click", () => void loadMoreHomeWallpapers());
 
 function renderInitialHomeSections() {
     popularWallpaperCache = wallpapers.slice()
