@@ -4,23 +4,36 @@
 
 const API_URL = "/api/wallpapers";
 
-function optimizeGalleryThumbnailUrl(value){
-    const original=String(value||"");
-    try{
-        const url=new URL(original);
-        if(url.hostname!=="ik.imagekit.io" ||
-           url.searchParams.has("ik-s") ||
-           url.searchParams.has("ik-t") ||
-           url.searchParams.has("tr") ||
-           url.pathname.includes("/tr:")) return original;
-        const parts=url.pathname.split("/").filter(Boolean);
-        if(parts.length<2) return original;
-        parts.splice(1,0,"tr:w-460,q-76,f-auto");
-        url.pathname="/"+parts.join("/");
-        return url.href;
-    }catch(_error){return original;}
-}
+function optimizeGalleryThumbnailUrl(value, width = 460) {
+    const original = String(value || "").trim();
+    if (!original) return original;
+    try {
+        const url = new URL(original);
+        const host = url.hostname.toLowerCase();
+        const signedKeys = ["sig","signature","token","expires","x-amz-signature","ik-s","ik-t"];
+        if (signedKeys.some(key => url.searchParams.has(key))) return original;
 
+        if (host === "ik.imagekit.io") {
+            if (url.searchParams.has("tr") || url.pathname.includes("/tr:")) return original;
+            const parts = url.pathname.split("/").filter(Boolean);
+            if (parts.length < 2) return original;
+            parts.splice(1, 0, "tr:w-460,q-78,f-auto");
+            url.pathname = "/" + parts.join("/");
+            return url.href;
+        }
+
+        if (host === "cdn.dbbyte.com") {
+            url.searchParams.set("w", String(width));
+            url.searchParams.set("f", "webp");
+            url.searchParams.set("q", "78");
+            return url.href;
+        }
+
+        return original;
+    } catch (_) {
+        return original;
+    }
+}
 function getImageUrl(imagePath){
     if(!imagePath) return "/assets/logo/no-image.png";
     const value=String(imagePath).trim();
