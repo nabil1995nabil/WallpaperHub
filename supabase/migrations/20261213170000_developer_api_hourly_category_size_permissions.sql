@@ -7,10 +7,6 @@ alter table public.api_tokens
     add column if not exists allowed_image_sizes text[] not null
         default array['small','medium','large','original']::text[];
 
-update public.api_tokens
-set daily_limit = 20
-where daily_limit is distinct from 20;
-
 create or replace function public.claim_developer_api_hourly_quota(
     p_token_id bigint,
     p_now timestamptz,
