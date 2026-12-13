@@ -1094,10 +1094,10 @@ async function runPlayground() {
 
 function buildGeneratedEndpoint(endpoint, search) {
     const paths = {wallpapers:"/api/v1/wallpapers",search:"/api/v1/search",random:"/api/v1/wallpapers/random",trending:"/api/v1/trending",categories:"/api/v1/categories"};
-    if (endpoint === "detail") return "/api/v1/wallpapers/123";
+    if (endpoint === "detail") return "/api/v1/wallpapers/123?imageSize=medium";
     const path = paths[endpoint] || paths.wallpapers;
-    if (endpoint === "search") return path + "?q=" + encodeURIComponent(search || "nature") + "&limit=10";
-    if (["wallpapers","random","trending"].includes(endpoint)) return path + "?limit=10";
+    if (endpoint === "search") return path + "?q=" + encodeURIComponent(search || "nature") + "&limit=10&imageSize=medium";
+    if (["wallpapers","random","trending"].includes(endpoint)) return path + "?limit=10&imageSize=medium";
     return path;
 }
 
