@@ -108,27 +108,15 @@ let recommendationState = {ready:false, viewedCount:0, minimumViews:5, remaining
 let popularWallpaperCache = [];
 let likedWallpaperCache = [];
 
-// Progressive homepage feed: only the first page is needed for first paint.
-// Further pages are fetched as category sections or the bottom feed are reached.
+// Homepage data is paged as needed by category sections.
 const HOME_WALLPAPER_PAGE_SIZE = 60;
-const HOME_MORE_BATCH_SIZE = 12;
 let homeNextOffset = 0;
 let homeHasMore = true;
 let homePagePromise = null;
 let homeInitialLoaded = false;
-let homeMoreLoadInProgress = false;
-let homeMoreLoadError = false;
-let homeMoreObserver = null;
 let homeTopDownloadsPromise = null;
 let homeOfficialPicksPromise = null;
 let homeOfficialPicks = [];
-
-const homeMoreSection = document.getElementById("homeMoreWallpapersSection");
-const homeMoreGrid = document.getElementById("homeMoreWallpapers");
-const homeMoreSentinel = document.getElementById("homeLoadMoreSentinel");
-const homeMoreText = document.getElementById("homeLoadMoreText");
-const homeMoreSpinner = document.getElementById("homeLoadMoreSpinner");
-const homeMoreButton = document.getElementById("homeLoadMoreButton");
 
 function getSupabaseAccessTokenFromBrowser(){
     try{
@@ -463,117 +451,6 @@ function scheduleHomeRankedHighlights() {
     window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
 }
 
-function getHomeMoreCandidates() {
-    if (!homeMoreGrid) return [];
-    const used = new Set(
-        Array.from(document.querySelectorAll(".wall-card[data-wallpaper-id]"))
-            .map(card => String(card.dataset.wallpaperId || "").trim())
-            .filter(Boolean)
-    );
-    return wallpapers.filter(item => {
-        const id = String(item?.id ?? "").trim();
-        return id && !used.has(id);
-    }).slice(0, HOME_MORE_BATCH_SIZE);
-}
-
-function syncHomeMoreUi() {
-    if (!homeMoreSentinel) return;
-    const needsMore = homeHasMore || getHomeMoreCandidates().length > 0;
-    homeMoreSentinel.hidden = !needsMore;
-    homeMoreSentinel.setAttribute("aria-busy", homeMoreLoadInProgress ? "true" : "false");
-    if (homeMoreSpinner) homeMoreSpinner.hidden = !homeMoreLoadInProgress;
-    if (homeMoreText) {
-        if (homeMoreLoadInProgress) homeMoreText.textContent = "جارٍ تحميل المزيد من الخلفيات…";
-        else if (homeMoreLoadError) homeMoreText.textContent = "تعذر التحميل. اضغط لإعادة المحاولة.";
-        else if (homeHasMore) homeMoreText.textContent = "مرّر للأسفل لاكتشاف خلفيات أخرى";
-        else homeMoreText.textContent = "وصلت إلى نهاية الخلفيات المتاحة";
-    }
-    if (homeMoreButton) {
-        homeMoreButton.disabled = homeMoreLoadInProgress || !needsMore;
-        homeMoreButton.textContent = homeMoreLoadInProgress
-            ? "جارٍ التحميل…"
-            : (homeMoreLoadError ? "إعادة المحاولة" : (homeHasMore ? "تحميل المزيد" : "نهاية القائمة"));
-    }
-}
-
-async function loadMoreHomeWallpapers() {
-    if (homeMoreLoadInProgress || !homeMoreGrid || !homeHasMore && !getHomeMoreCandidates().length) {
-        syncHomeMoreUi();
-        return;
-    }
-
-    homeMoreLoadInProgress = true;
-    homeMoreLoadError = false;
-    syncHomeMoreUi();
-    try {
-        let candidates = getHomeMoreCandidates();
-        while (candidates.length < HOME_MORE_BATCH_SIZE && homeHasMore) {
-            const previousLength = wallpapers.length;
-            await loadNextHomeWallpaperPage();
-            candidates = getHomeMoreCandidates();
-            if (wallpapers.length === previousLength && homeHasMore) break;
-        }
-
-        if (candidates.length) {
-            const fragment = document.createDocumentFragment();
-            candidates.forEach(item => {
-                const template = document.createElement("template");
-                template.innerHTML = createWallpaperCard(item).trim();
-                const card = template.content.firstElementChild;
-                if (card) fragment.appendChild(card);
-            });
-            homeMoreGrid.appendChild(fragment);
-            homeMoreSection.hidden = false;
-        }
-    } catch (error) {
-        console.warn("HOME LOAD MORE:", error?.message || error);
-        homeMoreLoadError = true;
-    } finally {
-        homeMoreLoadInProgress = false;
-        syncHomeMoreUi();
-    }
-}
-
-let homeMoreScrollFramePending = false;
-
-function checkHomeMoreScrollPosition() {
-    if (homeMoreScrollFramePending || !homeMoreSentinel || homeMoreSentinel.hidden) return;
-    homeMoreScrollFramePending = true;
-    requestAnimationFrame(() => {
-        homeMoreScrollFramePending = false;
-        if (homeMoreSentinel && !homeMoreSentinel.hidden &&
-            homeMoreSentinel.getBoundingClientRect().top < window.innerHeight + 650) {
-            void loadMoreHomeWallpapers();
-        }
-    });
-}
-
-function setupHomeMoreObserver() {
-    if (!homeMoreSentinel) return;
-    if (homeMoreObserver) homeMoreObserver.disconnect();
-
-    syncHomeMoreUi();
-    if (homeMoreSentinel.hidden) return;
-
-    if ("IntersectionObserver" in window) {
-        homeMoreObserver = new IntersectionObserver(entries => {
-            if (entries.some(entry => entry.isIntersecting)) {
-                void loadMoreHomeWallpapers();
-            }
-        }, { rootMargin: "650px 0px", threshold: 0.01 });
-        homeMoreObserver.observe(homeMoreSentinel);
-        window.addEventListener("pagehide", () => homeMoreObserver?.disconnect(), { once: true });
-    } else {
-        window.addEventListener("scroll", checkHomeMoreScrollPosition, { passive: true });
-        checkHomeMoreScrollPosition();
-        window.addEventListener("pagehide", () => {
-            window.removeEventListener("scroll", checkHomeMoreScrollPosition);
-        }, { once: true });
-    }
-}
-
-homeMoreButton?.addEventListener("click", () => void loadMoreHomeWallpapers());
-
 function renderInitialHomeSections() {
     popularWallpaperCache = wallpapers.slice()
         .sort((a, b) => (Number(b.downloads) || 0) - (Number(a.downloads) || 0));
@@ -602,16 +479,12 @@ function renderInitialHomeSections() {
     runHomeTask("other wallpapers observer", scheduleOtherWallpapers);
     runHomeTask("recommendation observer", schedulePersonalizedRecommendations);
     runHomeTask("ranked highlights observer", scheduleHomeRankedHighlights);
-    runHomeTask("home progressive feed", () => {
-        if (homeMoreSection) homeMoreSection.hidden = !homeHasMore && !getHomeMoreCandidates().length;
-        setupHomeMoreObserver();
-    });
     scheduleHomeIdleTask(() => { void loadHomeOfficialPicks(); });
 }
 
 function loadWallpapers(options = {}) {
     if (wallpaperLoadPromise) return wallpaperLoadPromise;
-    if (options.refresh === true && (homePagePromise || homeMoreLoadInProgress)) {
+    if (options.refresh === true && homePagePromise) {
         return Promise.resolve(wallpapers);
     }
     if (homeInitialLoaded && options.refresh !== true) return Promise.resolve(wallpapers);
@@ -624,8 +497,6 @@ function loadWallpapers(options = {}) {
         homeTopDownloadsPromise = null;
         homeOfficialPicksPromise = null;
         homeOfficialPicks = [];
-        if (homeMoreGrid) homeMoreGrid.replaceChildren();
-        if (homeMoreSection) homeMoreSection.hidden = true;
         document.getElementById("dynamicSections")?.replaceChildren();
         homeInitialLoaded = false;
     }
@@ -656,7 +527,6 @@ function loadWallpapers(options = {}) {
                     if (typeof window.renderHomeCategories === "function") window.renderHomeCategories([]);
                 });
                 runHomeTask("recommendation fallback", renderRecommended);
-                if (homeMoreText) homeMoreText.textContent = "تعذر تحميل الخلفيات. تحقق من اتصالك ثم أعد المحاولة.";
             }
             return wallpapers;
         }
