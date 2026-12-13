@@ -4269,16 +4269,33 @@ const STATIC_DIR = __dirname;
 
 
 
-app.use(express.static(STATIC_ROOT, {
-    index: false,
-    fallthrough: true
-}));
+function wallpaperHubStaticCacheControl(req) {
+    // Versioned CSS/JS/images can be cached for a year. Unversioned assets
+    // use a short cache so older HTML references do not pin stale scripts.
+    return /[?&]v=/.test(String(req.originalUrl || ""))
+        ? "public, max-age=31536000, immutable"
+        : "public, max-age=300, stale-while-revalidate=3600";
+}
+
+function serveWallpaperHubStatic(root) {
+    return express.static(root, {
+        index: false,
+        fallthrough: true,
+        setHeaders(response, filePath) {
+            const extension = path.extname(filePath).toLowerCase();
+            if (extension === ".html") {
+                response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+                return;
+            }
+            response.setHeader("Cache-Control", wallpaperHubStaticCacheControl(response.req || {}));
+        }
+    });
+}
+
+app.use(serveWallpaperHubStatic(STATIC_ROOT));
 
 if (STATIC_DIR !== STATIC_ROOT) {
-    app.use(express.static(STATIC_DIR, {
-        index: false,
-        fallthrough: true
-    }));
+    app.use(serveWallpaperHubStatic(STATIC_DIR));
 }
 
 // Vercel build tracing with the existing project configuration can include
@@ -4321,7 +4338,7 @@ app.get(/^\/(.+)$/, async (req, res, next) => {
 
         const contentType = remote.headers.get("content-type");
         if (contentType) res.set("Content-Type", contentType);
-        res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+        res.set("Cache-Control", wallpaperHubStaticCacheControl(req));
 
         const body = await remote.buffer();
         return res.send(body);
@@ -6793,12 +6810,40 @@ app.get(
             limit = Math.min(Math.max(limit, 1), 100);
             offset = Math.max(offset, 0);
 
-            const { data, error } = await supabase
+            // Whitelisted ordering keeps paged results stable while allowing
+            // the gallery and homepage to request ranked lists without loading
+            // the entire wallpaper table into the browser.
+            const sortKey = String(req.query.sort || "latest").trim().toLowerCase();
+            const sortColumns = {
+                latest: "id",
+                downloads: "downloads",
+                likes: "likes",
+                rating: "rating"
+            };
+            const sortColumn = sortColumns[sortKey] || "id";
+            const filterKey = String(req.query.filter || "").trim().toLowerCase();
+
+            let wallpaperQuery = supabase
                 .from("wallpapers")
                 .select("*")
-                .order("id", { ascending: false })
-                // نطلب عنصرًا إضافيًا لمعرفة هل توجد صفحة أخرى.
-                .range(offset, offset + limit);
+                .order(sortColumn, { ascending: false });
+
+            if (sortColumn !== "id") {
+                wallpaperQuery = wallpaperQuery.order("id", { ascending: false });
+            }
+
+            if (filterKey === "popular") {
+                wallpaperQuery = wallpaperQuery.eq("popular", true);
+            } else if (filterKey === "downloaded") {
+                wallpaperQuery = wallpaperQuery.gt("downloads", 0);
+            } else if (filterKey === "liked") {
+                wallpaperQuery = wallpaperQuery.gt("likes", 0);
+            } else if (filterKey === "picks") {
+                wallpaperQuery = wallpaperQuery.eq("wallpaperhub_pick", true);
+            }
+
+            // Fetch one extra record to determine whether another page exists.
+            const { data, error } = await wallpaperQuery.range(offset, offset + limit);
 
             if(error) throw error;
 

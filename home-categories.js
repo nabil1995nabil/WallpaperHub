@@ -63,17 +63,44 @@ function formatCategoryCount(value) {
         : "0";
 }
 
+function optimizeCategoryImageUrl(value, width = 360) {
+    const original = String(value || "").trim();
+    if (!original) return original;
+    try {
+        const url = new URL(original);
+        const host = url.hostname.toLowerCase();
+        const signedKeys = ["sig","signature","token","expires","x-amz-signature","ik-s","ik-t"];
+        if (signedKeys.some(key => url.searchParams.has(key))) return original;
+
+        if (host === "ik.imagekit.io") {
+            if (url.searchParams.has("tr") || url.pathname.includes("/tr:")) return original;
+            const parts = url.pathname.split("/").filter(Boolean);
+            if (parts.length < 2) return original;
+            parts.splice(1, 0, "tr:w-360,q-78,f-auto");
+            url.pathname = "/" + parts.join("/");
+            return url.href;
+        }
+
+        if (host === "cdn.dbbyte.com") {
+            url.searchParams.set("w", String(width));
+            url.searchParams.set("f", "webp");
+            url.searchParams.set("q", "78");
+            return url.href;
+        }
+
+        return original;
+    } catch (_) {
+        return original;
+    }
+}
 function getImageUrl(value) {
     if (!value) return "";
     const image = String(value);
-
-    if (/^https?:\/\//i.test(image) || image.startsWith("//")) return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
+    if (/^https?:\/\//i.test(image) || image.startsWith("//")) return optimizeCategoryImageUrl(image);
     if (image.startsWith("/")) return image;
     if (image.startsWith("assets/")) return image;
-
     return "assets/wallpapers/" + image;
 }
-
 function categoryIsGifMedia(wallpaper){
     if(!wallpaper) return false;
     const type = String(wallpaper.type || "").toLowerCase();
@@ -155,8 +182,14 @@ function createCategoryCard(item) {
     card.dataset.category = item.key;
     card.setAttribute("role", "listitem");
     card.setAttribute("tabindex", "0");
+
+    const isPartial = window.WallpaperHubHomeHasMore === true;
+    const countLabel = isPartial
+        ? (Number(item.count) > 0 ? formatCategoryCount(item.count) + "+" : "—")
+        : formatCategoryCount(item.count);
+
     card.setAttribute("aria-label",
-        `${item.emoji ? item.emoji + " " : ""}${item.title}: ${formatCategoryCount(item.count)} wallpapers`);
+        `${item.emoji ? item.emoji + " " : ""}${item.title}: ${isPartial ? "at least " : ""}${formatCategoryCount(item.count)} wallpapers`);
 
     card.innerHTML = `
         <div class="home-category-media">
@@ -166,7 +199,7 @@ function createCategoryCard(item) {
         </div>
         <div class="home-category-bottom">
             <p class="home-cat-title">${escapeHtml((item.emoji ? item.emoji + " " : "") + item.title)}</p>
-            <span class="home-cat-count" data-count>${formatCategoryCount(item.count)}</span>
+            <span class="home-cat-count" data-count>${countLabel}</span>
         </div>
     `;
     applyCategoryIcon(card, item.key);
@@ -187,7 +220,6 @@ function createCategoryCard(item) {
 
     return card;
 }
-
 function getCategoryGrid() {
     // components.js may place this component inside an outer #homeCategories.
     // Always render into the internal horizontal grid, never into the wrapper.
@@ -299,6 +331,26 @@ async function initCategories() {
 
 window.initHomeCategories = initCategories;
 window.renderHomeCategories = renderHomeCategories;
+window.addEventListener("wallpaperhub:home-wallpapers-updated", event => {
+    const grid = getCategoryGrid();
+    if (!grid) return;
+    const data = Array.isArray(event.detail?.wallpapers) ? event.detail.wallpapers : [];
+    const partial = event.detail?.hasMore === true;
+    buildCategoryData(data).forEach(item => {
+        const card = Array.from(grid.querySelectorAll(".home-category[data-category]"))
+            .find(node => node.dataset.category === item.key);
+        if (!card) return;
+        const count = card.querySelector("[data-count]");
+        if (count) {
+            count.textContent = partial
+                ? (item.count > 0 ? formatCategoryCount(item.count) + "+" : "—")
+                : formatCategoryCount(item.count);
+        }
+        card.setAttribute("aria-label",
+            `${item.emoji ? item.emoji + " " : ""}${item.title}: ${partial ? "at least " : ""}${formatCategoryCount(item.count)} wallpapers`);
+    });
+});
+
 
 document.addEventListener("DOMContentLoaded", () => {
     // If the component is already present, initialize it.

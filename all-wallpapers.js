@@ -4,18 +4,44 @@
 
 const API_URL = "/api/wallpapers";
 
+function optimizeGalleryThumbnailUrl(value, width = 460) {
+    const original = String(value || "").trim();
+    if (!original) return original;
+    try {
+        const url = new URL(original);
+        const host = url.hostname.toLowerCase();
+        const signedKeys = ["sig","signature","token","expires","x-amz-signature","ik-s","ik-t"];
+        if (signedKeys.some(key => url.searchParams.has(key))) return original;
+
+        if (host === "ik.imagekit.io") {
+            if (url.searchParams.has("tr") || url.pathname.includes("/tr:")) return original;
+            const parts = url.pathname.split("/").filter(Boolean);
+            if (parts.length < 2) return original;
+            parts.splice(1, 0, "tr:w-460,q-78,f-auto");
+            url.pathname = "/" + parts.join("/");
+            return url.href;
+        }
+
+        if (host === "cdn.dbbyte.com") {
+            url.searchParams.set("w", String(width));
+            url.searchParams.set("f", "webp");
+            url.searchParams.set("q", "78");
+            return url.href;
+        }
+
+        return original;
+    } catch (_) {
+        return original;
+    }
+}
 function getImageUrl(imagePath){
     if(!imagePath) return "/assets/logo/no-image.png";
-
-    const value = String(imagePath).trim();
-
-    if(/^https?:\/\//i.test(value)) return window.WallpaperHubSettings?.optimizeImageUrl(value) || value;
+    const value=String(imagePath).trim();
+    if(/^https?:\/\//i.test(value)) return optimizeGalleryThumbnailUrl(value);
     if(value.startsWith("/")) return value;
-    if(value.startsWith("assets/")) return "/" + value;
-
-    return "/assets/wallpapers/" + value.replace(/^\/+/, "");
+    if(value.startsWith("assets/")) return "/"+value;
+    return "/assets/wallpapers/"+value.replace(/^\/+/, "");
 }
-
 function isGifMedia(wallpaper){
     if(!wallpaper) return false;
     const type = String(wallpaper.type || "").toLowerCase();
@@ -67,11 +93,13 @@ let wallpaperHasMore = true;
 let wallpaperPagePromise = null;
 let wallpaperRenderedCount = 0;
 let wallpaperLoadInProgress = false;
+let wallpaperLoadError = false;
 let wallpaperLoadObserver = null;
 let wallpaperSearchTimer = null;
 
 const loadMoreSentinel = document.getElementById("loadMoreSentinel");
 const loadMoreText = document.getElementById("loadMoreText");
+const loadMoreSpinner = document.getElementById("loadMoreSpinner");
 const loadMoreButton = document.getElementById("loadMoreBtn");
 
 function ensureCategoryCatalog(){
@@ -726,9 +754,10 @@ function createWallpaperCard(wallpaper,index){
     const image=document.createElement("img");
     image.src=getImageUrl(wallpaper.thumbnail||wallpaper.image||"");
     image.alt=String(wallpaper.title||"Wallpaper");
-    image.loading=index<8?"eager":"lazy";
+    image.loading=index<4?"eager":"lazy";
     image.decoding="async";
-    if("fetchPriority" in image) image.fetchPriority=index<8?"high":"auto";
+    image.sizes="(max-width: 600px) 48vw, (max-width: 900px) 31vw, 22vw";
+    if("fetchPriority" in image) image.fetchPriority=index===0?"high":(index<4?"auto":"low");
     image.addEventListener("error",()=>{
         image.src="/assets/logo/no-image.png";
         image.classList.add("image-error");
@@ -832,16 +861,19 @@ function syncWallpaperLoadMoreUi(){
     if(!loadMoreSentinel) return;
     const needsMore=wallpaperHasMore||wallpaperRenderedCount<visibleWallpapers.length;
     loadMoreSentinel.hidden=!needsMore;
+    loadMoreSentinel.setAttribute("aria-busy",wallpaperLoadInProgress?"true":"false");
+    if(loadMoreSpinner) loadMoreSpinner.hidden=!wallpaperLoadInProgress;
     if(loadMoreText){
-        if(wallpaperLoadInProgress) loadMoreText.textContent="جارٍ تحميل الخلفيات…";
-        else if(wallpaperRenderedCount<visibleWallpapers.length) loadMoreText.textContent="توجد خلفيات أخرى في هذه الصفحة";
-        else if(wallpaperHasMore) loadMoreText.textContent="اكتشف المزيد من الخلفيات";
+        if(wallpaperLoadInProgress) loadMoreText.textContent="جارٍ تحميل دفعة جديدة من الخلفيات…";
+        else if(wallpaperLoadError) loadMoreText.textContent="تعذر التحميل. اضغط لإعادة المحاولة.";
+        else if(wallpaperRenderedCount<visibleWallpapers.length) loadMoreText.textContent="مرّر للأسفل لعرض بقية هذه الدفعة";
+        else if(wallpaperHasMore) loadMoreText.textContent="اقتربت من نهاية الصور المعروضة — سنحمّل المزيد تلقائياً";
         else loadMoreText.textContent="";
     }
     if(loadMoreButton){
-        loadMoreButton.disabled=wallpaperLoadInProgress;
+        loadMoreButton.disabled=wallpaperLoadInProgress||!needsMore;
         loadMoreButton.textContent=wallpaperLoadInProgress?"جارٍ التحميل…":
-            (wallpaperRenderedCount<visibleWallpapers.length?"عرض المزيد":"تحميل خلفيات إضافية");
+            (wallpaperLoadError?"إعادة المحاولة":(wallpaperRenderedCount<visibleWallpapers.length?"عرض المزيد":"تحميل خلفيات إضافية"));
     }
 }
 
@@ -882,6 +914,7 @@ function checkWallpaperLoadPosition(){
 async function loadMoreWallpaperContent(){
     if(wallpaperLoadInProgress) return;
     wallpaperLoadInProgress=true;
+    wallpaperLoadError=false;
     syncWallpaperLoadMoreUi();
     try{
         if(wallpaperRenderedCount<visibleWallpapers.length){
@@ -895,7 +928,7 @@ async function loadMoreWallpaperContent(){
         }
     }catch(error){
         console.warn("LOAD MORE WALLPAPERS ERROR:",error?.message||error);
-        if(loadMoreText) loadMoreText.textContent="تعذر التحميل. اضغط لإعادة المحاولة.";
+        wallpaperLoadError=true;
     }finally{
         wallpaperLoadInProgress=false;
         syncWallpaperLoadMoreUi();

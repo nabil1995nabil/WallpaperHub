@@ -532,3 +532,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{
 }
 .load-more-button:active{transform:scale(.97)}
 .load-more-button:disabled{opacity:.55;cursor:wait}
+
+
+/* Small, persistent loading cue for each infinite-scroll data batch. */
+.load-more-sentinel[aria-busy="true"]{min-height:92px}
+.load-more-spinner{display:block;width:19px;height:19px;flex:0 0 19px;border:2px solid rgba(112,125,151,.20);border-top-color:#5c67e8;border-radius:50%;animation:loadingSpin .72s linear infinite}
+.load-more-spinner[hidden]{display:none!important}
+.load-more-sentinel[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.load-more-spinner{animation:none}}
