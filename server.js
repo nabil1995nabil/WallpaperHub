@@ -8993,25 +8993,50 @@ function requestOrigin(req){
     return "";
 }
 
-const DEVELOPER_API_DAILY_LIMITS = new Set([20,50,100,200]);
+const DEVELOPER_API_HOURLY_LIMIT = 20;
+const DEVELOPER_API_IMAGE_SIZES = Object.freeze({
+    small:480,
+    medium:720,
+    large:1080,
+    original:null
+});
 const DEVELOPER_API_MAX_ACTIVE_TOKENS = 5;
 const DEVELOPER_API_TOKEN_COLUMNS =
-    "id,user_id,app_name,domain,daily_limit,requests,last_request_date,last_used,active,created_at,project_id,environment,scopes,expires_at";
+    "id,user_id,app_name,domain,daily_limit,requests,last_request_date,last_used,active,created_at,project_id,environment,scopes,expires_at,hourly_requests,hourly_window_start,allowed_categories,allowed_image_sizes";
+
+function normalizeDeveloperTokenCategories(value){
+    if(!Array.isArray(value) || value.length===0) return null;
+    const catalog=Array.isArray(WALLPAPER_CATEGORY_CATALOG?.categories)?WALLPAPER_CATEGORY_CATALOG.categories:[];
+    const validIds=new Set(catalog.map(item=>String(item.id)));
+    const raw=[...new Set(value.map(item=>String(item||"").trim()).filter(Boolean))];
+    if(raw.includes("*")) return raw.length===1?["*"]:null;
+    if(!raw.length || raw.some(id=>!validIds.has(id))) return null;
+    return catalog.map(item=>String(item.id)).filter(id=>raw.includes(id));
+}
+
+function normalizeDeveloperTokenImageSizes(value){
+    if(!Array.isArray(value) || value.length===0) return null;
+    const raw=[...new Set(value.map(item=>String(item||"").trim().toLowerCase()).filter(Boolean))];
+    if(!raw.length || raw.some(size=>!Object.prototype.hasOwnProperty.call(DEVELOPER_API_IMAGE_SIZES,size))) return null;
+    return Object.keys(DEVELOPER_API_IMAGE_SIZES).filter(size=>raw.includes(size));
+}
 
 function tokenResponse(token){
     return {
         id:token.id,
         appName:token.app_name || "تطبيق بدون اسم",
         domain:token.domain || "",
-        dailyLimit:Number(token.daily_limit) || 200,
-        requests:Number(token.requests) || 0,
-        lastRequestDate:token.last_request_date || null,
+        hourlyLimit:DEVELOPER_API_HOURLY_LIMIT,
+        hourlyRequests:Number(token.hourly_requests) || 0,
+        hourlyWindowStart:token.hourly_window_start || null,
         lastUsed:token.last_used || null,
         active:Boolean(token.active),
         created:token.created_at || null,
         projectId:token.project_id === null || token.project_id === undefined ? null : Number(token.project_id),
         environment:token.environment === "test" ? "test" : "live",
         scopes:Array.isArray(token.scopes) ? token.scopes : ["read:wallpapers","read:search","read:categories","read:trending"],
+        allowedCategories:Array.isArray(token.allowed_categories) && token.allowed_categories.length ? token.allowed_categories : ["*"],
+        allowedImageSizes:Array.isArray(token.allowed_image_sizes) && token.allowed_image_sizes.length ? token.allowed_image_sizes : ["small","medium","large","original"],
         expiresAt:token.expires_at || null
     };
 }
@@ -9278,10 +9303,12 @@ app.post("/api/developer/playground",async(req,res)=>{
             const category=String(req.body?.category||"").trim().slice(0,80);
             const device=String(req.body?.device||"all");
             const quality=String(req.body?.quality||"");
+            const imageSize=String(req.body?.imageSize||"medium").trim().toLowerCase();
             if(search)query.set(endpoint==="search"?"q":"search",search);
             if(category)query.set("category",category);
             if(["all","phone","desktop","tablet"].includes(device))query.set("device",device);
             if(["","hd","fhd","2k","4k"].includes(quality)&&quality)query.set("quality",quality);
+            if(Object.prototype.hasOwnProperty.call(DEVELOPER_API_IMAGE_SIZES,imageSize))query.set("imageSize",imageSize);
         }
         if(endpoint==="detail"){
             const id=Number(req.body?.id);
@@ -9340,7 +9367,8 @@ app.post("/api/tokens/create", async (req,res) => {
         const appName = String(req.body?.appName || "").trim();
         const domainInput = String(req.body?.domain || "").trim();
         const domain = normalizeAllowedOrigin(domainInput);
-        const dailyLimit = Number(req.body?.dailyLimit);
+        const allowedCategories = normalizeDeveloperTokenCategories(req.body?.allowedCategories ?? ["*"]);
+        const allowedImageSizes = normalizeDeveloperTokenImageSizes(req.body?.allowedImageSizes ?? ["small","medium","large","original"]);
         const projectIdRaw = req.body?.projectId;
         const projectId = projectIdRaw === null || projectIdRaw === undefined || projectIdRaw === "" ? null : Number(projectIdRaw);
         const environment = req.body?.environment === "test" ? "test" : "live";
@@ -9356,8 +9384,11 @@ app.post("/api/tokens/create", async (req,res) => {
         if(!domainInput || !domain){
             return res.status(400).json({success:false,code:"INVALID_DOMAIN",message:"أدخل نطاقاً صحيحاً يبدأ بـ https://"});
         }
-        if(!DEVELOPER_API_DAILY_LIMITS.has(dailyLimit)){
-            return res.status(400).json({success:false,code:"INVALID_DAILY_LIMIT",message:"اختر حداً يومياً من الخيارات المتاحة."});
+        if(!allowedCategories){
+            return res.status(400).json({success:false,code:"INVALID_ALLOWED_CATEGORIES",message:"اختر قسماً واحداً على الأقل أو حدّد جميع الأقسام."});
+        }
+        if(!allowedImageSizes){
+            return res.status(400).json({success:false,code:"INVALID_ALLOWED_IMAGE_SIZES",message:"اختر حجماً واحداً على الأقل للصور."});
         }
         if(![0,30,90,365].includes(expiresInDays)){
             return res.status(400).json({success:false,code:"INVALID_EXPIRY",message:"اختر مدة صلاحية صحيحة."});
@@ -9403,9 +9434,13 @@ app.post("/api/tokens/create", async (req,res) => {
             expires_at:expiresAt,
             token:"",
             token_hash:hashApiToken(secret),
-            daily_limit:dailyLimit,
+            daily_limit:DEVELOPER_API_HOURLY_LIMIT,
             requests:0,
             last_request_date:null,
+            hourly_requests:0,
+            hourly_window_start:null,
+            allowed_categories:allowedCategories,
+            allowed_image_sizes:allowedImageSizes,
             last_used:null,
             last_ip:null,
             active:true
@@ -9461,7 +9496,8 @@ app.patch("/api/tokens/:id/settings",async(req,res)=>{
         const id=Number(req.params.id);
         if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({success:false,code:"INVALID_TOKEN_ID",message:"معرّف المفتاح غير صالح."});
         const {data:existing,error:lookupError}=await supabase.from("api_tokens")
-            .select("id,project_id,scopes,expires_at").eq("id",id).eq("user_id",String(user.id)).maybeSingle();
+            .select("id,project_id,scopes,expires_at,allowed_categories,allowed_image_sizes")
+            .eq("id",id).eq("user_id",String(user.id)).maybeSingle();
         if(lookupError)throw lookupError;
         if(!existing)return res.status(404).json({success:false,code:"TOKEN_NOT_FOUND",message:"لم نعثر على هذا المفتاح في حسابك."});
 
@@ -9489,6 +9525,16 @@ app.patch("/api/tokens/:id/settings",async(req,res)=>{
             const days=Number(req.body.expiresInDays);
             if(![0,30,90,365].includes(days))return res.status(400).json({success:false,code:"INVALID_EXPIRY",message:"اختر مدة صلاحية صحيحة."});
             patch.expires_at=days===0?null:new Date(Date.now()+days*86400000).toISOString();
+        }
+        if(Object.prototype.hasOwnProperty.call(req.body||{},"allowedCategories")){
+            const categories=normalizeDeveloperTokenCategories(req.body.allowedCategories);
+            if(!categories)return res.status(400).json({success:false,code:"INVALID_ALLOWED_CATEGORIES",message:"اختر قسماً واحداً على الأقل أو حدّد جميع الأقسام."});
+            patch.allowed_categories=categories;
+        }
+        if(Object.prototype.hasOwnProperty.call(req.body||{},"allowedImageSizes")){
+            const sizes=normalizeDeveloperTokenImageSizes(req.body.allowedImageSizes);
+            if(!sizes)return res.status(400).json({success:false,code:"INVALID_ALLOWED_IMAGE_SIZES",message:"اختر حجماً واحداً على الأقل للصور."});
+            patch.allowed_image_sizes=sizes;
         }
         if(!Object.keys(patch).length)return res.status(400).json({success:false,code:"EMPTY_TOKEN_UPDATE",message:"لا توجد إعدادات لتحديثها."});
         const {data,error}=await supabase.from("api_tokens").update(patch)
@@ -9693,6 +9739,30 @@ async function verifyApiToken(req,res,next){
             return res.status(403).json({success:false,code:"API_SCOPE_DENIED",message:"هذا المفتاح لا يملك صلاحية الوصول إلى نقطة API المطلوبة."});
         }
 
+        const allowedCategories=Array.isArray(apiToken.allowed_categories)&&apiToken.allowed_categories.length
+            ? apiToken.allowed_categories.map(value=>String(value))
+            : ["*"];
+        const allowedImageSizes=Array.isArray(apiToken.allowed_image_sizes)&&apiToken.allowed_image_sizes.length
+            ? apiToken.allowed_image_sizes.map(value=>String(value))
+            : ["small","medium","large","original"];
+        const requestedImageSize=String(req.query?.imageSize??req.query?.image_size??"").trim().toLowerCase();
+        const imageSize=requestedImageSize || (allowedImageSizes.includes("medium")?"medium":allowedImageSizes[0]);
+        if(!Object.prototype.hasOwnProperty.call(DEVELOPER_API_IMAGE_SIZES,imageSize)){
+            return res.status(400).json({success:false,code:"INVALID_IMAGE_SIZE",message:"حجم الصورة يجب أن يكون small أو medium أو large أو original."});
+        }
+        if(!allowedImageSizes.includes(imageSize)){
+            return res.status(403).json({success:false,code:"API_IMAGE_SIZE_DENIED",message:"هذا المفتاح لا يملك صلاحية إرجاع الصور بهذا الحجم."});
+        }
+        if(req.query?.category){
+            const requestedCategory=getDeveloperApiCategory(req.query.category);
+            if(!requestedCategory){
+                return res.status(400).json({success:false,code:"UNKNOWN_CATEGORY",message:"القسم المطلوب غير موجود في دليل WallpaperHub."});
+            }
+            if(!allowedCategories.includes("*")&&!allowedCategories.includes(String(requestedCategory.id))){
+                return res.status(403).json({success:false,code:"API_CATEGORY_DENIED",message:"هذا المفتاح غير مخوّل لجلب الخلفيات من هذا القسم."});
+            }
+        }
+
         const allowedOrigin = normalizeAllowedOrigin(apiToken.domain || "");
         if(allowedOrigin){
             const rawOrigin = String(req.headers.origin || "").trim();
@@ -9712,7 +9782,9 @@ async function verifyApiToken(req,res,next){
         })) return;
 
         req.apiToken = apiToken;
-        req.apiTokenToday = new Date().toISOString().slice(0,10);
+        req.apiTokenAllowedCategories=allowedCategories;
+        req.apiTokenAllowedImageSizes=allowedImageSizes;
+        req.apiTokenImageSize=imageSize;
         next();
     }catch(error){
         console.error("VERIFY DEVELOPER API KEY ERROR:",error?.message || error);
@@ -11073,6 +11145,14 @@ function getDeveloperApiFilters(req,res,options={}){
         }
     }
 
+    const allowedCategoryIds=Array.isArray(req.apiTokenAllowedCategories)
+        ? req.apiTokenAllowedCategories
+        : (Array.isArray(req.apiToken?.allowed_categories)&&req.apiToken.allowed_categories.length?req.apiToken.allowed_categories:["*"]);
+    if(category&&!allowedCategoryIds.includes("*")&&!allowedCategoryIds.includes(String(category.id))){
+        res.status(403).json({success:false,code:"API_CATEGORY_DENIED",message:"هذا المفتاح غير مخوّل لجلب الخلفيات من هذا القسم."});
+        return null;
+    }
+
     const device = String(req.query?.device || "all").trim().toLowerCase();
     if(!WALLPAPER_DEVICE_IDS.has(device)){
         res.status(400).json({success:false,code:"INVALID_DEVICE",message:"الجهاز يجب أن يكون all أو phone أو desktop أو tablet."});
@@ -11098,7 +11178,11 @@ function getDeveloperApiFilters(req,res,options={}){
         return null;
     }
 
-    return {limit,offset,search,category,device,quality,type,sort};
+    return {
+        limit,offset,search,category,device,quality,type,sort,
+        allowedCategoryIds,
+        imageSize:req.apiTokenImageSize || "medium"
+    };
 }
 
 function filterDeveloperWallpapers(wallpapers,filters){
@@ -11108,11 +11192,18 @@ function filterDeveloperWallpapers(wallpapers,filters){
         category.id,category.name,category.nameEn,
         ...(Array.isArray(category.aliases)?category.aliases:[])
     ].map(normalizeDeveloperApiText) : [];
+    const allowedCategoryIds=Array.isArray(filters.allowedCategoryIds)?filters.allowedCategoryIds:["*"];
 
     const result = (Array.isArray(wallpapers)?wallpapers:[]).filter(wallpaper=>{
         if(!wallpaper) return false;
 
         if(category && !categoryNames.includes(normalizeDeveloperApiText(wallpaper.category))) return false;
+
+        if(!allowedCategoryIds.includes("*")){
+            const resolved=getDeveloperApiCategory(wallpaper.category);
+            const canonical=resolved?String(resolved.id):normalizeDeveloperApiText(wallpaper.category);
+            if(!allowedCategoryIds.includes(canonical)) return false;
+        }
 
         if(filters.device !== "all"){
             const targetDevice = String(wallpaper.device || "all").trim().toLowerCase();
@@ -11152,15 +11243,48 @@ function filterDeveloperWallpapers(wallpapers,filters){
     return result;
 }
 
+function developerApiImageUrl(value,imageSize){
+    const original=String(value||"").trim();
+    if(!original||imageSize==="original") return original;
+    const width=DEVELOPER_API_IMAGE_SIZES[imageSize];
+    if(!width) return original;
+    try{
+        const url=new URL(original);
+        const host=url.hostname.toLowerCase();
+        const signedKeys=["sig","signature","token","expires","x-amz-signature","ik-s","ik-t"];
+        if(signedKeys.some(key=>url.searchParams.has(key))) return original;
+        if(host==="ik.imagekit.io"){
+            if(url.searchParams.has("tr")||url.pathname.includes("/tr:")) return original;
+            const parts=url.pathname.split("/").filter(Boolean);
+            if(parts.length<2) return original;
+            parts.splice(1,0,"tr:w-"+width+",q-80,f-auto");
+            url.pathname="/"+parts.join("/");
+            return url.href;
+        }
+        if(host==="cdn.dbbyte.com"){
+            url.searchParams.set("w",String(width));
+            url.searchParams.set("f","webp");
+            url.searchParams.set("q","80");
+            return url.href;
+        }
+        return original;
+    }catch(_error){
+        return original;
+    }
+}
+
 // Keep account identifiers and internal moderation/ownership fields out of the public API.
-function developerApiWallpaperPayload(wallpaper){
+function developerApiWallpaperPayload(wallpaper,imageSize="medium"){
+    const image=developerApiImageUrl(wallpaper.image||"",imageSize);
+    const thumbnail=developerApiImageUrl(wallpaper.thumbnail||wallpaper.image||"",imageSize);
     return {
         id:Number(wallpaper.id),
         title:String(wallpaper.title || ""),
         category:String(wallpaper.category || "other"),
         device:String(wallpaper.device || "all"),
-        image:String(wallpaper.image || ""),
-        thumbnail:String(wallpaper.thumbnail || wallpaper.image || ""),
+        image,
+        thumbnail,
+        imageSize,
         resolution:String(wallpaper.resolution || ""),
         size:String(wallpaper.size || ""),
         downloads:Number(wallpaper.downloads)||0,
@@ -11183,56 +11307,65 @@ function developerApiWallpaperPayload(wallpaper){
     };
 }
 
-function currentDeveloperApiQuota(token,today){
-    const dailyLimit = Math.max(1,Math.min(200,Number(token?.daily_limit)||200));
-    const usedToday = token?.last_request_date === today ? Math.max(0,Number(token?.requests)||0) : 0;
+function currentDeveloperApiQuota(token,now=Date.now()){
+    const started=Date.parse(token?.hourly_window_start||"");
+    const active=Number.isFinite(started)&&now<started+60*60*1000;
+    const usedThisHour=active?Math.max(0,Number(token?.hourly_requests)||0):0;
+    const resetAt=active?new Date(started+60*60*1000).toISOString():null;
     return {
-        dailyLimit,
-        usedToday,
-        remaining:Math.max(0,dailyLimit-usedToday),
+        hourlyLimit:DEVELOPER_API_HOURLY_LIMIT,
+        usedThisHour,
+        remainingThisHour:Math.max(0,DEVELOPER_API_HOURLY_LIMIT-usedThisHour),
+        resetAt,
         granted:0
     };
 }
 
 async function reserveDeveloperApiQuota(req,count){
-    const current = currentDeveloperApiQuota(req.apiToken,req.apiTokenToday);
-    if(count <= 0) return current;
+    const current=currentDeveloperApiQuota(req.apiToken);
+    if(count<=0) return current;
 
-    const {data,error} = await supabase.rpc("claim_developer_api_quota",{
+    const {data,error}=await supabase.rpc("claim_developer_api_hourly_quota",{
         p_token_id:req.apiToken.id,
-        p_today:req.apiTokenToday,
+        p_now:new Date().toISOString(),
         p_max_items:count
     });
     if(error) throw error;
-    const quota = Array.isArray(data)?data[0]:data;
-    if(!quota) throw new Error("API_QUOTA_UNAVAILABLE");
+    const quota=Array.isArray(data)?data[0]:data;
+    if(!quota) throw new Error("API_HOURLY_QUOTA_UNAVAILABLE");
 
-    const granted = Math.max(0,Number(quota.granted)||0);
-    const usedToday = Math.max(0,Number(quota.used)||0);
-    const remaining = Math.max(0,Number(quota.remaining)||0);
-    return {granted,usedToday,remaining,dailyLimit:usedToday+remaining};
+    return {
+        granted:Math.max(0,Number(quota.granted)||0),
+        usedThisHour:Math.max(0,Number(quota.used)||0),
+        remainingThisHour:Math.max(0,Number(quota.remaining)||0),
+        resetAt:quota.reset_at||null,
+        hourlyLimit:DEVELOPER_API_HOURLY_LIMIT
+    };
 }
 
 function sendDeveloperApiQuotaExceeded(res,quota){
     return res.status(429).json({
         success:false,
-        code:"DAILY_WALLPAPER_LIMIT_REACHED",
-        message:"تم استهلاك الحصة اليومية لهذا المفتاح. حاول غداً.",
-        dailyLimit:quota.dailyLimit,
-        usedToday:quota.usedToday,
-        remaining:quota.remaining
+        code:"HOURLY_WALLPAPER_LIMIT_REACHED",
+        message:"تم استهلاك 20 خلفية خلال آخر 60 دقيقة لهذا المفتاح. سيُفتح الاستخدام مجدداً بعد انتهاء النافذة الحالية.",
+        hourlyLimit:quota.hourlyLimit,
+        usedThisHour:quota.usedThisHour,
+        remainingThisHour:quota.remainingThisHour,
+        resetsAt:quota.resetAt
     });
 }
 
 function sendDeveloperWallpaperList(req,res,items,total,filters,quota){
-    const rows = items.slice(0,quota.granted).map(developerApiWallpaperPayload);
+    const rows=items.slice(0,quota.granted).map(item=>developerApiWallpaperPayload(item,filters.imageSize));
     return res.json({
         success:true,
-        developer:req.apiToken.app_name || "WallpaperHub Developer",
+        developer:req.apiToken.app_name||"WallpaperHub Developer",
         count:rows.length,
-        dailyLimit:quota.dailyLimit,
-        usedToday:quota.usedToday,
-        remaining:quota.remaining,
+        imageSize:filters.imageSize,
+        hourlyLimit:quota.hourlyLimit,
+        usedThisHour:quota.usedThisHour,
+        remainingThisHour:quota.remainingThisHour,
+        resetsAt:quota.resetAt,
         pagination:{
             limit:filters.limit,
             offset:filters.offset,
@@ -11263,11 +11396,15 @@ async function handleDeveloperWallpaperList(req,res,options={}){
 
 app.get("/api/v1/categories",verifyApiToken,(req,res)=>{
     const groups = Array.isArray(WALLPAPER_CATEGORY_CATALOG?.groups)?WALLPAPER_CATEGORY_CATALOG.groups:[];
-    const categories = Array.isArray(WALLPAPER_CATEGORY_CATALOG?.categories)?WALLPAPER_CATEGORY_CATALOG.categories:[];
+    const allCategories = Array.isArray(WALLPAPER_CATEGORY_CATALOG?.categories)?WALLPAPER_CATEGORY_CATALOG.categories:[];
+    const allowed=Array.isArray(req.apiTokenAllowedCategories)?req.apiTokenAllowedCategories:["*"];
+    const categories=allowed.includes("*")?allCategories:allCategories.filter(item=>allowed.includes(String(item.id)));
+    const visibleGroupIds=new Set(categories.map(item=>String(item.group||"")));
     return res.json({
         success:true,
         count:categories.length,
-        groups:groups.map(group=>({id:group.id,title:group.title,icon:group.icon})),
+        imageSizes:req.apiTokenAllowedImageSizes||["small","medium","large","original"],
+        groups:groups.filter(group=>visibleGroupIds.has(String(group.id))).map(group=>({id:group.id,title:group.title,icon:group.icon})),
         data:categories.map(category=>({
             id:category.id,
             name:category.name,
@@ -11300,14 +11437,16 @@ app.get("/api/v1/wallpapers/random",verifyApiToken,async(req,res)=>{
         if(selected.length>0 && quota.granted===0 && quota.remaining===0){
             return sendDeveloperApiQuotaExceeded(res,quota);
         }
-        const rows = selected.slice(0,quota.granted).map(developerApiWallpaperPayload);
+        const rows = selected.slice(0,quota.granted).map(item=>developerApiWallpaperPayload(item,filters.imageSize));
         return res.json({
             success:true,
             developer:req.apiToken.app_name || "WallpaperHub Developer",
             count:rows.length,
-            dailyLimit:quota.dailyLimit,
-            usedToday:quota.usedToday,
-            remaining:quota.remaining,
+            imageSize:filters.imageSize,
+            hourlyLimit:quota.hourlyLimit,
+            usedThisHour:quota.usedThisHour,
+            remainingThisHour:quota.remainingThisHour,
+            resetsAt:quota.resetAt,
             data:rows
         });
     }catch(error){
@@ -11324,6 +11463,12 @@ app.get("/api/v1/wallpapers/:id",verifyApiToken,async(req,res)=>{
         }
         const wallpaper = await getWallpaperFromSupabase(id);
         if(!wallpaper) return res.status(404).json({success:false,code:"WALLPAPER_NOT_FOUND",message:"لم نعثر على هذه الخلفية."});
+        const allowed=Array.isArray(req.apiTokenAllowedCategories)?req.apiTokenAllowedCategories:["*"];
+        const wallpaperCategory=getDeveloperApiCategory(wallpaper.category);
+        const categoryId=wallpaperCategory?String(wallpaperCategory.id):normalizeDeveloperApiText(wallpaper.category);
+        if(!allowed.includes("*")&&!allowed.includes(categoryId)){
+            return res.status(403).json({success:false,code:"API_CATEGORY_DENIED",message:"هذا المفتاح غير مخوّل للوصول إلى خلفية من هذا القسم."});
+        }
 
         const quota = await reserveDeveloperApiQuota(req,1);
         if(quota.granted===0){
@@ -11333,10 +11478,12 @@ app.get("/api/v1/wallpapers/:id",verifyApiToken,async(req,res)=>{
             success:true,
             developer:req.apiToken.app_name || "WallpaperHub Developer",
             count:1,
-            dailyLimit:quota.dailyLimit,
-            usedToday:quota.usedToday,
-            remaining:quota.remaining,
-            data:developerApiWallpaperPayload(wallpaper)
+            imageSize:req.apiTokenImageSize||"medium",
+            hourlyLimit:quota.hourlyLimit,
+            usedThisHour:quota.usedThisHour,
+            remainingThisHour:quota.remainingThisHour,
+            resetsAt:quota.resetAt,
+            data:developerApiWallpaperPayload(wallpaper,req.apiTokenImageSize||"medium")
         });
     }catch(error){
         console.error("DEVELOPER WALLPAPER DETAIL API ERROR:",error?.message || error);
