@@ -30,28 +30,29 @@ function escHtml(value){
 function sliderImageUrl(value,width=1440){
     const image=String(value || "").trim();
     if(!image) return "/assets/logo/no-image.png";
-    if(/^https?:\/\//i.test(image)){
-        try{
-            const url=new URL(image);
-            if(url.hostname==="ik.imagekit.io" &&
-               !url.searchParams.has("ik-s") &&
-               !url.searchParams.has("ik-t") &&
-               !url.searchParams.has("tr") &&
-               !url.pathname.includes("/tr:")){
-                const parts=url.pathname.split("/").filter(Boolean);
-                if(parts.length>=2){
-                    parts.splice(1,0,"tr:w-"+Math.max(240,Math.min(1600,Number(width)||1440))+",q-78,f-auto");
-                    url.pathname="/"+parts.join("/");
-                    return url.href;
-                }
+    try{
+        const url=new URL(image);
+        const host=url.hostname.toLowerCase();
+        const signedKeys=["sig","signature","token","expires","x-amz-signature","ik-s","ik-t"];
+        if(signedKeys.some(key=>url.searchParams.has(key))) return image;
+
+        if(host==="ik.imagekit.io"){
+            if(url.searchParams.has("tr")||url.pathname.includes("/tr:")) return image;
+            const parts=url.pathname.split("/").filter(Boolean);
+            if(parts.length>=2){
+                parts.splice(1,0,"tr:w-"+Math.max(240,Math.min(1600,Number(width)||1440))+",q-78,f-auto");
+                url.pathname="/"+parts.join("/");
+                return url.href;
             }
-        }catch(_error){}
-        return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
-    }
-    if(/^(data:|blob:|\/\/)/i.test(image) || image.startsWith("/") || image.startsWith("assets/")) return image;
-    return "assets/wallpapers/" + image;
-}
-// =======================================
+        }else if(host==="cdn.dbbyte.com"){
+            url.searchParams.set("w",String(Math.max(240,Math.min(1600,Number(width)||1440))));
+            url.searchParams.set("f","webp");
+            url.searchParams.set("q","78");
+            return url.href;
+        }
+    }catch(_error){}
+    return window.WallpaperHubSettings?.optimizeImageUrl(image) || image;
+}// =======================================
 // تهيئة السلايدر// =======================================
 // تهيئة السلايدر
 // =======================================
