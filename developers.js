@@ -585,20 +585,19 @@ function renderApiCategoryPicker() {
         });
 
         groupToggle.addEventListener("change", () => {
+            const shouldCheck = groupToggle.checked;
             const all = $("#allowAllCategories");
             if (all?.checked) {
                 all.checked = false;
                 updateCategoryPickerState({clearWhenNarrowing:true});
             }
-            items.querySelectorAll('input[name="allowedCategory"]').forEach(input => { input.checked = groupToggle.checked; });
+            items.querySelectorAll('input[name="allowedCategory"]').forEach(input => { input.checked = shouldCheck; });
             updateCategoryPickerState();
         });
         card.append(head, items);
         container.append(card);
     });
 
-    $("#allowAllCategories")?.addEventListener("change", () =>
-        updateCategoryPickerState({clearWhenNarrowing:!$("#allowAllCategories").checked}));
     updateCategoryPickerState();
 }
 
