@@ -171,16 +171,17 @@ function createCategoryCard(item) {
     card.dataset.category = item.key;
     card.setAttribute("role", "listitem");
     card.setAttribute("tabindex", "0");
-    card.setAttribute("aria-label",
-        `${item.emoji ? item.emoji + " " : ""}${item.title}: ${formatCategoryCount(item.count)} wallpapers`);
 
     const isPartial = window.WallpaperHubHomeHasMore === true;
     const countLabel = isPartial
         ? (Number(item.count) > 0 ? formatCategoryCount(item.count) + "+" : "—")
         : formatCategoryCount(item.count);
 
+    card.setAttribute("aria-label",
+        `${item.emoji ? item.emoji + " " : ""}${item.title}: ${isPartial ? "at least " : ""}${formatCategoryCount(item.count)} wallpapers`);
+
     card.innerHTML = `
-        <div class="home-category-media">`
+        <div class="home-category-media">
             <div class="home-category-fallback" aria-hidden="true"></div>
             <div class="home-category-overlay" aria-hidden="true"></div>
             <span class="home-category-icon" aria-hidden="true"></span>
@@ -208,7 +209,6 @@ function createCategoryCard(item) {
 
     return card;
 }
-
 function getCategoryGrid() {
     // components.js may place this component inside an outer #homeCategories.
     // Always render into the internal horizontal grid, never into the wrapper.
