@@ -191,14 +191,25 @@ async function todayLoadWallpaperData() {
         }
     }
 
-    if (!Array.isArray(wallpapers)) {
-        const response = await fetch("/api/wallpapers", {
+    // The homepage intentionally starts with only its first 60 records.
+    // The Daily Wallpaper card loads only when it approaches the viewport,
+    // so obtain a small ranked candidate pool here rather than forcing the
+    // homepage to download the entire catalogue during first paint.
+    if (window.WallpaperHubHomeHasMore === true) {
+        const params = new URLSearchParams({
+            limit: "100",
+            offset: "0",
+            sort: "downloads"
+        });
+        const response = await fetch("/api/wallpapers?" + params.toString(), {
             method: "GET",
             headers: { Accept: "application/json" },
             cache: "default"
         });
         if (!response.ok) throw new Error("Wallpaper API returned " + response.status);
-        wallpapers = await response.json();
+        const candidates = await response.json();
+        if (!Array.isArray(candidates)) throw new Error("Wallpaper API response is invalid");
+        wallpapers = candidates;
     }
 
     if (!Array.isArray(wallpapers)) {
