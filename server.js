@@ -4278,7 +4278,7 @@ function wallpaperHubStaticCacheControl(req) {
 }
 
 function serveWallpaperHubStatic(root) {
-    return (req, res, next) => express.static(root, {
+    return express.static(root, {
         index: false,
         fallthrough: true,
         setHeaders(response, filePath) {
@@ -4287,9 +4287,9 @@ function serveWallpaperHubStatic(root) {
                 response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
                 return;
             }
-            response.setHeader("Cache-Control", wallpaperHubStaticCacheControl(req));
+            response.setHeader("Cache-Control", wallpaperHubStaticCacheControl(response.req || {}));
         }
-    })(req, res, next);
+    });
 }
 
 app.use(serveWallpaperHubStatic(STATIC_ROOT));
