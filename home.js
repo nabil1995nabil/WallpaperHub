@@ -117,6 +117,7 @@ let homeHasMore = true;
 let homePagePromise = null;
 let homeInitialLoaded = false;
 let homeMoreLoadInProgress = false;
+let homeMoreLoadError = false;
 let homeMoreObserver = null;
 let homeTopDownloadsPromise = null;
 let homeOfficialPicksPromise = null;
@@ -483,6 +484,7 @@ function syncHomeMoreUi() {
     if (homeMoreSpinner) homeMoreSpinner.hidden = !homeMoreLoadInProgress;
     if (homeMoreText) {
         if (homeMoreLoadInProgress) homeMoreText.textContent = "جارٍ تحميل المزيد من الخلفيات…";
+        else if (homeMoreLoadError) homeMoreText.textContent = "تعذر التحميل. اضغط لإعادة المحاولة.";
         else if (homeHasMore) homeMoreText.textContent = "مرّر للأسفل لاكتشاف خلفيات أخرى";
         else homeMoreText.textContent = "وصلت إلى نهاية الخلفيات المتاحة";
     }
@@ -490,7 +492,7 @@ function syncHomeMoreUi() {
         homeMoreButton.disabled = homeMoreLoadInProgress || !needsMore;
         homeMoreButton.textContent = homeMoreLoadInProgress
             ? "جارٍ التحميل…"
-            : (homeHasMore ? "تحميل المزيد" : "نهاية القائمة");
+            : (homeMoreLoadError ? "إعادة المحاولة" : (homeHasMore ? "تحميل المزيد" : "نهاية القائمة"));
     }
 }
 
@@ -501,6 +503,7 @@ async function loadMoreHomeWallpapers() {
     }
 
     homeMoreLoadInProgress = true;
+    homeMoreLoadError = false;
     syncHomeMoreUi();
     try {
         let candidates = getHomeMoreCandidates();
@@ -524,7 +527,7 @@ async function loadMoreHomeWallpapers() {
         }
     } catch (error) {
         console.warn("HOME LOAD MORE:", error?.message || error);
-        if (homeMoreText) homeMoreText.textContent = "تعذر التحميل. اضغط لإعادة المحاولة.";
+        homeMoreLoadError = true;
     } finally {
         homeMoreLoadInProgress = false;
         syncHomeMoreUi();
@@ -608,6 +611,9 @@ function renderInitialHomeSections() {
 
 function loadWallpapers(options = {}) {
     if (wallpaperLoadPromise) return wallpaperLoadPromise;
+    if (options.refresh === true && (homePagePromise || homeMoreLoadInProgress)) {
+        return Promise.resolve(wallpapers);
+    }
     if (homeInitialLoaded && options.refresh !== true) return Promise.resolve(wallpapers);
 
     if (options.refresh === true && homeInitialLoaded) {
