@@ -22,6 +22,9 @@ let loadingAnalytics = false;
 let projectsLoadId = 0;
 let logsLoadId = 0;
 let analyticsLoadId = 0;
+let developerCategoryCatalog = [];
+let developerCategoryGroups = [];
+let developerCategoryLoadPromise = null;
 
 
 function setupDeveloperTabs() {
@@ -174,28 +177,37 @@ function element(tag, className, text) {
     return node;
 }
 
+function getTokenHourlyUsage(token, now = Date.now()) {
+    const started = Date.parse(token?.hourlyWindowStart || "");
+    return Number.isFinite(started) && now < started + 60 * 60 * 1000
+        ? Math.max(0, Number(token?.hourlyRequests) || 0) : 0;
+}
+
 function setSummary(tokens) {
     const active = tokens.filter(token => token.active);
-    const today = currentUtcDate();
-    const used = active.reduce((sum, token) => {
-        return sum + (token.lastRequestDate === today ? Number(token.requests || 0) : 0);
-    }, 0);
-    const limit = active.reduce((sum, token) => sum + Number(token.dailyLimit || 0), 0);
+    const used = active.reduce((sum, token) => sum + getTokenHourlyUsage(token), 0);
     $("#tokensCount").textContent = String(active.length);
     $("#usageToday").textContent = String(used);
-    $("#usageLimit").textContent = String(limit);
+    $("#usageLimit").textContent = String(active.length * 20);
+}
+
+function getTokenPermissionLabels(token) {
+    const allowed = Array.isArray(token.allowedCategories) && token.allowedCategories.length ? token.allowedCategories : ["*"];
+    const categoryLabels = allowed.includes("*") ? ["جميع الأقسام"] :
+        allowed.map(id => developerCategoryCatalog.find(item => item.id === id)?.name || id);
+    const sizeNames = {small:"صغير 480px",medium:"متوسط 720px",large:"كبير 1080px",original:"الأصلية"};
+    const sizeLabels = (Array.isArray(token.allowedImageSizes) && token.allowedImageSizes.length
+        ? token.allowedImageSizes : ["small","medium","large","original"]).map(size => sizeNames[size] || size);
+    return {categoryLabels,sizeLabels};
 }
 
 function makeTokenCard(token) {
     const card = element("article", "token-item");
     const top = element("div", "token-top");
     const title = element("div", "token-title");
-    title.append(
-        element("strong", "", token.appName || "تطبيق بدون اسم"),
-        element("small", "", token.domain || "لا يوجد نطاق")
-    );
-    const state = element("span", "token-state" + (token.active ? "" : " is-paused"), token.active ? "نشط" : "متوقف");
-    top.append(title, state);
+    title.append(element("strong", "", token.appName || "تطبيق بدون اسم"),
+        element("small", "", token.domain || "لا يوجد نطاق"));
+    top.append(title, element("span", "token-state" + (token.active ? "" : " is-paused"), token.active ? "نشط" : "متوقف"));
 
     const project = cachedProjects.find(item => Number(item.id) === Number(token.projectId));
     const meta = element("div", "token-meta-row");
@@ -210,28 +222,34 @@ function makeTokenCard(token) {
         meta.append(element("span", "token-meta-chip", labels[scope] || scope));
     });
 
+    const permissionNote = element("div", "token-permission-note");
+    const permissions = getTokenPermissionLabels(token);
+    permissions.categoryLabels.forEach(label => permissionNote.append(element("span","token-meta-chip","قسم: "+label)));
+    permissions.sizeLabels.forEach(label => permissionNote.append(element("span","token-meta-chip","حجم: "+label)));
+
+    const used = getTokenHourlyUsage(token);
     const usage = element("div", "token-usage");
-    const dailyLimit = Math.max(1, Number(token.dailyLimit || 200));
-    const used = token.lastRequestDate === currentUtcDate() ? Math.max(0, Number(token.requests || 0)) : 0;
     const usageHead = element("div", "token-usage-head");
-    usageHead.append(
-        element("span", "", "استهلاك اليوم"),
-        element("strong", "", used.toLocaleString("ar-MA") + " / " + dailyLimit.toLocaleString("ar-MA"))
-    );
+    usageHead.append(element("span", "", "استهلاك آخر 60 دقيقة"),
+        element("strong", "", used.toLocaleString("ar-MA") + " / 20"));
     const track = element("div", "quota-track");
     const bar = element("span");
-    bar.style.width = Math.min(100, (used / dailyLimit) * 100) + "%";
+    bar.style.width = Math.min(100, used / 20 * 100) + "%";
     track.append(bar);
     usage.append(usageHead, track);
-    if (used >= Math.ceil(dailyLimit * 0.8)) {
-        usage.append(element("small", "token-quota-warning", "تنبيه: استهلكت " + Math.round(used / dailyLimit * 100) + "% من الحصة اليومية."));
-    }
+    if (used >= 16) usage.append(element("small", "token-quota-warning",
+        "تنبيه: استهلكت " + Math.round(used / 20 * 100) + "% من حصة الساعة."));
+    const resetAt = token.hourlyWindowStart ? new Date(Date.parse(token.hourlyWindowStart) + 3600000) : null;
+    const usageCaption = element("div", "token-usage-caption");
+    usageCaption.append(
+        element("span", "", "20 خلفية في نافذة متحركة"),
+        element("span", "", resetAt && Number.isFinite(resetAt.getTime()) && used > 0 ? "تجدد: " + formatDate(resetAt) : "لم تبدأ النافذة بعد")
+    );
+    usage.append(usageCaption);
 
     const foot = element("div", "token-foot");
-    foot.append(
-        element("span", "", "آخر استخدام: " + formatDate(token.lastUsed)),
-        element("span", "", "أنشئ: " + formatDate(token.created))
-    );
+    foot.append(element("span", "", "آخر استخدام: " + formatDate(token.lastUsed)),
+        element("span", "", "أنشئ: " + formatDate(token.created)));
 
     const projectControl = element("div", "token-project-control");
     const projectSelect = element("select", "token-project-select");
@@ -252,7 +270,7 @@ function makeTokenCard(token) {
         try {
             const projectId = projectSelect.value ? Number(projectSelect.value) : null;
             const response = await apiFetch("/api/tokens/" + encodeURIComponent(token.id) + "/settings", {
-                method: "PATCH", body: JSON.stringify({ projectId })
+                method:"PATCH", body:JSON.stringify({projectId})
             });
             await readResponse(response);
             showToast("تم تحديث ارتباط المفتاح بالمشروع.");
@@ -264,29 +282,48 @@ function makeTokenCard(token) {
     });
     projectControl.append(projectSelect, saveProject);
 
-    const settings = element("button", "token-settings-button", "تعديل الصلاحيات والمدة");
+    const settings = element("button", "token-settings-button", "تعديل الصلاحيات والأقسام والأحجام");
     settings.type = "button";
     settings.addEventListener("click", async () => {
-        const currentScopes = Array.isArray(token.scopes) ? token.scopes : ["read:wallpapers","read:search","read:categories","read:trending"];
         const scopesText = window.prompt(
-            "أدخل الصلاحيات مفصولة بفاصلة:\nread:wallpapers, read:search, read:categories, read:trending",
-            currentScopes.join(", ")
+            "الصلاحيات مفصولة بفاصلة:\nread:wallpapers, read:search, read:categories, read:trending",
+            (token.scopes || ["read:wallpapers","read:search","read:categories","read:trending"]).join(", ")
         );
         if (scopesText === null) return;
         const scopes = [...new Set(scopesText.split(",").map(value => value.trim()).filter(Boolean))];
+
+        const categoryDefault = (token.allowedCategories || ["*"]).join(",");
+        const categoriesText = window.prompt(
+            "الأقسام مفصولة بفاصلة. اكتب * للسماح بجميع الأقسام.\n" +
+            developerCategoryCatalog.map(item => item.id + " = " + item.name).join("\n"),
+            categoryDefault
+        );
+        if (categoriesText === null) return;
+        const allowedCategories = categoriesText.trim() === "*" ? ["*"] :
+            [...new Set(categoriesText.split(",").map(value => value.trim()).filter(Boolean))];
+        if (!allowedCategories.length) return showToast("اختر قسماً واحداً على الأقل أو اكتب *.", true);
+
+        const sizesText = window.prompt("الأحجام: small, medium, large, original", (token.allowedImageSizes || ["small","medium","large","original"]).join(","));
+        if (sizesText === null) return;
+        const allowedImageSizes = [...new Set(sizesText.split(",").map(value => value.trim().toLowerCase()).filter(Boolean))];
+        if (!allowedImageSizes.length || allowedImageSizes.some(value => !["small","medium","large","original"].includes(value))) {
+            return showToast("الأحجام الصحيحة: small, medium, large, original.", true);
+        }
+
         const currentDays = token.expiresAt ? Math.max(0,Math.ceil((Date.parse(token.expiresAt)-Date.now())/86400000)) : 0;
         const defaultDays = [30,90,365].includes(currentDays) ? currentDays : (token.expiresAt ? 90 : 0);
         const expiryText = window.prompt("مدة الصلاحية بالأيام: 30 أو 90 أو 365 أو 0 بدون انتهاء", String(defaultDays));
         if (expiryText === null) return;
         const expiresInDays = Number(expiryText);
         if (![0,30,90,365].includes(expiresInDays)) return showToast("اختر 0 أو 30 أو 90 أو 365 يوماً.", true);
+
         settings.disabled = true;
         try {
             const response = await apiFetch("/api/tokens/" + encodeURIComponent(token.id) + "/settings", {
-                method: "PATCH", body: JSON.stringify({ scopes, expiresInDays })
+                method:"PATCH", body:JSON.stringify({scopes,expiresInDays,allowedCategories,allowedImageSizes})
             });
             await readResponse(response);
-            showToast("تم تحديث صلاحيات المفتاح ومدة صلاحيته.");
+            showToast("تم تحديث صلاحيات المفتاح والأقسام وأحجام الصور.");
             await loadTokens();
         } catch (error) {
             showToast(error.message || "تعذر تحديث إعدادات المفتاح.", true);
@@ -305,10 +342,9 @@ function makeTokenCard(token) {
     remove.type = "button";
     remove.addEventListener("click", () => deleteToken(token, remove));
     actions.append(toggle, rotate, remove);
-    card.append(top, meta, projectControl, settings, usage, foot, actions);
+    card.append(top, meta, permissionNote, projectControl, settings, usage, foot, actions);
     return card;
 }
-
 function renderTokens(tokens) {
     cachedTokens = Array.isArray(tokens) ? tokens : [];
     populateTokenFilters();
@@ -470,6 +506,123 @@ function bindDocumentation() {
     $("#copyCurlExample")?.addEventListener("click", () => copyText($("#curlSample").textContent, "تم نسخ مثال cURL."));
 }
 
+function updateCategorySelectionCount() {
+    const all = $("#allowAllCategories");
+    const count = $("#categorySelectionCount");
+    if (!count) return;
+    if (all?.checked) { count.textContent = "جميع الأقسام"; return; }
+    const selected = document.querySelectorAll('input[name="allowedCategory"]:checked').length;
+    count.textContent = selected.toLocaleString("ar-MA") + " قسم محدد";
+}
+
+function updateCategoryPickerState({clearWhenNarrowing = false} = {}) {
+    const all = $("#allowAllCategories");
+    const container = $("#apiCategoryGroups");
+    if (!all || !container) return;
+    const isAll = all.checked;
+    container.classList.toggle("is-all", isAll);
+    container.querySelectorAll('input[name="allowedCategory"]').forEach(input => {
+        input.disabled = isAll;
+        if (isAll) input.checked = true;
+        else if (clearWhenNarrowing) input.checked = false;
+    });
+    container.querySelectorAll("[data-category-group]").forEach(input => {
+        const children = Array.from(container.querySelectorAll('input[name="allowedCategory"]'))
+            .filter(child => child.dataset.group === input.value);
+        const checked = children.filter(child => child.checked).length;
+        input.disabled = isAll;
+        input.checked = isAll || (children.length > 0 && checked === children.length);
+        input.indeterminate = !isAll && checked > 0 && checked < children.length;
+    });
+    updateCategorySelectionCount();
+}
+
+function updateImageSizeSelectionCount() {
+    const selected = document.querySelectorAll('input[name="allowedImageSize"]:checked').length;
+    const node = $("#imageSizeSelectionCount");
+    if (node) node.textContent = selected.toLocaleString("ar-MA") + " أحجام";
+}
+
+function renderApiCategoryPicker() {
+    const container = $("#apiCategoryGroups");
+    if (!container) return;
+    container.replaceChildren();
+    if (!developerCategoryGroups.length || !developerCategoryCatalog.length) {
+        container.append(element("div", "empty-note", "تعذر تحميل دليل الأقسام."));
+        return;
+    }
+
+    developerCategoryGroups.forEach(group => {
+        const categories = developerCategoryCatalog.filter(category => String(category.group || "") === String(group.id));
+        if (!categories.length) return;
+        const card = element("section", "api-category-group");
+        const head = element("label", "api-category-group-head");
+        const groupToggle = element("input");
+        groupToggle.type = "checkbox";
+        groupToggle.value = group.id;
+        groupToggle.dataset.categoryGroup = "1";
+        head.append(groupToggle, element("strong", "", group.title));
+        const items = element("div", "api-category-options");
+
+        categories.forEach(category => {
+            const label = element("label", "api-category-option");
+            const checkbox = element("input");
+            checkbox.type = "checkbox";
+            checkbox.name = "allowedCategory";
+            checkbox.value = category.id;
+            checkbox.dataset.group = group.id;
+            label.append(checkbox, element("span", "", (category.emoji ? category.emoji + " " : "") + category.name));
+            items.append(label);
+            checkbox.addEventListener("change", () => {
+                const all = $("#allowAllCategories");
+                if (all?.checked) {
+                    all.checked = false;
+                    updateCategoryPickerState({clearWhenNarrowing:true});
+                    checkbox.checked = true;
+                }
+                updateCategoryPickerState();
+            });
+        });
+
+        groupToggle.addEventListener("change", () => {
+            const shouldCheck = groupToggle.checked;
+            const all = $("#allowAllCategories");
+            if (all?.checked) {
+                all.checked = false;
+                updateCategoryPickerState({clearWhenNarrowing:true});
+            }
+            items.querySelectorAll('input[name="allowedCategory"]').forEach(input => { input.checked = shouldCheck; });
+            updateCategoryPickerState();
+        });
+        card.append(head, items);
+        container.append(card);
+    });
+
+    updateCategoryPickerState();
+}
+
+async function loadDeveloperCategoryCatalog() {
+    if (developerCategoryLoadPromise) return developerCategoryLoadPromise;
+    developerCategoryLoadPromise = (async () => {
+        try {
+            const response = await fetch("/data/categories.json", {cache:"force-cache"});
+            if (!response.ok) throw new Error("Category catalogue HTTP " + response.status);
+            const data = await response.json();
+            developerCategoryCatalog = Array.isArray(data.categories) ? data.categories : [];
+            developerCategoryGroups = Array.isArray(data.groups) ? data.groups : [];
+            renderApiCategoryPicker();
+            if (cachedTokens.length) renderTokens(cachedTokens);
+        } catch (error) {
+            console.error("DEVELOPER CATEGORY CATALOG:", error);
+            const container = $("#apiCategoryGroups");
+            if (container) container.replaceChildren(element("div","empty-note","تعذر تحميل الأقسام. أعد تحميل الصفحة."));
+            developerCategoryCatalog = [];
+            developerCategoryGroups = [];
+        }
+    })();
+    return developerCategoryLoadPromise;
+}
+
 async function handleCreateToken(event) {
     event.preventDefault();
     if (!currentUser) {
@@ -485,7 +638,10 @@ async function handleCreateToken(event) {
         $("#appDomain").focus();
         return;
     }
-    const dailyLimit = Number($("#rateLimit").value);
+    const allCategories = $("#allowAllCategories")?.checked === true;
+    const allowedCategories = allCategories ? ["*"] :
+        Array.from(document.querySelectorAll('input[name="allowedCategory"]:checked')).map(input => input.value);
+    const allowedImageSizes = Array.from(document.querySelectorAll('input[name="allowedImageSize"]:checked')).map(input => input.value);
     const projectIdValue = $("#projectSelect")?.value || "";
     const projectId = projectIdValue ? Number(projectIdValue) : null;
     const environment = $("#tokenEnvironment")?.value === "test" ? "test" : "live";
@@ -496,8 +652,16 @@ async function handleCreateToken(event) {
         $("#appName").focus();
         return;
     }
-    if (![20, 50, 100, 200].includes(dailyLimit)) {
-        showToast("اختر حصة يومية صحيحة.", true);
+    if (!developerCategoryCatalog.length) {
+        showToast("تعذر تحميل دليل الأقسام. أعد تحديث الصفحة ثم حاول مجدداً.", true);
+        return;
+    }
+    if (!allowedCategories.length) {
+        showToast("اختر قسماً واحداً على الأقل أو فعّل جميع الأقسام.", true);
+        return;
+    }
+    if (!allowedImageSizes.length) {
+        showToast("اختر حجماً واحداً على الأقل للصور.", true);
         return;
     }
     if (projectId !== null && (!Number.isSafeInteger(projectId) || !cachedProjects.some(project => Number(project.id) === projectId))) {
@@ -518,12 +682,17 @@ async function handleCreateToken(event) {
     try {
         const response = await apiFetch("/api/tokens/create", {
             method: "POST",
-            body: JSON.stringify({ appName, domain, dailyLimit, projectId, environment, expiresInDays, scopes })
+            body: JSON.stringify({ appName, domain, projectId, environment, expiresInDays, scopes, allowedCategories, allowedImageSizes })
         });
         const data = await readResponse(response);
         if (!data.token?.token) throw new Error("تم إنشاء المفتاح لكن لم نستلم قيمته. راجع قائمة المفاتيح.");
         form.reset();
-        $("#rateLimit").value = "100";
+        if ($("#allowAllCategories")) {
+            $("#allowAllCategories").checked = true;
+            updateCategoryPickerState();
+        }
+        document.querySelectorAll('input[name="allowedImageSize"]').forEach(input => { input.checked = true; });
+        updateImageSizeSelectionCount();
         if ($("#tokenEnvironment")) $("#tokenEnvironment").value = "live";
         if ($("#tokenExpiry")) $("#tokenExpiry").value = "90";
         document.querySelectorAll('input[name="tokenScope"]').forEach(input => { input.checked = true; });
@@ -826,8 +995,10 @@ const API_ERROR_GUIDE = [
     {code:"401",key:"API_KEY_EXPIRED",title:"انتهت صلاحية المفتاح",reason:"وصل المفتاح إلى تاريخ انتهاء صلاحيته.",fix:"أنشئ مفتاحاً جديداً أو جدّد المفتاح، ثم حدّثه في إعدادات الخادم."},
     {code:"403",key:"API_ORIGIN_BLOCKED",title:"النطاق غير مسموح",reason:"الطلب قادم من نطاق لا يطابق النطاق المسجل للمفتاح.",fix:"راجع النطاق المسجل مع المفتاح. طلبات المتصفح يجب أن تطابقه، واحتفظ بالمفتاح على خادمك."},
     {code:"403",key:"API_SCOPE_DENIED",title:"صلاحية المفتاح غير كافية",reason:"المفتاح لا يملك إذن قراءة نقطة API المطلوبة.",fix:"أنشئ مفتاحاً بصلاحية القراءة المناسبة أو أعد إصدار المفتاح بصلاحيات أوسع حسب حاجتك."},
+    {code:"403",key:"API_CATEGORY_DENIED",title:"القسم غير مسموح لهذا المفتاح",reason:"المفتاح لا يملك صلاحية جلب الخلفيات من القسم المطلوب.",fix:"اختر قسماً مسموحاً أو عدّل allowedCategories من إعدادات المفتاح."},
+    {code:"403",key:"API_IMAGE_SIZE_DENIED",title:"حجم الصورة غير مسموح",reason:"حجم الصورة المطلوب غير موجود ضمن أحجام المفتاح المسموحة.",fix:"استخدم small أو medium أو large أو original ضمن اختيارات المفتاح، أو عدّل صلاحيات الأحجام."},
     {code:"404",key:"WALLPAPER_NOT_FOUND / TOKEN_NOT_FOUND",title:"العنصر غير موجود",reason:"معرّف الخلفية أو المفتاح المطلوب غير موجود ضمن حسابك.",fix:"تحقق من المعرّف، ومن أنك تستعمل المفتاح الذي يخص حسابك."},
-    {code:"429",key:"DAILY_WALLPAPER_LIMIT_REACHED",title:"انتهت الحصة اليومية",reason:"استهلك المفتاح عدد الخلفيات المسموح به لليوم.",fix:"راجع الحصة المتبقية، وقلل عدد النتائج أو انتظر إعادة ضبط الحصة اليومية بتوقيت UTC."},
+    {code:"429",key:"HOURLY_WALLPAPER_LIMIT_REACHED",title:"انتهت حصة الساعة",reason:"استهلك المفتاح 20 خلفية خلال نافذة آخر 60 دقيقة.",fix:"راجع remainingThisHour وresetsAt، أو انتظر انتهاء النافذة الحالية."},
     {code:"429",key:"RATE_LIMITED",title:"طلبات كثيرة خلال وقت قصير",reason:"تجاوز التطبيق حد الطلبات الآمن في الدقيقة أو اليوم.",fix:"أضف تخزيناً مؤقتاً وأعد المحاولة تدريجياً مع تأخير متزايد."},
     {code:"503",key:"API_AUTH_UNAVAILABLE / DEVELOPER_API_UNAVAILABLE",title:"الخدمة غير متاحة مؤقتاً",reason:"تعذر التحقق من المفتاح أو قراءة بيانات المكتبة أو الوصول إلى خدمة الحصص.",fix:"أعد المحاولة بعد قليل. إذا استمرت المشكلة فأرسل رمز الخطأ ووقته إلى الدعم دون مشاركة المفتاح."},
     {code:"504",key:"PLAYGROUND_TIMEOUT",title:"انتهت مهلة المختبر",reason:"لم تكتمل استجابة نقطة API خلال المهلة المحددة.",fix:"قلل عدد النتائج، وتحقق من الاتصال، ثم أعد المحاولة."}
@@ -890,6 +1061,7 @@ async function runPlayground() {
         category:$("#playgroundCategory").value.trim(),
         device:$("#playgroundDevice").value,
         quality:$("#playgroundQuality").value,
+        imageSize:$("#playgroundImageSize")?.value || "medium",
         limit:Number($("#playgroundLimit").value)
     };
     button.disabled = true;
@@ -922,10 +1094,10 @@ async function runPlayground() {
 
 function buildGeneratedEndpoint(endpoint, search) {
     const paths = {wallpapers:"/api/v1/wallpapers",search:"/api/v1/search",random:"/api/v1/wallpapers/random",trending:"/api/v1/trending",categories:"/api/v1/categories"};
-    if (endpoint === "detail") return "/api/v1/wallpapers/123";
+    if (endpoint === "detail") return "/api/v1/wallpapers/123?imageSize=medium";
     const path = paths[endpoint] || paths.wallpapers;
-    if (endpoint === "search") return path + "?q=" + encodeURIComponent(search || "nature") + "&limit=10";
-    if (["wallpapers","random","trending"].includes(endpoint)) return path + "?limit=10";
+    if (endpoint === "search") return path + "?q=" + encodeURIComponent(search || "nature") + "&limit=10&imageSize=medium";
+    if (["wallpapers","random","trending"].includes(endpoint)) return path + "?limit=10&imageSize=medium";
     return path;
 }
 
@@ -1036,6 +1208,12 @@ function generateCodeSample() {
 }
 
 function bindDeveloperSuite() {
+    void loadDeveloperCategoryCatalog();
+    $("#allowAllCategories")?.addEventListener("change", () =>
+        updateCategoryPickerState({clearWhenNarrowing:!$("#allowAllCategories").checked}));
+    document.querySelectorAll('input[name="allowedImageSize"]').forEach(input =>
+        input.addEventListener("change", updateImageSizeSelectionCount));
+    updateImageSizeSelectionCount();
     $("#createProjectForm")?.addEventListener("submit", createProject);
     $("#refreshLogs")?.addEventListener("click", loadApiLogs);
     ["logsDays","logsStatus","logsToken"].forEach(id => $("#" + id)?.addEventListener("change", loadApiLogs));
