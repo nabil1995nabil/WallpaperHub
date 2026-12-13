@@ -2170,5 +2170,5 @@ body.dark .wallpaperhub-pick-badge{
 .home-category-loading{display:flex;align-items:center;justify-content:center;gap:8px;min-height:34px;margin:-4px 0 9px;color:var(--muted);font-size:10px}
 .home-category-empty{display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:10px;border-radius:13px;background:var(--surface);color:var(--muted);font-size:11px;text-align:center}
 .home-category-retry{border:0;background:transparent;color:#5865db;font:inherit;font-weight:800;cursor:pointer}
-@keyframes homeMiniSpin{to{transform:rotate(360deg)}
+@keyframes homeMiniSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.home-mini-spinner{animation:none}}
