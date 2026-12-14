@@ -369,6 +369,6 @@ body.video-mode .video-transport #videoMute{display:none}
   html{scroll-behavior:auto}
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.001ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important}
 }
-\n
+
 /* Keep the native chooser usable after restoring the previous editor layout. */
-.file-picker-input{position:fixed!important;right:0!important;bottom:0!important;width:1px!important;height:1px!important;min-width:1px!important;min-height:1px!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;z-index:-1!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+.file-picker-input{position:absolute!important;width:1px!important;height:1px!important;min-width:1px!important;min-height:1px!important;margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important}
