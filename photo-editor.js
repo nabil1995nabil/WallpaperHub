@@ -25,9 +25,9 @@ $("[data-editor-mode-link]").forEach(link=>{
 });
 let img=null, zoom=1, ratio=editorMode==="wallpaper"?"9:16":"free", drawMode=null, history=[], hi=-1, draggingText=null, selectedElement=null, pointerDown=false, activeStickerTab="emoji", exportQuality=0.92;
 let imageLoadToken=0;
-const isImageFile=f=>Boolean(f&&((/^image\\//i.test(f.type||"")&&!/svg/i.test(f.type||""))||/\\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(f.name||"")));
-const isVideoFile=f=>Boolean(f&&((/^video\\//i.test(f.type||""))||/\\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name||"")));
-const isAudioFile=f=>Boolean(f&&((/^audio\\//i.test(f.type||""))||/\\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name||"")));
+const isImageFile=f=>Boolean(f&&((/^image\//i.test(f.type||"")&&!/svg/i.test(f.type||""))||/\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(f.name||"")));
+const isVideoFile=f=>Boolean(f&&((/^video\//i.test(f.type||""))||/\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name||"")));
+const isAudioFile=f=>Boolean(f&&((/^audio\//i.test(f.type||""))||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name||"")));
 const activePointers=new Map(); let pinchStartDistance=0, pinchStartZoom=1, pinchActive=false;
 let state={brightness:0,contrast:0,saturation:0,temperature:0,tint:0,fade:0,sharpness:0,opacity:100,vignette:0,glow:0,grain:0,blur:0,edge:0,filter:"none",rot:0,fh:1,fv:1,draw:[],texts:[],stickers:[],frame:"none",frameSize:0,background:"none"};
 
@@ -444,20 +444,22 @@ function videoTotalDuration(){
 function videoSelectClip(i){
   if(!videoState.clips[i])return;
   videoState.active=i;
-  const c=videoCurrentClip();
-  videoEl.src=c.url;
-  videoEl.load();
-  videoState.speed=c.speed||1;
-  videoState.volume=c.volume??1;
-  videoState.trimStart=c.start||0;
-  videoState.trimEnd=c.end??c.duration;
-  videoEl.playbackRate=videoState.speed;
-  videoEl.volume=videoState.volume;
-  videoEl.currentTime=Math.min(videoState.trimStart,Math.max(0,(c.duration||0)-.02));
-  videoSyncControls();
-  videoRenderTimeline();
-  videoSyncMusicToPlayhead();
-  note(`المقطع ${i+1} جاهز للتحرير`);
+  const clip=videoCurrentClip();
+  try{videoEl.pause()}catch(_error){}
+  videoEl.src=clip.url;videoEl.load();
+  videoState.speed=clip.speed||1;videoState.volume=clip.volume??1;
+  videoState.trimStart=clip.start||0;videoState.trimEnd=clip.end??clip.duration;
+  videoEl.playbackRate=videoState.speed;videoEl.volume=videoState.volume;
+  const positionWhenReady=()=>{
+    if(videoCurrentClip()!==clip)return;
+    const duration=Number.isFinite(videoEl.duration)?videoEl.duration:(clip.duration||0);
+    try{videoEl.currentTime=Math.min(videoState.trimStart,Math.max(0,duration-.02))}catch(_error){}
+    videoSyncControls();videoRenderTimeline();videoSyncMusicToPlayhead();videoDrawFrame();
+  };
+  if(videoEl.readyState>=1)positionWhenReady();
+  else videoEl.addEventListener("loadedmetadata",positionWhenReady,{once:true});
+  videoSyncControls();videoRenderTimeline();
+  note("المقطع "+(i+1)+" جاهز للتحرير");
 }
 function videoAddFiles(files){
   const list=[...files].filter(isVideoFile);
