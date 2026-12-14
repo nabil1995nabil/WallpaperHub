@@ -10,7 +10,7 @@ const editorModeCopy={
  video:{label:"محرر الفيديو",import:"استيراد فيديو",title:"أنشئ فيديوك بأسلوبك",description:"أضف مقطعاً أو عدة مقاطع، رتّبها على الخط الزمني ثم حرّرها وصدّرها.",pick:"اختيار فيديو",video:"إضافة عدة فيديوهات",formats:"MP4 · WEBM · MOV — يعتمد التشغيل والتصدير على دعم المتصفح"}
 }[editorMode];
 document.body.classList.add("editor-mode-"+editorMode);
-file.accept=editorMode==="video"?"video/*":"image/*";
+file.accept=editorMode==="video"?"video/*,.mp4,.m4v,.mov,.webm":"image/*,.jpg,.jpeg,.png,.webp,.avif,.gif,.bmp,.heic,.heif";
 $("#editorModeLabel").textContent=editorModeCopy.label;
 $("#importLabel").textContent=editorModeCopy.import;
 $("#emptyTitle").textContent=editorModeCopy.title;
@@ -24,6 +24,10 @@ $("[data-editor-mode-link]").forEach(link=>{
  if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
 });
 let img=null, zoom=1, ratio=editorMode==="wallpaper"?"9:16":"free", drawMode=null, history=[], hi=-1, draggingText=null, selectedElement=null, pointerDown=false, activeStickerTab="emoji", exportQuality=0.92;
+let imageLoadToken=0;
+const isImageFile=f=>Boolean(f&&((/^image\\//i.test(f.type||"")&&!/svg/i.test(f.type||""))||/\\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(f.name||"")));
+const isVideoFile=f=>Boolean(f&&((/^video\\//i.test(f.type||""))||/\\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name||"")));
+const isAudioFile=f=>Boolean(f&&((/^audio\\//i.test(f.type||""))||/\\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name||"")));
 const activePointers=new Map(); let pinchStartDistance=0, pinchStartZoom=1, pinchActive=false;
 let state={brightness:0,contrast:0,saturation:0,temperature:0,tint:0,fade:0,sharpness:0,opacity:100,vignette:0,glow:0,grain:0,blur:0,edge:0,filter:"none",rot:0,fh:1,fv:1,draw:[],texts:[],stickers:[],frame:"none",frameSize:0,background:"none"};
 
@@ -42,10 +46,15 @@ function requestRender(){
   if(renderFrameId)return;
   renderFrameId=requestAnimationFrame(()=>{renderFrameId=0;render()});
 }
-function snap(){return{state:JSON.parse(JSON.stringify(state)),src:c.toDataURL("image/png"),w:c.width,h:c.height}}
+function snap(){return{state:JSON.parse(JSON.stringify(state)),image:img,w:c.width,h:c.height}}
 function save(){history=history.slice(0,hi+1);history.push(snap());if(history.length>8)history.shift();hi=history.length-1;buttons()}
 function buttons(){$("#undo").disabled=hi<=0;$("#redo").disabled=hi>=history.length-1}
-function restore(s){const q=new Image();q.onload=()=>{state=JSON.parse(JSON.stringify(s.state));c.width=s.w;c.height=s.h;x.clearRect(0,0,c.width,c.height);x.drawImage(q,0,0);sync();render();fit();};q.src=s.src}
+function restore(s){
+  img=s.image||null;state=JSON.parse(JSON.stringify(s.state));c.width=s.w;c.height=s.h;c.hidden=!img;
+  $("#emptyStage")?.classList.toggle("hidden",Boolean(img));$("#inlineControls")?.classList.toggle("has-image",Boolean(img));
+  $("#info").textContent=img?(c.width+" × "+c.height+"px"):"لم يتم اختيار ملف";$("#sizeInfo").textContent=img?(c.width+" × "+c.height+"px"):"—";
+  render();sync();if(img)fit();
+}
 function sync(){
   [...defs,...effects,...extraLight.map(a=>a[0])].forEach(k=>{const e=$("#"+k),v=$("#"+k+"V");if(e)e.value=state[k]??0;if(v)v.textContent=state[k]??0});
   $("#blur").value=state.blur;$("#blurV").textContent=state.blur;$("#edge").value=state.edge;$("#edgeV").textContent=state.edge;
@@ -53,23 +62,49 @@ function sync(){
 }
 function fit(){if(!img||!c.width||!c.height)return;const r=stage.getBoundingClientRect();if(r.width<48||r.height<48)return;zoom=Math.max(.05,Math.min((r.width-40)/c.width,(r.height-40)/c.height,1));applyZoom()}
 function applyZoom(){zoom=Math.max(.15,Math.min(5,zoom));c.style.width=Math.max(1,c.width*zoom)+"px";c.style.height=Math.max(1,c.height*zoom)+"px";$("#zoom").textContent=Math.round(zoom*100)+"%"}
-function load(f){
+function loadImageElement(file){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file),image=new Image();
+    image.decoding="async";
+    image.onload=()=>{URL.revokeObjectURL(url);resolve(image)};
+    image.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("تعذر قراءة الصورة في هذا المتصفح"))};
+    image.src=url;
+  });
+}
+async function load(f){
   if(!f)return;
-  if(!f.type?.startsWith("image/"))return note("اختر صورة صالحة");
-  const u=URL.createObjectURL(f),q=new Image();
-  q.onload=()=>{
-    try{
-      // Guard against extremely large images that can exhaust mobile canvas memory.
-      const maxSide=5000,maxPixels=8000000,scale=Math.min(1,maxSide/q.naturalWidth,maxSide/q.naturalHeight,Math.sqrt(maxPixels/(q.naturalWidth*q.naturalHeight)));
-      c.width=Math.max(1,Math.round(q.naturalWidth*scale));c.height=Math.max(1,Math.round(q.naturalHeight*scale));
-      img=q;selectedElement=null;drawMode=null;state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;c.hidden=false;
-      $("#inlineControls")?.classList.add("has-image");$("#emptyStage")?.classList.add("hidden");
-      $("#info").textContent=`${c.width} × ${c.height}px`;$("#sizeInfo").textContent=`${c.width} × ${c.height}px`;
-      history=[];hi=-1;x.clearRect(0,0,c.width,c.height);render();save();fit();sync();note(scale<1?"تم تحميل الصورة مع تحسين حجمها للأداء":"تم تحميل الصورة");
-    }catch(err){note("تعذر فتح الصورة في هذا الجهاز");}
-    URL.revokeObjectURL(u);
-  };
-  q.onerror=()=>{URL.revokeObjectURL(u);note("تعذر قراءة الصورة؛ جرّب ملفًا آخر")};q.src=u;
+  const request=++imageLoadToken;
+  if(!isImageFile(f)){note("هذا الملف ليس صورة مدعومة. اختر JPG أو PNG أو WEBP أو AVIF");return}
+  if(!f.size){note("ملف الصورة فارغ أو غير مكتمل");return}
+  if(f.size>50*1024*1024){note("حجم الصورة كبير جدًا؛ اختر صورة أصغر من 50MB");return}
+  note("جاري تحميل الصورة...");
+  let decoded=null;
+  try{
+    if(typeof createImageBitmap==="function"){try{decoded=await createImageBitmap(f)}catch(_error){}}
+    if(!decoded)decoded=await loadImageElement(f);
+    if(request!==imageLoadToken){decoded.close?.();return}
+    let sourceWidth=decoded.naturalWidth||decoded.width||0;
+    let sourceHeight=decoded.naturalHeight||decoded.height||0;
+    if(!sourceWidth||!sourceHeight)throw new Error("تعذر تحديد أبعاد الصورة");
+    const scale=Math.min(1,5000/sourceWidth,5000/sourceHeight,Math.sqrt(8000000/(sourceWidth*sourceHeight)));
+    let targetWidth=Math.max(1,Math.round(sourceWidth*scale));
+    let targetHeight=Math.max(1,Math.round(sourceHeight*scale));
+    if(scale<1&&typeof createImageBitmap==="function"){
+      try{const smaller=await createImageBitmap(decoded,{resizeWidth:targetWidth,resizeHeight:targetHeight,resizeQuality:"high"});decoded.close?.();decoded=smaller;targetWidth=decoded.width;targetHeight=decoded.height}catch(_error){}
+    }
+    if(request!==imageLoadToken){decoded.close?.();return}
+    c.width=targetWidth;c.height=targetHeight;
+    img=decoded;selectedElement=null;drawMode=null;draggingText=null;pointerDown=false;
+    state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;
+    c.hidden=false;$("#inlineControls")?.classList.add("has-image");$("#emptyStage")?.classList.add("hidden");
+    $("#info").textContent=c.width+" × "+c.height+"px";$("#sizeInfo").textContent=c.width+" × "+c.height+"px";
+    history=[];hi=-1;render();save();fit();sync();
+    note(scale<1?"تم تحميل الصورة مع تحسين حجمها للأداء":"تم تحميل الصورة بنجاح");
+  }catch(error){
+    if(request!==imageLoadToken)return;
+    console.error("EDITOR IMAGE LOAD:",error);
+    note(/heic|heif/i.test(f.name||"")?"هذا المتصفح لا يدعم صيغة HEIC؛ حوّل الصورة إلى JPG أو PNG":"تعذر فتح الصورة. جرّب صورة JPG أو PNG أو WEBP أخرى");
+  }
 }
 function openEditorFilePicker(){
   if(!file)return note("تعذر الوصول إلى أداة اختيار الملفات");
@@ -255,7 +290,15 @@ function textLayer(){state.texts.forEach(t=>{x.save();x.translate(t.x,t.y);x.rot
 function stickerLayer(){state.stickers.forEach(s=>{x.save();x.translate(s.x,s.y);x.rotate((s.r||0)*Math.PI/180);x.globalAlpha=s.o??1;x.font=`${s.s}px Arial`;x.textAlign="center";x.textBaseline="middle";x.fillText(s.t,0,0);x.restore()})}
 function render(){
  if(!img){if(document.body.classList.contains("video-mode"))videoDrawFrame();return}x.clearRect(0,0,c.width,c.height);
- if(state.background!=="none"){x.save();if(state.background==="black")x.fillStyle="#050505";else if(state.background==="white")x.fillStyle="#fff";else if(state.background==="gradient"){let g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,"#6d5dfc");g.addColorStop(1,"#e85cf7");x.fillStyle=g}else if(state.background==="grid"){x.fillStyle="#151822";x.fillRect(0,0,c.width,c.height);x.strokeStyle="#ffffff18";for(let i=0;i<c.width;i+=50){x.beginPath();x.moveTo(i,0);x.lineTo(i,c.height);x.stroke()}for(let j=0;j<c.height;j+=50){x.beginPath();x.moveTo(0,j);x.lineTo(c.width,j);x.stroke()}}else if(state.background==="dots"){x.fillStyle="#12151c";x.fillRect(0,0,c.width,c.height);x.fillStyle="#ffffff20";for(let i=10;i<c.width;i+=28)for(let j=10;j<c.height;j+=28)x.fillRect(i,j,2,2)}x.restore()}
+ if(state.background!=="none"){
+  x.save();
+  if(state.background==="black"){x.fillStyle="#050505";x.fillRect(0,0,c.width,c.height)}
+  else if(state.background==="white"){x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height)}
+  else if(state.background==="gradient"){let g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,"#6d5dfc");g.addColorStop(1,"#e85cf7");x.fillStyle=g;x.fillRect(0,0,c.width,c.height)}
+  else if(state.background==="grid"){x.fillStyle="#151822";x.fillRect(0,0,c.width,c.height);x.strokeStyle="#ffffff18";for(let i=0;i<c.width;i+=50){x.beginPath();x.moveTo(i,0);x.lineTo(i,c.height);x.stroke()}for(let j=0;j<c.height;j+=50){x.beginPath();x.moveTo(0,j);x.lineTo(c.width,j);x.stroke()}}
+  else if(state.background==="dots"){x.fillStyle="#12151c";x.fillRect(0,0,c.width,c.height);x.fillStyle="#ffffff20";for(let i=10;i<c.width;i+=28)for(let j=10;j<c.height;j+=28)x.fillRect(i,j,2,2)}
+  x.restore();
+ }
  x.save();x.translate(c.width/2,c.height/2);x.scale(state.fh,state.fv);x.rotate(state.rot*Math.PI/180);x.filter=baseFilter();x.drawImage(img,-c.width/2,-c.height/2,c.width,c.height);x.restore();
  if(state.temperature){x.save();x.globalAlpha=Math.abs(state.temperature)/800;x.fillStyle=state.temperature>0?"#ff8a45":"#48aaff";x.fillRect(0,0,c.width,c.height);x.restore()}
  if(state.vignette){let g=x.createRadialGradient(c.width/2,c.height/2,Math.min(c.width,c.height)*.15,c.width/2,c.height/2,Math.max(c.width,c.height)*.72);g.addColorStop(0,"transparent");g.addColorStop(1,`rgba(0,0,0,${state.vignette/110})`);x.fillStyle=g;x.fillRect(0,0,c.width,c.height)}
@@ -365,7 +408,7 @@ const videoState = {
 const videoMusicPlayer=$("#videoMusicSource");let videoMusicObjectUrl=null;
 function videoTimelineOffset(){const before=videoState.clips.slice(0,videoState.active).reduce((s,q)=>s+Math.max(0,(q.end??q.duration)-(q.start??0))/(q.speed||1),0);const clip=videoCurrentClip();return before+(clip?Math.max(0,videoEl.currentTime-(clip.start||0))/(clip.speed||1):0)}
 function videoSyncMusicToPlayhead(force=false){if(!videoMusicObjectUrl||!videoMusicPlayer||videoState.playing&&!force)return;try{const d=videoMusicPlayer.duration,t=Math.max(0,videoTimelineOffset()),s=Number.isFinite(d)&&d>0?t%d:t;if(!Number.isFinite(d)||Math.abs(videoMusicPlayer.currentTime-s)>.35)videoMusicPlayer.currentTime=s}catch(_error){}}
-function videoLoadMusic(file){if(!file||!file.type.startsWith("audio/"))return note("اختر ملفاً صوتياً صالحاً");if(videoMusicObjectUrl)URL.revokeObjectURL(videoMusicObjectUrl);videoMusicObjectUrl=URL.createObjectURL(file);videoMusicPlayer.src=videoMusicObjectUrl;videoMusicPlayer.loop=true;videoMusicPlayer.volume=.72;$("#videoMusicLabel").textContent=file.name;$("#videoMusicStatus").textContent="تمت إضافة الموسيقى. ستبدأ مع تشغيل المشروع." ;$("#videoMusicRemove").disabled=false;videoMusicPlayer.load();note("تمت إضافة المسار الصوتي")}
+function videoLoadMusic(file){if(!isAudioFile(file))return note("اختر ملفاً صوتياً صالحاً");if(videoMusicObjectUrl)URL.revokeObjectURL(videoMusicObjectUrl);videoMusicObjectUrl=URL.createObjectURL(file);videoMusicPlayer.src=videoMusicObjectUrl;videoMusicPlayer.loop=true;videoMusicPlayer.volume=.72;$("#videoMusicLabel").textContent=file.name;$("#videoMusicStatus").textContent="تمت إضافة الموسيقى. ستبدأ مع تشغيل المشروع." ;$("#videoMusicRemove").disabled=false;videoMusicPlayer.load();note("تمت إضافة المسار الصوتي")}
 function videoRemoveMusic(){if(videoMusicPlayer){videoMusicPlayer.pause();videoMusicPlayer.removeAttribute("src");videoMusicPlayer.load()}if(videoMusicObjectUrl){URL.revokeObjectURL(videoMusicObjectUrl);videoMusicObjectUrl=null}const l=$("#videoMusicLabel");if(l)l.textContent="لم تتم إضافة مسار صوتي";const s=$("#videoMusicStatus");if(s)s.textContent="يمكنك إضافة ملف صوتي للمشروع، وسيُضمّن في التصدير عندما يدعم المتصفح التقاط مسار الصوت.";const r=$("#videoMusicRemove");if(r)r.disabled=true}
 
 function videoFmt(s){
@@ -417,7 +460,7 @@ function videoSelectClip(i){
   note(`المقطع ${i+1} جاهز للتحرير`);
 }
 function videoAddFiles(files){
-  const list=[...files].filter(f=>f.type.startsWith("video/"));
+  const list=[...files].filter(isVideoFile);
   if(!list.length)return;
   if(videoState.clips.length===0){state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0}
   let pending=Promise.resolve();
@@ -712,12 +755,12 @@ function closeVideoProject(){
 }
 file.onchange=e=>{
  const f=e.target.files?.[0];if(!f)return;
- if(f.type?.startsWith("video/")){
+ if(isVideoFile(f)){
    if(editorMode!=="video"){note("انتقل إلى محرر الفيديو لاستيراد المقاطع");file.value="";return}
    if(videoState.mode)closeVideoProject();
    videoAddFiles([f]);file.value="";return;
  }
- if(!f.type?.startsWith("image/")){note("نوع الملف غير مدعوم");file.value="";return}
+ if(!isImageFile(f)){note("نوع الملف غير مدعوم. اختر صورة JPG أو PNG أو WEBP أو AVIF");file.value="";return}
  if(editorMode==="video"){note("هذا الوضع مخصص للفيديو. اختر مقطعاً بصيغة MP4 أو WEBM أو MOV");file.value="";return}
  if(videoState.mode)closeVideoProject();
  load(f);file.value="";
