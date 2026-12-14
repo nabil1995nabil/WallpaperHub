@@ -443,18 +443,21 @@ function videoTotalDuration(){
 }
 function videoSelectClip(i){
   if(!videoState.clips[i])return;
-  videoState.active=i;
+  const resumeAfterSelection=videoState.playing&&!videoState.exporting;
+  videoState.active=i;videoState.playing=false;
   const clip=videoCurrentClip();
   try{videoEl.pause()}catch(_error){}
   videoEl.src=clip.url;videoEl.load();
   videoState.speed=clip.speed||1;videoState.volume=clip.volume??1;
   videoState.trimStart=clip.start||0;videoState.trimEnd=clip.end??clip.duration;
   videoEl.playbackRate=videoState.speed;videoEl.volume=videoState.volume;
+  $("#videoPlay").textContent="▶";
   const positionWhenReady=()=>{
     if(videoCurrentClip()!==clip)return;
     const duration=Number.isFinite(videoEl.duration)?videoEl.duration:(clip.duration||0);
     try{videoEl.currentTime=Math.min(videoState.trimStart,Math.max(0,duration-.02))}catch(_error){}
     videoSyncControls();videoRenderTimeline();videoSyncMusicToPlayhead();videoDrawFrame();
+    if(resumeAfterSelection){videoEl.play().then(()=>{videoState.playing=true;if(videoMusicObjectUrl)videoMusicPlayer.play().catch(()=>{});videoStartLoop()}).catch(()=>{videoState.playing=false;note("تعذر متابعة تشغيل الفيديو")})}
   };
   if(videoEl.readyState>=1)positionWhenReady();
   else videoEl.addEventListener("loadedmetadata",positionWhenReady,{once:true});
@@ -463,35 +466,40 @@ function videoSelectClip(i){
 }
 function videoAddFiles(files){
   const list=[...files].filter(isVideoFile);
-  if(!list.length)return;
+  if(!list.length){note("اختر ملف فيديو بصيغة MP4 أو MOV أو WEBM");return}
   if(videoState.clips.length===0){state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0}
+  const firstNewIndex=videoState.clips.length;
   let pending=Promise.resolve();
   list.forEach(f=>{
     pending=pending.then(()=>new Promise(resolve=>{
-      const url=URL.createObjectURL(f);
-      videoState.objectUrls.push(url);
-      const probe=document.createElement("video");
+      const url=URL.createObjectURL(f),probe=document.createElement("video");
       probe.preload="metadata";
-      probe.onloadedmetadata=()=>{
-        videoState.clips.push({file:f,url,duration:probe.duration,start:0,end:probe.duration,speed:1,volume:1,name:f.name});
-        resolve();
+      let settled=false;
+      const finish=ok=>{
+        if(settled)return;settled=true;clearTimeout(timer);
+        probe.onloadedmetadata=null;probe.onerror=null;probe.onabort=null;
+        if(ok&&probe.videoWidth>0&&probe.videoHeight>0&&Number.isFinite(probe.duration)&&probe.duration>0){
+          videoState.objectUrls.push(url);
+          videoState.clips.push({file:f,url,duration:probe.duration,start:0,end:probe.duration,speed:1,volume:1,name:f.name});
+          resolve(true);
+        }else{URL.revokeObjectURL(url);resolve(false)}
       };
-      probe.onerror=()=>resolve();
-      probe.src=url;
+      const timer=setTimeout(()=>finish(false),15000);
+      probe.onloadedmetadata=()=>finish(true);probe.onerror=()=>finish(false);probe.onabort=()=>finish(false);
+      probe.src=url;probe.load();
     }));
   });
   pending.then(()=>{
-    if(!videoState.clips.length)return;
-    videoState.mode=true;
-    img=null;
-    $("#inlineControls")?.classList.remove("has-image");
+    if(!videoState.clips.length){note("تعذر قراءة الفيديو؛ جرّب MP4 أو WEBM مدعومًا");return}
+    videoState.mode=true;img=null;$("#inlineControls")?.classList.remove("has-image");
     videoOpenDeck(true);
-    videoSelectClip(Math.max(0,videoState.clips.length-list.length));
+    if(firstNewIndex<videoState.clips.length)videoSelectClip(firstNewIndex);
+    else videoSelectClip(Math.max(0,Math.min(videoState.active,videoState.clips.length-1)));
     $("#emptyStage")?.classList.add("hidden");c.hidden=false;
     $("#info").textContent="فيديو · "+videoState.clips.length+" مقطع";
     $("#statusText").textContent="وضع تحرير الفيديو";
     videoRenderTimeline();
-  });
+  }).catch(error=>{console.error("VIDEO IMPORT:",error);note("تعذر استيراد الفيديو")});
 }
 function videoSyncControls(){
   const c=videoCurrentClip();
