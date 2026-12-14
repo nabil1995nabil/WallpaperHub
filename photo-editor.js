@@ -77,6 +77,7 @@ async function load(f){
   if(!isImageFile(f)){note("هذا الملف ليس صورة مدعومة. اختر JPG أو PNG أو WEBP أو AVIF");return}
   if(!f.size){note("ملف الصورة فارغ أو غير مكتمل");return}
   if(f.size>50*1024*1024){note("حجم الصورة كبير جدًا؛ اختر صورة أصغر من 50MB");return}
+  const previousImage=img;
   note("جاري تحميل الصورة...");
   let decoded=null;
   try{
@@ -94,7 +95,7 @@ async function load(f){
     }
     if(request!==imageLoadToken){decoded.close?.();return}
     c.width=targetWidth;c.height=targetHeight;
-    img=decoded;selectedElement=null;drawMode=null;draggingText=null;pointerDown=false;
+    img=decoded;if(previousImage&&previousImage!==decoded)previousImage.close?.();selectedElement=null;drawMode=null;draggingText=null;pointerDown=false;
     state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;
     c.hidden=false;$("#inlineControls")?.classList.add("has-image");$("#emptyStage")?.classList.add("hidden");
     $("#info").textContent=c.width+" × "+c.height+"px";$("#sizeInfo").textContent=c.width+" × "+c.height+"px";
@@ -164,7 +165,7 @@ function inlineRender(name){
    kicker.textContent="القص والتحويل";title.textContent="تحويل سريع";value.textContent="";root.classList.add("is-simple");
    options.innerHTML=[["↺","يسار","rl"],["↻","يمين","rr"],["↔","قلب أفقي","fh"],["↕","قلب عمودي","fv"]].map(a=>inlineButton(a[1],a[2],false,a[0])).join("");
    actions.innerHTML=ratios.map(r=>`<button type="button" class="inline-action ${r===ratio?"primary":""}" data-inline-ratio="${r}">${r==="free"?"حر":r}</button>`).join("")+`<button type="button" class="inline-action primary" id="inlineCrop">تطبيق القص</button>`;
-   options.querySelectorAll("[data-inline-value]").forEach(b=>b.onclick=()=>{if(!hasImage())return;let a=b.dataset.inlineValue;if(a==="rl")state.rot-=90;if(a==="rr")state.rot+=90;if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
+   options.querySelectorAll("[data-inline-value]").forEach(b=>b.onclick=()=>{if(!hasImage())return;let a=b.dataset.inlineValue;if(a==="rl"||a==="rr"){rotateImage(a==="rl"?-90:90);return}if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
    actions.querySelectorAll("[data-inline-ratio]").forEach(b=>b.onclick=()=>{ratio=b.dataset.inlineRatio;actions.querySelectorAll("[data-inline-ratio]").forEach(x=>x.classList.remove("primary"));b.classList.add("primary")});
    $("#inlineCrop").onclick=()=>$("#crop").click();return;
  }
@@ -267,7 +268,7 @@ const ratios=["free","1:1","4:5","3:4","9:16","16:9","3:2","2:3"];
 $("#ratios").innerHTML=ratios.map(r=>`<button data-ratio="${r}" class="${r==="free"?"active":""}">${r==="free"?"حر":r}</button>`).join("");
 $$("[data-ratio]").forEach(b=>b.onclick=()=>{$$("[data-ratio]").forEach(z=>z.classList.remove("active"));b.classList.add("active");ratio=b.dataset.ratio});
 
-$$("[data-act]").forEach(b=>b.onclick=()=>{if(!hasImage())return;const a=b.dataset.act;if(a==="rl")state.rot-=90;if(a==="rr")state.rot+=90;if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
+$("[data-act]").forEach(b=>b.onclick=()=>{if(!hasImage())return;const a=b.dataset.act;if(a==="rl"||a==="rr"){rotateImage(a==="rl"?-90:90);return}if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
 
 function canvasImage(src,w,h){return new Promise(resolve=>{const q=new Image();q.onload=()=>resolve(q);q.src=src})}
 async function replaceFromCanvas(t){
@@ -299,7 +300,7 @@ function render(){
   else if(state.background==="dots"){x.fillStyle="#12151c";x.fillRect(0,0,c.width,c.height);x.fillStyle="#ffffff20";for(let i=10;i<c.width;i+=28)for(let j=10;j<c.height;j+=28)x.fillRect(i,j,2,2)}
   x.restore();
  }
- x.save();x.translate(c.width/2,c.height/2);x.scale(state.fh,state.fv);x.rotate(state.rot*Math.PI/180);x.filter=baseFilter();x.drawImage(img,-c.width/2,-c.height/2,c.width,c.height);x.restore();
+ const quarterTurn=Math.abs(Math.round(state.rot/90))%2===1,drawWidth=quarterTurn?c.height:c.width,drawHeight=quarterTurn?c.width:c.height;x.save();x.translate(c.width/2,c.height/2);x.scale(state.fh,state.fv);x.rotate(state.rot*Math.PI/180);x.filter=baseFilter();x.drawImage(img,-drawWidth/2,-drawHeight/2,drawWidth,drawHeight);x.restore();
  if(state.temperature){x.save();x.globalAlpha=Math.abs(state.temperature)/800;x.fillStyle=state.temperature>0?"#ff8a45":"#48aaff";x.fillRect(0,0,c.width,c.height);x.restore()}
  if(state.vignette){let g=x.createRadialGradient(c.width/2,c.height/2,Math.min(c.width,c.height)*.15,c.width/2,c.height/2,Math.max(c.width,c.height)*.72);g.addColorStop(0,"transparent");g.addColorStop(1,`rgba(0,0,0,${state.vignette/110})`);x.fillStyle=g;x.fillRect(0,0,c.width,c.height)}
  if(state.glow){x.save();x.globalAlpha=state.glow/280;x.filter=`blur(${state.glow/9}px)`;x.drawImage(c,0,0);x.restore()}
@@ -319,6 +320,7 @@ function render(){
  }
  drawLayer();textLayer();stickerLayer();renderFrame();
 }
+function rotateImage(delta){const before=Math.abs(Math.round(state.rot/90))%2;state.rot=(state.rot+delta)%360;const after=Math.abs(Math.round(state.rot/90))%2;if(before!==after){const width=c.width;c.width=c.height;c.height=width}render();$("#info").textContent=c.width+" × "+c.height+"px";$("#sizeInfo").textContent=c.width+" × "+c.height+"px";save();fit()}
 function renderFrame(){if(state.frame==="none"||state.frameSize<=0)return;const s=state.frameSize;x.save();x.lineWidth=s;if(state.frame==="white")x.strokeStyle="#fff";else if(state.frame==="black")x.strokeStyle="#000";else if(state.frame==="neon")x.strokeStyle="#a855f7";else if(state.frame==="gradient"){let g=x.createLinearGradient(0,0,c.width,c.height);g.addColorStop(0,"#7658ff");g.addColorStop(1,"#f35cf5");x.strokeStyle=g}else x.strokeStyle="#f7f3e8";x.strokeRect(s/2,s/2,c.width-s,c.height-s);if(state.frame==="polaroid"){x.fillStyle="#fff";x.fillRect(0,c.height-s*2,c.width,s*2)}x.restore()}
 
 const templates=[["BIG TITLE","BIG TITLE"],["NEW DROP","NEW DROP"],["GOOD VIBES","GOOD VIBES"],["DREAM","DREAM"],["EXPLORE","EXPLORE"],["MOMENTS","MOMENTS"],["NO SIGNAL","NO SIGNAL"],["HELLO WORLD","HELLO WORLD"]];
@@ -467,7 +469,7 @@ function videoSelectClip(i){
 function videoAddFiles(files){
   const list=[...files].filter(isVideoFile);
   if(!list.length){note("اختر ملف فيديو بصيغة MP4 أو MOV أو WEBM");return}
-  if(videoState.clips.length===0){state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0}
+  if(videoState.clips.length===0){state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;history=[];hi=-1;buttons()}
   const firstNewIndex=videoState.clips.length;
   let pending=Promise.resolve();
   list.forEach(f=>{
