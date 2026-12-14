@@ -611,6 +611,108 @@ app.use((req,res,next)=>{
     next();
 });
 
+
+const WH_ADMIN_OWNER_COOKIE = "wh_admin_owner";
+const WH_ADMIN_OWNER_COOKIE_TTL = 30 * 60;
+
+function whGetSiteOwnerUid(){
+    const configured=String(process.env.SITE_OWNER_UID||"").trim();
+    if(configured)return configured;
+    const admins=String(process.env.ADMIN_UIDS||"").split(",").map(value=>value.trim()).filter(Boolean);
+    return admins[0]||"";
+}
+function whAdminCookieSecret(){
+    return String(process.env.SITE_OWNER_SESSION_SECRET||SUPABASE_SERVER_KEY||"").trim();
+}
+function whCreateOwnerCookieToken(userId){
+    const uid=String(userId||"").trim();
+    const secret=whAdminCookieSecret();
+    if(!uid||!secret)return "";
+    const payload=Buffer.from(JSON.stringify({uid,exp:Math.floor(Date.now()/1000)+WH_ADMIN_OWNER_COOKIE_TTL})).toString("base64url");
+    return payload+"."+crypto.createHmac("sha256",secret).update(payload).digest("hex");
+}
+function whHasValidOwnerCookie(req){
+    const ownerUid=whGetSiteOwnerUid(),secret=whAdminCookieSecret();
+    if(!ownerUid||!secret)return false;
+    const part=String(req.headers.cookie||"").split(";").map(v=>v.trim())
+        .find(v=>v.startsWith(WH_ADMIN_OWNER_COOKIE+"="));
+    if(!part)return false;
+    const token=part.slice(WH_ADMIN_OWNER_COOKIE.length+1);
+    if(!/^[A-Za-z0-9_.-]+$/.test(token))return false;
+    const split=token.lastIndexOf(".");
+    if(split<=0)return false;
+    const payload=token.slice(0,split),supplied=token.slice(split+1);
+    const expected=crypto.createHmac("sha256",secret).update(payload).digest("hex");
+    const a=Buffer.from(supplied,"hex"),b=Buffer.from(expected,"hex");
+    if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return false;
+    try{
+        const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8"));
+        return String(data?.uid||"")===ownerUid&&Number.isFinite(Number(data?.exp))&&
+            Number(data.exp)>Math.floor(Date.now()/1000);
+    }catch(_error){return false;}
+}
+function whSetOwnerCookie(res,userId){
+    const token=whCreateOwnerCookieToken(userId);
+    if(!token)return false;
+    res.setHeader("Set-Cookie",WH_ADMIN_OWNER_COOKIE+"="+token+
+        "; Path=/admin; Max-Age="+WH_ADMIN_OWNER_COOKIE_TTL+
+        "; HttpOnly; Secure; SameSite=Strict");
+    return true;
+}
+function whClearOwnerCookie(res){
+    res.setHeader("Set-Cookie",WH_ADMIN_OWNER_COOKIE+"=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict");
+}
+function whAdminPrivateNotFoundHtml(){
+    return `<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#090d17">
+<title>404 — الصفحة غير موجودة</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090d17;color:#edf2fb;font-family:Tahoma,Arial,sans-serif}
+body{min-height:100vh;display:grid;place-items:center;padding:24px;overflow:hidden}
+body:before,body:after{content:"";position:fixed;width:420px;height:420px;border-radius:50%;filter:blur(95px);opacity:.16;pointer-events:none}
+body:before{background:#6853d9;top:-210px;right:-170px}body:after{background:#247fae;bottom:-260px;left:-180px}
+main{position:relative;width:min(100%,440px);padding:42px 30px 34px;border:1px solid rgba(157,177,215,.16);border-radius:22px;background:linear-gradient(145deg,rgba(23,32,49,.97),rgba(13,20,32,.98));box-shadow:0 28px 90px rgba(0,0,0,.4);text-align:center}
+.lock{width:64px;height:64px;display:grid;place-items:center;margin:0 auto 22px;border:1px solid rgba(155,130,255,.25);border-radius:19px;background:rgba(139,112,244,.12);color:#b49cff;font-size:29px}
+.code{display:inline-block;margin-bottom:9px;color:#a68cff;font-size:12px;font-weight:800;letter-spacing:3px}
+h1{margin:0;color:#f4f6fc;font-size:23px;line-height:1.7}
+p{margin:10px auto 0;max-width:330px;color:#9aa8be;font-size:13px;line-height:2}
+.status{min-height:24px;margin-top:20px;color:#7f8da4;font-size:11px;line-height:1.8}
+a{display:inline-flex;align-items:center;justify-content:center;min-height:42px;margin-top:17px;padding:0 20px;border:1px solid rgba(151,128,255,.23);border-radius:11px;background:linear-gradient(135deg,#7666dd,#576dcc);color:#fff;text-decoration:none;font-size:12px;font-weight:700}
+a:hover{filter:brightness(1.1)}.brand{margin-top:28px;color:#68758c;font-size:9px;letter-spacing:2px;font-weight:700}
+@media(max-width:480px){main{padding:34px 22px 28px;border-radius:18px}h1{font-size:20px}}
+</style></head><body><main>
+<div class="lock" aria-hidden="true">⌑</div><span class="code">ERROR 404</span>
+<h1>هذه المنطقة خاصة بمالك الموقع</h1>
+<p>الصفحة التي تبحث عنها غير متاحة أو غير موجودة.</p>
+<div class="status" id="ownerGateStatus">جارٍ التحقق من صلاحية الوصول...</div>
+<a href="/">العودة إلى الصفحة الرئيسية</a><div class="brand">WALLPAPERHUB MOROCCO</div>
+</main>
+<script type="module">
+(async()=>{
+ const status=document.getElementById("ownerGateStatus");
+ try{
+  const {supabase}=await import("/supabase.js");
+  const {data,error}=await supabase.auth.getSession();
+  const token=data?.session?.access_token;
+  if(error||!token){status.textContent="هذه المنطقة مخصّصة لحساب مالك الموقع فقط.";return;}
+  const response=await fetch("/api/admin/session",{
+   method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
+   credentials:"same-origin",cache:"no-store"
+  });
+  const result=await response.json().catch(()=>({}));
+  if(response.ok&&result.success===true){
+   status.textContent="تم التحقق. جارٍ فتح لوحة المالك...";
+   window.location.replace(window.location.pathname+window.location.search+window.location.hash);
+   return;
+  }
+  status.textContent="هذا الحساب لا يملك صلاحية الوصول إلى هذه المنطقة.";
+ }catch(error){status.textContent="تعذر التحقق من الجلسة. سجّل الدخول بحساب مالك الموقع.";}
+})();
+</script></body></html>`;
+}
+
 const WALLPAPERHUB_GOOGLE_ANALYTICS_ID = "G-YE6V0P7R13";
 const WALLPAPERHUB_ADSENSE_CLIENT = "ca-pub-8383296220423056";
 const WALLPAPERHUB_ADSENSE_PUBLIC_PAGES = new Set([
@@ -974,6 +1076,38 @@ app.use(express.urlencoded({
     extended:true,
     limit:"1mb"
 }));
+
+    
+// All admin APIs require the verified site-owner identity on every request.
+// The browser cookie below only unlocks admin file delivery, never API data.
+app.use("/api/admin",async(req,res,next)=>{
+    if(req.method==="OPTIONS")return next();
+    if(req.method==="POST"&&req.path==="/session/logout")return next();
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user||!isSiteOwnerUser(user)){
+            return res.status(404).set("Cache-Control","no-store").json({success:false,message:"Not found"});
+        }
+        req.whSiteOwner=user;
+        return next();
+    }catch(error){
+        console.warn("ADMIN OWNER API GATE:",error?.message||error);
+        return res.status(404).set("Cache-Control","no-store").json({success:false,message:"Not found"});
+    }
+});
+app.post("/api/admin/session",(req,res)=>{
+    const user=req.whSiteOwner;
+    if(!user||!isSiteOwnerUser(user))return res.status(404).json({success:false});
+    if(!whSetOwnerCookie(res,user.id))return res.status(503).json({success:false,message:"Owner session is not configured."});
+    res.set("Cache-Control","no-store");
+    return res.json({success:true,owner:true});
+});
+app.post("/api/admin/session/logout",(req,res)=>{
+    whClearOwnerCookie(res);
+    res.set("Cache-Control","no-store");
+    return res.json({success:true});
+});
+
 
 function whRateLimitHash(scope,actor){
     return crypto.createHash("sha256")
@@ -4400,6 +4534,24 @@ app.use((req,res,next)=>{
     next();
 });
 
+
+    
+// Admin source files are not public static assets. Block every /admin path before
+// HTML transforms, local static serving, GitHub asset fallback, or /admin routes.
+app.use((req,res,next)=>{
+    let requestedPath=String(req.path||"");
+    try{requestedPath=decodeURIComponent(requestedPath);}
+    catch(_error){return res.status(404).type("text/plain").send("Not found");}
+    requestedPath=path.posix.normalize(requestedPath.replace(/\\\\/g,"/"));
+    if(requestedPath!=="/admin"&&!requestedPath.startsWith("/admin/"))return next();
+    if((req.method==="GET"||req.method==="HEAD")&&whHasValidOwnerCookie(req))return next();
+    return res.status(404)
+        .set("Cache-Control","private, no-store, no-cache, must-revalidate")
+        .set("X-Robots-Tag","noindex, nofollow, noarchive")
+        .type("html")
+        .send(whAdminPrivateNotFoundHtml());
+});
+
 // Transform full-page HTML files served directly from the static directory.
 app.use((req,res,next)=>{
     if(req.method!=="GET" || !/\.html?$/i.test(String(req.path||""))) return next();
@@ -4423,8 +4575,10 @@ const STATIC_DIR = __dirname;
 
 
 function wallpaperHubStaticCacheControl(req) {
-    // Versioned CSS/JS/images can be cached for a year. Unversioned assets
-    // use a short cache so older HTML references do not pin stale scripts.
+    // Admin pages and their scripts are private and must never be cached by a shared CDN.
+    if(String(req.path||"")==="/admin"||String(req.path||"").startsWith("/admin/")){
+        return "private, no-store, no-cache, must-revalidate";
+    }
     return /[?&]v=/.test(String(req.originalUrl || ""))
         ? "public, max-age=31536000, immutable"
         : "public, max-age=300, stale-while-revalidate=3600";
