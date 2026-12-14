@@ -18,7 +18,7 @@ $("#emptyDescription").textContent=editorModeCopy.description;
 $("#pickEmptyLabel").textContent=editorModeCopy.pick;
 $("#pickVideoLabel").textContent=editorModeCopy.video;
 $("#emptyFormats").textContent=editorModeCopy.formats;
-$("[data-editor-mode-link]").forEach(link=>{
+$$("[data-editor-mode-link]").forEach(link=>{
  const active=link.dataset.editorModeLink===editorMode;
  link.classList.toggle("active",active);
  if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
@@ -268,7 +268,7 @@ const ratios=["free","1:1","4:5","3:4","9:16","16:9","3:2","2:3"];
 $("#ratios").innerHTML=ratios.map(r=>`<button data-ratio="${r}" class="${r==="free"?"active":""}">${r==="free"?"حر":r}</button>`).join("");
 $$("[data-ratio]").forEach(b=>b.onclick=()=>{$$("[data-ratio]").forEach(z=>z.classList.remove("active"));b.classList.add("active");ratio=b.dataset.ratio});
 
-$("[data-act]").forEach(b=>b.onclick=()=>{if(!hasImage())return;const a=b.dataset.act;if(a==="rl"||a==="rr"){rotateImage(a==="rl"?-90:90);return}if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
+$$("[data-act]").forEach(b=>b.onclick=()=>{if(!hasImage())return;const a=b.dataset.act;if(a==="rl"||a==="rr"){rotateImage(a==="rl"?-90:90);return}if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
 
 function canvasImage(src){return new Promise((resolve,reject)=>{const q=new Image();q.onload=()=>resolve(q);q.onerror=()=>reject(new Error("تعذر تجهيز الصورة بعد التعديل"));q.src=src})}
 async function replaceFromCanvas(t){
@@ -780,19 +780,19 @@ file.onchange=e=>{
 };
 
 // Video tools share the same workspace and only swap the active tool panel.
-$(".video-tool-tab").forEach(tab=>tab.addEventListener("click",()=>{
+$$(".video-tool-tab").forEach(tab=>tab.addEventListener("click",()=>{
   const key=tab.dataset.videoTab;
-  $(".video-tool-tab").forEach(t=>t.classList.toggle("active",t===tab));
-  $(".video-tool-panel").forEach(panel=>panel.classList.toggle("active",panel.dataset.videoPanel===key));
+  $$(".video-tool-tab").forEach(t=>t.classList.toggle("active",t===tab));
+  $$(".video-tool-panel").forEach(panel=>panel.classList.toggle("active",panel.dataset.videoPanel===key));
 }));
 
 const qualityBtn=$("#qualityBtn"),qualityMenu=$("#qualityMenu");
 qualityBtn?.addEventListener("click",()=>{
  const open=qualityMenu.hidden;qualityMenu.hidden=!open;qualityBtn.setAttribute("aria-expanded",String(open));
 });
-$("[data-quality]").forEach(b=>b.addEventListener("click",()=>{
+$$("[data-quality]").forEach(b=>b.addEventListener("click",()=>{
  exportQuality=Math.max(.1,Math.min(1,+b.dataset.quality||.92));
- $("[data-quality]").forEach(z=>z.classList.toggle("selected",z===b));
+ $$("[data-quality]").forEach(z=>z.classList.toggle("selected",z===b));
  qualityBtn.innerHTML=`الجودة ${Math.round(exportQuality*100)}% <span>⌄</span>`;
  qualityMenu.hidden=true;qualityBtn.setAttribute("aria-expanded","false");note("تم ضبط جودة التصدير");
 }));
