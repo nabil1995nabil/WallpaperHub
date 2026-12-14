@@ -60,8 +60,8 @@ function sync(){
   $("#blur").value=state.blur;$("#blurV").textContent=state.blur;$("#edge").value=state.edge;$("#edgeV").textContent=state.edge;
   $("#frame").value=state.frameSize;$("#frameV").textContent=state.frameSize;
 }
-function fit(){if(!img||!c.width||!c.height)return;const r=stage.getBoundingClientRect();if(r.width<48||r.height<48)return;zoom=Math.max(.05,Math.min((r.width-40)/c.width,(r.height-40)/c.height,1));applyZoom()}
-function applyZoom(){zoom=Math.max(.15,Math.min(5,zoom));c.style.width=Math.max(1,c.width*zoom)+"px";c.style.height=Math.max(1,c.height*zoom)+"px";$("#zoom").textContent=Math.round(zoom*100)+"%"}
+function fit(){if(!img||!c.width||!c.height)return;const r=stage.getBoundingClientRect();if(r.width<48||r.height<48)return;zoom=Math.max(.03,Math.min((r.width-40)/c.width,(r.height-40)/c.height,1));applyZoom()}
+function applyZoom(){zoom=Math.max(.03,Math.min(5,zoom));c.style.width=Math.max(1,c.width*zoom)+"px";c.style.height=Math.max(1,c.height*zoom)+"px";$("#zoom").textContent=Math.round(zoom*100)+"%"}
 function loadImageElement(file){
   return new Promise((resolve,reject)=>{
     const url=URL.createObjectURL(file),image=new Image();
@@ -270,19 +270,20 @@ $$("[data-ratio]").forEach(b=>b.onclick=()=>{$$("[data-ratio]").forEach(z=>z.cla
 
 $("[data-act]").forEach(b=>b.onclick=()=>{if(!hasImage())return;const a=b.dataset.act;if(a==="rl"||a==="rr"){rotateImage(a==="rl"?-90:90);return}if(a==="fh")state.fh*=-1;if(a==="fv")state.fv*=-1;render();save();fit()});
 
-function canvasImage(src,w,h){return new Promise(resolve=>{const q=new Image();q.onload=()=>resolve(q);q.src=src})}
+function canvasImage(src){return new Promise((resolve,reject)=>{const q=new Image();q.onload=()=>resolve(q);q.onerror=()=>reject(new Error("تعذر تجهيز الصورة بعد التعديل"));q.src=src})}
 async function replaceFromCanvas(t){
-  const src=t.toDataURL("image/png"),q=await canvasImage(src,t.width,t.height);
-  img=q;c.width=t.width;c.height=t.height;
-  // Crop/resize already contain the current visual result, so flatten the edit state
-  // to prevent filters and adjustments from being applied a second time.
-  state=defaults();
-  state.exposure=state.highlights=state.shadows=state.clarity=0;
-  x.clearRect(0,0,c.width,c.height);x.drawImage(q,0,0);
-  render();save();fit();sync();
+  try{
+    const src=t.toDataURL("image/png"),q=await canvasImage(src);
+    img=q;c.width=t.width;c.height=t.height;
+    // Crop/resize already contain the current visual result, so flatten the edit state
+    // to prevent filters and adjustments from being applied a second time.
+    state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;
+    x.clearRect(0,0,c.width,c.height);x.drawImage(q,0,0);
+    render();save();fit();sync();
+  }catch(error){console.error("EDITOR CANVAS REPLACEMENT:",error);note("تعذر تطبيق القص أو تغيير الحجم؛ جرّب أبعادًا أصغر")}
 }
 $("#crop").onclick=async()=>{if(!hasImage()||ratio==="free")return note("اختر نسبة قص أولًا");let [rw,rh]=ratio.split(":").map(Number),cur=c.width/c.height,target=rw/rh,sw=c.width,sh=c.height;if(cur>target)sw=Math.round(c.height*target);else sh=Math.round(c.width/target);const sx=Math.round((c.width-sw)/2),sy=Math.round((c.height-sh)/2),t=document.createElement("canvas");t.width=sw;t.height=sh;t.getContext("2d").drawImage(c,sx,sy,sw,sh,0,0,sw,sh);await replaceFromCanvas(t);note("تم القص")};
-$("#resize").onclick=async()=>{if(!hasImage())return;let w=+$("#width").value,h=+$("#height").value;if(!w||!h)return note("أدخل العرض والارتفاع");const t=document.createElement("canvas");t.width=w;t.height=h;t.getContext("2d").drawImage(c,0,0,w,h);await replaceFromCanvas(t);note("تم تغيير الحجم")};
+$("#resize").onclick=async()=>{if(!hasImage())return;let w=+$("#width").value,h=+$("#height").value;if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>12000||h>12000)return note("أدخل أبعادًا صحيحة بين 1 و12000 بكسل");if(w*h>25000000)return note("الأبعاد كبيرة جدًا على ذاكرة الهاتف؛ اختر مجموعًا أقل من 25 مليون بكسل");const t=document.createElement("canvas");t.width=w;t.height=h;t.getContext("2d").drawImage(c,0,0,w,h);await replaceFromCanvas(t);note("تم تغيير الحجم")};
 $$("[data-size]").forEach(b=>b.onclick=()=>{const [w,h]=b.dataset.size.split("x");$("#width").value=w;$("#height").value=h;note(`تم اختيار ${w} × ${h}`)});
 
 function baseFilter(){let b=100+(state.brightness+state.exposure*.55+state.shadows*.18),co=100+(state.contrast+state.clarity*.45+state.highlights*.15+state.sharpness*.22),sa=100+state.saturation-state.fade*.15;let e="";switch(state.filter){case"mono":e+=" grayscale(1)";break;case"warm":e+=" sepia(.35) saturate(1.3)";break;case"cool":e+=" hue-rotate(35deg) saturate(1.1)";break;case"vintage":e+=" sepia(.45) contrast(.9)";break;case"dramatic":e+=" contrast(1.35) saturate(1.15)";break;case"fade":e+=" contrast(.82) saturate(.75)";break;case"invert":e+=" invert(1)";break;case"noir":e+=" grayscale(1) contrast(1.5)";break;case"dream":e+=" brightness(1.08) saturate(.78)";break;case"neon":e+=" saturate(1.7) contrast(1.15)";break;case"gold":e+=" sepia(.28) saturate(1.35)";break;case"ice":e+=" hue-rotate(160deg) saturate(.85)";break;case"matte":e+=" contrast(.9) saturate(.82)";break;case"pop":e+=" contrast(1.18) saturate(1.3)";break;case"film":e+=" contrast(1.05) sepia(.12)";break}return`brightness(${Math.max(0,b)}%) contrast(${Math.max(0,co)}%) saturate(${Math.max(0,sa)}%) hue-rotate(${state.tint/5}deg) opacity(${state.opacity}%)${e} blur(${state.blur/2}px)`}
