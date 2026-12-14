@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f4f6fa">
 <meta name="description" content="محررات WallpaperHub Studio للخلفيات والصور والفيديو، مع أدوات تصميم وتصدير ومساحة عمل موحدة.">
 <title>WallpaperHub Studio | محررات الإبداع</title>
 <link rel="stylesheet" href="photo-editor.css?v=20261214-workspace-rebuild-1">
@@ -47,7 +47,7 @@
   <main class="editor-main">
     <div class="workspace-layout" id="workspaceLayout">
       <aside class="tool-sidebar" aria-label="قائمة الأدوات">
-        <div class="sidebar-caption">TOOLS</div>
+        <div class="sidebar-caption">أدوات التحرير</div>
         <nav class="editor-toolbar" id="bottomTools">
           <button class="tool active" data-tool="adjust" type="button"><i>◐</i><span>ضبط</span></button>
           <button class="tool" data-tool="filters" type="button"><i>◉</i><span>فلاتر</span></button>
@@ -62,16 +62,20 @@
           <button class="tool" data-tool="background" type="button"><i>▧</i><span>خلفية</span></button>
           <button class="tool" data-tool="resize" type="button"><i>↔</i><span>مقاس</span></button>
         </nav>
-        <div class="mode-tabs" aria-label="مجموعات الأدوات">
-          <button class="mode-tab active" data-mode="basic" type="button">أساسي</button>
-          <button class="mode-tab" data-mode="create" type="button">إنشاء</button>
-        </div>
+
       </aside>
 
       <section class="editor-center" aria-label="مساحة معاينة العمل">
         <div class="stage-heading">
           <div><span class="eyebrow">PREVIEW CANVAS</span><strong>المعاينة</strong></div>
           <span class="stage-hint">اسحب النصوص والملصقات لتغيير مكانها</span>
+        </div>
+        <div class="canvas-mode-switch">
+          <div class="canvas-mode-copy"><span class="eyebrow">WORKSPACE MODE</span><strong>مجموعة الأدوات</strong></div>
+                  <div class="mode-tabs" aria-label="مجموعات الأدوات">
+          <button class="mode-tab active" data-mode="basic" type="button">أساسي</button>
+          <button class="mode-tab" data-mode="create" type="button">إنشاء</button>
+        </div>
         </div>
         <section class="media-area">
           <div class="stage" id="stage">
@@ -89,23 +93,12 @@
             <div class="stage-watermark" aria-hidden="true">WH STUDIO</div>
           </div>
         </section>
-        <div class="media-tools">
-          <div class="zoom-tools">
-            <button id="fit" type="button">ملاءمة</button><button id="minus" type="button" aria-label="تصغير">−</button>
-            <strong id="zoom">100%</strong><button id="plus" type="button" aria-label="تكبير">＋</button>
-          </div>
-          <div class="history-row" aria-label="سجل التعديلات">
-            <span>تراجع / إعادة</span>
-            <button id="undo" class="history-btn" disabled type="button" aria-label="تراجع">↶</button>
-            <button id="redo" class="history-btn" disabled type="button" aria-label="إعادة">↷</button>
-          </div>
-        </div>
-        <div class="status-row"><span id="statusText">جاهز للتحرير</span><span id="sizeInfo">—</span></div>
+
       </section>
 
       <aside class="inspector-column" aria-label="لوحة خصائص الأداة">
         <div class="inspector-heading">
-          <div><span class="eyebrow">EDIT CONTROLS</span><strong>خصائص الأداة</strong></div>
+          <div><span class="eyebrow">EDIT CONTROLS</span><strong>لوحة التحكم</strong></div>
           <span class="inspector-live">LIVE</span>
         </div>
         <section class="control-panel" id="inlineControls" aria-label="إعدادات الأداة">
@@ -120,6 +113,20 @@
         </section>
       </aside>
     </div>
+    <section class="workspace-bottom-dock" aria-label="أدوات العرض وسجل التعديل">
+              <div class="media-tools">
+          <div class="zoom-tools">
+            <button id="fit" type="button">ملاءمة</button><button id="minus" type="button" aria-label="تصغير">−</button>
+            <strong id="zoom">100%</strong><button id="plus" type="button" aria-label="تكبير">＋</button>
+          </div>
+          <div class="history-row" aria-label="سجل التعديلات">
+            <span>تراجع / إعادة</span>
+            <button id="undo" class="history-btn" disabled type="button" aria-label="تراجع">↶</button>
+            <button id="redo" class="history-btn" disabled type="button" aria-label="إعادة">↷</button>
+          </div>
+        </div>
+        <div class="status-row"><span id="statusText">جاهز للتحرير</span><span id="sizeInfo">—</span></div>
+    </section>
 
     <section class="video-deck" id="videoDeck" aria-hidden="true">
       <div class="video-deck-head">
