@@ -2789,6 +2789,29 @@ app.post("/api/analytics/favorite",async(req,res)=>{
         return res.status(202).json({success:false});
     }
 });
+app.post("/api/analytics/download",async(req,res)=>{
+    try{
+        const wallpaperId=Number(req.body?.wallpaperId);
+        if(!Number.isSafeInteger(wallpaperId)||wallpaperId<=0){
+            return res.status(400).json({success:false,message:"معرّف الخلفية غير صالح."});
+        }
+        const user=await getAuthenticatedUser(req);
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"site-analytics-download",ipPerMinute:20,ipPerDay:300,
+            userId:user?.id,userPerMinute:30,userPerDay:400
+        })) return;
+        const {data:wallpaper,error}=await supabase.from("wallpapers")
+            .select("id").eq("id",wallpaperId).maybeSingle();
+        if(error)throw error;
+        if(!wallpaper)return res.status(404).json({success:false,message:"الخلفية غير موجودة."});
+        await whInsertAnalyticsEvent(req,user,{eventType:"wallpaper_download",wallpaperId});
+        return res.status(202).json({success:true});
+    }catch(error){
+        console.warn("SITE ANALYTICS VIDEO DOWNLOAD ERROR:",error?.message||error);
+        return res.status(202).json({success:false});
+    }
+});
+
 app.get("/api/admin/analytics",async(req,res)=>{
     try{
         const admin=await requireAdmin(req,res);

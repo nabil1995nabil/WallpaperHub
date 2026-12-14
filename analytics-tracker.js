@@ -44,8 +44,13 @@
     const id=Number(wallpaperId);
     if(Number.isSafeInteger(id)&&id>0)request("/api/analytics/favorite",{wallpaperId:id});
   }
+  function trackDownload(wallpaperId){
+    const id=Number(wallpaperId);
+    if(Number.isSafeInteger(id)&&id>0)request("/api/analytics/download",{wallpaperId:id});
+  }
   window.WallpaperHubAnalytics=window.WallpaperHubAnalytics||{};
   window.WallpaperHubAnalytics.trackFavorite=trackFavorite;
+  window.WallpaperHubAnalytics.trackDownload=trackDownload;
   send("page_view");
 
   document.addEventListener("click",event=>{

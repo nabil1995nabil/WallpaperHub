@@ -4221,6 +4221,11 @@ async function createConvertedWallpaper(blob,mime,maxEdge){
 async function recordWallpaperDownload(wallpaper=currentWallpaper){
     if(!wallpaper?.id) return;
     saveUserAction("downloads",wallpaper.id);
+    // Video downloads are delivered directly by the CDN; image downloads are
+    // counted at the same-origin file route. Avoid double-counting images.
+    if(isVideoMedia(wallpaper)){
+        window.WallpaperHubAnalytics?.trackDownload?.(wallpaper.id);
+    }
 
     try{
         const {data:sessionData}=await supabase.auth.getSession();
