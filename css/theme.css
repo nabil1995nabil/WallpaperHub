@@ -170,10 +170,6 @@ body.dark:not(.wh-page-social):not(.wh-page-community):not(.wh-page-community-cr
     border-color: var(--wh-border);
 }
 
-body.dark:not(.wh-page-social):not(.wh-page-community):not(.wh-page-community-creation):not(.wh-page-community-appeal) :where(.bottom-nav, .bottom-nav .nav-item) {
-    color: var(--wh-text);
-}
-
 body.dark:not(.wh-page-social):not(.wh-page-community):not(.wh-page-community-creation):not(.wh-page-community-appeal) :where(a:not([class]), button:not([class])) {
     color: inherit;
 }
@@ -215,24 +211,6 @@ body.notifications-center-page.dark {
     background:
         radial-gradient(circle at 50% -8%, rgba(71, 120, 255, .14), transparent 34%),
         linear-gradient(180deg, #0b0f19 0%, #080b12 100%);
-}
-
-/* Keep the existing homepage bottom navigation and page-specific glass styling. */
-body.dark .bottom-nav {
-    background: rgba(18, 22, 38, .94);
-    border-color: rgba(150, 158, 196, .20);
-    box-shadow: 0 14px 42px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .22);
-}
-body.dark .bottom-nav .nav-item {
-    color: #aeb5ca;
-    background: transparent;
-}
-body.dark .bottom-nav .nav-item.active {
-    color: #c2b6ff;
-    background: transparent;
-}
-body.dark .bottom-nav .nav-item.active::before {
-    background: rgba(151, 129, 255, .18);
 }
 
 @media (prefers-reduced-motion: reduce) {
