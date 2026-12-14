@@ -1076,6 +1076,7 @@ function toggleFavorite(id) {
     favorites.push(id);
 
     const wall = findWallpaper(id);
+    window.WallpaperHubAnalytics?.trackFavorite?.(id);
 
     if (wall) {
         addNotification(

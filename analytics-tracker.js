@@ -40,6 +40,12 @@
       category:details.category||undefined,searchTerm:details.searchTerm||undefined
     });
   }
+  function trackFavorite(wallpaperId){
+    const id=Number(wallpaperId);
+    if(Number.isSafeInteger(id)&&id>0)request("/api/analytics/favorite",{wallpaperId:id});
+  }
+  window.WallpaperHubAnalytics=window.WallpaperHubAnalytics||{};
+  window.WallpaperHubAnalytics.trackFavorite=trackFavorite;
   send("page_view");
 
   document.addEventListener("click",event=>{
@@ -47,14 +53,6 @@
     if(target){
       const category=String(target.dataset.category||target.dataset.cat||target.dataset.categoryId||"").trim();
       if(category&&category.toLowerCase()!=="all")send("category_view",{category});
-    }
-    const favoriteButton=event.target?.closest?.(".card-favorite");
-    if(favoriteButton&&favoriteButton.classList.contains("is-favorite")){
-      const card=favoriteButton.closest(".wallpaper-card");
-      const wallpaperId=Number(card?.dataset.id);
-      if(Number.isSafeInteger(wallpaperId)&&wallpaperId>0){
-        request("/api/analytics/favorite",{wallpaperId});
-      }
     }
   },{passive:true});
 

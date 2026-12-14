@@ -1056,9 +1056,11 @@ async function toggleFavorite(id,button){
         const {data:sessionData} = await supabase.auth.getSession();
         const user = sessionData?.session?.user;
 
-        if(user?.id){
-            if(wasFavorite) await removeFavoriteFromCloud(key);
-            else await saveFavoriteToCloud(key);
+        if(user?.id && wasFavorite){
+            await removeFavoriteFromCloud(key);
+        }else if(!wasFavorite){
+            if(user?.id) await saveFavoriteToCloud(key);
+            window.WallpaperHubAnalytics?.trackFavorite?.(key);
         }
     }catch(error){
         // نعيد الحالة المحلية إذا فشلت المزامنة السحابية.
