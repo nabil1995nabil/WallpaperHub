@@ -3731,11 +3731,20 @@ async function fetchWallpaperFile(wallpaper,onProgress){
         ? getImageUrl(wallpaper.image)
         : `${API}/${encodeURIComponent(wallpaperId)}/file`;
 
+    const fileHeaders={Accept:isVideo ? "video/*,application/octet-stream" : "image/avif,image/webp,image/*"};
+    if(!isVideo){
+        fileHeaders["X-WH-Visitor-Key"]=getWHAnalyticsVisitorKey();
+        fileHeaders["X-WH-Session-Key"]=getWHAnalyticsSessionKey();
+        try{
+            const {data:sessionData}=await supabase.auth.getSession();
+            if(sessionData?.session?.access_token)fileHeaders.Authorization="Bearer "+sessionData.session.access_token;
+        }catch(sessionError){console.warn("DOWNLOAD ANALYTICS SESSION:",sessionError?.message||sessionError);}
+    }
     const response=await fetch(url,{
         mode:isVideo ? "cors" : "same-origin",
         credentials:"omit",
         cache:"no-store",
-        headers:{Accept:isVideo ? "video/*,application/octet-stream" : "image/avif,image/webp,image/*"}
+        headers:fileHeaders
     });
 
     if(!response.ok){

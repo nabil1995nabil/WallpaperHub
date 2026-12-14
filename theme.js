@@ -151,4 +151,11 @@
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", applyTheme, { once: true });
     }
+
+    // Load analytics on public pages only. Admin routes are excluded.
+    if (!window.location.pathname.startsWith("/admin/")) {
+        import("/analytics-tracker.js").catch(error => {
+            console.warn("WallpaperHub analytics tracker could not start:", error?.message || error);
+        });
+    }
 })();

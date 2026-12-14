@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0b101b">
+  <title>تحليلات الموقع | WallpaperHub Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/analytics.css?v=analytics-dark-dashboard-1">
+</head>
+<body class="admin-main-page wh-analytics-page">
+  <div class="wh-analytics-shell">
+    <aside class="analytics-sidebar" id="analyticsSidebar" aria-label="قائمة الأدمن">
+      <div class="sidebar-brand">
+        <span class="brand-mark">W</span>
+        <span class="brand-copy"><b>WallpaperHub</b><small>ADMIN CONTROL</small></span>
+        <button class="sidebar-close" id="sidebarClose" type="button" aria-label="إغلاق القائمة">×</button>
+      </div>
+
+      <div class="sidebar-account">
+        <div class="account-avatar" id="adminUserAvatar"><span>W</span></div>
+        <div class="account-copy"><strong id="adminUserName">المدير</strong><small id="adminUserEmail">جاري التحقق...</small></div>
+        <span class="online-dot" title="جلسة آمنة"></span>
+      </div>
+
+      <nav class="analytics-nav">
+        <span class="nav-label">مساحة العمل</span>
+        <a href="/admin/admin.html" class="analytics-nav-link"><span class="nav-icon">▦</span><span>لوحة القيادة</span></a>
+        <a href="/admin/analytics.html" class="analytics-nav-link active" aria-current="page"><span class="nav-icon">◈</span><span>تحليلات الموقع</span><i></i></a>
+        <a href="/admin/wallpapers.html" class="analytics-nav-link"><span class="nav-icon">▧</span><span>مكتبة الخلفيات</span></a>
+        <a href="/admin/admin-review.html" class="analytics-nav-link"><span class="nav-icon">◎</span><span>مراجعة الخلفيات</span></a>
+        <a href="/admin/admin-users.html" class="analytics-nav-link"><span class="nav-icon">♧</span><span>إدارة المستخدمين</span></a>
+
+        <span class="nav-label nav-label-spaced">الأدوات</span>
+        <a href="/admin/notice-create.html" class="analytics-nav-link"><span class="nav-icon">▤</span><span>الإعلانات والفعاليات</span></a>
+        <a href="/admin/roadmap.html" class="analytics-nav-link"><span class="nav-icon">✦</span><span>خارطة الطريق</span></a>
+        <a href="/admin/ai-control.html" class="analytics-nav-link"><span class="nav-icon">✳</span><span>أدوات الذكاء الاصطناعي</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="footer-mark">W</span>
+        <span><b>مركز الإدارة</b><small>WallpaperHub Morocco</small></span>
+      </div>
+    </aside>
+
+    <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="إغلاق القائمة"></button>
+
+    <main class="analytics-main">
+      <header class="analytics-topbar">
+        <div class="topbar-leading">
+          <button class="mobile-menu-button" id="menuToggle" type="button" aria-label="فتح القائمة">☰</button>
+          <div class="breadcrumbs"><span>لوحة الأدمن</span><b>/</b><strong>تحليلات الموقع</strong></div>
+        </div>
+        <div class="topbar-account">
+          <span class="secure-indicator"><i></i> اتصال آمن</span>
+          <button id="logoutBtn" class="logout-button" type="button">تسجيل الخروج <span>↗</span></button>
+        </div>
+      </header>
+
+      <div class="analytics-content">
+        <section class="page-intro">
+          <div>
+            <div class="eyebrow"><span></span> WALLPAPERHUB / INSIGHTS</div>
+            <h1>تحليلات الموقع</h1>
+            <p>رؤية واضحة لأداء الخلفيات وسلوك الزوار ونمو المنصة.</p>
+          </div>
+          <div class="intro-mark" aria-hidden="true"><span>◈</span><i></i></div>
+        </section>
+
+        <section class="toolbar">
+          <div class="period-control">
+            <label for="analyticsRange">الفترة الزمنية</label>
+            <select id="analyticsRange">
+              <option value="7">آخر 7 أيام</option>
+              <option value="30" selected>آخر 30 يوماً</option>
+              <option value="90">آخر 90 يوماً</option>
+            </select>
+          </div>
+          <div class="toolbar-status"><span class="status-dot"></span><span id="lastUpdated">بانتظار تحميل البيانات</span></div>
+          <button class="refresh-button" id="refreshAnalytics" type="button"><span>↻</span> تحديث البيانات</button>
+        </section>
+
+        <div class="dashboard-message" id="dashboardMessage" hidden></div>
+        <div class="loading-state" id="analyticsLoading"><span class="loading-spinner"></span><span>نجهّز مؤشرات الموقع...</span></div>
+
+        <section class="metric-grid" aria-label="ملخص الأداء">
+          <article class="metric-card metric-purple">
+            <div class="metric-head"><span class="metric-icon">◉</span><span class="metric-caption">الزوار الفريدون</span><span class="metric-menu">···</span></div>
+            <strong class="metric-value" id="metricVisitors">—</strong>
+            <div class="metric-foot"><span class="metric-change" id="changeVisitors">—</span><span>مقارنة بالفترة السابقة</span></div>
+            <div class="metric-spark spark-purple"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="metric-card metric-blue">
+            <div class="metric-head"><span class="metric-icon">▥</span><span class="metric-caption">مشاهدات الصفحات</span><span class="metric-menu">···</span></div>
+            <strong class="metric-value" id="metricPageViews">—</strong>
+            <div class="metric-foot"><span class="metric-change" id="changePageViews">—</span><span>مقارنة بالفترة السابقة</span></div>
+            <div class="metric-spark spark-blue"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="metric-card metric-cyan">
+            <div class="metric-head"><span class="metric-icon">⌁</span><span class="metric-caption">الجلسات</span><span class="metric-menu">···</span></div>
+            <strong class="metric-value" id="metricSessions">—</strong>
+            <div class="metric-foot"><span class="metric-change" id="changeSessions">—</span><span>مقارنة بالفترة السابقة</span></div>
+            <div class="metric-spark spark-cyan"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="metric-card metric-pink">
+            <div class="metric-head"><span class="metric-icon">↻</span><span class="metric-caption">الزوار العائدون</span><span class="metric-menu">···</span></div>
+            <strong class="metric-value" id="metricReturning">—</strong>
+            <div class="metric-foot"><span class="metric-sub-value" id="returningRate">—</span><span>من إجمالي الزوار</span></div>
+            <div class="metric-spark spark-pink"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+          <article class="metric-card metric-green">
+            <div class="metric-head"><span class="metric-icon">⇢</span><span class="metric-caption">تحويل المشاهدة إلى تحميل</span><span class="metric-menu">···</span></div>
+            <strong class="metric-value" id="metricConversion">—</strong>
+            <div class="metric-foot"><span class="metric-sub-value" id="conversionSessions">—</span><span>جلسات حمّلت خلفية</span></div>
+            <div class="metric-spark spark-green"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </article>
+        </section>
+
+        <section class="quick-metrics" aria-label="تفاعل الخلفيات">
+          <div><span class="quick-icon quick-view">▣</span><span>فتح الخلفيات</span><b id="metricOpens">—</b></div>
+          <div><span class="quick-icon quick-download">↓</span><span>التحميلات</span><b id="metricDownloads">—</b></div>
+          <div><span class="quick-icon quick-favorite">♡</span><span>إضافات للمفضلة</span><b id="metricFavorites">—</b></div>
+          <div><span class="quick-icon quick-active">✦</span><span>زوار نشطون</span><b id="metricActive">—</b></div>
+        </section>
+
+        <section class="analytics-grid">
+          <article class="panel panel-span-8">
+            <div class="panel-heading">
+              <div><h2>حركة الزوار</h2><p>تغيّر الزيارات ومشاهدات الصفحات خلال الفترة المحددة.</p></div>
+              <div class="chart-legend"><span><i class="legend-purple"></i> مشاهدات الصفحات</span><span><i class="legend-cyan"></i> زوار</span></div>
+            </div>
+            <div class="trend-chart" id="trendChart"><div class="empty-chart">لا توجد بيانات مسجلة لهذه الفترة بعد.</div></div>
+          </article>
+
+          <article class="panel panel-span-4">
+            <div class="panel-heading">
+              <div><h2>مصادر الزيارات</h2><p>من أين وصل الزوار إلى الموقع؟</p></div>
+              <span class="panel-kicker">ACQUISITION</span>
+            </div>
+            <div class="source-layout">
+              <div class="source-donut" id="sourceDonut"><div class="donut-center"><strong id="sourceTotal">0</strong><small>جلسة</small></div></div>
+              <div class="source-legend" id="sourceLegend"><div class="empty-inline">لا توجد مصادر مسجلة بعد.</div></div>
+            </div>
+          </article>
+
+          <article class="panel panel-span-4">
+            <div class="panel-heading"><div><h2>الدول</h2><p>توزيع الزوار حسب بلد الاتصال.</p></div><span class="panel-kicker">COUNTRIES</span></div>
+            <div class="rank-list" id="countriesList"><div class="empty-inline">لا توجد بيانات جغرافية بعد.</div></div>
+          </article>
+
+          <article class="panel panel-span-4">
+            <div class="panel-heading"><div><h2>الأجهزة</h2><p>الهواتف والحواسيب والأجهزة اللوحية.</p></div><span class="panel-kicker">DEVICES</span></div>
+            <div class="device-list" id="devicesList"><div class="empty-inline">لا توجد بيانات أجهزة بعد.</div></div>
+          </article>
+
+          <article class="panel panel-span-4">
+            <div class="panel-heading"><div><h2>الأقسام الأكثر جذباً</h2><p>الأقسام التي فتحها الزوار أكثر.</p></div><span class="panel-kicker">CATEGORIES</span></div>
+            <div class="rank-list" id="categoriesList"><div class="empty-inline">ستظهر الأقسام بعد تسجيل زياراتها.</div></div>
+          </article>
+
+          <article class="panel panel-span-8">
+            <div class="panel-heading wallpaper-panel-heading">
+              <div><h2>أداء الخلفيات</h2><p>المشاهدات والتحميلات والمفضلة لكل خلفية.</p></div>
+              <span class="panel-kicker">TOP WALLPAPERS</span>
+            </div>
+            <div class="table-wrap">
+              <table class="analytics-table">
+                <thead><tr><th>الخلفية</th><th>فتح بالفترة</th><th>تحميل بالفترة</th><th>المفضلة الآن</th><th>مشاهدات إجمالية</th></tr></thead>
+                <tbody id="wallpapersTable"><tr><td colspan="5" class="table-empty">لا توجد بيانات كافية بعد.</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel panel-span-4">
+            <div class="panel-heading"><div><h2>عمليات البحث</h2><p>الكلمات التي يبحث عنها الزوار.</p></div><span class="panel-kicker">SEARCH</span></div>
+            <div class="rank-list" id="searchesList"><div class="empty-inline">ستظهر الكلمات بعد تسجيل عمليات البحث.</div></div>
+          </article>
+
+          <article class="panel panel-span-7">
+            <div class="panel-heading"><div><h2>الصفحات الأكثر مشاهدة</h2><p>الصفحات التي حصلت على أكبر عدد من المشاهدات.</p></div><span class="panel-kicker">POPULAR PAGES</span></div>
+            <div class="rank-list" id="pagesList"><div class="empty-inline">لا توجد صفحات مسجلة بعد.</div></div>
+          </article>
+
+          <article class="panel panel-span-5">
+            <div class="panel-heading"><div><h2>مؤشر التحويل</h2><p>نسبة الجلسات التي انتقلت من فتح خلفية إلى تحميلها.</p></div><span class="panel-kicker">CONVERSION</span></div>
+            <div class="conversion-wrap">
+              <div class="conversion-number" id="conversionLarge">—</div>
+              <div class="conversion-track"><span id="conversionTrack"></span></div>
+              <div class="conversion-meta"><span>جلسات فتحت خلفية <b id="funnelViews">0</b></span><span>جلسات حمّلت <b id="funnelDownloads">0</b></span></div>
+            </div>
+            <p class="panel-note">يُحسب التحويل على مستوى الجلسة، وليس على عدد النقرات المكررة.</p>
+          </article>
+        </section>
+
+        <footer class="analytics-footer">
+          <span>WALLPAPERHUB / ADMIN ANALYTICS</span>
+          <span>البيانات الجديدة تبدأ من تفعيل التتبع؛ الأرقام التاريخية تظهر فقط حيث تتوفر عدادات سابقة.</span>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="/admin/admin-auth.js"></script>
+  <script type="module" src="/admin/analytics.js?v=analytics-dark-dashboard-1"></script>
+</body>
+</html>

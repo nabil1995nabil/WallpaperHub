@@ -2690,6 +2690,134 @@ async function waitForArtguruTask(taskId,businessType="ENHANCE"){
 
     throw new Error("انتهت مهلة انتظار Artguru. حاول مرة أخرى.");
 }
+
+function whAnalyticsDeviceType(userAgent){
+    const ua=String(userAgent||"").toLowerCase();
+    if(/ipad|tablet|kindle|silk|playbook|android(?!.*mobile)/i.test(ua)) return "tablet";
+    if(/mobi|iphone|ipod|android|windows phone/i.test(ua)) return "mobile";
+    return ua?"desktop":"unknown";
+}
+function whAnalyticsPagePath(value){
+    const raw=String(value||"/").split(/[?#]/)[0].trim().slice(0,240);
+    return raw.startsWith("/")?raw:"/"+raw;
+}
+function whAnalyticsSearchTerm(value){
+    return String(value||"").trim()
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi," ")
+        .replace(/\+?\d[\d\s().-]{7,}\d/g," ")
+        .replace(/[\u0000-\u001f\u007f]/g," ")
+        .replace(/\s+/g," ").trim().slice(0,80);
+}
+async function whInsertAnalyticsEvent(req,user,event){
+    const secret=String(SUPABASE_SERVER_KEY||process.env.SUPABASE_KEY||"").trim();
+    if(!secret) throw new Error("Missing server-side analytics signing key.");
+    const userAgent=String(req.get("user-agent")||"").slice(0,300);
+    const visitorKey=String(req.get("x-wh-visitor-key")||"").trim().slice(0,128);
+    const sessionKey=String(req.get("x-wh-session-key")||"").trim().slice(0,128);
+    const identity=user?"account:"+String(user.id)
+        :"guest:"+(visitorKey||"no-browser-key")+":"+String(req.ip||"unknown")+":"+userAgent;
+    const visitorHash=crypto.createHmac("sha256",secret).update(identity).digest("hex");
+    const sessionHash=sessionKey?crypto.createHmac("sha256",secret)
+        .update("session:"+visitorHash+":"+sessionKey).digest("hex"):null;
+    const rawCountry=String(req.get("x-vercel-ip-country")||req.get("cf-ipcountry")||"").trim().toUpperCase();
+    const countryCode=/^[A-Z]{2}$/.test(rawCountry)?rawCountry:null;
+    let referrerHost=null;
+    try{
+        const referrer=new URL(String(req.get("referer")||""));
+        if(referrer.hostname&&referrer.hostname!==String(req.hostname||"").toLowerCase()){
+            referrerHost=referrer.hostname.toLowerCase().replace(/^www\./,"").slice(0,120);
+        }
+    }catch(_error){}
+    const eventType=String(event?.eventType||"");
+    const rawCategory=String(event?.category||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").slice(0,80);
+    const rawSearch=whAnalyticsSearchTerm(event?.searchTerm);
+    const wallpaperId=Number(event?.wallpaperId);
+    const row={
+        event_type:eventType,visitor_hash:visitorHash,session_hash:sessionHash,
+        user_id:user?.id?String(user.id):null,
+        wallpaper_id:Number.isSafeInteger(wallpaperId)&&wallpaperId>0?wallpaperId:null,
+        page_path:event?.pagePath?whAnalyticsPagePath(event.pagePath):null,
+        category:rawCategory||null,search_term:rawSearch||null,country_code:countryCode,
+        device_type:whAnalyticsDeviceType(userAgent),referrer_host:referrerHost
+    };
+    const {error}=await supabase.from("site_analytics_events").insert(row);
+    if(error) throw error;
+    return row;
+}
+app.post("/api/analytics/event",async(req,res)=>{
+    try{
+        const eventType=String(req.body?.eventType||"").trim();
+        if(!["page_view","category_view","search"].includes(eventType)){
+            return res.status(400).json({success:false,message:"نوع حدث التحليلات غير صالح."});
+        }
+        const user=await getAuthenticatedUser(req);
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"site-analytics-event",ipPerMinute:90,ipPerDay:5000,
+            userId:user?.id,userPerMinute:90,userPerDay:3000
+        })) return;
+        const pagePath=whAnalyticsPagePath(req.body?.pagePath||"/");
+        const category=eventType==="category_view"?String(req.body?.category||"").trim():null;
+        const searchTerm=eventType==="search"?whAnalyticsSearchTerm(req.body?.searchTerm):null;
+        if(eventType==="category_view"&&!category)return res.status(400).json({success:false,message:"القسم غير محدد."});
+        if(eventType==="search"&&!searchTerm)return res.status(204).end();
+        await whInsertAnalyticsEvent(req,user,{eventType,pagePath,category,searchTerm});
+        return res.status(202).json({success:true});
+    }catch(error){
+        console.warn("SITE ANALYTICS EVENT ERROR:",error?.message||error);
+        return res.status(202).json({success:false});
+    }
+});
+app.post("/api/analytics/favorite",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        const wallpaperId=Number(req.body?.wallpaperId);
+        if(!Number.isSafeInteger(wallpaperId)||wallpaperId<=0){
+            return res.status(400).json({success:false,message:"معرّف الخلفية غير صالح."});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"site-analytics-favorite",ipPerMinute:15,ipPerDay:120,
+            userId:user?.id,userPerMinute:20,userPerDay:200
+        })) return;
+        const {data:wallpaper,error:wallpaperError}=await supabase.from("wallpapers")
+            .select("id").eq("id",wallpaperId).maybeSingle();
+        if(wallpaperError)throw wallpaperError;
+        if(!wallpaper)return res.status(404).json({success:false,message:"الخلفية غير موجودة."});
+        await whInsertAnalyticsEvent(req,user,{eventType:"favorite_add",wallpaperId});
+        return res.status(202).json({success:true});
+    }catch(error){
+        console.warn("SITE ANALYTICS FAVORITE ERROR:",error?.message||error);
+        return res.status(202).json({success:false});
+    }
+});
+app.get("/api/admin/analytics",async(req,res)=>{
+    try{
+        const admin=await requireAdmin(req,res);
+        if(!admin)return;
+        const requestedDays=Number.parseInt(req.query.days,10);
+        const days=[7,30,90].includes(requestedDays)?requestedDays:30;
+        const end=new Date();
+        const start=new Date(end.getTime()-days*24*60*60*1000);
+        const previousEnd=new Date(start.getTime());
+        const previousStart=new Date(previousEnd.getTime()-days*24*60*60*1000);
+        const [currentResult,previousResult]=await Promise.all([
+            supabase.rpc("get_site_analytics",{p_start:start.toISOString(),p_end:end.toISOString()}),
+            supabase.rpc("get_site_analytics",{p_start:previousStart.toISOString(),p_end:previousEnd.toISOString()})
+        ]);
+        if(currentResult.error)throw currentResult.error;
+        if(previousResult.error)throw previousResult.error;
+        res.set("Cache-Control","private, no-store, max-age=0");
+        return res.json({
+            success:true,days,
+            period:{start:start.toISOString(),end:end.toISOString()},
+            previousPeriod:{start:previousStart.toISOString(),end:previousEnd.toISOString()},
+            analytics:currentResult.data||{},previous:previousResult.data||{}
+        });
+    }catch(error){
+        console.error("ADMIN SITE ANALYTICS ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تحميل تحليلات الموقع الآن."});
+    }
+});
+
 app.get("/api/admin/me", async (req, res) => {
     try{
         const user = await getAuthenticatedUser(req);
@@ -7738,6 +7866,10 @@ app.post("/api/wallpapers/:id/view",async(req,res)=>{
   if(error){if(error.code==="23503"||/wallpaper not found/i.test(String(error.message||"")))return res.status(404).json({success:false,message:"الخلفية غير موجودة"});throw error;}
   const row=Array.isArray(data)?data[0]:data;
   if(!row)return res.status(404).json({success:false,message:"الخلفية غير موجودة"});
+  if(row.recorded===true){
+   try{await whInsertAnalyticsEvent(req,viewer,{eventType:"wallpaper_open",wallpaperId});}
+   catch(analyticsError){console.warn("WALLPAPER OPEN ANALYTICS ERROR:",analyticsError?.message||analyticsError);}
+  }
   if(viewer && row.recorded===true){
    try{
     const {error:interestError}=await supabase.rpc("record_user_wallpaper_interest",{
@@ -7770,6 +7902,12 @@ app.get("/api/wallpapers/:id/file", async (req,res)=>{
         }
 
         const {buffer,mimeType}=await fetchAllowedWallpaperImage(wallpaper.image);
+        try{
+            const viewer=await getAuthenticatedUser(req);
+            await whInsertAnalyticsEvent(req,viewer,{eventType:"wallpaper_download",wallpaperId});
+        }catch(analyticsError){
+            console.warn("WALLPAPER FILE DOWNLOAD ANALYTICS ERROR:",analyticsError?.message||analyticsError);
+        }
         const extension=({
             "image/jpeg":"jpg",
             "image/png":"png",
@@ -7860,6 +7998,8 @@ app.post("/api/wallpapers/:id/download", async (req, res) => {
             .upsert(syncPayload, { onConflict:"user_id" });
 
         if(syncError) throw syncError;
+
+        // Actual file deliveries (including guest downloads) are tracked at the file route.
 
         let reward = {awarded:false,points:0};
         try{ reward = await awardWallpaperActionPoints(userId, wallpaperId, "download"); }
