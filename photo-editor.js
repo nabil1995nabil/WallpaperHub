@@ -81,7 +81,9 @@ function openEditorFilePicker(){
   file.click();
 }
 $("#pickTop")?.addEventListener("click",openEditorFilePicker);
-$("#pickEmpty")?.addEventListener("click",openEditorFilePicker);
+$("#pickEmpty")?.addEventListener("keydown",event=>{
+  if(event.key==="Enter"||event.key===" "){event.preventDefault();openEditorFilePicker();}
+});
 const toolNames={adjust:"الضبط",filters:"الفلاتر",transform:"القص والتحويل",text:"النصوص والعناوين",stickers:"الملصقات والإيموجي",draw:"الرسم",effects:"التأثيرات",light:"الإضاءة واللون",blur:"التمويه والتركيز",frame:"الإطار",background:"الخلفية",resize:"المقاس والتصدير"};
 const inlineState={tool:"adjust",key:"brightness"};
 
