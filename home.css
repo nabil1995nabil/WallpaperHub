@@ -25,7 +25,7 @@
     --container: 1280px;
     --card-w: clamp(130px, 38vw, 160px);
     --header-h: 72px;
-    --bottom-nav-h: 84px;
+
 }
 
 /* ---------- الوضع الداكن (احتياطي) ---------- */
@@ -66,7 +66,7 @@ body{
     color: var(--text);
     font-family: "Segoe UI", Tahoma, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
-    padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+
 }
 
 img,
@@ -525,7 +525,7 @@ button:focus-visible{
         --gutter: 28px;
         --header-h: 80px;
         --card-w: clamp(170px, 24vw, 200px);
-        --bottom-nav-h: 0px;
+
     }
 
     .header{
@@ -1216,7 +1216,7 @@ body.dark{
 
     body {
         margin: 0;
-        padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom, 0px));
+
     }
 
     .header {
