@@ -2,36 +2,33 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff"><meta name="description" content="WallpaperHub Studio — مساحة موحدة لتحرير الخلفيات والصور والفيديو وتصميم شاشة الهاتف.">
+<meta name="theme-color" content="#080d19"><meta name="description" content="WallpaperHub Studio — مساحة موحدة لتحرير الخلفيات والصور والفيديو وتصميم شاشة الهاتف.">
 <title>WallpaperHub Studio | مساحة الإبداع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261128-unified"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261214-studio-rebuild-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<div class="studio-app newspaper">
-<div class="edition-strip"><span>منصة الإبداع والتخصيص</span><span>WALLPAPERHUB · THE CREATIVE EDITION</span><span>عدد مفتوح للقراء والمبدعين</span></div>
+<div class="studio-app">
 <header class="studio-topbar">
 <a class="studio-brand" href="/home.html" aria-label="WallpaperHub الرئيسية"><span class="brand-logo"><span class="material-icons-round">wallpaper</span></span><span class="brand-name">Wallpaper<span>Hub</span><small>STUDIO EDITION</small></span></a>
 <div class="topbar-center">استوديو الإبداع</div>
 <div class="topbar-actions"><a class="topbar-link" href="/social.html"><span class="material-icons-round">groups</span><span>المجتمع</span></a><button class="studio-user" id="studioProfile" type="button" aria-label="الملف الشخصي"><span id="studioAvatar">U</span></button></div>
 </header>
-<nav class="paper-nav" aria-label="التنقل داخل الاستوديو">
+<nav class="studio-nav" aria-label="التنقل داخل الاستوديو">
 <a href="#creativeTools">مساحة الإبداع</a><a href="#studioEditor">تخصيص الهاتف</a><a href="#draftTitle">مسوداتي</a><a href="#galleryTitle">معرض المجتمع</a><a href="photo-editor.html?mode=wallpaper">محرر الخلفيات</a>
 <button id="importThemeButton" type="button"><span class="material-icons-round">file_upload</span> استيراد ثيم</button><input id="importThemeFile" type="file" accept=".zip,.json,.whubtheme,application/zip,application/json" hidden>
 </nav>
 <main class="studio-main">
 <section class="studio-welcome" aria-labelledby="welcomeTitle">
-<div class="edition-heading"><span>استوديو تصميم الهاتف</span><span>تصميم · إلهام · مشاركة</span></div>
 <div class="lead-story">
 <div class="welcome-copy"><span class="eyebrow">WALLPAPERHUB STUDIO</span><h1 id="welcomeTitle">صمّم شاشة<br><em>تشبهك.</em></h1>
 <p>من تعديل خلفية واحدة إلى تصميم هوية كاملة لهاتفك. حرّر الصور والفيديو، اصنع خلفياتك، خصّص شاشة هاتفك، ثم احفظ أعمالك وشاركها مع المجتمع من مساحة واحدة.</p>
 <div class="welcome-actions"><a href="#studioEditor" class="button button-primary"><span class="material-icons-round">edit</span> ابدأ التصميم</a><a href="#communityCreations" class="button button-soft"><span class="material-icons-round">auto_stories</span> تصفّح الإبداعات</a></div>
 <div class="welcome-benefits"><span><i class="material-icons-round">tune</i> تحكم كامل بالإعدادات</span><span><i class="material-icons-round">share</i> رابط لكل ثيم</span><span><i class="material-icons-round">file_download</i> حزمة قابلة للاستيراد</span></div></div>
 <div class="welcome-visual"><div class="cover-frame"><div class="cover-kicker">معاينة الثيم</div><div class="cover-phone"><div class="cover-phone-screen"><div class="cover-phone-status"><span>9:41</span><span>● ● ▰</span></div><div class="cover-phone-time">10:28</div><div class="cover-phone-date">الأحد · وقتك أجمل</div><div class="cover-sun"></div><div class="cover-hill hill-one"></div><div class="cover-hill hill-two"></div><div class="cover-dock"><i>◉</i><i>▣</i><i>✉</i><i>✦</i></div></div></div><div class="cover-caption">تصميمك القادم<br><b>يبدأ من هنا</b></div></div><span class="cover-seal">صمّم<br>بذوقك</span></div>
-</div><div class="welcome-footer"><span>01 — الافتتاحية</span><span>من الاستوديو إلى شاشة هاتفك</span><span>W H / STUDIO</span></div>
-</section>
+</div></section>
 
 
 <section class="creative-suite" id="creativeTools" aria-labelledby="creativeSuiteTitle">
