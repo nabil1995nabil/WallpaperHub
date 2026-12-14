@@ -634,6 +634,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
     // Load AdSense only on public content pages. The homepage already contains
     // its loader, so the check below prevents duplicate script tags.
     const requestedPage = path.basename(String(requestPath || "").split(/[?#]/)[0]).toLowerCase();
+    const requestedMode = new URLSearchParams(String(requestPath || "").split("?")[1] || "").get("mode");
 
     // Google Search Console HTML verification files must be served byte-for-byte.
     // Do not inject analytics, app scripts, or clean-URL helpers into them.
@@ -795,7 +796,8 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         html=replaceHeadTag(html,"meta","og:url",'<meta property="og:url" content="'+canonicalUrl+'">');
     }
     const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html"]);
-    if(!isAdminPath && !aiHelpExcluded.has(requestedPage)){
+    const isWallpaperEditor = (requestedPage === "photo-editor.html" || requestedPage === "photo-editor") && requestedMode === "wallpaper";
+    if(!isAdminPath && !isWallpaperEditor && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
             const aiHelpStyle='<link rel="stylesheet" href="/ai-site-help.css?v=20261128-readonly-help-1" data-wh-ai-help-style="1">';
             const styleHeadEnd=html.toLowerCase().indexOf("</head>");
@@ -823,7 +825,7 @@ app.use((req,res,next)=>{
     res.send=function(body){
         const type=String(res.getHeader("Content-Type")||"").toLowerCase();
         if(typeof body==="string" && (type.includes("text/html") || /<\s*!doctype\s+html|<\s*html[\s>]/i.test(body))){
-            body=injectWallpaperHubLanguageRuntime(body, req.path);
+            body=injectWallpaperHubLanguageRuntime(body, req.originalUrl || req.path);
         }
         return originalSend(body);
     };
@@ -834,7 +836,7 @@ app.use((req,res,next)=>{
         fs.readFile(filePath,"utf8",(error,html)=>{
             if(error) return originalSendFile(filePath,options,callback);
             if(options && options.headers) res.set(options.headers);
-            res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.path));
+            res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
             if(typeof callback==="function") res.once("finish",()=>callback());
         });
         return res;
@@ -3997,7 +3999,7 @@ app.get(["/premium-user","/premium-user.html"], async(req,res)=>{
         const premiumPath=path.join(__dirname,"premium-user.html");
         const html=await fs.promises.readFile(premiumPath,"utf8");
         res.set("Cache-Control","no-store, no-cache, must-revalidate");
-        return res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.path));
+        return res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
     }catch(error){
         console.error("PREMIUM PAGE SERVER GATE:",error);
         return res.status(503).type("html").send(
@@ -4175,7 +4177,7 @@ app.get(["/wallpaper","/wallpaper.html"], async (req, res, next) => {
         res.status(200);
         res.type("html");
         res.set("Cache-Control", "public, max-age=300, s-maxage=300");
-        return res.send(injectWallpaperHubLanguageRuntime(html, req.path));
+        return res.send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
     } catch (error) {
         console.error("WALLPAPER SEO PAGE ERROR:", error && error.message ? error.message : error);
         res.set("Retry-After", "60");
@@ -4259,7 +4261,7 @@ app.use((req,res,next)=>{
     fs.readFile(filePath,"utf8",(error,html)=>{
         if(error) return next(error);
         res.set("Cache-Control","no-store, no-cache, must-revalidate");
-        return res.type("html").send(injectWallpaperHubLanguageRuntime(html, req.path));
+        return res.type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
     });
 });
 
