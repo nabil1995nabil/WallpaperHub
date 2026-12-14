@@ -71,8 +71,17 @@ function load(f){
   };
   q.onerror=()=>{URL.revokeObjectURL(u);note("تعذر قراءة الصورة؛ جرّب ملفًا آخر")};q.src=u;
 }
-$("#pickTop")?.addEventListener("click",()=>file.click());
-$("#pickEmpty")?.addEventListener("click",()=>file.click());
+function openEditorFilePicker(){
+  if(!file)return note("تعذر الوصول إلى أداة اختيار الملفات");
+  file.value="";
+  // showPicker is the native path on modern mobile browsers; click is the fallback.
+  if(typeof file.showPicker==="function"){
+    try{file.showPicker();return;}catch(error){/* Continue with the compatible fallback. */}
+  }
+  file.click();
+}
+$("#pickTop")?.addEventListener("click",openEditorFilePicker);
+$("#pickEmpty")?.addEventListener("click",openEditorFilePicker);
 const toolNames={adjust:"الضبط",filters:"الفلاتر",transform:"القص والتحويل",text:"النصوص والعناوين",stickers:"الملصقات والإيموجي",draw:"الرسم",effects:"التأثيرات",light:"الإضاءة واللون",blur:"التمويه والتركيز",frame:"الإطار",background:"الخلفية",resize:"المقاس والتصدير"};
 const inlineState={tool:"adjust",key:"brightness"};
 
