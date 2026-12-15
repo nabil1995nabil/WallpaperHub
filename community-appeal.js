@@ -1,44 +1,324 @@
 import { supabase } from "./supabase.js";
-document.addEventListener("DOMContentLoaded",()=>{
- const $=s=>document.querySelector(s), feed=$("#appeal-messages"), form=$("#appeal-form"), input=$("#appeal-message"), send=$("#appeal-send");
- let session=null,isOwner=false,channel=null,timer=null,items=[],allItems=[],activeConversation="";
- const ownerSelect=$("#owner-conversation");
- function toast(text){const el=$("#appeal-toast");el.textContent=text;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),2400)}
- function escapeText(v){return String(v??"")}
- async function authHeaders(){if(!session){const r=await supabase.auth.getSession();session=r.data?.session||null}return session?.access_token?{Authorization:`Bearer ${session.access_token}`} : {}}
- async function api(url,options={}){const headers={...(await authHeaders()),...(options.headers||{})};const r=await fetch(url,{...options,headers,cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.message||"تعذر الاتصال بالخادم");return data}
- async function markContactRead(){
+
+document.addEventListener("DOMContentLoaded", async () => {
+  const $ = selector => document.querySelector(selector);
+  const feed = $("#supportMessages");
+  const form = $("#supportComposer");
+  const input = $("#supportMessage");
+  const fileInput = $("#supportFiles");
+  const sendButton = $("#supportSend");
+  const preview = $("#attachmentPreview");
+  const notice = $("#supportNotice");
+  const imageViewer = $("#imageViewer");
+  const viewerImage = $("#viewerImage");
+  const viewerCaption = $("#viewerCaption");
+  let session = null;
+  let conversation = null;
+  let messages = [];
+  let pendingFiles = [];
+  let refreshTimer = null;
+  let realtimeChannel = null;
+  let busy = false;
+
+  function toast(message){
+    notice.textContent = String(message || "");
+    notice.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(()=>notice.classList.remove("show"),2800);
+  }
+  function bytes(value){
+    const size = Number(value || 0);
+    if(size < 1024) return size + " B";
+    if(size < 1024*1024) return (size/1024).toFixed(1) + " KB";
+    return (size/(1024*1024)).toFixed(1) + " MB";
+  }
+  function escapeLabel(value){
+    return String(value || "").replace(/[<>]/g,"");
+  }
+  async function token(){
+    if(!session){
+      const result = await supabase.auth.getSession();
+      session = result.data && result.data.session ? result.data.session : null;
+    }
+    return session && session.access_token ? session.access_token : "";
+  }
+  async function api(url,options){
+    const accessToken = await token();
+    const headers = Object.assign({},(options && options.headers) || {});
+    if(accessToken) headers.Authorization = "Bearer " + accessToken;
+    if(options && options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
+    const response = await fetch(url,Object.assign({cache:"no-store"},options || {},{headers}));
+    const data = await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(data.message || "تعذر تنفيذ الطلب");
+    return data;
+  }
+  function openImage(url,name){
+    if(!url) return;
+    viewerImage.src = url;
+    viewerCaption.textContent = name || "مرفق من المحادثة";
+    imageViewer.classList.add("open");
+    imageViewer.setAttribute("aria-hidden","false");
+    document.body.style.overflow = "hidden";
+  }
+  function closeImage(){
+    imageViewer.classList.remove("open");
+    imageViewer.setAttribute("aria-hidden","true");
+    viewerImage.removeAttribute("src");
+    document.body.style.overflow = "";
+  }
+  $("#closeImageViewer").addEventListener("click",closeImage);
+  imageViewer.addEventListener("click",event=>{if(event.target === imageViewer) closeImage();});
+  document.addEventListener("keydown",event=>{if(event.key === "Escape") closeImage();});
+
+  function render(){
+    feed.replaceChildren();
+    if(!messages.length){
+      const empty = document.createElement("div");
+      empty.className = "empty-thread";
+      const icon = document.createElement("div");
+      icon.className = "empty-thread-icon";
+      const iconName = document.createElement("span");
+      iconName.className = "material-icons-round";
+      iconName.textContent = "mark_chat_unread";
+      icon.appendChild(iconName);
+      const title = document.createElement("strong");
+      title.textContent = "المحادثة تبدأ من هنا";
+      const description = document.createElement("p");
+      description.textContent = "أرسل تفاصيل المشكلة أو الفكرة، وأرفق صورة توضح ما تراه. سيظهر رد الإدارة هنا.";
+      empty.append(icon,title,description);
+      feed.appendChild(empty);
+      return;
+    }
+    messages.forEach(message=>{
+      const mine = String(message.sender_id) === String(session.user.id);
+      const row = document.createElement("article");
+      row.className = "message-row" + (mine ? " mine" : "");
+      const meta = document.createElement("div");
+      meta.className = "message-meta";
+      const sender = document.createElement("strong");
+      sender.textContent = mine ? "أنت" : (message.sender_role === "owner" ? "فريق WallpaperHub" : "عضو");
+      const date = document.createElement("span");
+      date.textContent = message.created_at ? new Date(message.created_at).toLocaleString("ar-MA",{dateStyle:"medium",timeStyle:"short"}) : "";
+      meta.append(sender,date);
+      const bubble = document.createElement("div");
+      bubble.className = "message-bubble";
+      bubble.textContent = message.message || (message.attachments && message.attachments.length ? "تم إرفاق ملفات." : "");
+      row.append(meta,bubble);
+      if(Array.isArray(message.attachments) && message.attachments.length){
+        const attachments = document.createElement("div");
+        attachments.className = "message-attachments";
+        message.attachments.forEach(file=>{
+          if(file.fileType && file.fileType.startsWith("image/")){
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "message-image-open";
+            button.setAttribute("aria-label","فتح الصورة " + escapeLabel(file.fileName));
+            const image = document.createElement("img");
+            image.src = file.url || "";
+            image.alt = escapeLabel(file.fileName);
+            image.loading = "lazy";
+            button.appendChild(image);
+            button.addEventListener("click",()=>openImage(file.url,file.fileName));
+            attachments.appendChild(button);
+          }else{
+            const link = document.createElement("a");
+            link.className = "message-file-open";
+            link.href = file.url || "#";
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            const icon = document.createElement("span");
+            icon.className = "material-icons-round";
+            icon.textContent = file.fileType === "application/pdf" ? "picture_as_pdf" : "description";
+            const label = document.createElement("span");
+            label.textContent = escapeLabel(file.fileName) + " · " + bytes(file.fileSize);
+            link.append(icon,label);
+            attachments.appendChild(link);
+          }
+        });
+        row.appendChild(attachments);
+      }
+      const time = document.createElement("div");
+      time.className = "message-time";
+      time.textContent = "";
+      row.appendChild(time);
+      feed.appendChild(row);
+    });
+    feed.scrollTop = feed.scrollHeight;
+  }
+  function paintFiles(){
+    preview.replaceChildren();
+    preview.hidden = pendingFiles.length === 0;
+    pendingFiles.forEach((file,index)=>{
+      const chip = document.createElement("div");
+      chip.className = file.type.startsWith("image/") ? "preview-chip" : "preview-file";
+      if(file.type.startsWith("image/")){
+        const image = document.createElement("img");
+        image.src = URL.createObjectURL(file);
+        image.alt = file.name;
+        chip.appendChild(image);
+      }else{
+        const icon = document.createElement("span");
+        icon.className = "material-icons-round";
+        icon.textContent = file.type === "application/pdf" ? "picture_as_pdf" : "description";
+        const label = document.createElement("span");
+        label.textContent = file.name;
+        chip.append(icon,label);
+      }
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.title = "إزالة الملف";
+      const removeIcon = document.createElement("span");
+      removeIcon.className = "material-icons-round";
+      removeIcon.textContent = "close";
+      remove.appendChild(removeIcon);
+      remove.addEventListener("click",()=>{
+        pendingFiles.splice(index,1);
+        paintFiles();
+      });
+      chip.appendChild(remove);
+      preview.appendChild(chip);
+    });
+  }
+  function readAsDataUrl(file){
+    return new Promise((resolve,reject)=>{
+      const reader = new FileReader();
+      reader.onload = ()=>resolve(String(reader.result || ""));
+      reader.onerror = ()=>reject(new Error("تعذر قراءة الملف " + file.name));
+      reader.readAsDataURL(file);
+    });
+  }
+  function validateFiles(incoming){
+    const allowed = new Set(["image/jpeg","image/png","image/webp","image/gif","application/pdf","text/plain"]);
+    if(pendingFiles.length + incoming.length > 4) throw new Error("يمكنك إرفاق 4 ملفات كحد أقصى.");
+    const combined = pendingFiles.concat(incoming);
+    let total = 0;
+    combined.forEach(file=>{
+      if(!allowed.has(file.type)) throw new Error("نوع الملف غير مدعوم. اختر صورة أو PDF أو TXT.");
+      if(file.size > 4*1024*1024) throw new Error("حجم الملف الواحد يجب ألا يتجاوز 4MB.");
+      total += file.size;
+    });
+    if(total > 12*1024*1024) throw new Error("إجمالي حجم المرفقات يجب ألا يتجاوز 12MB.");
+  }
+  fileInput.addEventListener("change",()=>{
+    const incoming = Array.from(fileInput.files || []);
+    try{
+      validateFiles(incoming);
+      pendingFiles.push(...incoming);
+      paintFiles();
+    }catch(error){toast(error.message);}
+    fileInput.value = "";
+  });
+  input.addEventListener("input",()=>$("#messageCounter").textContent = input.value.length + " / 3000");
+
+  async function loadMessages(){
+    const data = await api("/api/community/appeals");
+    if(data.isOwner){
+      location.replace("/admin/contact-inbox.html");
+      return;
+    }
+    messages = data.messages || [];
+    conversation = data.conversation || null;
+    const status = conversation && conversation.status ? conversation.status : "open";
+    const statusLabel = status === "resolved" ? "تم حل الطلب" : (status === "waiting_user" ? "بانتظار ردك" : "مفتوحة");
+    $("#supportStatus").textContent = statusLabel;
+    $("#threadSubtitle").textContent = conversation ? "موضوع: " + (conversation.subject || "طلب دعم") : "رسائلك لا يراها إلا أنت وفريق الإدارة";
+    if(conversation){
+      $("#supportIntro").hidden = true;
+    }
+    render();
+  }
+  async function markContactRead(){
+    try{
+      const result = await api("/api/section-badges/contact/read",{method:"PATCH"});
+      if(result.success && typeof window.refreshWallpaperHubSectionBadges === "function") window.refreshWallpaperHubSectionBadges();
+    }catch(error){console.warn("CONTACT READ STATE:",error.message || error);}
+  }
+
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(busy) return;
+    const message = input.value.trim();
+    if(!message && !pendingFiles.length){toast("اكتب رسالة أو أرفق صورة توضح المشكلة.");return;}
+    busy = true;
+    sendButton.disabled = true;
+    sendButton.querySelector("span:last-child").textContent = "جارٍ الإرسال";
+    try{
+      const attachments = [];
+      for(const file of pendingFiles){
+        attachments.push({name:file.name,dataUrl:await readAsDataUrl(file)});
+      }
+      const payload = {
+        message,
+        attachments,
+        category:$("#supportCategory").value,
+        subject:$("#supportSubject").value.trim()
+      };
+      const result = await api("/api/community/appeals",{
+        method:"POST",body:JSON.stringify(payload)
+      });
+      if(result.message) messages.push(result.message);
+      input.value = "";
+      $("#messageCounter").textContent = "0 / 3000";
+      pendingFiles = [];
+      paintFiles();
+      if(!conversation) $("#supportIntro").hidden = true;
+      render();
+      toast("وصلت رسالتك إلى فريق الدعم.");
+      await loadMessages();
+    }catch(error){toast(error.message || "تعذر إرسال الرسالة.");}
+    finally{
+      busy = false;
+      sendButton.disabled = false;
+      sendButton.querySelector("span:last-child").textContent = "إرسال الرسالة";
+    }
+  });
+
+  $("#refreshSupport").addEventListener("click",async()=>{
+    try{await loadMessages();await markContactRead();toast("تم تحديث المحادثة");}
+    catch(error){toast(error.message);}
+  });
+
   try{
-   const result=await api("/api/section-badges/contact/read",{method:"PATCH"});
-   if(result?.success && typeof window.refreshWallpaperHubSectionBadges==="function") window.refreshWallpaperHubSectionBadges();
-  }catch(error){console.warn("CONTACT READ STATE ERROR:",error?.message||error)}
- }
- function render(){feed.innerHTML="";if(!items.length){const empty=document.createElement("div");empty.className="empty-conversation";empty.textContent="ابدأ المحادثة واشرح للإدارة سبب طلب المراجعة.";feed.appendChild(empty);return}
-  items.forEach(m=>{const mine=String(m.sender_id)===String(session?.user?.id);const wrap=document.createElement("div");wrap.className="appeal-message"+(mine?" mine":"");const name=document.createElement("span");name.className="sender";name.textContent=mine?"أنت":(m.sender_role==="owner"?"مالك الموقع":"عضو");const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=escapeText(m.message);const time=document.createElement("span");time.className="time";time.textContent=m.created_at?new Date(m.created_at).toLocaleString("ar"): "الآن";wrap.append(name,bubble,time);feed.appendChild(wrap)});feed.scrollTop=feed.scrollHeight
- }
- async function load(){try{
-  // Owners need the full conversation list on every refresh; members only see their own thread.
-  const data=await api("/api/community/appeals"+(!isOwner&&activeConversation?"?user="+encodeURIComponent(activeConversation):""));
-  isOwner=Boolean(data.isOwner);allItems=data.messages||[];
-  if(isOwner){
-    const conversations=[...new Map(allItems.map(m=>[String(m.conversation_user_id),m])).keys()];
-    ownerSelect.hidden=false;ownerSelect.innerHTML="";
-    const urlUser=new URL(location.href).searchParams.get("user")||"";
-    activeConversation=activeConversation||urlUser||conversations[0]||"";
-    conversations.forEach(uid=>{const opt=document.createElement("option");opt.value=uid;opt.textContent="عضو "+uid.slice(0,8);ownerSelect.appendChild(opt)});
-    if(activeConversation && !conversations.includes(activeConversation)){const opt=document.createElement("option");opt.value=activeConversation;opt.textContent="المحادثة المحددة";ownerSelect.appendChild(opt)}
-    ownerSelect.value=activeConversation;
-    items=allItems.filter(m=>String(m.conversation_user_id)===String(activeConversation));
-    $("#conversation-status").textContent=activeConversation?"مراجعة محادثة عضو":"لا توجد محادثات بعد";
-  }else{ownerSelect.hidden=true;items=allItems;$("#conversation-status").textContent="محادثة خاصة مع الإدارة"}
-  render();
-  // Keep the badge synchronized while the user is already reading this page.
-  if(document.visibilityState==="visible") await markContactRead();
- }catch(e){$("#conversation-status").textContent="تعذر الاتصال";if(!items.length){feed.innerHTML="";const empty=document.createElement("div");empty.className="empty-conversation";empty.textContent=e.message;feed.appendChild(empty)}}}
- async function submit(e){e.preventDefault();const message=input.value.trim();if(!message)return;send.disabled=true;try{const payload={message};const url=new URL(location.href);const target=url.searchParams.get("user");if(isOwner){payload.conversationUserId=activeConversation||target;if(!payload.conversationUserId)throw new Error("اختر محادثة عضو أولاً")}const data=await api("/api/community/appeals",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});items.push(data.message);input.value="";render();toast("تم إرسال رسالتك")}catch(e){toast(e.message)}finally{send.disabled=false}}
- form.addEventListener("submit",submit);$("#refresh-appeal").addEventListener("click",load);
- ownerSelect.addEventListener("change",()=>{activeConversation=ownerSelect.value;const url=new URL(location.href);if(activeConversation)url.searchParams.set("user",activeConversation);history.replaceState({}, "", url);load()});
- supabase.auth.getSession().then(async r=>{session=r.data?.session||null;if(!session){$("#conversation-status").textContent="يرجى تسجيل الدخول";feed.innerHTML='<div class="empty-conversation">سجّل الدخول أولاً ثم أعد فتح صفحة المراجعة.</div>';form.hidden=true;return}await load();const user=session.user.id;const eventFilter=isOwner?{event:"INSERT",schema:"public",table:"community_appeal_messages"}:{event:"INSERT",schema:"public",table:"community_appeal_messages",filter:`conversation_user_id=eq.${user}`};channel=supabase.channel("community-appeal-"+user).on("postgres_changes",eventFilter,()=>load()).subscribe();timer=setInterval(()=>{if(document.visibilityState==="visible")load()},12000)}).catch(()=>toast("تعذر التحقق من الجلسة"));
- document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")markContactRead()});
- window.addEventListener("beforeunload",()=>{clearInterval(timer);if(channel)supabase.removeChannel(channel)})
+    const auth = await supabase.auth.getSession();
+    session = auth.data && auth.data.session ? auth.data.session : null;
+    if(!session){
+      $("#supportStatus").textContent = "يلزم تسجيل الدخول";
+      feed.replaceChildren();
+      const box = document.createElement("div");
+      box.className = "auth-required";
+      const title = document.createElement("strong");
+      title.textContent = "سجّل الدخول لفتح محادثة الدعم";
+      const text = document.createElement("p");
+      text.textContent = "المحادثات والمرفقات محفوظة بشكل خاص داخل حسابك.";
+      const link = document.createElement("a");
+      link.href = "/profile.html";
+      link.textContent = "الذهاب إلى تسجيل الدخول";
+      box.append(title,text,link);
+      feed.appendChild(box);
+      form.hidden = true;
+      $("#supportIntro").hidden = true;
+      return;
+    }
+    await loadMessages();
+    await markContactRead();
+    realtimeChannel = supabase.channel("support-user-" + session.user.id)
+      .on("postgres_changes",{
+        event:"INSERT",schema:"public",table:"community_appeal_messages",
+        filter:"conversation_user_id=eq." + session.user.id
+      },()=>loadMessages().catch(()=>{}))
+      .subscribe();
+    refreshTimer = setInterval(()=>{
+      if(document.visibilityState === "visible") loadMessages().catch(()=>{});
+    },12000);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.visibilityState === "visible"){loadMessages().catch(()=>{});markContactRead();}
+    });
+  }catch(error){
+    $("#supportStatus").textContent = "تعذر الاتصال";
+    toast(error.message || "تعذر تحميل الدعم.");
+  }
+  window.addEventListener("beforeunload",()=>{
+    if(refreshTimer) clearInterval(refreshTimer);
+    if(realtimeChannel) supabase.removeChannel(realtimeChannel);
+  });
 });
