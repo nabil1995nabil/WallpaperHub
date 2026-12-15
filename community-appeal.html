@@ -1,34 +1,110 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f5f7ff"><title>حل مشكلة الإبعاد | WallpaperHub</title>
-<link rel="stylesheet" href="community-appeal.css?v=20261122-theme-v2">
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>مركز الدعم والتواصل | WallpaperHub</title>
+  <meta name="description" content="أرسل مشكلتك أو اقتراحك إلى فريق WallpaperHub وتابع الرد من نفس المحادثة.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/community-appeal.css?v=support-center-20261215">
 </head>
-<body>
-<main class="appeal-shell">
-  <header class="appeal-header">
-    <a class="back" href="notice.html" aria-label="العودة للإشعارات"><span class="material-icons-round">arrow_forward</span></a>
-    <div class="owner-mark"><span class="material-icons-round">support_agent</span></div>
-    <div class="heading"><h1>مراجعة قرار الإبعاد</h1><p>محادثة مباشرة مع إدارة WallpaperHub</p></div>
-    <span class="secure-mark"><span class="material-icons-round">verified_user</span></span>
-  </header>
-  <section class="appeal-info">
-    <span class="material-icons-round">info</span>
-    <div><b>نحن هنا للاستماع إليك</b><p>اشرح ما حدث بهدوء، واذكر سبب طلب المراجعة. ستصل رسالتك إلى الإدارة، ويمكن متابعة الرد من هنا.</p></div>
-  </section>
-  <section class="conversation-card">
-    <div class="conversation-top"><div><b>دعم المجتمع</b><small id="conversation-status">جارٍ الاتصال…</small><select id="owner-conversation" hidden aria-label="اختيار محادثة عضو"></select></div><button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button></div>
-    <div id="appeal-messages" class="appeal-messages"><div class="loading-state">جارٍ تحميل المحادثة…</div></div>
-    <form id="appeal-form" class="appeal-form">
-      <textarea id="appeal-message" rows="2" maxlength="3000" placeholder="اكتب رسالتك إلى مالك الموقع…" required></textarea>
-      <button id="appeal-send" type="submit"><span class="material-icons-round">send</span><span>إرسال</span></button>
-    </form>
-    <p class="privacy-note"><span class="material-icons-round">lock</span> هذه المحادثة خاصة بينك وبين إدارة الموقع.</p>
-  </section>
-  <p id="appeal-toast" class="appeal-toast" role="status"></p>
-</main>
-<script type="module" src="community-appeal.js"></script>
-  <script type="module" src="section-badges.js"></script>
-</body></html>
+<body class="wh-page-community-appeal">
+  <main class="support-app">
+    <header class="support-topbar">
+      <a class="support-brand" href="/" aria-label="العودة إلى WallpaperHub">
+        <span class="brand-mark">WH</span>
+        <span><strong>WallpaperHub</strong><small>SUPPORT CENTER</small></span>
+      </a>
+      <a class="topbar-back" href="/">العودة للموقع <span aria-hidden="true">↖</span></a>
+    </header>
+
+    <section class="support-hero">
+      <div class="hero-copy">
+        <span class="eyebrow"><span class="live-dot"></span> نحن هنا لمساعدتك</span>
+        <h1>خلّينا نحلّها <em>معاً.</em></h1>
+        <p>واجهت مشكلة؟ عندك فكرة أو اقتراح؟ اشرح لنا ما حدث، وأرفق صورة أو ملفاً يوضح التفاصيل. ستتابع كل الردود في محادثة واحدة خاصة.</p>
+        <div class="hero-points">
+          <span><i>✓</i> محادثة خاصة</span>
+          <span><i>✓</i> إرفاق صور وملفات</span>
+          <span><i>✓</i> متابعة الردود هنا</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="hero-orb"><span class="material-icons-round">support_agent</span></div>
+        <span class="floating-mark mark-one">✦</span><span class="floating-mark mark-two">⌁</span>
+        <span class="floating-label">WALLPAPERHUB CARE</span>
+      </div>
+    </section>
+
+    <section class="support-workspace">
+      <div class="workspace-heading">
+        <div><span class="section-kicker">YOUR SUPPORT THREAD</span><h2>محادثتك مع فريق الدعم</h2><p id="supportStatus">جارٍ التحقق من حسابك…</p></div>
+        <button id="refreshSupport" class="icon-button" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button>
+      </div>
+
+      <div id="supportIntro" class="support-intro">
+        <div class="intro-icon"><span class="material-icons-round">forum</span></div>
+        <div class="intro-copy"><strong>كيف نقدر نساعدك؟</strong><span>اختَر نوع الرسالة واكتب عنواناً مختصراً قبل إرسال أول رسالة.</span></div>
+        <div class="intro-fields">
+          <label>نوع الطلب
+            <select id="supportCategory">
+              <option value="technical">مشكلة تقنية</option>
+              <option value="account">الحساب وتسجيل الدخول</option>
+              <option value="wallpaper">الخلفيات والتحميل</option>
+              <option value="idea">اقتراح أو فكرة</option>
+              <option value="report">إبلاغ عن محتوى</option>
+              <option value="general">استفسار عام</option>
+              <option value="other">موضوع آخر</option>
+            </select>
+          </label>
+          <label>عنوان الرسالة
+            <input id="supportSubject" maxlength="120" placeholder="مثال: لا أستطيع رفع خلفية">
+          </label>
+        </div>
+      </div>
+
+      <section class="thread-panel">
+        <div class="thread-toolbar">
+          <div class="thread-title"><span class="thread-status-dot"></span><div><strong>محادثة الدعم</strong><small id="threadSubtitle">رسائلك لا يراها إلا أنت وفريق الإدارة</small></div></div>
+          <span class="privacy-pill"><span class="material-icons-round">lock</span> خاصة</span>
+        </div>
+
+        <div id="supportMessages" class="support-messages" aria-live="polite">
+          <div class="thread-loading"><span class="loader-ring"></span><span>نحضّر محادثتك…</span></div>
+        </div>
+
+        <div id="attachmentPreview" class="attachment-preview" hidden></div>
+        <form id="supportComposer" class="support-composer">
+          <div class="composer-tools">
+            <label class="attach-button" for="supportFiles"><span class="material-icons-round">add_photo_alternate</span><span>إرفاق</span></label>
+            <input id="supportFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,text/plain" multiple hidden>
+            <span class="attach-hint">حتى 4 ملفات · 4MB لكل ملف</span>
+          </div>
+          <div class="composer-input-row">
+            <textarea id="supportMessage" rows="2" maxlength="3000" placeholder="اكتب ما حدث بالتفصيل…"></textarea>
+            <button id="supportSend" type="submit"><span class="material-icons-round">send</span><span>إرسال الرسالة</span></button>
+          </div>
+          <div class="composer-foot"><span>لا ترسل كلمة المرور أو رموز التحقق أو مفاتيح API.</span><span id="messageCounter">0 / 3000</span></div>
+        </form>
+      </section>
+      <div class="support-footnote"><span class="material-icons-round">verified_user</span> تُعرض الصور والملفات داخل محادثتك فقط، وتُفتح الصور في نافذة داخل الصفحة.</div>
+    </section>
+
+    <div id="supportNotice" class="support-notice" role="status" aria-live="polite"></div>
+  </main>
+
+  <div id="imageViewer" class="image-viewer" aria-hidden="true">
+    <button id="closeImageViewer" type="button" class="viewer-close" aria-label="إغلاق الصورة"><span class="material-icons-round">close</span></button>
+    <div class="viewer-stage"><img id="viewerImage" alt="الصورة المرفقة في المحادثة"></div>
+    <p id="viewerCaption" class="viewer-caption"></p>
+  </div>
+
+  <script type="module" src="/community-appeal.js?v=support-center-20261215"></script>
+  <script type="module" src="/section-badges.js"></script>
+</body>
+</html>
