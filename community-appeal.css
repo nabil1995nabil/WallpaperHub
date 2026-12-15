@@ -128,3 +128,5 @@ body.wh-page-community-appeal{margin:0;min-height:100vh;background:radial-gradie
  .support-footnote{font-size:8px;text-align:center}.support-footnote .material-icons-round{flex:0 0 auto}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+[hidden]{display:none!important}
