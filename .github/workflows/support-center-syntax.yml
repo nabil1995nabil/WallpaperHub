@@ -1,6 +1,14 @@
 name: Support center syntax checks
 
 on:
+  push:
+    branches:
+      - feature/contact-support-center
+    paths:
+      - 'server.js'
+      - 'community-appeal.js'
+      - 'admin/contact-inbox.js'
+      - '.github/workflows/support-center-syntax.yml'
   pull_request:
     branches:
       - main
