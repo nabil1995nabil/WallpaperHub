@@ -14521,7 +14521,10 @@ const CONTACT_SUPPORT_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
 let contactSupportBucketReady = false;
 
 function isSupportOwner(user){
-  return Boolean(user && (isSiteOwnerUser(user) || isAdminUser(user)));
+  // Support conversations contain private member messages and attachments.
+  // Match the owner-only admin page/API gate; ordinary admins cannot browse
+  // another member's private support thread through the public conversation API.
+  return Boolean(user && isSiteOwnerUser(user));
 }
 
 async function ensureContactSupportBucket(){
