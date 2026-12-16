@@ -526,19 +526,30 @@ function(e){
 (function(){
   const SECTION_API = "/api/section-badges";
   let refreshTimer = null;
-  let busy = false;
+  let refreshSequence = 0;
 
+  function tokenFromStorageKey(key){
+    try{
+      const raw=localStorage.getItem(key);
+      if(!raw) return "";
+      const stored=JSON.parse(raw);
+      return String(stored?.access_token || stored?.currentSession?.access_token || "").trim();
+    }catch(_error){return "";}
+  }
   function getAccessToken(){
     try{
+      // Prefer this app's Supabase session. Never accidentally send another
+      // connected project's token to the WallpaperHub badge endpoint.
+      const exact=tokenFromStorageKey("sb-etuayfsoldimixslaqxx-auth-token");
+      if(exact) return exact;
+      const candidates=[];
       for(let i=0;i<localStorage.length;i++){
         const key=localStorage.key(i)||"";
         if(!key.startsWith("sb-") || !key.endsWith("-auth-token")) continue;
-        const raw=localStorage.getItem(key);
-        if(!raw) continue;
-        const session=JSON.parse(raw);
-        const token=String(session?.access_token || session?.currentSession?.access_token || "").trim();
-        if(token) return token;
+        const token=tokenFromStorageKey(key);
+        if(token) candidates.push(token);
       }
+      return candidates.length===1?candidates[0]:"";
     }catch(error){ console.warn("SECTION BADGE SESSION ERROR:",error); }
     return "";
   }
@@ -555,8 +566,6 @@ function(e){
       .section-unread-dot[data-tone="yellow"]{background:#e5ad22;box-shadow:0 0 0 3px rgba(229,173,34,.16)}
       .section-unread-dot.is-visible{display:inline-block!important}
       #menuBtn{position:relative}
-      #menuBtn .menu-unread-dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:2px solid var(--bg,#fff);box-shadow:0 0 0 2px rgba(239,68,68,.10);display:none;pointer-events:none}
-      #menuBtn .menu-unread-dot.is-visible{display:block}
     `;
     document.head.appendChild(style);
   }
@@ -571,13 +580,7 @@ function(e){
         link.appendChild(dot);
       }
     });
-    const menuBtn=document.getElementById("menuBtn");
-    if(menuBtn && !menuBtn.querySelector(".menu-unread-dot")){
-      const dot=document.createElement("span");
-      dot.className="menu-unread-dot";
-      dot.setAttribute("aria-hidden","true");
-      menuBtn.appendChild(dot);
-    }
+    document.querySelectorAll("#menuBtn .menu-unread-dot").forEach(dot=>dot.remove());
   }
 
   function setDot(section, visible, tone){
@@ -597,46 +600,51 @@ function(e){
     setDot("notice",notice);
     setDot("community",community);
     setDot("contact",contact,counts?.contactColor);
-    const menuDot=document.querySelector("#menuBtn .menu-unread-dot");
-    if(menuDot) menuDot.classList.toggle("is-visible",notice||community||contact);
+    const menuBtn=document.getElementById("menuBtn");
+    if(menuBtn) menuBtn.classList.toggle("has-unread",notice||community||contact);
   }
 
   async function refreshSectionBadges(){
-    if(busy) return;
+    const requestId=++refreshSequence;
     const token=getAccessToken();
     if(!token){ applyCounts({}); return; }
-    busy=true;
     try{
       const response=await fetch(SECTION_API,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+      if(requestId!==refreshSequence) return;
       if(response.status===401){ applyCounts({}); return; }
       if(!response.ok) throw new Error("SECTION_BADGES_"+response.status);
       const data=await response.json();
-      applyCounts(data?.counts||{});
+      // Ignore out-of-order responses so an older unread snapshot cannot
+      // re-enable a badge after a newer successful read action.
+      if(requestId===refreshSequence) applyCounts(data?.counts||{});
     }catch(error){
-      console.warn("SECTION BADGES LOAD ERROR:",error);
-    }finally{busy=false;}
+      if(requestId===refreshSequence) console.warn("SECTION BADGES LOAD ERROR:",error);
+    }
   }
 
   async function markSectionRead(section){
     const token=getAccessToken();
-    if(!token) return;
+    if(!token) return false;
     try{
       const response=await fetch(`${SECTION_API}/${encodeURIComponent(section)}/read`,{
-        method:"PATCH",
+        method:"PATCH",cache:"no-store",
         headers:{Authorization:"Bearer "+token}
       });
-      if(response.ok){
-        if(section==="community") setDot("community",false);
-        if(section==="contact") setDot("contact",false);
-        await refreshSectionBadges();
-      }
-    }catch(error){ console.warn("SECTION READ STATE ERROR:",error); }
+      if(!response.ok) throw new Error("SECTION_READ_"+response.status);
+      setDot(section,false);
+      await refreshSectionBadges();
+      return true;
+    }catch(error){
+      console.warn("SECTION READ STATE ERROR:",error);
+      return false;
+    }
   }
 
   function markCurrentSectionRead(){
     const page=(location.pathname.split("/").pop()||"").toLowerCase();
-    if(page==="community.html") markSectionRead("community");
-    if(page==="community-appeal.html") markSectionRead("contact");
+    if(["notice.html","notice","notifications.html","notifications"].includes(page)) markSectionRead("notice");
+    if(["community.html","community"].includes(page)) markSectionRead("community");
+    if(["community-appeal.html","community-appeal","contact.html","contact"].includes(page)) markSectionRead("contact");
   }
 
   function initializeSectionBadges(){
@@ -667,7 +675,7 @@ function(e){
     const link=event.target.closest('.drawer-menu a[data-badge-section]');
     if(!link) return;
     const section=String(link.dataset.badgeSection||"");
-    if(section!=="community" && section!=="contact") return;
+    if(!["notice","community","contact"].includes(section)) return;
     event.preventDefault();
     setDot(section,false);
     const href=link.getAttribute("href");
@@ -678,5 +686,7 @@ function(e){
   window.addEventListener("focus",refreshSectionBadges);
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible") refreshSectionBadges();});
   window.addEventListener("storage",e=>{if(e.key && e.key.startsWith("sb-")) refreshSectionBadges();});
+  window.addEventListener("wallpaperhub:notifications-updated",refreshSectionBadges);
+  window.addEventListener("wallpaperhub:section-read",refreshSectionBadges);
   window.refreshWallpaperHubSectionBadges=refreshSectionBadges;
 })(); 
