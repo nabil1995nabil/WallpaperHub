@@ -91,14 +91,12 @@
     }
 
     function applyTheme() {
-        const page = applyPageIdentity();
-        const supportPageForcesLight =
-            page === "community-appeal" ||
-            (page === "contact-inbox" && String(window.location.pathname || "").toLowerCase().startsWith("/admin/"));
-        const isDark = supportPageForcesLight ? false : readDarkMode();
+        const isDark = readDarkMode();
         const themeName = isDark ? "dark" : "light";
         const root = document.documentElement;
         const body = document.body;
+
+        applyPageIdentity();
         root.classList.toggle("dark", isDark);
         root.dataset.whTheme = themeName;
         root.style.colorScheme = themeName;
