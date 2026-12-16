@@ -134,18 +134,35 @@ import { supabase } from "./supabase.js";
     }
   }
 
+  function connectToSidebarController(){
+    const refresh=window.refreshWallpaperHubSectionBadges;
+    if(typeof refresh!=="function") return false;
+    // sidebar.js owns the only polling/listener loop for pages with a drawer.
+    // This module becomes a passive bridge, never a second competing poller.
+    refresh();
+    return true;
+  }
+
   function boot(){
-    // When sidebar.js owns the badge UI, use its single refresh loop and avoid
-    // a second independent poller racing it on pages that load both scripts.
-    if(typeof window.refreshWallpaperHubSectionBadges==="function"){
-      window.refreshWallpaperHubSectionBadges();
-      window.addEventListener("focus",window.refreshWallpaperHubSectionBadges);
-      document.addEventListener("visibilitychange",()=>{
-        if(!document.hidden) window.refreshWallpaperHubSectionBadges();
-      });
-      window.addEventListener("wallpaperhub:notifications-updated",window.refreshWallpaperHubSectionBadges);
+    if(connectToSidebarController()) return;
+
+    // The sidebar HTML is fetched asynchronously on the home/layout pages.
+    // Wait for its explicit ready/failure signal before choosing one controller.
+    if(document.getElementById("sidebar-container")){
+      let fallbackStarted=false;
+      const startFallback=()=>{
+        if(connectToSidebarController()) return;
+        if(fallbackStarted) return;
+        fallbackStarted=true;
+        bootFallback();
+      };
+      window.addEventListener("wallpaperhub:sidebar-ready",startFallback,{once:true});
+      window.addEventListener("wallpaperhub:sidebar-load-failed",startFallback,{once:true});
+      // Handle a sidebar that finished loading before this module subscribed.
+      if(document.querySelector(".drawer-menu")) startFallback();
       return;
     }
+
     bootFallback();
   }
 
