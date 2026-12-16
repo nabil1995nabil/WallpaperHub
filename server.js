@@ -15980,7 +15980,16 @@ app.get("/api/section-badges", async (req, res) => {
             const created = row.created_at ? new Date(row.created_at).getTime() : now;
             return created > (states.get(section) || 0);
         };
-        const isCommunity = row => String(row.type || "").startsWith("community_");
+        const supportNotificationTypes=new Set([
+            "community_appeal_update",
+            "community_support_user_message",
+            "community_support_owner_reply",
+            "community_support_ai_reply"
+        ]);
+        const isCommunity = row => {
+            const type=String(row.type||"");
+            return type.startsWith("community_")&&!supportNotificationTypes.has(type);
+        };
         const supportOwner = isSupportOwner(user);
         const isContact = row => {
             const type=String(row.type||"");
