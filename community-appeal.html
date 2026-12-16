@@ -1,34 +1,46 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f5f7ff"><title>حل مشكلة الإبعاد | WallpaperHub</title>
-<link rel="stylesheet" href="community-appeal.css?v=20261122-theme-v2">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7ff">
+<title>فريق دعم | WallpaperHub</title>
+<link rel="stylesheet" href="community-appeal.css?v=20261216-direct-support-1">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
 </head>
 <body>
 <main class="appeal-shell">
   <header class="appeal-header">
-    <a class="back" href="notice.html" aria-label="العودة للإشعارات"><span class="material-icons-round">arrow_forward</span></a>
-    <div class="owner-mark"><span class="material-icons-round">support_agent</span></div>
-    <div class="heading"><h1>مراجعة قرار الإبعاد</h1><p>محادثة مباشرة مع إدارة WallpaperHub</p></div>
-    <span class="secure-mark"><span class="material-icons-round">verified_user</span></span>
+    <a class="back" href="notice.html" aria-label="العودة"><span class="material-icons-round">arrow_forward</span></a>
+    <div class="support-mark"><span class="material-icons-round">support_agent</span></div>
+    <div class="heading"><h1>فريق دعم</h1></div>
   </header>
-  <section class="appeal-info">
-    <span class="material-icons-round">info</span>
-    <div><b>نحن هنا للاستماع إليك</b><p>اشرح ما حدث بهدوء، واذكر سبب طلب المراجعة. ستصل رسالتك إلى الإدارة، ويمكن متابعة الرد من هنا.</p></div>
-  </section>
+
   <section class="conversation-card">
-    <div class="conversation-top"><div><b>دعم المجتمع</b><small id="conversation-status">جارٍ الاتصال…</small><select id="owner-conversation" hidden aria-label="اختيار محادثة عضو"></select></div><button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button></div>
-    <div id="appeal-messages" class="appeal-messages"><div class="loading-state">جارٍ تحميل المحادثة…</div></div>
+    <div class="conversation-top">
+      <span class="conversation-mark"></span>
+      <button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button>
+    </div>
+    <div id="appeal-messages" class="appeal-messages" aria-live="polite">
+      <div class="loading-state"></div>
+    </div>
+    <div id="attachment-preview" class="attachment-preview" hidden></div>
     <form id="appeal-form" class="appeal-form">
-      <textarea id="appeal-message" rows="2" maxlength="3000" placeholder="اكتب رسالتك إلى مالك الموقع…" required></textarea>
+      <input id="appeal-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+      <button id="attach-image" class="attach-button" type="button" aria-label="إرفاق صورة"><span class="material-icons-round">image</span></button>
+      <textarea id="appeal-message" rows="2" maxlength="3000" placeholder="اكتب رسالتك..." aria-label="رسالتك"></textarea>
       <button id="appeal-send" type="submit"><span class="material-icons-round">send</span><span>إرسال</span></button>
     </form>
-    <p class="privacy-note"><span class="material-icons-round">lock</span> هذه المحادثة خاصة بينك وبين إدارة الموقع.</p>
   </section>
   <p id="appeal-toast" class="appeal-toast" role="status"></p>
 </main>
-<script type="module" src="community-appeal.js"></script>
-  <script type="module" src="section-badges.js"></script>
-</body></html>
+
+<div id="image-viewer" class="image-viewer" role="dialog" aria-modal="true" aria-label="عرض الصورة" hidden>
+  <button id="image-viewer-close" class="image-viewer-close" type="button" aria-label="إغلاق"><span class="material-icons-round">close</span></button>
+  <img id="image-viewer-image" alt="">
+</div>
+
+<script type="module" src="community-appeal.js?v=20261216-direct-support-1"></script>
+<script type="module" src="section-badges.js"></script>
+</body>
+</html>
