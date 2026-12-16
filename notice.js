@@ -486,6 +486,7 @@ document.addEventListener("DOMContentLoaded", () => {
       card.classList.remove("unread");
       updateUnread();
       render();
+      window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
     } catch(e) { console.warn("MARK READ ERROR:",e); }
   }
 
@@ -496,13 +497,23 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = $("#mark-all-btn");
     btn.disabled = true;
     try {
-      const r = await fetch("/api/notifications/read-all", {
-        method:"PATCH", headers:{Authorization:`Bearer ${session.access_token}`}
+      const r = await fetch("/api/section-badges/notice/read", {
+        method:"PATCH",cache:"no-store",
+        headers:{Authorization:`Bearer ${session.access_token}`}
       });
-      if (!r.ok) throw new Error("READ_ALL_API");
-      notifications.forEach(n => {n.is_read=true;n.read=true;});
+      if (!r.ok) throw new Error("READ_ALL_NOTICE_API");
+      const supportTypes=new Set([
+        "community_appeal_update",
+        "community_support_user_message",
+        "community_support_owner_reply",
+        "community_support_ai_reply"
+      ]);
+      notifications.forEach(n => {
+        if(!supportTypes.has(String(n.type||""))){n.is_read=true;n.read=true;}
+      });
       render();
-      showToast("✓ تم تحديد جميع الإشعارات كمقروءة");
+      window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
+      showToast("✓ تم تحديد الإشعارات والإعلانات كمقروءة");
     } catch(e) {
       console.error("MARK ALL READ ERROR:",e);
       showToast("تعذر تحديث الإشعارات");
