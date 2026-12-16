@@ -39,6 +39,9 @@ body.drawer-open{overflow:hidden}
 .drawer-link-note{margin-inline-start:auto;padding:3px 7px;border-radius:20px;background:rgba(112,100,190,.10);color:#786bb6;font-size:9px;font-weight:750;white-space:nowrap}
 .drawer-menu a[data-badge-section]{padding-inline-start:31px}
 .section-unread-dot{display:none;position:absolute;left:12px;top:50%;transform:translateY(-50%);width:8px;height:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.10)}
+.section-unread-dot[data-tone="blue"]{background:#3184f6;box-shadow:0 0 0 3px rgba(49,132,246,.13)}
+.section-unread-dot[data-tone="green"]{background:#16a36b;box-shadow:0 0 0 3px rgba(22,163,107,.13)}
+.section-unread-dot[data-tone="yellow"]{background:#e5ad22;box-shadow:0 0 0 3px rgba(229,173,34,.16)}
 .drawer-menu a[data-badge-section].has-unread .section-unread-dot{display:block}
 .drawer-footer{flex:0 0 auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:12px 22px calc(13px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--drawer-line);background:#fcfcfe;color:#8e96a8;font-size:10px}
 .drawer-footer-mark{color:#d3a962;font-size:15px}
