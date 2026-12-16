@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="theme-color" content="#f6f8fc">
 <title>الإشعارات | WallpaperHub</title>
-<link rel="stylesheet" href="notice.css?v=20261216-support-source-colors-1">
+<link rel="stylesheet" href="notice.css?v=20261216-notice-cleanup-2">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
 <body>
@@ -31,7 +31,10 @@
       <button class="icon-btn" id="mark-all-btn" title="تحديد الكل كمقروء" aria-label="تحديد الكل كمقروء">
         <span class="material-icons">done_all</span>
       </button>
-      <button class="icon-btn" id="settings-btn" title="إعدادات الإشعارات" aria-label="إعدادات الإشعارات">
+      <button class="icon-btn" id="refresh-btn" type="button" title="تحديث الإشعارات" aria-label="تحديث الإشعارات">
+        <span class="material-icons">refresh</span>
+      </button>
+      <button class="icon-btn" id="settings-btn" type="button" title="إعدادات الإشعارات" aria-label="إعدادات الإشعارات" aria-controls="settings-panel" aria-expanded="false">
         <span class="material-icons">tune</span>
       </button>
     </div>
@@ -69,31 +72,6 @@
 
 <main class="notif-main">
 
-  <section class="smart-tools">
-    <div class="smart-title">
-      <div>
-        <span class="eyebrow">NOTIFICATION CENTER</span>
-        <h2>مركز التنبيهات</h2>
-      </div>
-      <span id="visible-count" class="visible-count">0</span>
-    </div>
-
-    <div class="smart-actions">
-      <button id="sound-btn" type="button">
-        <span class="material-icons">volume_up</span>
-        <span>الصوت</span>
-      </button>
-      <button id="browser-btn" type="button">
-        <span class="material-icons">desktop_windows</span>
-        <span>تنبيهات الجهاز</span>
-      </button>
-      <button id="refresh-btn" type="button">
-        <span class="material-icons">refresh</span>
-        <span>تحديث</span>
-      </button>
-    </div>
-  </section>
-
   <section id="userNotificationsFeed" class="notif-feed"></section>
   <section id="announcementsFeed" class="notif-feed announcements-feed"></section>
 
@@ -118,10 +96,10 @@
       <input id="sound-toggle" type="checkbox">
     </label>
 
-    <label class="setting-row">
+    <div class="setting-row">
       <span><span class="material-icons">desktop_windows</span><span><b>تنبيهات المتصفح</b><small>إظهار إشعار من نظام التشغيل عند وصول جديد</small></span></span>
       <a class="settings-link" href="settings.html#notifications">إدارة إشعارات الهاتف</a>
-    </label>
+    </div>
 
     <label class="setting-row">
       <span><span class="material-icons">autorenew</span><span><b>التحديث التلقائي</b><small>استخدام مزامنة مباشرة مع تحديث احتياطي كل 30 ثانية</small></span></span>
@@ -139,7 +117,7 @@
 </audio>
 
 <script src="theme.js"></script>
-<script type="module" src="notice.js?v=20261216-read-fix-1"></script>
+<script type="module" src="notice.js?v=20261216-notice-cleanup-2"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>

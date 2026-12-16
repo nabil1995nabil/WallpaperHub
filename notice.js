@@ -23,14 +23,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const savedSound = typeof initialWallpaperSettings.notificationSound==="boolean"
     ? initialWallpaperSettings.notificationSound
     : localStorage.getItem("notificationSound") !== "off";
-  const savedBrowser = localStorage.getItem("notificationBrowser") === "on";
   const savedAuto = typeof initialWallpaperSettings.autoUpdate==="boolean"
     ? initialWallpaperSettings.autoUpdate
     : localStorage.getItem("notificationAutoRefresh") !== "off";
 
   const settings = {
     sound: savedSound,
-    browser: savedBrowser,
     auto: savedAuto
   };
 
@@ -118,24 +116,6 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch {
       // Browser autoplay policy can block playback until user interaction.
     }
-  }
-
-  async function browserNotify(notif) {
-    if (!settings.browser || !("Notification" in window)) return;
-    if (Notification.permission !== "granted") return;
-    const title = notif?.userName ? `${notif.userName} لديك إشعار جديد` : "إشعار جديد من WallpaperHub";
-    const body = notif?.content || "وصل إليك إشعار جديد";
-    const n = new Notification(title, {body, icon:"assets/images/user.png", tag:`wh-${notif?.id || Date.now()}`});
-    n.onclick = () => {
-      window.focus();
-      if (isFollowNotification(notif)) {
-        const target = profileUrl(notificationActorId(notif));
-        if (target) location.href = target;
-      } else if (notif?.wallpaperId) {
-        location.href = wallpaperUrl(notif.wallpaperId);
-      }
-      n.close();
-    };
   }
 
   function isUnread(n) { return !n.is_read && !n.read; }
@@ -384,7 +364,6 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    $("#visible-count").textContent = String(shown);
     updateUnread();
     empty.hidden = shown !== 0;
 
@@ -411,7 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(readWallpaperSettings().updatesNotify===false){
       announcements=[];
       render();
-      return;
+      return true;
     }
     try {
       const r = await fetch("/api/announcements", {cache:"no-store"});
@@ -420,8 +399,10 @@ document.addEventListener("DOMContentLoaded", () => {
       announcements = Array.isArray(data) ? data : [];
       setConnection(true, "متصل ومزامن");
       render();
+      return true;
     } catch (e) {
       console.warn("ANNOUNCEMENTS ERROR:", e);
+      return false;
     }
   }
 
@@ -430,7 +411,7 @@ document.addEventListener("DOMContentLoaded", () => {
       notifications=[];
       render();
       setConnection(false,"مركز الإشعارات متوقف من الإعدادات");
-      return;
+      return true;
     }
     try {
       const session = await getSession();
@@ -439,7 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
         notifications = [];
         render();
         setConnection(false, "سجل الدخول لرؤية إشعاراتك");
-        return;
+        return true;
       }
 
       const r = await fetch("/api/notifications", {
@@ -464,10 +445,12 @@ document.addEventListener("DOMContentLoaded", () => {
       initialized = true;
       setConnection(true, "مزامنة مباشرة");
       render();
+      return true;
     } catch (e) {
       console.error("USER NOTIFICATIONS ERROR:", e);
       setConnection(false, "تعذر مزامنة الإشعارات");
       if (!notifications.length) render();
+      return false;
     }
   }
 
@@ -520,29 +503,11 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally { btn.disabled=false; }
   }
 
-  async function requestBrowserNotifications() {
-    if (!("Notification" in window)) { showToast("هذا المتصفح لا يدعم تنبيهات الجهاز"); return; }
-    const permission = await Notification.requestPermission();
-    if (permission === "granted") {
-      settings.browser=true; localStorage.setItem("notificationBrowser","on");
-      updateSettingUI(); showToast("✓ تم تفعيل تنبيهات الجهاز");
-    } else {
-      settings.browser=false; localStorage.setItem("notificationBrowser","off");
-      updateSettingUI(); showToast("تم إيقاف تنبيهات الجهاز");
-    }
-  }
-
   function updateSettingUI() {
-    $("#sound-toggle").checked=settings.sound;
-    $("#auto-refresh-toggle").checked=settings.auto;
-    let pushEnabled = false;
-    try {
-      const stored = JSON.parse(localStorage.getItem("wallpaperSettings") || "{}");
-      pushEnabled = stored.browserNotifications === true;
-    } catch {}
-    settings.browser = pushEnabled;
-    $("#sound-btn").classList.toggle("active",settings.sound);
-    $("#browser-btn").classList.toggle("active",pushEnabled);
+    const soundToggle = $("#sound-toggle");
+    const autoRefreshToggle = $("#auto-refresh-toggle");
+    if (soundToggle) soundToggle.checked = settings.sound;
+    if (autoRefreshToggle) autoRefreshToggle.checked = settings.auto;
   }
 
   function setupRealtime() {
@@ -583,7 +548,23 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#clear-search").addEventListener("click",()=>{ $("#notification-search").value=""; $("#clear-search").classList.remove("visible"); render(); });
 
   $("#mark-all-btn").addEventListener("click",markAllRead);
-  $("#refresh-btn").addEventListener("click",async()=>{await loadAnnouncements();await loadUserNotifications({checkNew:false});showToast("تم تحديث الإشعارات");});
+  const refreshButton = $("#refresh-btn");
+  refreshButton.addEventListener("click", async () => {
+    if (refreshButton.disabled) return;
+    refreshButton.disabled = true;
+    refreshButton.setAttribute("aria-busy", "true");
+    try {
+      const announcementsOk = await loadAnnouncements();
+      const notificationsOk = await loadUserNotifications({checkNew:false});
+      showToast(announcementsOk && notificationsOk ? "تم تحديث الإشعارات" : "تعذر تحديث بعض الإشعارات");
+    } catch (error) {
+      console.error("MANUAL NOTICE REFRESH ERROR:", error);
+      showToast("تعذر تحديث الإشعارات");
+    } finally {
+      refreshButton.disabled = false;
+      refreshButton.setAttribute("aria-busy", "false");
+    }
+  });
   $("#empty-refresh").addEventListener("click",()=>$("#refresh-btn").click());
 
   document.addEventListener("click", async e => {
@@ -627,9 +608,47 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Settings
-  $("#settings-btn").addEventListener("click",()=>$("#settings-panel").hidden=false);
-  $("#close-settings").addEventListener("click",()=>$("#settings-panel").hidden=true);
-  $("#settings-panel").addEventListener("click",e=>{if(e.target.id==="settings-panel") $("#settings-panel").hidden=true;});
+  const settingsPanel = $("#settings-panel");
+  const settingsButton = $("#settings-btn");
+  const closeSettingsButton = $("#close-settings");
+  let focusBeforeSettings = null;
+
+  function openSettings() {
+    focusBeforeSettings = document.activeElement;
+    settingsPanel.hidden = false;
+    settingsButton.setAttribute("aria-expanded", "true");
+    closeSettingsButton.focus();
+  }
+
+  function closeSettings() {
+    settingsPanel.hidden = true;
+    settingsButton.setAttribute("aria-expanded", "false");
+    if (focusBeforeSettings && document.contains(focusBeforeSettings)) focusBeforeSettings.focus();
+  }
+
+  settingsButton.addEventListener("click", openSettings);
+  closeSettingsButton.addEventListener("click", closeSettings);
+  settingsPanel.addEventListener("click", event => {
+    if (event.target === settingsPanel) closeSettings();
+  });
+  settingsPanel.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const focusable = [...settingsPanel.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex]:not([tabindex="-1"])')]
+      .filter(element => element.getClientRects().length);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !settingsPanel.hidden) closeSettings();
+  });
 
   $("#sound-toggle").addEventListener("change",e=>{
     settings.sound=e.target.checked;
@@ -640,16 +659,6 @@ document.addEventListener("DOMContentLoaded", () => {
     updateSettingUI();
     if(settings.sound) { unlockAudio(); showToast("🔊 تم تفعيل صوت الإشعار"); }
   });
-  $("#sound-btn").addEventListener("click",()=>{
-    settings.sound=!settings.sound;
-    localStorage.setItem("notificationSound",settings.sound?"on":"off");
-    const prefs=readWallpaperSettings();prefs.notificationSound=!!settings.sound;
-    localStorage.setItem("wallpaperSettings",JSON.stringify(prefs));
-    window.dispatchEvent(new CustomEvent("wallpaperhub:settings-updated",{detail:{settings:prefs,source:"local-change"}}));
-    updateSettingUI(); unlockAudio();
-    showToast(settings.sound?"🔊 الصوت مفعل":"🔇 الصوت متوقف");
-  });
-  $("#browser-btn").addEventListener("click",()=>{ location.href="settings.html#notifications"; });
   $("#auto-refresh-toggle").addEventListener("change",e=>{
     settings.auto=e.target.checked;
     localStorage.setItem("notificationAutoRefresh",settings.auto?"on":"off");
