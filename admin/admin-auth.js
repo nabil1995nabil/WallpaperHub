@@ -74,7 +74,7 @@ function setupLogout(){
     });
 }
 document.addEventListener("DOMContentLoaded",async()=>{
-    if(!document.body.classList.contains("admin-main-page"))ensurePageBar();
+    if(!document.body.classList.contains("admin-main-page") && !document.body.classList.contains("contact-inbox-page"))ensurePageBar();
     const session=await requireAdminPage();
     if(!session)return;
     setupLogout();
