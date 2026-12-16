@@ -313,11 +313,14 @@ document.addEventListener("DOMContentLoaded",()=>{
       const result=await api("/api/community/appeals/ai",{
         method:"PATCH",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({enabled:!aiEnabled})
+        body:JSON.stringify({enabled:!aiEnabled,conversationUserId:targetConversationId||""})
       });
       aiEnabled=Boolean(result.aiEnabled);
       paintAiToggle();
-      toast(aiEnabled?"تم تشغيل الذكاء الاصطناعي":"تم إيقاف الذكاء الاصطناعي");
+      if(!aiEnabled) toast("تم إيقاف الذكاء الاصطناعي");
+      else if(result.retry?.sent) toast("تم تشغيل المساعد وإرسال الرد على آخر رسالة");
+      else if(result.retry?.attempted) toast("تم تشغيل المساعد، لكن خدمة الرد ما زالت غير متاحة. يمكنك إعادة المحاولة.");
+      else toast("تم تشغيل الذكاء الاصطناعي");
     }catch(error){
       toast(error.message);
     }finally{

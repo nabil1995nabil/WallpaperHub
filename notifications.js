@@ -206,7 +206,11 @@
         if (type === "social_poll_new" && /^[0-9a-f-]{36}$/i.test(socialPostId)) {
             return "social.html?post=" + encodeURIComponent(socialPostId);
         }
-        if (type === "community_moderation" || type === "community_appeal_update") {
+        if (type === "community_support_user_message") {
+            return userId ? "community-appeal.html?user=" + encodeURIComponent(userId) : "community-appeal.html";
+        }
+        if (type === "community_moderation" || type === "community_appeal_update" ||
+            type === "community_support_owner_reply" || type === "community_support_ai_reply") {
             return "community-appeal.html";
         }
         if (type.indexOf("community_") === 0) {
@@ -289,15 +293,29 @@
 
         const thumb = document.createElement("div");
         thumb.className = "wallpaper-thumb";
-        const image = document.createElement("img");
-        image.src = getNotificationImage(item);
-        image.alt = String(item && item.type || "").toLowerCase() === "social_poll_new" ? "صورة تصويت" : "";
-        image.loading = "lazy";
-        image.decoding = "async";
-        image.addEventListener("error", function () {
-            if (image.src.indexOf(FALLBACK_IMAGE) === -1) image.src = FALLBACK_IMAGE;
-        }, { once: true });
-        thumb.appendChild(image);
+        const notificationType = String(item && item.type || "").toLowerCase();
+        const isSupportNotification = [
+            "community_support_user_message","community_support_owner_reply","community_support_ai_reply"
+        ].includes(notificationType);
+        if (isSupportNotification) {
+            thumb.classList.add("support-thumb");
+            const supportIcon = document.createElement("span");
+            supportIcon.className = "material-icons";
+            supportIcon.textContent = "support_agent";
+            supportIcon.setAttribute("aria-hidden", "true");
+            thumb.appendChild(supportIcon);
+            card.classList.add("support-notification-card");
+        } else {
+            const image = document.createElement("img");
+            image.src = getNotificationImage(item);
+            image.alt = notificationType === "social_poll_new" ? "صورة تصويت" : "";
+            image.loading = "lazy";
+            image.decoding = "async";
+            image.addEventListener("error", function () {
+                if (image.src.indexOf(FALLBACK_IMAGE) === -1) image.src = FALLBACK_IMAGE;
+            }, { once: true });
+            thumb.appendChild(image);
+        }
 
         const body = document.createElement("div");
         body.className = "card-body";

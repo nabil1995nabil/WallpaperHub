@@ -897,7 +897,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         html=replaceHeadTag(html,"link","canonical",'<link rel="canonical" href="'+canonicalUrl+'">');
         html=replaceHeadTag(html,"meta","og:url",'<meta property="og:url" content="'+canonicalUrl+'">');
     }
-    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html"]);
+    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html"]);
     const isWallpaperEditor = (requestedPage === "photo-editor.html" || requestedPage === "photo-editor") && requestedMode === "wallpaper";
     if(!isAdminPath && !isWallpaperEditor && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
@@ -14630,19 +14630,21 @@ async function signContactSupportMessages(messages){
   }));
 }
 
-async function insertContactSupportAssistantReply(userId,sourceMessageId,replyText,status){
-  const {data:inserted,error} = await supabase.from("community_appeal_messages").insert({
-    conversation_user_id:String(userId),
-    sender_id:String(userId),
-    sender_role:"assistant",
-    message:String(replyText||"").trim().slice(0,3000),
-    ai_reply_to_message_id:Number(sourceMessageId),
-    ai_reply_status:status==="failed"?"failed":"sent",
-    created_at:new Date().toISOString()
-  }).select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status").single();
-
+async function insertContactSupportAssistantReply(userId,sourceMessageId,replyText,status,existingMessage=null){
+  const replyStatus=status==="failed"?"failed":"sent";
+  const now=new Date().toISOString();
+  const message=String(replyText||"").trim().slice(0,3000);
+  const query=existingMessage
+    ? supabase.from("community_appeal_messages").update({message,ai_reply_status:replyStatus,created_at:now}).eq("id",existingMessage.id)
+    : supabase.from("community_appeal_messages").insert({
+        conversation_user_id:String(userId),sender_id:String(userId),sender_role:"assistant",
+        message,ai_reply_to_message_id:Number(sourceMessageId),ai_reply_status:replyStatus,created_at:now
+      });
+  const {data:stored,error}=await query
+    .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
+    .single();
   if(error){
-    if(String(error.code||"")==="23505"){
+    if(!existingMessage && String(error.code||"")==="23505"){
       const {data:existing,error:existingError}=await supabase.from("community_appeal_messages")
         .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
         .eq("ai_reply_to_message_id",Number(sourceMessageId)).maybeSingle();
@@ -14650,14 +14652,13 @@ async function insertContactSupportAssistantReply(userId,sourceMessageId,replyTe
     }
     throw error;
   }
-  await createCommunityEventNotification({
-    recipientUID:String(userId),
-    fromUser:"",
-    type:"community_support_ai_reply",
-    messageId:null,
-    message:"رد جديد من مساعد الذكاء الاصطناعي في محادثة الدعم."
-  });
-  return inserted;
+  if(replyStatus==="sent"){
+    await createCommunityEventNotification({
+      recipientUID:String(userId),fromUser:"",type:"community_support_ai_reply",messageId:null,
+      message:"رد جديد من مساعد الذكاء الاصطناعي في محادثة الدعم."
+    });
+  }
+  return stored;
 }
 
 async function generateContactSupportAssistantReply(userId,sourceMessageId){
@@ -14665,7 +14666,8 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
     .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
     .eq("ai_reply_to_message_id",Number(sourceMessageId)).maybeSingle();
   if(existingError) throw existingError;
-  if(existing) return existing;
+  // Completed replies stay final; failed placeholders may be regenerated in-place.
+  if(existing && existing.ai_reply_status!=="failed") return existing;
 
   const {data:history,error:historyError}=await supabase.from("community_appeal_messages")
     .select("id,sender_role,message,attachments,created_at")
@@ -14721,34 +14723,49 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
       "سجل المحادثة الأخير:\n"+promptHistory
     ].join("\n\n");
 
-    const models=[...new Set([GEMINI_MODEL,...GEMINI_FALLBACK_MODELS].filter(Boolean))].slice(0,2);
-    for(const modelName of models){
-      try{
-        const response=await fetch(
-          "https://generativelanguage.googleapis.com/v1beta/models/"+
-            encodeURIComponent(modelName)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
-          {
-            method:"POST",timeout:18000,size:1024*1024,
-            headers:{"Content-Type":"application/json","Accept":"application/json"},
-            body:JSON.stringify({
-              contents:[{parts:[{text:prompt},...visualParts]}],
-              generationConfig:{temperature:0.5,maxOutputTokens:650}
-            })
+    const models=[...new Set([GEMINI_MODEL,...GEMINI_FALLBACK_MODELS].filter(Boolean))].slice(0,3);
+    const retryableStatuses=new Set([408,429,500,502,503,504]);
+    let stopModelFallback=false;
+    for(let modelIndex=0;modelIndex<models.length;modelIndex++){
+      const modelName=models[modelIndex];
+      const attempts=modelIndex===0?2:1;
+      for(let attempt=0;attempt<attempts;attempt++){
+        try{
+          const response=await fetch(
+            "https://generativelanguage.googleapis.com/v1beta/models/"+
+              encodeURIComponent(modelName)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
+            {
+              method:"POST",timeout:18000,size:1024*1024,
+              signal:AbortSignal.timeout(12000),
+              headers:{"Content-Type":"application/json","Accept":"application/json"},
+              body:JSON.stringify({
+                contents:[{parts:[{text:prompt},...visualParts]}],
+                generationConfig:{temperature:0.5,maxOutputTokens:650}
+              })
+            }
+          );
+          const payload=await response.json().catch(()=>null);
+          if(!response.ok){
+            lastFailure=new Error("Gemini "+modelName+" response "+response.status);
+            console.log("CONTACT SUPPORT AI PROVIDER FAILURE:",modelName,response.status);
+            if([400,401,403].includes(response.status)){stopModelFallback=true;break;}
+            if(attempt+1<attempts && retryableStatuses.has(response.status))
+              await new Promise(resolve=>setTimeout(resolve,650));
+            continue;
           }
-        );
-        const payload=await response.json().catch(()=>null);
-        if(!response.ok){
-          lastFailure=new Error("Gemini response "+response.status);
-          if([400,401,403,429].includes(response.status)) break;
-          continue;
+          rawText=String((payload&&payload.candidates&&payload.candidates[0]&&
+            payload.candidates[0].content&&payload.candidates[0].content.parts||[])
+            .map(part=>part.text||"").join("\n")).trim();
+          if(rawText) break;
+          lastFailure=new Error("Gemini "+modelName+" returned an empty response");
+          if(attempt+1<attempts) await new Promise(resolve=>setTimeout(resolve,500));
+        }catch(error){
+          lastFailure=error;
+          console.log("CONTACT SUPPORT AI REQUEST FAILURE:",modelName,error?.name||"Error");
+          if(attempt+1<attempts) await new Promise(resolve=>setTimeout(resolve,650));
         }
-        rawText=String((payload&&payload.candidates&&payload.candidates[0]&&
-          payload.candidates[0].content&&payload.candidates[0].content.parts||[])
-          .map(part=>part.text||"").join("\n")).trim();
-        if(rawText) break;
-      }catch(error){
-        lastFailure=error;
       }
+      if(rawText || stopModelFallback) break;
     }
   }else{
     lastFailure=new Error("GEMINI_API_KEY is not configured");
@@ -14771,9 +14788,38 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
   if(!reply){
     console.log("CONTACT SUPPORT AI REPLY ERROR:",lastFailure&&lastFailure.message||"empty response");
     reply="وصلتني رسالتك. أواجه مشكلة مؤقتة في إعداد الرد الآن. أعد المحاولة بعد قليل، وستبقى رسالتك محفوظة في المحادثة.";
-    return insertContactSupportAssistantReply(userId,sourceMessageId,reply,"failed");
+    return insertContactSupportAssistantReply(userId,sourceMessageId,reply,"failed",existing);
   }
-  return insertContactSupportAssistantReply(userId,sourceMessageId,reply,"sent");
+  return insertContactSupportAssistantReply(userId,sourceMessageId,reply,"sent",existing);
+}
+
+async function retryLatestContactSupportAssistantReply(userId){
+  const conversationUserId=String(userId||"").trim();
+  const {data:latestMessages,error}=await supabase.from("community_appeal_messages")
+    .select("id,sender_role,ai_reply_to_message_id,ai_reply_status")
+    .eq("conversation_user_id",conversationUserId)
+    .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(2);
+  if(error) throw error;
+  const latest=Array.isArray(latestMessages)?latestMessages[0]:null;
+  let sourceMessageId=null;
+  if(latest?.sender_role==="user") sourceMessageId=latest.id;
+  else if(latest?.sender_role==="assistant" && latest.ai_reply_status==="failed")
+    sourceMessageId=latest.ai_reply_to_message_id;
+  if(!sourceMessageId) return {attempted:false,sent:false};
+
+  const reply=await generateContactSupportAssistantReply(conversationUserId,sourceMessageId);
+  if(!reply) return {attempted:true,sent:false};
+  if(reply.ai_reply_status==="sent"){
+    const replyText=String(reply.message||"").replace(/\s+/g," ").slice(0,180);
+    const {error:stateError}=await supabase.from("community_support_conversations").update({
+      status:"waiting_user",updated_at:reply.created_at||new Date().toISOString(),
+      last_message_at:reply.created_at||new Date().toISOString(),last_message_preview:replyText,
+      last_message_sender_role:"assistant",owner_unread:true,user_unread:true
+    }).eq("user_id",conversationUserId);
+    if(stateError) throw stateError;
+    return {attempted:true,sent:true};
+  }
+  return {attempted:true,sent:false};
 }
 
 app.get("/api/community/appeals",async(req,res)=>{
@@ -14829,19 +14875,31 @@ app.patch("/api/community/appeals/ai",async(req,res)=>{
     if(!user||!isSupportOwner(user)){
       return res.status(404).set("Cache-Control","no-store").json({success:false,message:"Not found"});
     }
-    if(!req.body||typeof req.body.enabled!=="boolean"){
+    if(!req.body||typeof req.body.enabled!=="boolean")
       return res.status(400).json({success:false,message:"حالة الذكاء الاصطناعي غير صالحة"});
-    }
+
     const enabled=req.body.enabled;
+    const conversationUserId=String(req.body.conversationUserId||"").trim();
+    let retry={attempted:false,sent:false};
+    if(enabled && conversationUserId &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationUserId)){
+      return res.status(400).json({success:false,message:"معرّف محادثة الدعم غير صالح"});
+    }
+
     const {data,error}=await supabase.from("community_support_settings").upsert({
-      id:true,
-      ai_enabled:enabled,
-      updated_by:String(user.id),
-      updated_at:new Date().toISOString()
+      id:true,ai_enabled:enabled,updated_by:String(user.id),updated_at:new Date().toISOString()
     },{onConflict:"id"}).select("ai_enabled,updated_at").single();
     if(error) throw error;
+
+    if(enabled && conversationUserId){
+      const {data:conversation,error:conversationError}=await supabase.from("community_support_conversations")
+        .select("user_id").eq("user_id",conversationUserId).maybeSingle();
+      if(conversationError) throw conversationError;
+      if(conversation) retry=await retryLatestContactSupportAssistantReply(conversationUserId);
+    }
+
     res.set("Cache-Control","no-store");
-    return res.json({success:true,aiEnabled:Boolean(data.ai_enabled)});
+    return res.json({success:true,aiEnabled:Boolean(data.ai_enabled),retry});
   }catch(error){
     console.log("CONTACT SUPPORT AI TOGGLE ERROR:",error.message||error);
     return res.status(500).json({success:false,message:"تعذر تحديث إعداد الذكاء الاصطناعي"});

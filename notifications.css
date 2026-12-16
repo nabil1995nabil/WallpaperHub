@@ -609,3 +609,10 @@ body:not(.dark) .card-body p{
         transition: none;
     }
 }
+
+
+/* Contact-support notification cards use a support mark, not a wallpaper image. */
+.wallpaper-thumb.support-thumb{display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#4778ff,#7049e9);box-shadow:0 10px 25px rgba(58,83,174,.22)}
+.wallpaper-thumb.support-thumb .material-icons{font-size:42px}
+.notification-card.support-notification-card{border-color:rgba(95,119,230,.26)}
+body.dark .wallpaper-thumb.support-thumb{background:linear-gradient(145deg,#334fba,#5137a4)}

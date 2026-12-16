@@ -75,7 +75,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function notificationTarget(notif) {
     const type = String(notif?.type || "");
-    if (["community_moderation","community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"].includes(type)) return "community-appeal.html";
+    if (type === "community_support_user_message") {
+      const targetUser = notificationActorId(notif);
+      return targetUser ? `community-appeal.html?user=${encodeURIComponent(targetUser)}` : "community-appeal.html";
+    }
+    if (["community_moderation","community_appeal_update","community_support_owner_reply","community_support_ai_reply"].includes(type)) return "community-appeal.html";
     if (type.startsWith("community_")) return communityUrl(notif.communityMessageId || notif.community_message_id || notif.messageId || "");
     if (isFollowNotification(notif)) return profileUrl(notificationActorId(notif));
     if (notif?.wallpaperId || notif?.wallpaper_id) return wallpaperUrl(notif.wallpaperId || notif.wallpaper_id);
