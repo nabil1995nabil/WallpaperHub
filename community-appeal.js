@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const toastBox=$("#appeal-toast");
   const aiToggle=$("#ai-toggle");
   const aiToggleLabel=$("#ai-toggle-label");
+  const ownerSelect=$("#owner-conversation");
 
   let session=null;
   let isOwner=false;
@@ -153,8 +154,22 @@ document.addEventListener("DOMContentLoaded",()=>{
       if(isOwner){
         aiEnabled=data.aiEnabled!==false;
         paintAiToggle();
+        ownerSelect.hidden=false;
+        ownerSelect.replaceChildren();
+        const placeholder=document.createElement("option");
+        placeholder.value="";
+        placeholder.textContent="اختر محادثة";
+        ownerSelect.append(placeholder);
+        (Array.isArray(data.conversations)?data.conversations:[]).forEach(conversation=>{
+          const option=document.createElement("option");
+          option.value=String(conversation.user_id);
+          option.textContent="عضو "+String(conversation.user_id).slice(0,8);
+          ownerSelect.append(option);
+        });
+        ownerSelect.value=targetConversationId;
         form.hidden=!targetConversationId;
       }else{
+        ownerSelect.hidden=true;
         aiToggle.hidden=true;
         form.hidden=false;
       }
@@ -282,6 +297,14 @@ document.addEventListener("DOMContentLoaded",()=>{
   attachButton.addEventListener("click",()=>filesInput.click());
   form.addEventListener("submit",submit);
   $("#refresh-appeal").addEventListener("click",load);
+  ownerSelect.addEventListener("change",()=>{
+    const url=new URL(location.href);
+    if(ownerSelect.value) url.searchParams.set("user",ownerSelect.value);
+    else url.searchParams.delete("user");
+    history.replaceState({},"",url);
+    targetConversationId=ownerSelect.value;
+    load();
+  });
   aiToggle.addEventListener("click",async()=>{
     if(!isOwner||aiToggle.disabled) return;
     aiToggle.disabled=true;
