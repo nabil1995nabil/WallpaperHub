@@ -253,6 +253,30 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+  function collapseSupportAiReplyNotifications(source){
+    const rows=Array.isArray(source)?source:[];
+    const aiRows=rows.filter(row=>String(row.type||"")==="community_support_ai_reply");
+    if(aiRows.length<2) return rows;
+    const others=rows.filter(row=>String(row.type||"")!=="community_support_ai_reply");
+    const latest=[...aiRows].sort((a,b)=>
+      new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime()
+    )[0];
+    const unread=aiRows.some(isUnread);
+    const count=aiRows.reduce((total,row)=>total+Math.max(1,Number(row.supportCount)||1),0);
+    const grouped={
+      ...latest,
+      supportCount:count,
+      supportNotificationIds:aiRows.map(row=>String(row.id||"")).filter(Boolean),
+      is_read:!unread,
+      read:!unread,
+      content:"مساعد الذكاء الاصطناعي أرسل "+count+" ردود في محادثة الدعم.",
+      message:"مساعد الذكاء الاصطناعي أرسل "+count+" ردود في محادثة الدعم."
+    };
+    return [...others,grouped].sort((a,b)=>
+      new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime()
+    );
+  }
+
   function renderCommunityNotification(notif) {
     const type = String(notif.type || "");
     if (!type.startsWith("community_")) return null;
@@ -260,11 +284,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const userMessage = type === "community_support_user_message";
     const ownerReply = type === "community_support_owner_reply";
     const aiReply = type === "community_support_ai_reply";
-    const supportNotice = userMessage || ownerReply || aiReply;
+    const escalation = type === "community_support_escalation";
+    const supportNotice = userMessage || ownerReply || aiReply || escalation;
     const appeal = type === "community_moderation" || type === "community_appeal_update" || supportNotice;
+    const supportCount = aiReply ? Math.max(1,Number(notif.supportCount)||1) : 1;
 
     let icon = "forum", badge = "💬", title = "إشعار من المجتمع", action = "فتح المحادثة";
-    let supportTone = type === "community_appeal_update" ? "green" : "";
+    let supportTone = type === "community_appeal_update" ? "green" : escalation ? "orange" : "";
     if (type === "community_message_reply") { icon = "reply"; badge = "↩️"; title = "رد على رسالتك في المجتمع"; action = "عرض الرد"; }
     else if (type === "community_mention") { icon = "alternate_email"; badge = "@"; title = "تمت الإشارة إليك في المجتمع"; action = "عرض الإشارة"; }
     else if (type === "community_message_reaction") { icon = "add_reaction"; badge = "✨"; title = "تفاعل مع رسالتك"; action = "عرض الرسالة"; }
@@ -272,14 +298,19 @@ document.addEventListener("DOMContentLoaded", () => {
     else if (type === "community_appeal_update") { icon = "support_agent"; badge = "💬"; title = "رد من فريق الدعم"; action = "متابعة المحادثة"; }
     else if (userMessage) { icon = "mark_chat_unread"; badge = "●"; supportTone = "blue"; title = "أرسل رسالة جديدة إلى فريق الدعم"; action = "فتح المحادثة"; }
     else if (ownerReply) { icon = "support_agent"; badge = "●"; supportTone = "green"; title = "أرسل رداً على محادثتك"; action = "متابعة المحادثة"; }
-    else if (aiReply) { icon = "smart_toy"; badge = "●"; supportTone = "yellow"; title = "أرسل رداً على محادثتك"; action = "فتح الرد"; }
+    else if (aiReply) { icon = "smart_toy"; badge = supportCount>1?String(supportCount):"●"; supportTone = "yellow"; title = supportCount>1?"أرسل "+supportCount+" ردود على محادثتك":"أرسل رداً على محادثتك"; action = "فتح الرد"; }
+    else if (escalation) { icon = "priority_high"; badge = "⚑"; title = "العضو يطلب تدخل الإدارة"; action = "مراجعة المحادثة"; }
 
-    const cardText = escapeHTML(notif.content || notif.message || title);
+    const cardText = escapeHTML(aiReply && supportCount>1
+      ? "وصلك "+supportCount+" ردود من مساعد الذكاء الاصطناعي في محادثتك."
+      : notif.content || notif.message || title);
     const avatar = escapeHTML(notif.avatar || "assets/images/user.png");
-    const userName = escapeHTML(aiReply ? "مساعد الذكاء الاصطناعي" : notif.userName || (appeal ? "فريق الدعم" : "عضو المجتمع"));
+    const userName = escapeHTML(aiReply ? "مساعد الذكاء الاصطناعي" : escalation ? "نظام دعم WallpaperHub" : notif.userName || (appeal ? "فريق الدعم" : "عضو المجتمع"));
     const date = escapeHTML(notif.date || "الآن");
-    const target = appeal ? "community-appeal.html" : communityUrl(notif.communityMessageId || notif.community_message_id || notif.messageId || "");
-    const accent = supportTone === "blue" ? "#3184f6" : supportTone === "green" ? "#16a36b" : supportTone === "yellow" ? "#e5ad22" : appeal ? "#ef795c" : "#5967ef";
+    const target = escalation
+      ? (notificationActorId(notif) ? "community-appeal.html?user="+encodeURIComponent(notificationActorId(notif)) : "community-appeal.html")
+      : appeal ? "community-appeal.html" : communityUrl(notif.communityMessageId || notif.community_message_id || notif.messageId || "");
+    const accent = supportTone === "blue" ? "#3184f6" : supportTone === "green" ? "#16a36b" : supportTone === "yellow" ? "#e5ad22" : supportTone === "orange" ? "#e05b45" : appeal ? "#ef795c" : "#5967ef";
     const avatarMarkup = aiReply
       ? '<div class="avatar ai-support-avatar"><span class="material-icons">smart_toy</span></div>'
       : '<img src="' + avatar + '" class="avatar" loading="lazy" onerror="this.src=\'assets/images/user.png\'">';
@@ -289,7 +320,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="card-side-indicator" style="background:${accent}"></div>
         <div class="avatar-container">
           ${avatarMarkup}
-          <span class="type-badge ${appeal ? "admin" : "comment-badge"} ${supportNotice ? "support-" + supportTone : ""}">${badge}</span>
+          <span class="type-badge ${appeal ? "admin" : "comment-badge"} ${supportNotice ? "support-" + supportTone : ""} ${aiReply&&supportCount>1?"support-count":""}">${badge}</span>
         </div>
         <div class="notif-body">
           <p class="notif-text"><strong>${userName}</strong> ${escapeHTML(title)}</p>
@@ -313,7 +344,8 @@ document.addEventListener("DOMContentLoaded", () => {
     annFeed.innerHTML = "";
 
     let shown = 0;
-    const filtered = notifications.filter(n => {
+    const displayNotifications=collapseSupportAiReplyNotifications(notifications);
+    const filtered = displayNotifications.filter(n => {
       const cat = typeCategory(n.type);
       const okFilter = activeFilter === "all" || (activeFilter === "unread" ? isUnread(n) : cat === activeFilter);
       return okFilter && (!q || searchable(n).includes(q));
@@ -329,6 +361,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const card = document.createElement("article");
       card.className = `notif-card ${isUnread(n) ? "unread" : ""} ${rendered.category === "community" ? "community-notification" : ""}`;
       card.dataset.notificationId = String(n.id || "");
+      if(Array.isArray(n.supportNotificationIds) && n.supportNotificationIds.length){
+        card.dataset.notificationGroup="community_support_ai_reply";
+        card.dataset.notificationIds=n.supportNotificationIds.join(",");
+      }
       card.dataset.category = rendered.category;
       card.dataset.wallpaperId = String(n.wallpaperId || "");
       card.dataset.profileUid = notificationActorId(n);
@@ -378,7 +414,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateUnread() {
-    const count = notifications.filter(isUnread).length;
+    const count = collapseSupportAiReplyNotifications(notifications).filter(isUnread).length;
     $("#unread-count").textContent = String(count);
     $("#unread-tab-count").textContent = String(count);
     $("#header-summary").textContent = count ? `لديك ${count} إشعار غير مقروء` : "أنت على اطلاع بكل جديد";
@@ -464,12 +500,21 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const session = await getSession();
       if (!session?.access_token) return;
-      const r = await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
-        method:"PATCH", headers:{Authorization:`Bearer ${session.access_token}`}
+      const groupedAiReplies=card.dataset.notificationGroup==="community_support_ai_reply";
+      const endpoint=groupedAiReplies
+        ? "/api/notifications/support-ai/read"
+        : `/api/notifications/${encodeURIComponent(id)}/read`;
+      const r = await fetch(endpoint, {
+        method:"PATCH",cache:"no-store",headers:{Authorization:`Bearer ${session.access_token}`}
       });
       if (!r.ok) throw new Error("READ_API");
-      const item = notifications.find(n => String(n.id) === id);
-      if (item) { item.is_read=true; item.read=true; }
+      if(groupedAiReplies){
+        notifications.filter(n=>String(n.type||"")==="community_support_ai_reply")
+          .forEach(item=>{item.is_read=true;item.read=true;});
+      }else{
+        const item = notifications.find(n => String(n.id) === id);
+        if (item) { item.is_read=true; item.read=true; }
+      }
       card.classList.remove("unread");
       updateUnread();
       render();
@@ -493,7 +538,8 @@ document.addEventListener("DOMContentLoaded", () => {
         "community_appeal_update",
         "community_support_user_message",
         "community_support_owner_reply",
-        "community_support_ai_reply"
+        "community_support_ai_reply",
+        "community_support_escalation"
       ]);
       notifications.forEach(n => {
         if(!supportTypes.has(String(n.type||""))){n.is_read=true;n.read=true;}

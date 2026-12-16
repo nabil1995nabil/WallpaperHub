@@ -4942,6 +4942,7 @@ function notificationTitle(type){
     if(type === "community_support_user_message") return "رسالة جديدة إلى فريق الدعم";
     if(type === "community_support_owner_reply") return "رد جديد من فريق الدعم";
     if(type === "community_support_ai_reply") return "رد جديد من الذكاء الاصطناعي";
+    if(type === "community_support_escalation") return "طلب تدخل الإدارة في محادثة الدعم";
     if(type === "community_message_reply") return "رد جديد في المجتمع 💬";
     if(type === "community_mention") return "تمت الإشارة إليك في المجتمع 💙";
     if(type === "community_message_reaction") return "تفاعل جديد مع رسالتك ✨";
@@ -5222,13 +5223,15 @@ async function createNotification({
 
     if(error) throw error;
     const saved = notificationFromDb(data);
-    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"رسالة جديدة لفريق الدعم",community_support_owner_reply:"رد من فريق الدعم",community_support_ai_reply:"رد الذكاء الاصطناعي",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
+    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"رسالة جديدة لفريق الدعم",community_support_owner_reply:"رد من فريق الدعم",community_support_ai_reply:"رد الذكاء الاصطناعي",community_support_escalation:"طلب تدخل الإدارة",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
     sendPushToUser(recipientUID,{
         type:String(type||""),
         preferences:recipientPreferences,
         title:pushTitles[String(type||"")]||"إشعار جديد في WallpaperHub",
         body:message||"لديك إشعار جديد",
-        url:["community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"].includes(String(type||""))?"/community-appeal.html":type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:type==="social_poll_new"&&socialPostId?`/social.html?post=${encodeURIComponent(socialPostId)}`:"/notifications.html",
+        url:String(type||"")==="community_support_escalation"&&fromUser
+            ?"/community-appeal.html?user="+encodeURIComponent(String(fromUser))
+            :["community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"].includes(String(type||""))?"/community-appeal.html":type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:type==="social_poll_new"&&socialPostId?`/social.html?post=${encodeURIComponent(socialPostId)}`:"/notifications.html",
         tag:`wh-${String(type||"notification")}-${String(data?.id||Date.now())}`
     }).catch(()=>{});
     return saved;
@@ -6355,6 +6358,21 @@ async function analyzeImageWithGemini(imageUrl){
 // ======================================
 // Mark Notification As Read
 // ======================================
+
+app.patch("/api/notifications/support-ai/read",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        const recipientUID=String(user?.id||"").trim();
+        if(!recipientUID) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
+        const {data,error}=await supabase.from("notifications").update({is_read:true})
+            .eq("user_id",recipientUID).eq("type","community_support_ai_reply").eq("is_read",false).select("id");
+        if(error) throw error;
+        return res.set("Cache-Control","no-store").json({success:true,updated:Array.isArray(data)?data.length:0});
+    }catch(error){
+        console.log("MARK SUPPORT AI NOTIFICATIONS READ ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تحديد ردود المساعد كمقروءة"});
+    }
+});
 
 app.patch(
     "/api/notifications/:id/read",
@@ -14530,6 +14548,65 @@ function isSupportOwner(user){
   return Boolean(user && isSiteOwnerUser(user));
 }
 
+
+function normalizeSupportEscalationText(value){
+    return String(value||"").normalize("NFKC")
+        .replace(/[\\u064B-\\u065F\\u0670]/g,"")
+        .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ـ/g,"").toLowerCase();
+}
+function detectContactSupportEscalation(userMessage,assistantReply){
+    const userText=normalizeSupportEscalationText(userMessage);
+    const assistantText=normalizeSupportEscalationText(assistantReply);
+    const humanTarget="(?:الادمن|ادمن|الاداره|اداره|المالك|مالك الموقع|مدير الموقع|المدير|مدير|المسؤول|مسؤول|فريق الاداره|فريق الدعم|admin(?:istrator)?|owner|manager|moderator|support staff)";
+    const contactAction="(?:نهضر|نتكلم|اتكلم|اكلم|اكلمه|اتواصل|تواصل|التحدث|التواصل|اتصل|اقابل|حولني|وصلني|اربطني|talk|speak|contact|connect|transfer)";
+    const directPatterns=[
+        new RegExp("(?:بغيت|باغي|اريد|ارغب|اود|ممكن|اطلب|طلبي)[\\s\\S]{0,65}"+contactAction+"[\\s\\S]{0,45}"+humanTarget),
+        new RegExp(humanTarget+"[\\s\\S]{0,45}"+contactAction),
+        new RegExp("(?:حولني|وصلني|اربطني|تكلم معي|تحدث معي)[\\s\\S]{0,40}"+humanTarget),
+        /(?:بغيت|اريد|ارغب|ممكن)[\\s\\S]{0,45}(?:شخص حقيقي|موظف حقيقي|دعم بشري|موظف من الدعم)/
+    ];
+    if(directPatterns.some(pattern=>pattern.test(userText))) return {requested:true,reason:"direct_request"};
+    const promisePattern=new RegExp(
+        "(?:غادي|سوف|سأ|سن|راح|رح|يمكنني|نقدر|ساقوم)[\\s\\S]{0,55}" +
+        "(?:ابلغ|نبلغ|اخبر|نخبر|نوصل|ارفع|نرفع|احيل|نحيل|احول|نحول|اتواصل|نتواصل|اقدم|نقدم)" +
+        "[\\s\\S]{0,70}"+humanTarget
+    );
+    if(promisePattern.test(assistantText)) return {requested:true,reason:"assistant_commitment"};
+    return {requested:false,reason:""};
+}
+async function notifyContactSupportEscalation(conversationUserId,userMessage,assistantReply){
+    const detection=detectContactSupportEscalation(userMessage,assistantReply);
+    if(!detection.requested) return null;
+    const memberId=String(conversationUserId||"").trim();
+    const ownerUid=String(process.env.SITE_OWNER_UID||"").trim()||
+        String(process.env.ADMIN_UIDS||"").split(",").map(value=>value.trim()).filter(Boolean)[0]||"";
+    if(!memberId||!ownerUid||ownerUid===memberId) return null;
+    const type="community_support_escalation";
+    const preferences=await getUserSettingsPreferences(ownerUid);
+    if(!notificationPreferenceAllows(preferences,type)) return null;
+    const {data:existing,error:existingError}=await supabase.from("notifications")
+        .select("id,message").eq("user_id",ownerUid).eq("from_user",memberId).eq("type",type)
+        .order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(existingError) throw existingError;
+    const previousCount=Number(String(existing?.message||"").match(/عدد المرات:\\s*(\\d+)/)?.[1]||1);
+    const count=existing?Math.max(1,previousCount)+1:1;
+    const reason=detection.reason==="assistant_commitment"
+        ?"المساعد أخبر العضو بأنه سيحيل طلبه إلى الإدارة."
+        :"العضو طلب التواصل مع الإدارة مباشرة.";
+    const message=reason+" عدد المرات: "+count+".";
+    if(existing){
+        const {data,error}=await supabase.from("notifications").update({
+            message,created_at:new Date().toISOString(),is_read:false
+        }).eq("id",existing.id).eq("user_id",ownerUid).select("*").maybeSingle();
+        if(error) throw error;
+        if(!data) throw new Error("CONTACT_SUPPORT_ESCALATION_UPDATE_MISSING");
+        sendPushToUser(ownerUid,{type,preferences,title:"طلب تدخل الإدارة",body:message,
+            url:"/community-appeal.html?user="+encodeURIComponent(memberId),
+            tag:"wh-community-support-escalation-"+String(data.id)}).catch(()=>{});
+        return notificationFromDb(data);
+    }
+    return createNotification({recipientUID:ownerUid,fromUser:memberId,type,message});
+}
 async function ensureContactSupportBucket(){
   if(contactSupportBucketReady) return;
   const {data:buckets,error:listError} = await supabase.storage.listBuckets();
@@ -14675,6 +14752,7 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
     .order("created_at",{ascending:false}).limit(18);
   if(historyError) throw historyError;
   const ordered=(history||[]).reverse();
+  const sourceMessage=ordered.find(row=>String(row.id)===String(sourceMessageId));
   const promptHistory=ordered.map(row=>{
     const role=row.sender_role==="assistant"||row.sender_role==="owner"?"فريق الدعم":"العضو";
     const text=String(row.message||"أرسل صورة.").slice(0,1400);
@@ -14788,9 +14866,15 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
   if(!reply){
     console.log("CONTACT SUPPORT AI REPLY ERROR:",lastFailure&&lastFailure.message||"empty response");
     reply="وصلتني رسالتك. أواجه مشكلة مؤقتة في إعداد الرد الآن. أعد المحاولة بعد قليل، وستبقى رسالتك محفوظة في المحادثة.";
-    return insertContactSupportAssistantReply(userId,sourceMessageId,reply,"failed",existing);
+    const stored=await insertContactSupportAssistantReply(userId,sourceMessageId,reply,"failed",existing);
+    try{await notifyContactSupportEscalation(userId,sourceMessage?.message||"",reply);}
+    catch(escalationError){console.log("CONTACT SUPPORT ESCALATION NOTIFICATION ERROR:",escalationError?.message||escalationError);}
+    return stored;
   }
-  return insertContactSupportAssistantReply(userId,sourceMessageId,reply,"sent",existing);
+  const stored=await insertContactSupportAssistantReply(userId,sourceMessageId,reply,"sent",existing);
+  try{await notifyContactSupportEscalation(userId,sourceMessage?.message||"",reply);}
+  catch(escalationError){console.log("CONTACT SUPPORT ESCALATION NOTIFICATION ERROR:",escalationError?.message||escalationError);}
+  return stored;
 }
 
 async function retryLatestContactSupportAssistantReply(userId){
@@ -15023,6 +15107,9 @@ app.post("/api/community/appeals",async(req,res)=>{
           user_unread:true
         }).eq("user_id",conversationUserId);
         if(replyStateError) console.log("CONTACT SUPPORT AI STATE ERROR:",replyStateError.message||replyStateError);
+      }else{
+        try{await notifyContactSupportEscalation(conversationUserId,safeMessage,"");}
+        catch(escalationError){console.log("CONTACT SUPPORT ESCALATION NOTIFICATION ERROR:",escalationError?.message||escalationError);}
       }
     }
 
@@ -16042,7 +16129,8 @@ app.get("/api/section-badges", async (req, res) => {
             "community_appeal_update",
             "community_support_user_message",
             "community_support_owner_reply",
-            "community_support_ai_reply"
+            "community_support_ai_reply",
+            "community_support_escalation"
         ]);
         const isCommunity = row => {
             const type=String(row.type||"");
@@ -16054,7 +16142,7 @@ app.get("/api/section-badges", async (req, res) => {
             const type=String(row.type||"");
             if(type==="community_appeal_update") return true;
             return supportOwner
-                ? type==="community_support_user_message"
+                ? type==="community_support_user_message" || type==="community_support_escalation"
                 : type==="community_support_owner_reply" || type==="community_support_ai_reply";
         };
         const readAnnouncementIds = new Set((announcementReadsResult.data || []).map(row => String(row.announcement_id)));
@@ -16075,6 +16163,7 @@ app.get("/api/section-badges", async (req, res) => {
             ? latestContactType==="community_support_ai_reply"?"yellow"
               : latestContactType==="community_support_owner_reply"?"green"
               : latestContactType==="community_support_user_message"?"blue"
+              : latestContactType==="community_support_escalation"?"yellow"
               : supportOwner?"blue":"green"
             : null;
         return res.json({
@@ -16123,7 +16212,8 @@ app.patch("/api/section-badges/:section/read", async (req, res) => {
                 "community_appeal_update",
                 "community_support_user_message",
                 "community_support_owner_reply",
-                "community_support_ai_reply"
+                "community_support_ai_reply",
+                "community_support_escalation"
             ]);
             const {data:noticeRows,error:noticeRowsError}=await supabase.from("notifications")
                 .select("id,type")
@@ -16167,7 +16257,8 @@ app.patch("/api/section-badges/:section/read", async (req, res) => {
                 "community_appeal_update",
                 "community_support_user_message",
                 "community_support_owner_reply",
-                "community_support_ai_reply"
+                "community_support_ai_reply",
+                "community_support_escalation"
             ]);
             const {data:communityRows,error:communityReadError}=await supabase.from("notifications")
                 .select("id,type")
@@ -16194,7 +16285,8 @@ app.patch("/api/section-badges/:section/read", async (req, res) => {
                 "community_appeal_update",
                 "community_support_user_message",
                 "community_support_owner_reply",
-                "community_support_ai_reply"
+                "community_support_ai_reply",
+                "community_support_escalation"
             ];
             const {data:updated,error:readError}=await supabase.from("notifications")
                 .update({is_read:true})

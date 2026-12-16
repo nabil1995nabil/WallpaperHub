@@ -206,7 +206,7 @@
         if (type === "social_poll_new" && /^[0-9a-f-]{36}$/i.test(socialPostId)) {
             return "social.html?post=" + encodeURIComponent(socialPostId);
         }
-        if (type === "community_support_user_message") {
+        if (type === "community_support_user_message" || type === "community_support_escalation") {
             return userId ? "community-appeal.html?user=" + encodeURIComponent(userId) : "community-appeal.html";
         }
         if (type === "community_moderation" || type === "community_appeal_update" ||
@@ -295,7 +295,8 @@
         thumb.className = "wallpaper-thumb";
         const notificationType = String(item && item.type || "").toLowerCase();
         const isSupportNotification = [
-            "community_support_user_message","community_support_owner_reply","community_support_ai_reply"
+            "community_support_user_message","community_support_owner_reply",
+            "community_support_ai_reply","community_support_escalation"
         ].includes(notificationType);
         if (isSupportNotification) {
             thumb.classList.add("support-thumb");

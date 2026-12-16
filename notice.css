@@ -187,3 +187,9 @@ body.dark .post-text{color:#bdc8da}
 /* Accessible controls and reduced-motion support */
 .icon-btn:focus-visible,.tab-btn:focus-visible,.notifications-empty button:focus-visible,.settings-link:focus-visible{outline:3px solid rgba(71,120,255,.3);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+
+/* Grouped assistant reply count and owner-escalation alert. */
+.type-badge.support-count{width:auto;min-width:21px;padding:0 5px;border-radius:8px;font-size:9px;font-weight:900}
+.type-badge.support-orange{background:#e05b45;color:#fff}
+.community-notification .community-appeal-btn.support-orange{background:#fff1ed;border-color:#ffd5ca;color:#b63f2c}
