@@ -16059,14 +16059,33 @@ app.patch("/api/section-badges/:section/read", async (req, res) => {
         let markedAnnouncements=0;
 
         if(section==="notice"){
-            const {data:updated,error:readError}=await supabase.from("notifications")
-                .update({is_read:true})
+            // Support alerts have their own Contact badge, so viewing or
+            // clearing the general notice center must not consume them.
+            const supportTypes=new Set([
+                "community_appeal_update",
+                "community_support_user_message",
+                "community_support_owner_reply",
+                "community_support_ai_reply"
+            ]);
+            const {data:noticeRows,error:noticeRowsError}=await supabase.from("notifications")
+                .select("id,type")
                 .eq("user_id",uid)
                 .eq("is_read",false)
                 .lte("created_at",cutoff)
-                .select("id");
-            if(readError) throw readError;
-            markedNotifications=Array.isArray(updated)?updated.length:0;
+                .limit(2000);
+            if(noticeRowsError) throw noticeRowsError;
+            const noticeIds=(noticeRows||[])
+                .filter(row=>!supportTypes.has(String(row.type||"")))
+                .map(row=>row.id);
+            if(noticeIds.length){
+                const {data:updated,error:readError}=await supabase.from("notifications")
+                    .update({is_read:true})
+                    .eq("user_id",uid)
+                    .in("id",noticeIds)
+                    .select("id");
+                if(readError) throw readError;
+                markedNotifications=Array.isArray(updated)?updated.length:0;
+            }
 
             const {data:announcementRows,error:announcementError}=await supabase.from("announcements")
                 .select("id")
