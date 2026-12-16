@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f5f7ff">
 <title>فريق دعم | WallpaperHub</title>
-<link rel="stylesheet" href="community-appeal.css?v=20261216-direct-support-1">
+<link rel="stylesheet" href="community-appeal.css?v=20261216-owner-ai-toggle-2">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
 </head>
 <body>
@@ -19,7 +19,14 @@
   <section class="conversation-card">
     <div class="conversation-top">
       <span class="conversation-mark"></span>
-      <button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button>
+      <div class="conversation-controls">
+        <select id="owner-conversation" class="owner-conversation" hidden aria-label="اختيار محادثة"></select>
+        <button id="ai-toggle" class="ai-toggle" type="button" hidden aria-pressed="true">
+          <span class="material-icons-round">pause_circle</span>
+          <span id="ai-toggle-label">إيقاف الذكاء الاصطناعي</span>
+        </button>
+        <button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button>
+      </div>
     </div>
     <div id="appeal-messages" class="appeal-messages" aria-live="polite">
       <div class="loading-state"></div>
@@ -40,7 +47,7 @@
   <img id="image-viewer-image" alt="">
 </div>
 
-<script type="module" src="community-appeal.js?v=20261216-direct-support-1"></script>
+<script type="module" src="community-appeal.js?v=20261216-owner-ai-toggle-2"></script>
 <script type="module" src="section-badges.js"></script>
 </body>
 </html>

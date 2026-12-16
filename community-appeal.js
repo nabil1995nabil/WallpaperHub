@@ -13,8 +13,14 @@ document.addEventListener("DOMContentLoaded",()=>{
   const viewerImage=$("#image-viewer-image");
   const viewerClose=$("#image-viewer-close");
   const toastBox=$("#appeal-toast");
+  const aiToggle=$("#ai-toggle");
+  const aiToggleLabel=$("#ai-toggle-label");
+  const ownerSelect=$("#owner-conversation");
 
   let session=null;
+  let isOwner=false;
+  let aiEnabled=true;
+  let targetConversationId="";
   let items=[];
   let pendingFiles=[];
   let channel=null;
@@ -27,6 +33,14 @@ document.addEventListener("DOMContentLoaded",()=>{
     toastBox.classList.add("show");
     clearTimeout(toast.timer);
     toast.timer=setTimeout(()=>toastBox.classList.remove("show"),2400);
+  }
+
+  function paintAiToggle(){
+    aiToggle.hidden=!isOwner;
+    aiToggle.setAttribute("aria-pressed",String(aiEnabled));
+    aiToggle.classList.toggle("enabled",aiEnabled);
+    aiToggle.querySelector(".material-icons-round").textContent=aiEnabled?"pause_circle":"auto_awesome";
+    aiToggleLabel.textContent=aiEnabled?"إيقاف الذكاء الاصطناعي":"تشغيل الذكاء الاصطناعي";
   }
 
   async function authHeaders(){
@@ -100,7 +114,8 @@ document.addEventListener("DOMContentLoaded",()=>{
       return;
     }
     items.forEach(message=>{
-      const mine=message.sender_role==="user"&&String(message.sender_id)===String(session?.user?.id);
+      const sameSender=String(message.sender_id)===String(session?.user?.id);
+      const mine=sameSender&&(message.sender_role==="user"||(isOwner&&message.sender_role==="owner"));
       const wrap=document.createElement("article");
       wrap.className="appeal-message"+(mine?" mine":"");
 
@@ -132,10 +147,35 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(loading) return;
     loading=true;
     try{
-      const data=await api("/api/community/appeals");
+      const requestedUser=new URL(location.href).searchParams.get("user")||"";
+      const data=await api("/api/community/appeals"+(requestedUser?"?user="+encodeURIComponent(requestedUser):""));
+      isOwner=Boolean(data.isOwner);
+      targetConversationId=isOwner?requestedUser:"";
+      if(isOwner){
+        aiEnabled=data.aiEnabled!==false;
+        paintAiToggle();
+        ownerSelect.hidden=false;
+        ownerSelect.replaceChildren();
+        const placeholder=document.createElement("option");
+        placeholder.value="";
+        placeholder.textContent="اختر محادثة";
+        ownerSelect.append(placeholder);
+        (Array.isArray(data.conversations)?data.conversations:[]).forEach(conversation=>{
+          const option=document.createElement("option");
+          option.value=String(conversation.user_id);
+          option.textContent="عضو "+String(conversation.user_id).slice(0,8);
+          ownerSelect.append(option);
+        });
+        ownerSelect.value=targetConversationId;
+        form.hidden=!targetConversationId;
+      }else{
+        ownerSelect.hidden=true;
+        aiToggle.hidden=true;
+        form.hidden=false;
+      }
       items=Array.isArray(data.messages)?data.messages:[];
       render();
-      if(document.visibilityState==="visible") await markContactRead();
+      if(!isOwner&&document.visibilityState==="visible") await markContactRead();
     }catch(error){
       if(!items.length){
         const empty=document.createElement("div");
@@ -220,10 +260,15 @@ document.addEventListener("DOMContentLoaded",()=>{
       for(const file of pendingFiles){
         attachments.push({name:file.name,dataUrl:await readAsDataUrl(file.file)});
       }
+      const payload={message,attachments};
+      if(isOwner){
+        if(!targetConversationId) throw new Error("حدد محادثة العضو أولاً");
+        payload.conversationUserId=targetConversationId;
+      }
       const data=await api("/api/community/appeals",{
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({message,attachments})
+        body:JSON.stringify(payload)
       });
       if(data.message) items.push(data.message);
       if(data.reply) items.push(data.reply);
@@ -252,11 +297,40 @@ document.addEventListener("DOMContentLoaded",()=>{
   attachButton.addEventListener("click",()=>filesInput.click());
   form.addEventListener("submit",submit);
   $("#refresh-appeal").addEventListener("click",load);
+  ownerSelect.addEventListener("change",()=>{
+    const url=new URL(location.href);
+    if(ownerSelect.value) url.searchParams.set("user",ownerSelect.value);
+    else url.searchParams.delete("user");
+    history.replaceState({},"",url);
+    targetConversationId=ownerSelect.value;
+    load();
+  });
+  aiToggle.addEventListener("click",async()=>{
+    if(!isOwner||aiToggle.disabled) return;
+    aiToggle.disabled=true;
+    try{
+      const result=await api("/api/community/appeals/ai",{
+        method:"PATCH",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({enabled:!aiEnabled})
+      });
+      aiEnabled=Boolean(result.aiEnabled);
+      paintAiToggle();
+      toast(aiEnabled?"تم تشغيل الذكاء الاصطناعي":"تم إيقاف الذكاء الاصطناعي");
+    }catch(error){
+      toast(error.message);
+    }finally{
+      aiToggle.disabled=false;
+    }
+  });
   viewerClose.addEventListener("click",closeImage);
   viewer.addEventListener("click",event=>{if(event.target===viewer) closeImage();});
   document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!viewer.hidden) closeImage();});
   document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState==="visible"){load();markContactRead();}
+    if(document.visibilityState==="visible"){
+      load();
+      if(!isOwner) markContactRead();
+    }
   });
 
   supabase.auth.getSession().then(async result=>{
@@ -271,10 +345,11 @@ document.addEventListener("DOMContentLoaded",()=>{
     }
     await load();
     const userId=session.user.id;
-    channel=supabase.channel("support-chat-"+userId)
+    const watchedConversation=isOwner&&targetConversationId?targetConversationId:userId;
+    channel=supabase.channel("support-chat-"+watchedConversation)
       .on("postgres_changes",{
         event:"INSERT",schema:"public",table:"community_appeal_messages",
-        filter:"conversation_user_id=eq."+userId
+        filter:"conversation_user_id=eq."+watchedConversation
       },()=>load())
       .subscribe();
     timer=setInterval(()=>{

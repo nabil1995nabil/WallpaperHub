@@ -14770,18 +14770,71 @@ app.get("/api/community/appeals",async(req,res)=>{
   try{
     const user=await getAuthenticatedUser(req);
     if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
+    const isOwner=isSupportOwner(user);
     const requestedUser=String(req.query.user||"").trim();
-    const conversationUserId=isSupportOwner(user)&&requestedUser?requestedUser:String(user.id);
-    const {data,error}=await supabase.from("community_appeal_messages")
-      .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
-      .eq("conversation_user_id",conversationUserId)
-      .order("created_at",{ascending:true}).limit(500);
-    if(error) throw error;
-    const messages=await signContactSupportMessages(data||[]);
-    return res.json({success:true,messages});
+    let rows=[];
+    if(isOwner&&requestedUser){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedUser)){
+        return res.status(400).json({success:false,message:"معرّف المحادثة غير صالح"});
+      }
+      const {data:target,error:targetError}=await supabase.auth.admin.getUserById(requestedUser);
+      if(targetError||!target||!target.user) return res.status(404).json({success:false,message:"المحادثة غير موجودة"});
+    }
+    if(!isOwner||requestedUser){
+      const conversationUserId=isOwner&&requestedUser?requestedUser:String(user.id);
+      const {data,error}=await supabase.from("community_appeal_messages")
+        .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
+        .eq("conversation_user_id",conversationUserId)
+        .order("created_at",{ascending:true}).limit(500);
+      if(error) throw error;
+      rows=data||[];
+    }
+    const messages=await signContactSupportMessages(rows);
+    const response={success:true,messages};
+    if(isOwner){
+      const [{data:setting,error:settingError},{data:conversations,error:conversationsError}]=await Promise.all([
+        supabase.from("community_support_settings").select("ai_enabled").eq("id",true).maybeSingle(),
+        supabase.from("community_support_conversations").select("user_id,last_message_at")
+          .order("updated_at",{ascending:false}).limit(300)
+      ]);
+      if(settingError) throw settingError;
+      if(conversationsError) throw conversationsError;
+      response.isOwner=true;
+      response.aiEnabled=setting?.ai_enabled!==false;
+      response.conversations=(conversations||[]).map(item=>({
+        user_id:String(item.user_id),
+        last_message_at:item.last_message_at||null
+      }));
+    }
+    return res.json(response);
   }catch(error){
     console.log("COMMUNITY APPEALS LOAD ERROR:",error.message||error);
     return res.status(500).json({success:false,message:"تعذر تحميل المحادثة"});
+  }
+});
+
+app.patch("/api/community/appeals/ai",async(req,res)=>{
+  try{
+    const user=await getAuthenticatedUser(req);
+    if(!user||!isSupportOwner(user)){
+      return res.status(404).set("Cache-Control","no-store").json({success:false,message:"Not found"});
+    }
+    if(!req.body||typeof req.body.enabled!=="boolean"){
+      return res.status(400).json({success:false,message:"حالة الذكاء الاصطناعي غير صالحة"});
+    }
+    const enabled=req.body.enabled;
+    const {data,error}=await supabase.from("community_support_settings").upsert({
+      id:true,
+      ai_enabled:enabled,
+      updated_by:String(user.id),
+      updated_at:new Date().toISOString()
+    },{onConflict:"id"}).select("ai_enabled,updated_at").single();
+    if(error) throw error;
+    res.set("Cache-Control","no-store");
+    return res.json({success:true,aiEnabled:Boolean(data.ai_enabled)});
+  }catch(error){
+    console.log("CONTACT SUPPORT AI TOGGLE ERROR:",error.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحديث إعداد الذكاء الاصطناعي"});
   }
 });
 
@@ -14797,7 +14850,10 @@ app.post("/api/community/appeals",async(req,res)=>{
     const message=String(body.message||"").trim();
     const requestedAttachments=Array.isArray(body.attachments)?body.attachments:[];
     const requestedConversationUserId=isOwner?String(body.conversationUserId||"").trim():"";
-    const ownerReply=Boolean(requestedConversationUserId);
+    const ownerReply=isOwner;
+    if(ownerReply&&!requestedConversationUserId){
+      return res.status(400).json({success:false,message:"حدد محادثة العضو أولاً"});
+    }
     const conversationUserId=ownerReply?requestedConversationUserId:String(user.id);
 
     if(!message&&requestedAttachments.length===0){
@@ -14806,6 +14862,9 @@ app.post("/api/community/appeals",async(req,res)=>{
     if(message.length>3000) return res.status(400).json({success:false,message:"الحد الأقصى للرسالة 3000 حرف"});
     if(requestedAttachments.length>4) return res.status(400).json({success:false,message:"يمكن إرفاق 4 صور كحد أقصى"});
     if(ownerReply){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationUserId)){
+        return res.status(400).json({success:false,message:"معرّف المحادثة غير صالح"});
+      }
       const {data:target,error:targetError}=await supabase.auth.admin.getUserById(conversationUserId);
       if(targetError||!target||!target.user) return res.status(404).json({success:false,message:"المستخدم غير موجود"});
     }
@@ -14861,7 +14920,7 @@ app.post("/api/community/appeals",async(req,res)=>{
       }catch(notificationError){
         console.log("CONTACT SUPPORT MEMBER NOTIFICATION ERROR:",notificationError.message||notificationError);
       }
-    }else if(!isOwner){
+    }else{
       const ownerUid=String(process.env.SITE_OWNER_UID||"").trim()||
         String(process.env.ADMIN_UIDS||"").split(",").map(value=>value.trim()).filter(Boolean)[0]||"";
       if(ownerUid){
@@ -14878,19 +14937,25 @@ app.post("/api/community/appeals",async(req,res)=>{
 
     let assistantReply=null;
     if(!ownerReply){
-      assistantReply=await generateContactSupportAssistantReply(conversationUserId,inserted.id);
-      insertedAssistantMessageId=assistantReply.id;
-      const replyText=String(assistantReply.message||"").replace(/\s+/g," ").slice(0,180);
-      const {error:replyStateError}=await supabase.from("community_support_conversations").update({
-        status:"waiting_user",
-        updated_at:assistantReply.created_at||new Date().toISOString(),
-        last_message_at:assistantReply.created_at||new Date().toISOString(),
-        last_message_preview:replyText,
-        last_message_sender_role:"assistant",
-        owner_unread:!isOwner,
-        user_unread:false
-      }).eq("user_id",conversationUserId);
-      if(replyStateError) console.log("CONTACT SUPPORT AI STATE ERROR:",replyStateError.message||replyStateError);
+      const {data:setting,error:settingError}=await supabase.from("community_support_settings")
+        .select("ai_enabled").eq("id",true).maybeSingle();
+      if(settingError) throw settingError;
+      const aiEnabled=setting?.ai_enabled!==false;
+      if(aiEnabled){
+        assistantReply=await generateContactSupportAssistantReply(conversationUserId,inserted.id);
+        insertedAssistantMessageId=assistantReply.id;
+        const replyText=String(assistantReply.message||"").replace(/\s+/g," ").slice(0,180);
+        const {error:replyStateError}=await supabase.from("community_support_conversations").update({
+          status:"waiting_user",
+          updated_at:assistantReply.created_at||new Date().toISOString(),
+          last_message_at:assistantReply.created_at||new Date().toISOString(),
+          last_message_preview:replyText,
+          last_message_sender_role:"assistant",
+          owner_unread:true,
+          user_unread:false
+        }).eq("user_id",conversationUserId);
+        if(replyStateError) console.log("CONTACT SUPPORT AI STATE ERROR:",replyStateError.message||replyStateError);
+      }
     }
 
     const signedRows=await signContactSupportMessages(assistantReply?[inserted,assistantReply]:[inserted]);
