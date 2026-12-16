@@ -19,7 +19,13 @@
   <section class="conversation-card">
     <div class="conversation-top">
       <span class="conversation-mark"></span>
-      <button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button>
+      <div class="conversation-controls">
+        <button id="ai-toggle" class="ai-toggle" type="button" hidden aria-pressed="true">
+          <span class="material-icons-round">pause_circle</span>
+          <span id="ai-toggle-label">إيقاف الذكاء الاصطناعي</span>
+        </button>
+        <button id="refresh-appeal" type="button" aria-label="تحديث المحادثة"><span class="material-icons-round">refresh</span></button>
+      </div>
     </div>
     <div id="appeal-messages" class="appeal-messages" aria-live="polite">
       <div class="loading-state"></div>
