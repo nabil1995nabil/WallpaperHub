@@ -163,3 +163,10 @@ body.wh-page-community-appeal.dark .appeal-form textarea:focus{box-shadow:0 0 0 
 @media(max-width:520px){
   .owner-conversation{width:106px;padding:0 5px;font-size:8px}
 }
+
+
+/* Source marker for each support message */
+.appeal-message .sender{display:flex;align-items:center;gap:6px}
+.appeal-message .sender::before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#3184f6;box-shadow:0 0 0 3px rgba(49,132,246,.12)}
+.appeal-message .sender.sender-owner::before{background:#16a36b;box-shadow:0 0 0 3px rgba(22,163,107,.12)}
+.appeal-message .sender.sender-assistant::before{background:#e5ad22;box-shadow:0 0 0 3px rgba(229,173,34,.15)}
