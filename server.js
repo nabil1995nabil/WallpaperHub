@@ -14666,16 +14666,18 @@ app.post("/api/community/appeals",async(req,res)=>{
     if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
     const owner = isSupportOwner(user);
     const body = req.body || {};
+    const ownerMemberView = owner && body.memberView === true;
+    const ownerReply = owner && !ownerMemberView;
     const message = String(body.message || "").trim();
     const requestedAttachments = Array.isArray(body.attachments) ? body.attachments : [];
-    const conversationUserId = owner ? String(body.conversationUserId || "").trim() : String(user.id);
+    const conversationUserId = ownerReply ? String(body.conversationUserId || "").trim() : String(user.id);
     if(!conversationUserId) return res.status(400).json({success:false,message:"حدد صاحب المحادثة"});
     if(!message && requestedAttachments.length === 0){
       return res.status(400).json({success:false,message:"اكتب رسالتك أو أرفق صورة توضح المشكلة"});
     }
     if(message.length > 3000) return res.status(400).json({success:false,message:"الحد الأقصى للرسالة 3000 حرف"});
     if(requestedAttachments.length > 4) return res.status(400).json({success:false,message:"يمكنك إرفاق 4 ملفات كحد أقصى"});
-    if(owner){
+    if(ownerReply){
       const {data:target,error:targetError} = await supabase.auth.admin.getUserById(conversationUserId);
       if(targetError || !target || !target.user) return res.status(404).json({success:false,message:"المستخدم غير موجود"});
     }
@@ -14691,12 +14693,12 @@ app.post("/api/community/appeals",async(req,res)=>{
       (categoryOptions.has(requestedCategory) ? requestedCategory : "general");
     const requestedSubject = String(body.subject || "").trim().slice(0,120);
     const subject = existingConversation ? existingConversation.subject :
-      (owner ? "محادثة دعم" : (requestedSubject || "طلب دعم"));
+      (ownerReply ? "محادثة دعم" : (requestedSubject || "طلب دعم"));
     const now = new Date().toISOString();
 
     const {data:inserted,error:insertError} = await supabase.from("community_appeal_messages").insert({
       conversation_user_id:conversationUserId,sender_id:String(user.id),
-      sender_role:owner ? "owner" : "user",message:message || "تم إرفاق ملفات.",created_at:now
+      sender_role:ownerReply ? "owner" : "user",message:message || "تم إرفاق ملفات.",created_at:now
     }).select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status").single();
     if(insertError) throw insertError;
     insertedMessageId = inserted.id;
@@ -14710,23 +14712,24 @@ app.post("/api/community/appeals",async(req,res)=>{
       Object.assign(inserted,updated);
     }
 
-    const nextStatus = owner ? "waiting_user" : "open";
+    const nextStatus = ownerReply ? "waiting_user" : "open";
     const preview = (message || "أرسل مرفقاً").replace(/\s+/g," ").slice(0,180);
     const {error:stateError} = await supabase.from("community_support_conversations").upsert({
       user_id:conversationUserId,category,subject,status:nextStatus,
       priority:existingConversation ? existingConversation.priority : "normal",
       created_at:existingConversation ? existingConversation.created_at : now,
       updated_at:now,last_message_at:now,last_message_preview:preview,
-      last_message_sender_role:owner ? "owner" : "user",owner_unread:!owner,user_unread:owner
+      last_message_sender_role:ownerReply ? "owner" : "user",
+      owner_unread:ownerMemberView ? false : !ownerReply,user_unread:ownerReply
     },{onConflict:"user_id"});
     if(stateError) throw stateError;
 
-    if(owner){
+    if(ownerReply){
       await createCommunityEventNotification({
         recipientUID:conversationUserId,fromUser:user.id,type:"community_appeal_update",
         messageId:null,message:"لديك رد جديد من إدارة WallpaperHub على محادثة الدعم."
       });
-    }else{
+    }else if(!ownerMemberView){
       const ownerUid = String(process.env.SITE_OWNER_UID || "").trim() ||
         String(process.env.ADMIN_UIDS || "").split(",").map(v=>v.trim()).filter(Boolean)[0] || "";
       if(ownerUid){
@@ -14815,7 +14818,10 @@ app.post("/api/community/appeals/ai-reply",async(req,res)=>{
   try{
     const user=await getAuthenticatedUser(req);
     if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
-    if(isSupportOwner(user)) return res.status(403).json({success:false,message:"هذا الرد التلقائي مخصص لمحادثات الأعضاء"});
+    const ownerMemberView=isSupportOwner(user) && Boolean(req.body && req.body.memberView === true);
+    if(isSupportOwner(user) && !ownerMemberView){
+      return res.status(403).json({success:false,message:"هذا الرد التلقائي مخصص لمحادثات الأعضاء"});
+    }
     if(!GEMINI_API_KEY) return res.status(503).json({success:false,message:"مساعد الدعم غير متاح مؤقتاً. وصلت رسالتك إلى فريق الدعم."});
 
     const userId=String(user.id);
@@ -14975,7 +14981,7 @@ app.post("/api/community/appeals/ai-reply",async(req,res)=>{
     await supabase.from("community_support_conversations").update({
       status:"waiting_user",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString(),
       last_message_preview:reply.replace(/\\s+/g," ").slice(0,180),
-      last_message_sender_role:"assistant",owner_unread:true,user_unread:false
+      last_message_sender_role:"assistant",owner_unread:!ownerMemberView,user_unread:false
     }).eq("user_id",userId);
     const safeMessage=(await signContactSupportMessages([completed]))[0];
     return res.json({success:true,message:safeMessage});
@@ -14992,7 +14998,7 @@ app.post("/api/community/appeals/ai-reply",async(req,res)=>{
         await supabase.from("community_support_conversations").update({
           updated_at:new Date().toISOString(),last_message_at:new Date().toISOString(),
           last_message_preview:fallback,last_message_sender_role:"assistant",
-          owner_unread:true,user_unread:false
+          owner_unread:!ownerMemberView,user_unread:false
         }).eq("user_id",String(failed.conversation_user_id));
         const safeFailed=(await signContactSupportMessages([failed]))[0];
         return res.json({success:true,message:safeFailed,assistantUnavailable:true});

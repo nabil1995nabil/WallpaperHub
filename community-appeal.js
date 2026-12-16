@@ -237,10 +237,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function loadMessages(){
     const data = await api("/api/community/appeals");
-    if(data.isOwner){
-      location.replace("/admin/contact-inbox.html");
-      return;
-    }
     messages = data.messages || [];
     conversation = data.conversation || null;
     const status = conversation && conversation.status ? conversation.status : "open";
@@ -293,7 +289,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         message,
         attachments,
         category:$("#supportCategory").value,
-        subject:$("#supportSubject").value.trim()
+        subject:$("#supportSubject").value.trim(),
+        memberView:true
       };
       const result = await api("/api/community/appeals",{
         method:"POST",body:JSON.stringify(payload)
