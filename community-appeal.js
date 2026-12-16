@@ -114,14 +114,15 @@ document.addEventListener("DOMContentLoaded",()=>{
       return;
     }
     items.forEach(message=>{
+      const role=["user","owner","assistant"].includes(String(message.sender_role||""))?String(message.sender_role):"user";
       const sameSender=String(message.sender_id)===String(session?.user?.id);
-      const mine=sameSender&&(message.sender_role==="user"||(isOwner&&message.sender_role==="owner"));
+      const mine=sameSender&&(role==="user"||(isOwner&&role==="owner"));
       const wrap=document.createElement("article");
-      wrap.className="appeal-message"+(mine?" mine":"");
+      wrap.className="appeal-message sender-"+role+(mine?" mine":"");
 
       const sender=document.createElement("span");
-      sender.className="sender";
-      sender.textContent=mine?"أنت":"فريق الدعم";
+      sender.className="sender sender-"+role;
+      sender.textContent=role==="assistant"?"مساعد الذكاء الاصطناعي":role==="owner"?(mine?"أنت":"فريق الدعم"):(mine?"أنت":"العضو");
 
       if(message.message){
         const bubble=document.createElement("div");

@@ -4939,6 +4939,9 @@ function notificationTitle(type){
     if(type === "new_follower") return "متابع جديد 👤";
     if(type === "community_moderation") return "إجراء إداري بخصوص المجتمع ⚠️";
     if(type === "community_appeal_update") return "رد من إدارة WallpaperHub 💬";
+    if(type === "community_support_user_message") return "رسالة جديدة إلى فريق الدعم";
+    if(type === "community_support_owner_reply") return "رد جديد من فريق الدعم";
+    if(type === "community_support_ai_reply") return "رد جديد من الذكاء الاصطناعي";
     if(type === "community_message_reply") return "رد جديد في المجتمع 💬";
     if(type === "community_mention") return "تمت الإشارة إليك في المجتمع 💙";
     if(type === "community_message_reaction") return "تفاعل جديد مع رسالتك ✨";
@@ -5219,13 +5222,13 @@ async function createNotification({
 
     if(error) throw error;
     const saved = notificationFromDb(data);
-    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
+    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"رسالة جديدة لفريق الدعم",community_support_owner_reply:"رد من فريق الدعم",community_support_ai_reply:"رد الذكاء الاصطناعي",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
     sendPushToUser(recipientUID,{
         type:String(type||""),
         preferences:recipientPreferences,
         title:pushTitles[String(type||"")]||"إشعار جديد في WallpaperHub",
         body:message||"لديك إشعار جديد",
-        url:type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:type==="social_poll_new"&&socialPostId?`/social.html?post=${encodeURIComponent(socialPostId)}`:"/notifications.html",
+        url:["community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"].includes(String(type||""))?"/community-appeal.html":type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:type==="social_poll_new"&&socialPostId?`/social.html?post=${encodeURIComponent(socialPostId)}`:"/notifications.html",
         tag:`wh-${String(type||"notification")}-${String(data?.id||Date.now())}`
     }).catch(()=>{});
     return saved;
@@ -14647,6 +14650,13 @@ async function insertContactSupportAssistantReply(userId,sourceMessageId,replyTe
     }
     throw error;
   }
+  await createCommunityEventNotification({
+    recipientUID:String(userId),
+    fromUser:"",
+    type:"community_support_ai_reply",
+    messageId:null,
+    message:"رد جديد من مساعد الذكاء الاصطناعي في محادثة الدعم."
+  });
   return inserted;
 }
 
@@ -14914,7 +14924,7 @@ app.post("/api/community/appeals",async(req,res)=>{
     if(ownerReply){
       try{
         await createCommunityEventNotification({
-          recipientUID:conversationUserId,fromUser:user.id,type:"community_appeal_update",
+          recipientUID:conversationUserId,fromUser:user.id,type:"community_support_owner_reply",
           messageId:null,message:"لديك رد جديد من فريق دعم WallpaperHub."
         });
       }catch(notificationError){
@@ -14926,7 +14936,7 @@ app.post("/api/community/appeals",async(req,res)=>{
       if(ownerUid){
         try{
           await createCommunityEventNotification({
-            recipientUID:ownerUid,fromUser:user.id,type:"community_appeal_update",
+            recipientUID:ownerUid,fromUser:user.id,type:"community_support_user_message",
             messageId:null,message:"وصلت رسالة جديدة إلى فريق الدعم."
           });
         }catch(notificationError){
@@ -14952,7 +14962,7 @@ app.post("/api/community/appeals",async(req,res)=>{
           last_message_preview:replyText,
           last_message_sender_role:"assistant",
           owner_unread:true,
-          user_unread:false
+          user_unread:true
         }).eq("user_id",conversationUserId);
         if(replyStateError) console.log("CONTACT SUPPORT AI STATE ERROR:",replyStateError.message||replyStateError);
       }
@@ -15971,9 +15981,14 @@ app.get("/api/section-badges", async (req, res) => {
             return created > (states.get(section) || 0);
         };
         const isCommunity = row => String(row.type || "").startsWith("community_");
-        // Contact badge is only for direct owner/member appeal messages.
-        // Moderation notifications belong to the community/notice flow, not contact.
-        const isContact = row => String(row.type || "") === "community_appeal_update";
+        const supportOwner = isSupportOwner(user);
+        const isContact = row => {
+            const type=String(row.type||"");
+            if(type==="community_appeal_update") return true;
+            return supportOwner
+                ? type==="community_support_user_message"
+                : type==="community_support_owner_reply" || type==="community_support_ai_reply";
+        };
         const readAnnouncementIds = new Set((announcementReadsResult.data || []).map(row => String(row.announcement_id)));
         const unreadAnnouncementIds = (announcementsResult.data || [])
             .map(row => String(row.id))
@@ -15983,12 +15998,22 @@ app.get("/api/section-badges", async (req, res) => {
             const created = row.created_at ? new Date(row.created_at).getTime() : 0;
             return String(row.user_id || "") !== uid && created > communityLastRead;
         }).length;
+        const unreadContactRows=rows.filter(row=>isContact(row)&&!row.is_read&&afterRead(row,"contact"))
+            .sort((a,b)=>new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime());
+        const latestContactType=String(unreadContactRows[0]?.type||"");
+        const contactColor=unreadContactRows.length
+            ? latestContactType==="community_support_ai_reply"?"yellow"
+              : latestContactType==="community_support_owner_reply"?"green"
+              : latestContactType==="community_support_user_message"?"blue"
+              : supportOwner?"blue":"green"
+            : null;
         return res.json({
             success:true,
             counts:{
                 notice:rows.filter(row => !row.is_read).length + unreadAnnouncementIds.length,
                 community:rows.filter(row => isCommunity(row) && afterRead(row, "community")).length + unreadCommunityMessages,
-                contact:rows.filter(row => isContact(row) && !row.is_read && afterRead(row, "contact")).length
+                contact:unreadContactRows.length,
+                contactColor
             },
             unreadAnnouncementIds,
             updatedAt:new Date().toISOString()
@@ -16014,7 +16039,7 @@ app.patch("/api/section-badges/:section/read", async (req, res) => {
             const { error:readError } = await supabase.from("notifications")
                 .update({ is_read:true })
                 .eq("user_id", String(user.id))
-                .eq("type", "community_appeal_update")
+                .in("type", ["community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"])
                 .eq("is_read", false)
                 .lte("created_at", timestamp);
             if (readError) throw readError;

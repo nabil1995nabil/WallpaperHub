@@ -550,6 +550,9 @@ function(e){
     style.textContent=`
       .drawer-menu a[data-badge-section]{position:relative}
       .section-unread-dot{display:none!important;width:8px;height:8px;min-width:8px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 3px rgba(239,68,68,.12);margin-inline-start:auto;flex:0 0 8px}
+      .section-unread-dot[data-tone="blue"]{background:#3184f6;box-shadow:0 0 0 3px rgba(49,132,246,.13)}
+      .section-unread-dot[data-tone="green"]{background:#16a36b;box-shadow:0 0 0 3px rgba(22,163,107,.13)}
+      .section-unread-dot[data-tone="yellow"]{background:#e5ad22;box-shadow:0 0 0 3px rgba(229,173,34,.16)}
       .section-unread-dot.is-visible{display:inline-block!important}
       #menuBtn{position:relative}
       #menuBtn .menu-unread-dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:2px solid var(--bg,#fff);box-shadow:0 0 0 2px rgba(239,68,68,.10);display:none;pointer-events:none}
@@ -577,9 +580,14 @@ function(e){
     }
   }
 
-  function setDot(section, visible){
+  function setDot(section, visible, tone){
+    const allowedTones=new Set(["blue","green","yellow"]);
     document.querySelectorAll(`.drawer-menu a[data-badge-section="${section}"] .section-unread-dot`)
-      .forEach(dot=>dot.classList.toggle("is-visible",!!visible));
+      .forEach(dot=>{
+        dot.classList.toggle("is-visible",!!visible);
+        if(section==="contact"&&allowedTones.has(String(tone||""))) dot.dataset.tone=String(tone);
+        else dot.removeAttribute("data-tone");
+      });
   }
 
   function applyCounts(counts){
@@ -588,7 +596,7 @@ function(e){
     const contact=Number(counts?.contact||0)>0;
     setDot("notice",notice);
     setDot("community",community);
-    setDot("contact",contact);
+    setDot("contact",contact,counts?.contactColor);
     const menuDot=document.querySelector("#menuBtn .menu-unread-dot");
     if(menuDot) menuDot.classList.toggle("is-visible",notice||community||contact);
   }

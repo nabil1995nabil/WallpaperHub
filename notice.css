@@ -165,3 +165,14 @@ body.dark .post-text{color:#bdc8da}
 /* AI moderation notice: the reason in parentheses is deliberately highlighted. */
 .moderation-reason-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:#7b6b43}
 .moderation-reason-highlight{display:inline-block;margin:0;padding:3px 8px;border-radius:7px;background:#fff1b8;color:#8b6500;font-weight:900;text-decoration:none}
+
+
+/* Distinct support notification sources */
+.ai-support-avatar{display:grid;place-items:center;background:#fff8df;color:#a87800;border:1px solid #f3e2a5}
+.ai-support-avatar .material-icons{font-size:24px}
+.type-badge.support-blue{background:#3184f6;color:#fff}
+.type-badge.support-green{background:#16a36b;color:#fff}
+.type-badge.support-yellow{background:#e5ad22;color:#fff}
+.community-notification .community-appeal-btn.support-blue{background:#eef6ff;border-color:#cfe4ff;color:#2468c4}
+.community-notification .community-appeal-btn.support-green{background:#effbf5;border-color:#ccebdd;color:#168153}
+.community-notification .community-appeal-btn.support-yellow{background:#fff9e8;border-color:#f4e2ad;color:#946b08}
