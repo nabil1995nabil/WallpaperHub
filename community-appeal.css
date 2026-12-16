@@ -153,3 +153,13 @@ body.wh-page-community-appeal.dark .appeal-form textarea:focus{box-shadow:0 0 0 
   .ai-toggle{min-height:36px;padding:0 8px;font-size:9px}
   .ai-toggle .material-icons-round{font-size:16px}
 }
+
+.owner-conversation{
+  width:132px;max-width:32vw;height:36px;padding:0 8px;
+  border:1px solid #d6e2f5;border-radius:10px;background:#f8faff;
+  color:#405b85;font:inherit;font-size:9px;font-weight:750;outline:none
+}
+.owner-conversation[hidden]{display:none}
+@media(max-width:520px){
+  .owner-conversation{width:106px;padding:0 5px;font-size:8px}
+}
