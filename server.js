@@ -14920,11 +14920,14 @@ app.post("/api/community/appeals/ai-reply",async(req,res)=>{
     ].join("\n\n");
 
     const models=[...new Set([GEMINI_MODEL,...GEMINI_FALLBACK_MODELS].filter(Boolean))].slice(0,2);
+    const generationDeadline=Date.now()+7000;
     let rawText="";
     let lastFailure=null;
     for(const modelName of models){
+      const remainingMs=generationDeadline-Date.now();
+      if(remainingMs<700) break;
       const controller=new AbortController();
-      const timer=setTimeout(()=>controller.abort(),18000);
+      const timer=setTimeout(()=>controller.abort(),Math.min(5500,remainingMs));
       try{
         const response=await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/"+
