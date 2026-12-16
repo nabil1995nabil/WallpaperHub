@@ -25,6 +25,7 @@ fetch("sidebar.html?v=20261125-virtual-world-1",{cache:"no-cache"})
 
 
     initSidebar();
+    window.dispatchEvent(new CustomEvent("wallpaperhub:sidebar-ready"));
 
 })
 .catch(error => {
@@ -33,6 +34,7 @@ fetch("sidebar.html?v=20261125-virtual-world-1",{cache:"no-cache"})
         "Sidebar loading error:",
         error
     );
+    window.dispatchEvent(new CustomEvent("wallpaperhub:sidebar-load-failed"));
 
 });
 
