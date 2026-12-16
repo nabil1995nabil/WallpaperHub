@@ -11,9 +11,14 @@ import { supabase } from "./supabase.js";
     if(error) throw error;
     return data?.session || null;
   }
-  function setDot(el, visible){
+  function setDot(el, visible, tone){
     if(!el) return;
     el.classList.toggle("has-unread",Boolean(visible));
+    const dot=el.querySelector?.(".section-unread-dot");
+    if(dot){
+      if(["blue","green","yellow"].includes(String(tone||""))) dot.dataset.tone=String(tone);
+      else dot.removeAttribute("data-tone");
+    }
   }
   function addDot(link){
     if(link && !link.querySelector(".section-unread-dot")){
@@ -33,7 +38,7 @@ import { supabase } from "./supabase.js";
     document.querySelectorAll('[data-badge-section]').forEach(link=>{
       const key=link.dataset.badgeSection;
       addDot(link);
-      setDot(link,Boolean(states[key]));
+      setDot(link,Boolean(states[key]),key==="contact"?counts?.contactColor:"");
     });
   }
   async function loadBadges(){
