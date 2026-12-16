@@ -17,6 +17,9 @@ on:
     paths:
       - 'server.js'
       - 'community-appeal.js'
+      - 'section-badges.js'
+      - 'sidebar.js'
+      - 'notice.js'
       - '.github/workflows/contact-support-checks.yml'
 
 permissions:
