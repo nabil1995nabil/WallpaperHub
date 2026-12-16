@@ -15990,6 +15990,7 @@ app.get("/api/section-badges", async (req, res) => {
             const type=String(row.type||"");
             return type.startsWith("community_")&&!supportNotificationTypes.has(type);
         };
+        const isOrdinaryNotice = row => !supportNotificationTypes.has(String(row.type||""));
         const supportOwner = isSupportOwner(user);
         const isContact = row => {
             const type=String(row.type||"");
@@ -16007,6 +16008,8 @@ app.get("/api/section-badges", async (req, res) => {
             const created = row.created_at ? new Date(row.created_at).getTime() : 0;
             return String(row.user_id || "") !== uid && created > communityLastRead;
         }).length;
+        const unreadNoticeRows=rows.filter(row=>isOrdinaryNotice(row)&&!row.is_read&&afterRead(row,"notice"));
+        const unreadCommunityNotifications=rows.filter(row=>isCommunity(row)&&!row.is_read&&afterRead(row,"community"));
         const unreadContactRows=rows.filter(row=>isContact(row)&&!row.is_read&&afterRead(row,"contact"))
             .sort((a,b)=>new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime());
         const latestContactType=String(unreadContactRows[0]?.type||"");
@@ -16019,8 +16022,8 @@ app.get("/api/section-badges", async (req, res) => {
         return res.json({
             success:true,
             counts:{
-                notice:rows.filter(row => !row.is_read).length + unreadAnnouncementIds.length,
-                community:rows.filter(row => isCommunity(row) && afterRead(row, "community")).length + unreadCommunityMessages,
+                notice:unreadNoticeRows.length + unreadAnnouncementIds.length,
+                community:unreadCommunityNotifications.length + unreadCommunityMessages,
                 contact:unreadContactRows.length,
                 contactColor
             },
@@ -16038,26 +16041,103 @@ app.patch("/api/section-badges/:section/read", async (req, res) => {
         const user = await getAuthenticatedUser(req);
         if (!user) return res.status(401).json({ success:false, message:"يجب تسجيل الدخول" });
         const section = String(req.params.section || "").trim().toLowerCase();
-        if (!["community","contact"].includes(section)) {
+        if (!["notice","community","contact"].includes(section)) {
             return res.status(400).json({ success:false, message:"القسم غير صالح" });
         }
-        const timestamp = new Date().toISOString();
-        // Explicitly mark contact messages read; timestamps alone can leave a dot
-        // visible when notification timestamps are equal or delayed by the DB.
-        if (section === "contact") {
-            const { error:readError } = await supabase.from("notifications")
-                .update({ is_read:true })
-                .eq("user_id", String(user.id))
-                .in("type", ["community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"])
-                .eq("is_read", false)
-                .lte("created_at", timestamp);
-            if (readError) throw readError;
+
+        // Use the database clock so read cutoffs and created_at timestamps share
+        // one source of truth. This also advances an existing row on every visit.
+        const {data:readAt,error:readAtError}=await supabase.rpc("mark_user_section_read",{
+            p_user_id:String(user.id),
+            p_section_key:section
+        });
+        if(readAtError) throw readAtError;
+        const cutoff=String(readAt||"");
+        if(!cutoff) throw new Error("SECTION_READ_TIMESTAMP_MISSING");
+        const uid=String(user.id);
+        let markedNotifications=0;
+        let markedAnnouncements=0;
+
+        if(section==="notice"){
+            const {data:updated,error:readError}=await supabase.from("notifications")
+                .update({is_read:true})
+                .eq("user_id",uid)
+                .eq("is_read",false)
+                .lte("created_at",cutoff)
+                .select("id");
+            if(readError) throw readError;
+            markedNotifications=Array.isArray(updated)?updated.length:0;
+
+            const {data:announcementRows,error:announcementError}=await supabase.from("announcements")
+                .select("id")
+                .lte("created_at",cutoff)
+                .order("created_at",{ascending:false})
+                .limit(1000);
+            if(announcementError) throw announcementError;
+            const reads=(announcementRows||[]).map(row=>({
+                user_id:uid,
+                announcement_id:String(row.id),
+                read_at:cutoff
+            }));
+            if(reads.length){
+                const {error:announcementReadError}=await supabase.from("user_announcement_reads")
+                    .upsert(reads,{onConflict:"user_id,announcement_id"});
+                if(announcementReadError) throw announcementReadError;
+                markedAnnouncements=reads.length;
+            }
+        }else if(section==="community"){
+            const supportTypes=new Set([
+                "community_appeal_update",
+                "community_support_user_message",
+                "community_support_owner_reply",
+                "community_support_ai_reply"
+            ]);
+            const {data:communityRows,error:communityReadError}=await supabase.from("notifications")
+                .select("id,type")
+                .eq("user_id",uid)
+                .eq("is_read",false)
+                .like("type","community_%")
+                .lte("created_at",cutoff)
+                .limit(2000);
+            if(communityReadError) throw communityReadError;
+            const ids=(communityRows||[])
+                .filter(row=>!supportTypes.has(String(row.type||"")))
+                .map(row=>row.id);
+            if(ids.length){
+                const {data:updated,error:updateError}=await supabase.from("notifications")
+                    .update({is_read:true})
+                    .eq("user_id",uid)
+                    .in("id",ids)
+                    .select("id");
+                if(updateError) throw updateError;
+                markedNotifications=Array.isArray(updated)?updated.length:0;
+            }
+        }else{
+            const supportTypes=[
+                "community_appeal_update",
+                "community_support_user_message",
+                "community_support_owner_reply",
+                "community_support_ai_reply"
+            ];
+            const {data:updated,error:readError}=await supabase.from("notifications")
+                .update({is_read:true})
+                .eq("user_id",uid)
+                .in("type",supportTypes)
+                .eq("is_read",false)
+                .lte("created_at",cutoff)
+                .select("id");
+            if(readError) throw readError;
+            markedNotifications=Array.isArray(updated)?updated.length:0;
         }
-        const { error } = await supabase.from("user_section_read_state").upsert({
-            user_id:String(user.id), section_key:section, last_read_at:timestamp
-        }, { onConflict:"user_id,section_key" });
-        if (error) throw error;
-        return res.json({ success:true, section, last_read_at:timestamp });
+
+        res.set("Cache-Control","no-store");
+        return res.json({
+            success:true,
+            section,
+            last_read_at:cutoff,
+            markedNotifications,
+            markedAnnouncements
+        });
     } catch (error) {
         console.error("MARK SECTION READ ERROR:", error?.message || error);
         return res.status(500).json({ success:false, message:"تعذر حفظ حالة القراءة" });
