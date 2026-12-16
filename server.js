@@ -14551,7 +14551,7 @@ function isSupportOwner(user){
 
 function normalizeSupportEscalationText(value){
     return String(value||"").normalize("NFKC")
-        .replace(/[\\u064B-\\u065F\\u0670]/g,"")
+        .replace(/[\u064B-\u065F\u0670]/g,"")
         .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ـ/g,"").toLowerCase();
 }
 function detectContactSupportEscalation(userMessage,assistantReply){
@@ -14567,7 +14567,7 @@ function detectContactSupportEscalation(userMessage,assistantReply){
     ];
     if(directPatterns.some(pattern=>pattern.test(userText))) return {requested:true,reason:"direct_request"};
     const promisePattern=new RegExp(
-        "(?:غادي|سوف|سا|سن|راح|رح|يمكنني|نقدر|ساقوم)[\\s\\S]{0,55}" +
+        "(?:غادي|سوف|س|راح|رح|يمكنني|نقدر|ساقوم)[\\s\\S]{0,55}" +
         "(?:ابلغ|نبلغ|اخبر|نخبر|نوصل|ارفع|نرفع|احيل|نحيل|احول|نحول|اتواصل|نتواصل|اقدم|نقدم)" +
         "[\\s\\S]{0,70}"+humanTarget
     );
