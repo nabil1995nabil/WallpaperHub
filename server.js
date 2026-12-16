@@ -14567,7 +14567,7 @@ function detectContactSupportEscalation(userMessage,assistantReply){
     ];
     if(directPatterns.some(pattern=>pattern.test(userText))) return {requested:true,reason:"direct_request"};
     const promisePattern=new RegExp(
-        "(?:غادي|سوف|سأ|سن|راح|رح|يمكنني|نقدر|ساقوم)[\\s\\S]{0,55}" +
+        "(?:غادي|سوف|سا|سن|راح|رح|يمكنني|نقدر|ساقوم)[\\s\\S]{0,55}" +
         "(?:ابلغ|نبلغ|اخبر|نخبر|نوصل|ارفع|نرفع|احيل|نحيل|احول|نحول|اتواصل|نتواصل|اقدم|نقدم)" +
         "[\\s\\S]{0,70}"+humanTarget
     );
@@ -14588,7 +14588,7 @@ async function notifyContactSupportEscalation(conversationUserId,userMessage,ass
         .select("id,message").eq("user_id",ownerUid).eq("from_user",memberId).eq("type",type)
         .order("created_at",{ascending:false}).limit(1).maybeSingle();
     if(existingError) throw existingError;
-    const previousCount=Number(String(existing?.message||"").match(/عدد المرات:\\s*(\\d+)/)?.[1]||1);
+    const previousCount=Number(String(existing?.message||"").match(/عدد المرات:\s*(\d+)/)?.[1]||1);
     const count=existing?Math.max(1,previousCount)+1:1;
     const reason=detection.reason==="assistant_commitment"
         ?"المساعد أخبر العضو بأنه سيحيل طلبه إلى الإدارة."
