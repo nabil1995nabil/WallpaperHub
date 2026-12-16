@@ -19,6 +19,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let refreshTimer = null;
   let realtimeChannel = null;
   let busy = false;
+  let aiTyping = false;
 
   function toast(message){
     notice.textContent = String(message || "");
@@ -87,22 +88,32 @@ document.addEventListener("DOMContentLoaded", async () => {
       description.textContent = "أرسل تفاصيل المشكلة أو الفكرة، وأرفق صورة توضح ما تراه. سيظهر رد الإدارة هنا.";
       empty.append(icon,title,description);
       feed.appendChild(empty);
+      if(aiTyping){
+        const typing = document.createElement("article");
+        typing.className = "message-row assistant ai-typing";
+        const bubble = document.createElement("div");
+        bubble.className = "message-bubble";
+        bubble.textContent = "يكتب لك مساعد WallpaperHub الذكي…";
+        typing.appendChild(bubble);
+        feed.appendChild(typing);
+      }
       return;
     }
     messages.forEach(message=>{
-      const mine = String(message.sender_id) === String(session.user.id);
+      const role = String(message.sender_role || "user");
+      const mine = role === "user" && String(message.sender_id) === String(session.user.id);
       const row = document.createElement("article");
-      row.className = "message-row" + (mine ? " mine" : "");
+      row.className = "message-row" + (mine ? " mine" : role === "assistant" ? " assistant" : "");
       const meta = document.createElement("div");
       meta.className = "message-meta";
       const sender = document.createElement("strong");
-      sender.textContent = mine ? "أنت" : (message.sender_role === "owner" ? "فريق WallpaperHub" : "عضو");
+      sender.textContent = mine ? "أنت" : role === "assistant" ? "مساعد WallpaperHub الذكي" : role === "owner" ? "مالك الموقع" : "عضو";
       const date = document.createElement("span");
       date.textContent = message.created_at ? new Date(message.created_at).toLocaleString("ar-MA",{dateStyle:"medium",timeStyle:"short"}) : "";
       meta.append(sender,date);
       const bubble = document.createElement("div");
       bubble.className = "message-bubble";
-      bubble.textContent = message.message || (message.attachments && message.attachments.length ? "تم إرفاق ملفات." : "");
+      bubble.textContent = message.ai_reply_status === "generating" ? "أراجع رسالتك الآن وأجهّز لك التوجيه المناسب…" : (message.message || (message.attachments && message.attachments.length ? "تم إرفاق ملفات." : ""));
       row.append(meta,bubble);
       if(Array.isArray(message.attachments) && message.attachments.length){
         const attachments = document.createElement("div");
@@ -143,6 +154,20 @@ document.addEventListener("DOMContentLoaded", async () => {
       row.appendChild(time);
       feed.appendChild(row);
     });
+    if(aiTyping && !messages.some(message => message.sender_role === "assistant" && message.ai_reply_status === "generating")){
+      const typing = document.createElement("article");
+      typing.className = "message-row assistant ai-typing";
+      const meta = document.createElement("div");
+      meta.className = "message-meta";
+      const sender = document.createElement("strong");
+      sender.textContent = "مساعد WallpaperHub الذكي";
+      meta.appendChild(sender);
+      const bubble = document.createElement("div");
+      bubble.className = "message-bubble";
+      bubble.textContent = "يكتب لك رداً الآن…";
+      typing.append(meta,bubble);
+      feed.appendChild(typing);
+    }
     feed.scrollTop = feed.scrollHeight;
   }
   function paintFiles(){
@@ -227,6 +252,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
     render();
   }
+  function requestAiReply(messageId){
+    if(!messageId) return;
+    aiTyping = true;
+    render();
+    api("/api/community/appeals/ai-reply",{
+      method:"POST",
+      body:JSON.stringify({messageId})
+    }).then(async()=>{
+      await loadMessages();
+    }).catch(error=>{
+      toast(error.message || "وصلت رسالتك، لكن المساعد غير متاح الآن. سيتابع المالك المحادثة.");
+    }).finally(()=>{
+      aiTyping = false;
+      loadMessages().catch(()=>render());
+    });
+  }
+
   async function markContactRead(){
     try{
       const result = await api("/api/section-badges/contact/read",{method:"PATCH"});
@@ -257,14 +299,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         method:"POST",body:JSON.stringify(payload)
       });
       if(result.message) messages.push(result.message);
+      const sentMessageId = result.message && result.message.id;
       input.value = "";
       $("#messageCounter").textContent = "0 / 3000";
       pendingFiles = [];
       paintFiles();
       if(!conversation) $("#supportIntro").hidden = true;
       render();
-      toast("وصلت رسالتك إلى فريق الدعم.");
+      toast("وصلت رسالتك. مساعد WallpaperHub الذكي سيرشدك الآن.");
       await loadMessages();
+      requestAiReply(sentMessageId);
     }catch(error){toast(error.message || "تعذر إرسال الرسالة.");}
     finally{
       busy = false;
