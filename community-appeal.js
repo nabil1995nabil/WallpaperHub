@@ -85,7 +85,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const title = document.createElement("strong");
       title.textContent = "المحادثة تبدأ من هنا";
       const description = document.createElement("p");
-      description.textContent = "أرسل تفاصيل المشكلة أو الفكرة، وأرفق صورة توضح ما تراه. سيظهر رد الإدارة هنا.";
+      description.textContent = "أرسل تفاصيل المشكلة أو الفكرة وأرفق صورة، وسيرشدك مساعد WallpaperHub الذكي هنا مباشرة.";
       empty.append(icon,title,description);
       feed.appendChild(empty);
       if(aiTyping){
