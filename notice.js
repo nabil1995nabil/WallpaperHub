@@ -77,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function notificationTarget(notif) {
     const type = String(notif?.type || "");
-    if (type === "community_moderation" || type === "community_appeal_update") return "community-appeal.html";
+    if (["community_moderation","community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"].includes(type)) return "community-appeal.html";
     if (type.startsWith("community_")) return communityUrl(notif.communityMessageId || notif.community_message_id || notif.messageId || "");
     if (isFollowNotification(notif)) return profileUrl(notificationActorId(notif));
     if (notif?.wallpaperId || notif?.wallpaper_id) return wallpaperUrl(notif.wallpaperId || notif.wallpaper_id);
@@ -272,32 +272,46 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderCommunityNotification(notif) {
     const type = String(notif.type || "");
     if (!type.startsWith("community_")) return null;
-    const appeal = type === "community_moderation" || type === "community_appeal_update";
+
+    const userMessage = type === "community_support_user_message";
+    const ownerReply = type === "community_support_owner_reply";
+    const aiReply = type === "community_support_ai_reply";
+    const supportNotice = userMessage || ownerReply || aiReply;
+    const appeal = type === "community_moderation" || type === "community_appeal_update" || supportNotice;
+
     let icon = "forum", badge = "💬", title = "إشعار من المجتمع", action = "فتح المحادثة";
+    let supportTone = type === "community_appeal_update" ? "green" : "";
     if (type === "community_message_reply") { icon = "reply"; badge = "↩️"; title = "رد على رسالتك في المجتمع"; action = "عرض الرد"; }
     else if (type === "community_mention") { icon = "alternate_email"; badge = "@"; title = "تمت الإشارة إليك في المجتمع"; action = "عرض الإشارة"; }
     else if (type === "community_message_reaction") { icon = "add_reaction"; badge = "✨"; title = "تفاعل مع رسالتك"; action = "عرض الرسالة"; }
     else if (type === "community_moderation") { icon = "gavel"; badge = "⚠️"; title = "إجراء إداري بخصوص المجتمع"; action = "مراجعة القرار والتواصل"; }
-    else if (type === "community_appeal_update") { icon = "support_agent"; badge = "💬"; title = "رد من إدارة المجتمع"; action = "متابعة المحادثة"; }
+    else if (type === "community_appeal_update") { icon = "support_agent"; badge = "💬"; title = "رد من فريق الدعم"; action = "متابعة المحادثة"; }
+    else if (userMessage) { icon = "mark_chat_unread"; badge = "●"; supportTone = "blue"; title = "أرسل رسالة جديدة إلى فريق الدعم"; action = "فتح المحادثة"; }
+    else if (ownerReply) { icon = "support_agent"; badge = "●"; supportTone = "green"; title = "أرسل رداً على محادثتك"; action = "متابعة المحادثة"; }
+    else if (aiReply) { icon = "smart_toy"; badge = "●"; supportTone = "yellow"; title = "أرسل رداً على محادثتك"; action = "فتح الرد"; }
 
     const cardText = escapeHTML(notif.content || notif.message || title);
     const avatar = escapeHTML(notif.avatar || "assets/images/user.png");
-    const userName = escapeHTML(notif.userName || (appeal ? "إدارة WallpaperHub" : "عضو المجتمع"));
+    const userName = escapeHTML(aiReply ? "مساعد الذكاء الاصطناعي" : notif.userName || (appeal ? "فريق الدعم" : "عضو المجتمع"));
     const date = escapeHTML(notif.date || "الآن");
     const target = appeal ? "community-appeal.html" : communityUrl(notif.communityMessageId || notif.community_message_id || notif.messageId || "");
+    const accent = supportTone === "blue" ? "#3184f6" : supportTone === "green" ? "#16a36b" : supportTone === "yellow" ? "#e5ad22" : appeal ? "#ef795c" : "#5967ef";
+    const avatarMarkup = aiReply
+      ? '<div class="avatar ai-support-avatar"><span class="material-icons">smart_toy</span></div>'
+      : '<img src="' + avatar + '" class="avatar" loading="lazy" onerror="this.src=\'assets/images/user.png\'">';
     return {
       category:"community",
       html:`
-        <div class="card-side-indicator" style="background:${appeal ? "#ef795c" : "#5967ef"}"></div>
+        <div class="card-side-indicator" style="background:${accent}"></div>
         <div class="avatar-container">
-          <img src="${avatar}" class="avatar" loading="lazy" onerror="this.src='assets/images/user.png'">
-          <span class="type-badge ${appeal ? "admin" : "comment-badge"}">${badge}</span>
+          ${avatarMarkup}
+          <span class="type-badge ${appeal ? "admin" : "comment-badge"} ${supportNotice ? "support-" + supportTone : ""}">${badge}</span>
         </div>
         <div class="notif-body">
           <p class="notif-text"><strong>${userName}</strong> ${escapeHTML(title)}</p>
           <div class="comment-quote ${appeal ? "" : "mention-comment"}">${cardText}</div>
-          <button type="button" class="community-open-btn ${appeal ? "community-appeal-btn" : ""}" data-community-target="${escapeHTML(target)}">
-            <span>${escapeHTML(action)}</span><span class="material-icons">${icon === "gavel" ? "support_agent" : "arrow_back"}</span>
+          <button type="button" class="community-open-btn ${appeal ? "community-appeal-btn" : ""} ${supportNotice ? "support-" + supportTone : ""}" data-community-target="${escapeHTML(target)}">
+            <span>${escapeHTML(action)}</span><span class="material-icons">${icon}</span>
           </button>
           <div class="notif-meta">${date}</div>
         </div>
