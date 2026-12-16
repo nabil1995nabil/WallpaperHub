@@ -14630,34 +14630,21 @@ async function signContactSupportMessages(messages){
 
 app.get("/api/community/appeals",async(req,res)=>{
   try{
-    const user = await getAuthenticatedUser(req);
-    if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
-    const owner = isSupportOwner(user);
-    const requestedUser = String(req.query.user || "").trim();
-    const conversationUserId = owner && requestedUser ? requestedUser : String(user.id);
-    const {data,error} = await supabase.from("community_appeal_messages")
-      .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at")
-      .eq("conversation_user_id",conversationUserId)
-      .order("created_at",{ascending:true}).limit(300);
-    if(error) throw error;
-    const {data:conversation,error:conversationError} = await supabase
-      .from("community_support_conversations")
-      .select("user_id,category,subject,status,priority,created_at,updated_at,last_message_at,owner_unread,user_unread")
-      .eq("user_id",conversationUserId).maybeSingle();
-    if(conversationError) throw conversationError;
-    if(conversation){
-      await supabase.from("community_support_conversations")
-        .update(owner ? {owner_unread:false} : {user_unread:false})
-        .eq("user_id",conversationUserId);
-    }
-    const messages = await signContactSupportMessages(data || []);
-    return res.json({success:true,isOwner:owner,messages,conversation:conversation || null});
+    const user=await getAuthenticatedUser(req);
+    if(!user)return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
+    const owner=isSupportOwner(user);
+    let query=supabase.from("community_appeal_messages")
+      .select("id,conversation_user_id,sender_id,sender_role,message,created_at")
+      .order("created_at",{ascending:true}).limit(500);
+    if(!owner)query=query.eq("conversation_user_id",String(user.id));
+    else if(String(req.query.user||"").trim())query=query.eq("conversation_user_id",String(req.query.user).trim());
+    const {data,error}=await query;if(error)throw error;
+    return res.json({success:true,isOwner:owner,messages:data||[]});
   }catch(error){
-    console.log("CONTACT SUPPORT LOAD ERROR:",error.message || error);
+    console.log("COMMUNITY APPEALS LOAD ERROR:",error?.message||error);
     return res.status(500).json({success:false,message:"تعذر تحميل محادثة الدعم"});
   }
 });
-
 app.post("/api/community/appeals",async(req,res)=>{
   let uploadedAttachments = [];
   let insertedMessageId = null;
