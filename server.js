@@ -14772,7 +14772,7 @@ app.get("/api/community/appeals",async(req,res)=>{
     if(!user) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
     const isOwner=isSupportOwner(user);
     const requestedUser=String(req.query.user||"").trim();
-    const conversationUserId=isOwner&&requestedUser?requestedUser:String(user.id);
+    let rows=[];
     if(isOwner&&requestedUser){
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedUser)){
         return res.status(400).json({success:false,message:"معرّف المحادثة غير صالح"});
@@ -14780,19 +14780,31 @@ app.get("/api/community/appeals",async(req,res)=>{
       const {data:target,error:targetError}=await supabase.auth.admin.getUserById(requestedUser);
       if(targetError||!target||!target.user) return res.status(404).json({success:false,message:"المحادثة غير موجودة"});
     }
-    const {data,error}=await supabase.from("community_appeal_messages")
-      .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
-      .eq("conversation_user_id",conversationUserId)
-      .order("created_at",{ascending:true}).limit(500);
-    if(error) throw error;
-    const messages=await signContactSupportMessages(data||[]);
+    if(!isOwner||requestedUser){
+      const conversationUserId=isOwner&&requestedUser?requestedUser:String(user.id);
+      const {data,error}=await supabase.from("community_appeal_messages")
+        .select("id,conversation_user_id,sender_id,sender_role,message,attachments,created_at,ai_reply_to_message_id,ai_reply_status")
+        .eq("conversation_user_id",conversationUserId)
+        .order("created_at",{ascending:true}).limit(500);
+      if(error) throw error;
+      rows=data||[];
+    }
+    const messages=await signContactSupportMessages(rows);
     const response={success:true,messages};
     if(isOwner){
-      const {data:setting,error:settingError}=await supabase.from("community_support_settings")
-        .select("ai_enabled").eq("id",true).maybeSingle();
+      const [{data:setting,error:settingError},{data:conversations,error:conversationsError}]=await Promise.all([
+        supabase.from("community_support_settings").select("ai_enabled").eq("id",true).maybeSingle(),
+        supabase.from("community_support_conversations").select("user_id,last_message_at")
+          .order("updated_at",{ascending:false}).limit(300)
+      ]);
       if(settingError) throw settingError;
+      if(conversationsError) throw conversationsError;
       response.isOwner=true;
       response.aiEnabled=setting?.ai_enabled!==false;
+      response.conversations=(conversations||[]).map(item=>({
+        user_id:String(item.user_id),
+        last_message_at:item.last_message_at||null
+      }));
     }
     return res.json(response);
   }catch(error){
