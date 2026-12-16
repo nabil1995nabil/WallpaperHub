@@ -1,0 +1,35 @@
+name: Contact support checks
+
+on:
+  push:
+    branches:
+      - feature/direct-support-ai-image-only-20261216
+    paths:
+      - 'server.js'
+      - 'community-appeal.js'
+      - '.github/workflows/contact-support-checks.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'server.js'
+      - 'community-appeal.js'
+      - '.github/workflows/contact-support-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check backend syntax
+        run: node --check server.js
+      - name: Check browser module syntax
+        run: node --check --input-type=module < community-appeal.js
