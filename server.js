@@ -3042,7 +3042,7 @@ app.put("/api/admin/maintenance",async(req,res)=>{
       return res.status(400).json({success:false,message:"تحقق من تواريخ البداية والنهاية؛ يجب أن تكون النهاية بعد البداية."});
     }
     const rawRules=Array.isArray(body.pageRules)?body.pageRules:[];
-    if(rawRules.length>24) return res.status(400).json({success:false,message:"عدد الصفحات المحدد أكبر من الحد المسموح."});
+    if(rawRules.length>SITE_MAINTENANCE_PAGE_CATALOG.length) return res.status(400).json({success:false,message:"عدد الصفحات المحدد أكبر من الحد المسموح."});
     const rules=cleanMaintenancePageRules(rawRules);
     if(rules.length!==rawRules.filter(row=>row&&SITE_MAINTENANCE_PAGE_PATHS.has(String(row.path||"").trim().toLowerCase())).length){
       return res.status(400).json({success:false,message:"إحدى قواعد الصفحات أو تواريخها غير صالحة."});
@@ -4922,24 +4922,42 @@ app.use((req,res,next)=>{
 const SITE_MAINTENANCE_PAGE_CATALOG = Object.freeze([
   {path:"index.html",label:"صفحة البداية"},
   {path:"home.html",label:"الصفحة الرئيسية"},
+  {path:"about.html",label:"حول WallpaperHub"},
+  {path:"ai.html",label:"مساعد الذكاء الاصطناعي"},
   {path:"all-wallpapers.html",label:"كل الخلفيات"},
+  {path:"artguru.html",label:"ArtGuru"},
   {path:"categories.html",label:"التصنيفات"},
-  {path:"explore.html",label:"صفحة اكتشف"},
+  {path:"community-appeal.html",label:"استئناف قرارات المجتمع"},
+  {path:"community-creation.html",label:"إنشاء المجتمع"},
   {path:"community.html",label:"صفحة المجتمع"},
-  {path:"notice.html",label:"صفحة الإشعارات"},
-  {path:"profile.html",label:"الملف الشخصي"},
-  {path:"wallpaper.html",label:"تفاصيل الخلفية"},
-  {path:"publish.html",label:"نشر خلفية"},
   {path:"developers.html",label:"مركز المطورين"},
+  {path:"events.html",label:"الأحداث والتحديات"},
+  {path:"explore.html",label:"صفحة اكتشف"},
+  {path:"favorites.html",label:"المفضلة"},
+  {path:"follow.html",label:"المتابعة"},
+  {path:"home-categories.html",label:"تصنيفات الرئيسية"},
+  {path:"islamic.html",label:"الخلفيات الإسلامية"},
+  {path:"login.html",label:"تسجيل الدخول"},
+  {path:"monthly-book.html",label:"كتاب الشهر"},
+  {path:"notice.html",label:"مركز الإشعارات"},
+  {path:"notifications.html",label:"الإشعارات"},
+  {path:"photo-editor.html",label:"محرر الصور"},
+  {path:"points-earn.html",label:"اكتساب النقاط"},
+  {path:"points.html",label:"النقاط والمكافآت"},
+  {path:"premium-user.html",label:"مزايا العضوية المميزة"},
+  {path:"privacy.html",label:"سياسة الخصوصية"},
+  {path:"profile.html",label:"الملف الشخصي"},
+  {path:"publish-telegram.html",label:"النشر عبر Telegram"},
+  {path:"publish.html",label:"نشر خلفية"},
+  {path:"roadmap.html",label:"خارطة الطريق"},
   {path:"settings.html",label:"الإعدادات"},
   {path:"social.html",label:"الصفحة الاجتماعية"},
+  {path:"studio.html",label:"الاستوديو"},
+  {path:"support.html",label:"الدعم والتواصل"},
   {path:"today.html",label:"خلفية اليوم"},
-  {path:"favorites.html",label:"المفضلة"},
-  {path:"points.html",label:"النقاط والمكافآت"},
-  {path:"monthly-book.html",label:"كتاب الشهر"},
   {path:"virtual-gallery.html",label:"المعرض الافتراضي"},
-  {path:"photo-editor.html",label:"محرر الصور"},
-  {path:"support.html",label:"الدعم والتواصل"}
+  {path:"wallhaven.html",label:"Wallhaven"},
+  {path:"wallpaper.html",label:"تفاصيل الخلفية"}
 ]);
 const SITE_MAINTENANCE_PAGE_PATHS = new Set(SITE_MAINTENANCE_PAGE_CATALOG.map(row=>row.path));
 const SITE_MAINTENANCE_CACHE_MS = 4000;
