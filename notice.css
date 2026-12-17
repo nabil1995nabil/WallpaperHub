@@ -212,7 +212,7 @@ body.dark .notification-maintenance-btn:hover{background:#203753}
   width:100%;margin-top:8px;padding:9px 11px;
   border:1px solid #dce7f6;border-radius:11px;
   background:linear-gradient(105deg,#f3f8ff,#f8fbff);
-  color:#4e74a9;font:800 10px inherit;text-align:right;cursor:pointer;
+  color:#4e74a9;font:800 10px "Cairo",system-ui,sans-serif;text-align:right;cursor:pointer;
   transition:background .18s ease,border-color .18s ease,transform .18s ease
 }
 .notification-maintenance-btn:after{content:"↗";font-size:14px;font-weight:900}
