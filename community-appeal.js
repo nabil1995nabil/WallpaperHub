@@ -142,6 +142,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   function formatBanDurationValue(fields){
     const type=String(fields?.banType||"").toLowerCase();
     if(type==="permanent") return "حظر دائم";
+    const base=String(fields?.banDuration||"حظر مؤقت");
     const until=String(fields?.banUntil||"").trim();
     if(type==="temporary"&&until){
       const date=new Date(until);
@@ -155,15 +156,15 @@ document.addEventListener("DOMContentLoaded",()=>{
           const hours=Math.floor((remaining%86400000)/3600000);
           const minutes=Math.floor((remaining%3600000)/60000);
           const parts=[];
-          if(days) parts.push(days+" يوم");
-          if(hours) parts.push(hours+" ساعة");
-          if(!days&&!hours) parts.push(Math.max(1,minutes)+" دقيقة");
-          return "حظر مؤقت — المتبقي "+parts.join(" و ")+" — ينتهي في "+formatted;
+          if(days) parts.push(days+" "+(days===1?"يوم":"أيام"));
+          if(hours) parts.push(hours+" "+(hours===1?"ساعة":"ساعات"));
+          if(!days&&!hours) parts.push(Math.max(1,minutes)+" "+(minutes===1?"دقيقة":"دقائق"));
+          return base+" — المتبقي "+parts.join(" و ")+" — ينتهي في "+formatted;
         }
-        return "حظر مؤقت — انتهت المدة في "+formatted;
+        return base+" — انتهت المدة في "+formatted;
       }
     }
-    return String(fields?.banDuration||"غير متوفر");
+    return base;
   }
 
   function captureSupportFormDrafts(){
