@@ -14715,9 +14715,28 @@ function detectContactSupportFormType(message,messageType="text"){
   const supportContext=/(بخصوص|بسبب|حساب|مشكل|مشكله|مراجعه|اعتراض|استئناف|رفع|فك|توقيف|توقف|تم|تعرضت|نهضر|سبب|علاش|appeal|review|unban|unblock|account|problem|issue|my account|i was)/i.test(text);
   return banTopic&&supportContext?"ban_appeal":"";
 }
+function getContactSupportBanFormFields(control){
+  const active=String(control?.status||"").toLowerCase()==="banned";
+  if(!active){
+    return {
+      banReason:"لا يوجد سبب حظر نشط مسجل في لوحة الإدارة.",
+      banDuration:"لا يوجد حظر نشط مسجل.",
+      banType:"",
+      banUntil:""
+    };
+  }
+  const banType=String(control?.ban_type||"").toLowerCase()==="permanent"?"permanent":"temporary";
+  const banUntil=control?.ban_until?new Date(control.ban_until).toISOString():"";
+  return {
+    banReason:String(control?.ban_reason||"لم يُسجّل سبب للحظر في لوحة الإدارة.").trim().slice(0,500),
+    banDuration:banType==="permanent"?"حظر دائم":banUntil?"حظر مؤقت":"حظر مؤقت — تاريخ الانتهاء غير متوفر",
+    banType,
+    banUntil
+  };
+}
 async function getContactSupportFormDefaults(userId){
   const memberId=String(userId||"").trim();
-  let authUser=null,profile={};
+  let authUser=null,profile={},control=null;
   try{
     const [{data:authData,error:authError},profiles]=await Promise.all([
       supabase.auth.admin.getUserById(memberId),getCommunityProfiles([memberId])
@@ -14728,12 +14747,18 @@ async function getContactSupportFormDefaults(userId){
   }catch(error){
     console.log("CONTACT SUPPORT FORM PREFILL ERROR:",error?.message||error);
   }
+  try{
+    control=await getUserAdminControl(memberId);
+  }catch(error){
+    console.log("CONTACT SUPPORT BAN PREFILL ERROR:",error?.message||error);
+  }
   const metadata=authUser?.user_metadata&&typeof authUser.user_metadata==="object"?authUser.user_metadata:{};
   return {
     fullName:String(profile.full_name||metadata.full_name||metadata.name||"").trim().slice(0,120),
     username:String(profile.username||metadata.username||"").trim().replace(/^@/,"").slice(0,80),
     email:String(authUser?.email||"").trim().slice(0,254),
-    profileId:memberId
+    profileId:memberId,
+    ...getContactSupportBanFormFields(control)
   };
 }
 function cleanContactSupportFormText(value,maxLength){
@@ -14811,6 +14836,8 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
       const fields=row.message_data?.fields&&typeof row.message_data.fields==="object"?row.message_data.fields:{};
       return "العضو: أرسل استمارة مراجعة الحظر. الاسم: "+String(fields.fullName||"").slice(0,120)
         +"؛ اسم المستخدم: "+String(fields.username||"").slice(0,80)
+        +"؛ مدة الحظر المسجلة: "+String(fields.banDuration||"غير متوفرة").slice(0,160)
+        +"؛ سبب الحظر المسجل: "+String(fields.banReason||"غير مسجل").slice(0,500)
         +"؛ البريد ومعرّف الحساب محفوظان في الاستمارة الخاصة.";
     }
     const text=String(row.message||"أرسل صورة.").slice(0,1400);
@@ -15102,10 +15129,22 @@ app.post("/api/community/appeals/form-submission",async(req,res)=>{
     if(String(formMessage.message_data?.status||"pending")!=="pending")
       return res.status(409).json({success:false,message:"تم إرسال هذه الاستمارة من قبل"});
 
+    const storedFields=formMessage.message_data?.fields&&typeof formMessage.message_data.fields==="object"
+      ?formMessage.message_data.fields:{};
+    let currentBanFields={};
+    if(!storedFields.banDuration||!storedFields.banType){
+      try{currentBanFields=getContactSupportBanFormFields(await getUserAdminControl(conversationUserId));}
+      catch(banError){console.log("BAN APPEAL SUBMISSION SNAPSHOT ERROR:",banError?.message||banError);}
+    }
+    // Ban details come from the server-created form snapshot, never from editable client input.
+    const banReason=cleanContactSupportFormText(storedFields.banReason||currentBanFields.banReason||"غير مسجل",500);
+    const banDuration=cleanContactSupportFormText(storedFields.banDuration||currentBanFields.banDuration||"غير متوفر",160);
+    const banType=cleanContactSupportFormText(storedFields.banType||currentBanFields.banType||"",30);
+    const banUntil=cleanContactSupportFormText(storedFields.banUntil||currentBanFields.banUntil||"",50);
     const now=new Date().toISOString();
     const submissionData={
       formType:"ban_appeal",
-      fields:{fullName,username,email,profileId:conversationUserId},
+      fields:{fullName,username,email,profileId:conversationUserId,banReason,banDuration,banType,banUntil},
       submittedAt:now
     };
     const {data:inserted,error:insertError}=await supabase.from("community_appeal_messages").insert({
