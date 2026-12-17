@@ -3515,8 +3515,8 @@ app.post("/api/publish/dbbyte-upload-url", async (req, res) => {
         const user = await getAuthenticatedUser(req);
         if (!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
         if(!await enforceApiRateLimit(req,res,{
-            scope:"wallpaper-upload-signature",ipPerMinute:20,ipPerDay:160,
-            userId:user.id,userPerMinute:8,userPerDay:60
+            scope:"wallpaper-upload-signature",ipPerMinute:80,ipPerDay:1000,
+            userId:user.id,userPerMinute:30,userPerDay:220
         })) return;
 
         const featureBan = await getActiveFeatureBan(user.id, "publish_ban");
@@ -9504,8 +9504,8 @@ app.post("/api/publish/submissions", async(req,res)=>{
             return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك إرسال خلفيات"});
         }
         if(!await enforceApiRateLimit(req,res,{
-            scope:"wallpaper-submission",ipPerMinute:12,ipPerDay:60,
-            userId:user.id,userPerMinute:5,userPerDay:20
+            scope:"wallpaper-submission",ipPerMinute:80,ipPerDay:1000,
+            userId:user.id,userPerMinute:20,userPerDay:200
         })) return;
         if(isAdminUser(user) || isSiteOwnerUser(user)){
             return res.status(400).json({success:false,message:"حسابك يملك صلاحية النشر المباشر؛ استخدم مسار النشر المباشر"});
