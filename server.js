@@ -3228,8 +3228,11 @@ app.post("/api/admin/maintenance/notices/:id/retry",async(req,res)=>{
 app.get("/api/cron/maintenance-notices",async(req,res)=>{
   const expected=String(process.env.MAINTENANCE_CRON_SECRET||"").trim();
   const supplied=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
-  if(!expected||!supplied){
+  if(!expected){
     return res.status(503).json({success:false,message:"Scheduled maintenance dispatcher is not configured."});
+  }
+  if(!supplied){
+    return res.status(401).json({success:false,message:"Scheduled maintenance authorization is required."});
   }
   const a=Buffer.from(supplied),b=Buffer.from(expected);
   if(a.length!==b.length||!crypto.timingSafeEqual(a,b)){
