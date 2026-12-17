@@ -5,6 +5,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   const toast = $("maintenance-toast");
   const saveButton = $("save-maintenance");
   const sendButton = $("send-maintenance-notice");
+  const sendNowButton = $("send-maintenance-notice-now");
+  const queueContainer = $("maintenance-notice-queue");
   const pageControls = $("page-controls");
   const noticeTargetType = $("notice-target-type");
   const noticePageWrap = $("notice-page-wrap");
@@ -331,51 +333,161 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  async function sendNotice(event) {
-    event.preventDefault();
-    sendButton.disabled = true;
-    sendButton.textContent = "جارٍ إرسال الإشعار…";
+  function formatQueueDate(value) {
+    if (!value) return "غير محدد";
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+      ? new Intl.DateTimeFormat("ar-MA", { dateStyle:"medium", timeStyle:"short" }).format(date)
+      : "غير محدد";
+  }
+
+  function queueStatusText(status) {
+    return ({
+      scheduled:"بانتظار موعد الإرسال",
+      sending:"جارٍ الإرسال",
+      sent:"تم الإرسال",
+      failed:"فشل الإرسال",
+      cancelled:"تم الإلغاء"
+    })[String(status||"")] || "حالة غير معروفة";
+  }
+
+  function renderNoticeQueue(rows) {
+    queueContainer.replaceChildren();
+    if (!rows.length) {
+      const empty=document.createElement("div");
+      empty.className="loading-panel";
+      empty.textContent="لا توجد إشعارات صيانة محفوظة حالياً.";
+      queueContainer.appendChild(empty);
+      return;
+    }
+    const fragment=document.createDocumentFragment();
+    rows.forEach(item=>{
+      const row=document.createElement("article");
+      row.className="maintenance-queue-item";
+      const target=item.target_type==="page"
+        ?(pages.find(page=>page.path===item.target_page)?.label||item.target_page)
+        :"الموقع بالكامل";
+      const details=document.createElement("div");
+      details.className="queue-item-main";
+      const title=document.createElement("strong");
+      title.textContent=item.title||"صيانة مجدولة";
+      const meta=document.createElement("small");
+      meta.textContent=target+" · موعد الإرسال: "+formatQueueDate(item.scheduled_at);
+      const message=document.createElement("p");
+      message.textContent=item.message||"";
+      details.append(title,meta,message);
+
+      const state=document.createElement("span");
+      state.className="queue-status "+String(item.status||"");
+      state.textContent=queueStatusText(item.status);
+
+      const metrics=document.createElement("small");
+      metrics.className="queue-item-metrics";
+      metrics.textContent="المستلمون: "+Number(item.recipients_count||0).toLocaleString("ar")+
+        " · الإشعارات الداخلية: "+Number(item.inserted_count||0).toLocaleString("ar")+
+        " · تنبيهات الهاتف: "+Number(item.push_sent||0).toLocaleString("ar");
+      const actions=document.createElement("div");
+      actions.className="queue-item-actions";
+      if(item.status==="scheduled"){
+        const cancel=document.createElement("button");
+        cancel.type="button";cancel.textContent="إلغاء الجدولة";
+        cancel.addEventListener("click",()=>cancelScheduledNotice(item.id,cancel));
+        actions.appendChild(cancel);
+      }else if(item.status==="failed"){
+        const retry=document.createElement("button");
+        retry.type="button";retry.textContent="إعادة المحاولة";
+        retry.addEventListener("click",()=>retryScheduledNotice(item.id,retry));
+        actions.appendChild(retry);
+      }
+      if(item.error_message){
+        const error=document.createElement("small");
+        error.className="queue-item-error";
+        error.textContent="تفاصيل: "+item.error_message;
+        details.appendChild(error);
+      }
+      const side=document.createElement("div");
+      side.className="queue-item-side";
+      side.append(state,metrics,actions);
+      row.append(details,side);
+      fragment.appendChild(row);
+    });
+    queueContainer.appendChild(fragment);
+  }
+
+  async function loadNoticeQueue() {
+    const button=$("refresh-notice-queue");
+    if(button){button.disabled=true;button.textContent="جارٍ التحديث…";}
+    try{
+      const result=await api("/api/admin/maintenance/notices");
+      renderNoticeQueue(Array.isArray(result.notices)?result.notices:[]);
+    }catch(error){
+      queueContainer.innerHTML='<div class="queue-error">'+String(error.message||"تعذر تحميل السجل.")+'</div>';
+    }finally{
+      if(button){button.disabled=false;button.textContent="↻ تحديث السجل";}
+    }
+  }
+
+  async function cancelScheduledNotice(id,button){
+    button.disabled=true;
+    try{
+      await api("/api/admin/maintenance/notices/"+encodeURIComponent(id)+"/cancel",{method:"PATCH",body:"{}"});
+      showToast("تم إلغاء إشعار الصيانة المجدول.");
+      await loadNoticeQueue();
+    }catch(error){showToast(error.message||"تعذر إلغاء الإشعار.",true);button.disabled=false;}
+  }
+
+  async function retryScheduledNotice(id,button){
+    button.disabled=true;
+    try{
+      await api("/api/admin/maintenance/notices/"+encodeURIComponent(id)+"/retry",{method:"POST",body:"{}"});
+      showToast("أُعيدت جدولة الإشعار الفاشل.");
+      await loadNoticeQueue();
+    }catch(error){showToast(error.message||"تعذر إعادة المحاولة.",true);button.disabled=false;}
+  }
+
+  async function submitNotice(sendNow=false,event=null) {
+    if(event)event.preventDefault();
+    if(!sendNow&&!$("maintenance-notice-form").reportValidity())return;
+    sendButton.disabled=true;
+    sendNowButton.disabled=true;
+    sendButton.textContent=sendNow?"جارٍ الإرسال...":"جارٍ حفظ الجدولة...";
+    sendNowButton.textContent="جارٍ التنفيذ...";
     setResult("");
 
-    try {
-      const startsText = $("notice-start").value;
-      const endsText = $("notice-end").value;
-      validateWindows([["الإشعار", startsText, endsText]]);
-
-      const targetType = noticeTargetType.value === "page" ? "page" : "all";
-      const result = await api("/api/admin/maintenance/notify", {
-        method: "POST",
-        body: JSON.stringify({
-          targetType,
-          targetPage: targetType === "page" ? noticeTargetPage.value : "",
-          title: $("notice-title").value.trim(),
-          message: $("notice-message").value.trim(),
-          startsAt: toIso(startsText),
-          endsAt: toIso(endsText),
-          sendPush: $("notice-push").checked
-        })
-      });
-
-      if (!result.success) throw new Error(result.message || "تعذر إرسال الإشعار.");
-      const summary = "تم إرسال الإشعار إلى " +
-        Number(result.recipients || 0).toLocaleString("ar") +
-        " مستخدم، وإضافة " +
-        Number(result.inserted || 0).toLocaleString("ar") +
-        " إشعاراً داخلياً. إشعارات الهاتف المرسلة: " +
-        Number(result.pushSent || 0).toLocaleString("ar") + ".";
-      setResult(summary);
-      showToast("تم إرسال إشعار الصيانة بنجاح.");
-      $("maintenance-notice-form").reset();
-      $("notice-title").value = "صيانة مجدولة على WallpaperHub";
-      $("notice-push").checked = true;
-      fillNoticePageChoices();
-    } catch (error) {
-      console.error("MAINTENANCE NOTICE SEND ERROR:", error);
-      setResult(error.message || "تعذر إرسال إشعار الصيانة.", true);
-      showToast(error.message || "تعذر إرسال الإشعار.", true);
-    } finally {
-      sendButton.disabled = false;
-      sendButton.innerHTML = 'إرسال إشعار الصيانة <span>↗</span>';
+    try{
+      const startsText=$("notice-start").value;
+      const endsText=$("notice-end").value;
+      validateWindows([["الإشعار",startsText,endsText]]);
+      const targetType=noticeTargetType.value==="page"?"page":"all";
+      const scheduledAt=sendNow?new Date().toISOString():toIso($("notice-scheduled").value);
+      if(!scheduledAt)throw new Error("حدد وقت إرسال الإشعار.");
+      const payload={
+        targetType,
+        targetPage:targetType==="page"?noticeTargetPage.value:"",
+        title:$("notice-title").value.trim(),
+        message:$("notice-message").value.trim(),
+        scheduledAt,
+        maintenanceStartsAt:toIso(startsText),
+        maintenanceEndsAt:toIso(endsText),
+        sendPush:$("notice-push").checked
+      };
+      if(!payload.title||!payload.message)throw new Error("عنوان الإشعار ونصه مطلوبان.");
+      await api("/api/admin/maintenance/notices",{method:"POST",body:JSON.stringify(payload)});
+      const resultText=sendNow
+        ?"أُضيف الإشعار إلى قائمة الإرسال الفوري؛ سيعالجه المجدول في الدورة القادمة."
+        :"تم حفظ إشعار الصيانة وسيُرسل تلقائياً في الموعد المحدد.";
+      setResult(resultText);
+      showToast(sendNow?"تمت إضافة الإشعار للإرسال.":"تمت جدولة إشعار الصيانة.");
+      await loadNoticeQueue();
+    }catch(error){
+      console.error("MAINTENANCE NOTICE SCHEDULE ERROR:",error);
+      setResult(error.message||"تعذر حفظ إشعار الصيانة.",true);
+      showToast(error.message||"تعذر جدولة الإشعار.",true);
+    }finally{
+      sendButton.disabled=false;
+      sendNowButton.disabled=false;
+      sendButton.innerHTML='جدولة الإشعار <span>↗</span>';
+      sendNowButton.innerHTML='إرسال الآن <span>↗</span>';
     }
   }
 
@@ -384,9 +496,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!session) return;
     $("refresh-maintenance").addEventListener("click", loadSettings);
     saveButton.addEventListener("click", saveSettings);
-    $("maintenance-notice-form").addEventListener("submit", sendNotice);
+    $("maintenance-notice-form").addEventListener("submit", event=>submitNotice(false,event));
+    sendNowButton.addEventListener("click",()=>submitNotice(true));
+    $("refresh-notice-queue").addEventListener("click",loadNoticeQueue);
     noticeTargetType.addEventListener("change", fillNoticePageChoices);
+    $("notice-scheduled").value=localDateTime(new Date(Date.now()+5*60000).toISOString());
     await loadSettings();
+    await loadNoticeQueue();
   } catch (error) {
     console.error("MAINTENANCE ADMIN INIT ERROR:", error);
     showToast(error.message || "تعذر تشغيل مركز الصيانة.", true);
