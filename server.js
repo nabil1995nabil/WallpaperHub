@@ -6739,9 +6739,9 @@ async function fetchTrustedWallpaperImage(imageUrl, maxBytes = 15 * 1024 * 1024)
 // ======================================
 // Read Image EXIF Metadata
 // ======================================
-async function getImageMetadata(imageUrl){
+async function getImageMetadata(imageUrl,prefetchedImagePromise=null){
     try{
-        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        const fetched=prefetchedImagePromise?await prefetchedImagePromise:await fetchTrustedWallpaperImage(imageUrl);
         if(!fetched) return {};
 
         const result=exifParser.create(fetched.buffer).parse();
@@ -6779,10 +6779,10 @@ async function getImageMetadata(imageUrl){
 // ======================================
 // Detect AI Image Or Camera
 // ======================================
-async function detectImageSource(imageUrl){
+async function detectImageSource(imageUrl,prefetchedImagePromise=null){
     try{
         if(!GEMINI_API_KEY) return "unknown";
-        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        const fetched=prefetchedImagePromise?await prefetchedImagePromise:await fetchTrustedWallpaperImage(imageUrl);
         if(!fetched) return "unknown";
 
         const allowedGeminiMimeTypes=new Set([
@@ -6828,10 +6828,10 @@ async function detectImageSource(imageUrl){
 // Full AI Wallpaper Analysis
 // Gemini: description + visible location + source + colors + tags.
 // ======================================
-async function analyzeImageWithGemini(imageUrl){
+async function analyzeImageWithGemini(imageUrl,prefetchedImagePromise=null){
     try{
         if(!GEMINI_API_KEY) return {};
-        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        const fetched=prefetchedImagePromise?await prefetchedImagePromise:await fetchTrustedWallpaperImage(imageUrl);
         if(!fetched) return {};
 
         const allowedGeminiMimeTypes=new Set([
@@ -9629,13 +9629,14 @@ app.post(
                 return res.status(400).json({success:false,message:"عنوان الخلفية مطلوب"});
             }
 
-            const publisherProfile = await getPublisherProfile(publisher);
-            const metadata = await getImageMetadata(image);
-
-            // تحليل خادم إضافي حتى تبقى بيانات التوصيات موجودة
-            // حتى لو لم يعتمد النشر على واجهة الأدمن.
-            const aiAnalysis = await analyzeImageWithGemini(image);
-            const detectedSource = aiAnalysis.source || await detectImageSource(image);
+            // Fetch the stored image once and share its bytes between independent analyzers.
+            const imageFetchPromise = fetchTrustedWallpaperImage(image);
+            const [publisherProfile, metadata, aiAnalysis] = await Promise.all([
+                getPublisherProfile(publisher),
+                getImageMetadata(image, imageFetchPromise),
+                analyzeImageWithGemini(image, imageFetchPromise)
+            ]);
+            const detectedSource = aiAnalysis.source || await detectImageSource(image, imageFetchPromise);
 
             const requestTags = Array.isArray(body.tags) ? body.tags : [];
             const aiTags = Array.isArray(aiAnalysis.tags) ? aiAnalysis.tags : [];
@@ -9704,13 +9705,15 @@ app.post(
 
             const publishedWallpaper = wallpaperFromDb(data);
             // نقاط النشر تُحسب من السيرفر فقط بعد نجاح إدخال الخلفية.
-            const pointsAward = await awardWallpaperPoints(publisher.id, data.id);
-
-            await notifyUsersAboutNewWallpaper({
-                wallpaperId: publishedWallpaper.id,
-                wallpaperTitle: publishedWallpaper.title,
-                publisherUID: String(publisher.id).trim()
-            });
+            // Award points and notify followers concurrently after the record is saved.
+            const [pointsAward] = await Promise.all([
+                awardWallpaperPoints(publisher.id, data.id),
+                notifyUsersAboutNewWallpaper({
+                    wallpaperId: publishedWallpaper.id,
+                    wallpaperTitle: publishedWallpaper.title,
+                    publisherUID: String(publisher.id).trim()
+                })
+            ]);
 
             res.json({ success:true, wallpaper: publishedWallpaper, points: pointsAward });
         }catch(error){

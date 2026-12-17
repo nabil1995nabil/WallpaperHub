@@ -22,6 +22,8 @@ let batchBusy = false;
 let pauseRequested = false;
 let batchPaused = false;
 let resumeBatch = null;
+let pauseGate = null;
+let activePublishOperations = 0;
 const MAX_FILES = 200;
 const MAX_FILE_SIZE = 100 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg","image/png","image/webp","image/avif"]);
@@ -356,7 +358,7 @@ function updateBatchProgress(){
     $("uploadStageText").textContent=`تم تجاوز ${errors} صورة فاشلة. الرفع والنشر مستمران للصور المتبقية.`;
   }else if(active){
     $("uploadManagerTitle").textContent="جارٍ تجهيز الخلفيات";
-    $("uploadStageText").textContent=jobs.some(job=>job.status==="publishing")?"اكتمل رفع الملفات، جارٍ حفظ الخلفيات في الموقع.":"يتم رفع الصور بالتتابع، ويُحسب التقدم للدفعة كلها.";
+    $("uploadStageText").textContent=jobs.some(job=>job.status==="publishing")?"يتم حفظ الخلفيات بالتزامن مع رفع بقية الصور.":"يتم رفع عدة صور بالتوازي بحد آمن لتسريع الدفعة.";
   }else if(errors){
     $("uploadManagerTitle").textContent="اكتملت الدفعة مع بعض الأخطاء";
     $("uploadStageText").textContent=`${done} صورة نجحت و${errors} فشلت. يمكنك إزالة الصور الفاشلة من هذه القائمة أو إعادة المحاولة.`;
@@ -434,30 +436,49 @@ function updateUploadControls(){
       ?"الرفع متوقف بأمان. اضغط متابعة لإكمال الدفعة."
       :pauseRequested
         ?"سيكتمل الملف الجاري أولاً، ثم يتوقف الرفع."
-        :"يتوقف الرفع بعد انتهاء الصورة الحالية للحفاظ على سلامة الملف.";
+        :"تتوقف الطلبات الجارية بأمان، ثم يتوقف بدء الملفات التالية.";
   }
 }
+async function runTrackedPublishOperation(operation){
+  activePublishOperations++;
+  try{return await operation();}
+  finally{activePublishOperations=Math.max(0,activePublishOperations-1);}
+}
+
 async function pauseAtSafePoint(){
-  if(!pauseRequested)return;
+  if(!pauseRequested&&!pauseGate)return;
   const jobs=Array.from(uploadJobs.values());
   if(jobs.length&&jobs.every(job=>["done","error"].includes(job.status))){
     pauseRequested=false;
+    if(pauseGate&&!batchPaused){
+      const resume=resumeBatch;
+      resumeBatch=null;
+      pauseGate=null;
+      if(typeof resume==="function")resume();
+    }
     updateUploadControls();
+    updateBatchProgress();
     return;
   }
-  pauseRequested=false;
-  batchPaused=true;
-  updateUploadControls();
-  updateBatchProgress();
-  await new Promise(resolve=>{resumeBatch=resolve;});
-  batchPaused=false;
-  updateUploadControls();
-  updateBatchProgress();
+  if(!pauseGate)pauseGate=new Promise(resolve=>{resumeBatch=resolve;});
+  if(activePublishOperations===0&&!batchPaused){
+    pauseRequested=false;
+    batchPaused=true;
+    updateUploadControls();
+    updateBatchProgress();
+  }
+  await pauseGate;
 }
 $("pauseUploadBtn").addEventListener("click",()=>{
   if(!batchBusy||batchPaused)return;
   if(pauseRequested){
     pauseRequested=false;
+    if(pauseGate&&!batchPaused){
+      const resume=resumeBatch;
+      resumeBatch=null;
+      pauseGate=null;
+      if(typeof resume==="function")resume();
+    }
     updateUploadControls();
     updateBatchProgress();
     notify("تم إلغاء طلب الإيقاف المؤقت.");
@@ -472,6 +493,8 @@ $("resumeUploadBtn").addEventListener("click",()=>{
   if(!batchBusy||!batchPaused||typeof resumeBatch!=="function")return;
   const resume=resumeBatch;
   resumeBatch=null;
+  pauseGate=null;
+  pauseRequested=false;
   batchPaused=false;
   updateUploadControls();
   updateBatchProgress();
@@ -757,8 +780,7 @@ async function normalizePublisherImageForModeration(file){
   }
 }
 
-async function uploadImageToDBByte(file,job){
-  const accessToken=await getAccessToken();
+async function uploadImageToDBByte(file,job,accessToken){
   if(!accessToken) throw new Error("انتهت جلسة الدخول؛ سجّل الدخول من جديد.");
   const uploadFile=await normalizePublisherImageForModeration(file);
   const mimeType=getMimeType(uploadFile);
@@ -806,7 +828,7 @@ async function uploadImageToDBByte(file,job){
     xhr.send(uploadBlob);
   });
 }
-async function uploadOne(file){
+async function uploadOne(file,accessToken){
   const key=fingerprint(file);
   let job=uploadJobs.get(key);
   if(!job){
@@ -817,7 +839,7 @@ async function uploadOne(file){
   job.progress=0;job.uploaded=0;job.status="running";job.error="";job.result=null;
   renderUploadJobs();
   try{
-    const result=await uploadImageToDBByte(file,job);
+    const result=await uploadImageToDBByte(file,job,accessToken);
     job.result=result;job.status="uploaded";job.progress=100;job.uploaded=file.size;job.xhr=null;
     renderUploadJobs();
     return job;
@@ -844,7 +866,6 @@ form.addEventListener("submit",async e=>{
     $("wallCategory").focus();
     return;
   }
-
   if(!$("wallTitle").value.trim()){notify("كتب عنوان الخلفية أولاً.");$("wallTitle").focus();return;}
   if(!selectedFiles.length){notify("اختار صورة واحدة على الأقل.");return;}
   const files=selectedFiles.slice();
@@ -852,69 +873,100 @@ form.addEventListener("submit",async e=>{
   if(bad.length){notify(`كاينين ${bad.length} صور غير صالحة. راجع قائمة التحقق.`);return;}
   lockPublishForm(true);
   try{
-    prepareUploadJobs(files);
-    // Upload every file independently; a failed item must not stop the batch.
-    for(const file of files){
-      await pauseAtSafePoint();
-      const job=uploadJobs.get(fingerprint(file));
-      if(!job)continue; // The user may have removed a failed item from the queue.
-      if(job.result?.url){
-        if(job.status==="error")job.status="uploaded";
-        continue;
-      }
-      try{
-        await uploadOne(file);
-      }catch(error){
-        console.warn("PUBLISH IMAGE UPLOAD FAILED:",file.name,error?.message||error);
-        // Keep this item marked as failed and continue to the next image.
-      }
-      await pauseAtSafePoint();
-    }
-    await pauseAtSafePoint();
-    const tags=$("wallTags").value.split(",").map(x=>x.trim()).filter(Boolean);
-    const colors=$("wallColors").value.split(/[ ,]+/).map(x=>x.trim()).filter(Boolean);
     const token=await getAccessToken();
     if(!token)throw new Error("انتهت جلسة الدخول. سجّل الدخول من جديد.");
-    // Publish each successfully uploaded image independently.
-    for(const file of files){
-      await pauseAtSafePoint();
+    prepareUploadJobs(files);
+    const publishConfig={
+      token,
+      title:$("wallTitle").value.trim(),
+      category:$("wallCategory").value,
+      device:$("wallDevice").value,
+      is360:$("is360").checked,
+      scheduledAt:$("scheduleAt").value||null,
+      wallpaperHubPick:Boolean(
+        publisherSession?.permissions?.canCurateOfficialPicks === true &&
+        wallpaperHubPickButton?.getAttribute("aria-pressed") === "true"
+      ),
+      endpoint:publisherSession.permissions.canPublishDirectly?"/api/wallpapers":"/api/publish/submissions",
+      tags:$("wallTags").value.split(",").map(x=>x.trim()).filter(Boolean),
+      colors:$("wallColors").value.split(/[ ,]+/).map(x=>x.trim()).filter(Boolean)
+    };
+
+    async function processPublishFile(file){
       const job=uploadJobs.get(fingerprint(file));
-      if(!job||job.status==="done")continue;
-      if(!job.result?.url)continue; // Upload already failed; move on to the next image.
-      job.status="publishing";job.error="";renderUploadJobs();
+      if(!job||job.status==="done")return;
+      const metadataPromise=metadata(file);
+      if(!job.result?.url){
+        try{
+          await runTrackedPublishOperation(()=>uploadOne(file,publishConfig.token));
+        }catch(error){
+          console.warn("PUBLISH IMAGE UPLOAD FAILED:",file.name,error?.message||error);
+          return;
+        }
+      }
+      if(!job.result?.url)return;
+      job.status="publishing";
+      job.error="";
+      renderUploadJobs();
       try{
-        const metadataInfo=await metadata(file);
+        const metadataInfo=await metadataPromise;
+        await pauseAtSafePoint();
+        const fileTitle=files.length>1
+          ?publishConfig.title+" - "+file.name.replace(/\.[^.]+$/,"")
+          :publishConfig.title;
         const payload={
-          title:files.length>1?`${$("wallTitle").value.trim()} - ${file.name.replace(/\.[^.]+$/ ,"")}`:$("wallTitle").value.trim(),
-          category:$("wallCategory").value,
+          title:fileTitle,
+          category:publishConfig.category,
           type:"image",
           image:job.result.url,
           thumbnail:job.result.url,
           resolution:metadataInfo.resolution,
           size:metadataInfo.size,
-          tags,colors,
-          device:$("wallDevice").value,
-          is360:$("is360").checked,
-          scheduledAt:$("scheduleAt").value||null,
-          wallpaperHubPick:Boolean(
-            publisherSession?.permissions?.canCurateOfficialPicks === true &&
-            wallpaperHubPickButton?.getAttribute("aria-pressed") === "true"
-          )
+          tags:publishConfig.tags,
+          colors:publishConfig.colors,
+          device:publishConfig.device,
+          is360:publishConfig.is360,
+          scheduledAt:publishConfig.scheduledAt,
+          wallpaperHubPick:publishConfig.wallpaperHubPick
         };
-        const endpoint=publisherSession.permissions.canPublishDirectly?"/api/wallpapers":"/api/publish/submissions";
-        const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify(payload)});
-        const result=await response.json().catch(()=>({success:false,message:"ردّ السيرفر غير صالح."}));
-        if(!response.ok||!result.success)throw new Error(result.message||`تعذر إرسال ${file.name}`);
-        job.status="done";job.progress=100;job.uploaded=file.size;job.error="";renderUploadJobs();
+        const saved=await runTrackedPublishOperation(async()=>{
+          const response=await fetch(publishConfig.endpoint,{
+            method:"POST",
+            headers:{"Content-Type":"application/json",Authorization:`Bearer ${publishConfig.token}`},
+            body:JSON.stringify(payload)
+          });
+          const result=await response.json().catch(()=>({success:false,message:"ردّ السيرفر غير صالح."}));
+          return {response,result};
+        });
+        if(!saved.response.ok||!saved.result.success){
+          throw new Error(saved.result.message||("تعذر إرسال "+file.name));
+        }
+        job.status="done";
+        job.progress=100;
+        job.uploaded=file.size;
+        job.error="";
+        renderUploadJobs();
       }catch(error){
-        job.status="error";job.error=error?.message||`تعذر نشر ${file.name}`;
+        job.status="error";
+        job.error=error?.message||("تعذر نشر "+file.name);
         console.warn("PUBLISH IMAGE SAVE FAILED:",file.name,job.error);
         renderUploadJobs();
       }
-      // Keep processing the rest of the queue even when saving this image fails.
-      await pauseAtSafePoint();
     }
-    const finalJobs=Array.from(uploadJobs.values());
+
+    let nextIndex=0;
+    const concurrency=publisherSession.permissions.canPublishDirectly?3:2;
+    async function publishWorker(){
+      while(true){
+        await pauseAtSafePoint();
+        const index=nextIndex++;
+        if(index>=files.length)return;
+        await processPublishFile(files[index]);
+        await pauseAtSafePoint();
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(concurrency,files.length)},()=>publishWorker()));
+    const finalJobs=files.map(file=>uploadJobs.get(fingerprint(file))).filter(Boolean);
     const successCount=finalJobs.filter(job=>job.status==="done").length;
     const failedCount=finalJobs.filter(job=>job.status==="error").length;
     if(failedCount){
@@ -926,7 +978,7 @@ form.addEventListener("submit",async e=>{
         ?"تم نشر الخلفيات واحتساب النقاط."
         :"تم إرسال الخلفيات للمراجعة. ستُحتسب 0.1 نقطة عن كل خلفية بعد قبولها ونشرها.");
     }
-    if(successCount)await loadPublisherPoints();
+    if(successCount)void loadPublisherPoints();
   }catch(error){
     notify(error.message||"وقع خطأ أثناء الرفع أو الإرسال.");
   }finally{
