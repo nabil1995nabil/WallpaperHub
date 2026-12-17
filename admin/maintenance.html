@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0d1728">
+  <title>إدارة الصيانة | WallpaperHub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/admin/maintenance.css?v=20261217-maintenance-control-1">
+</head>
+<body class="maintenance-admin-page">
+  <main class="maintenance-shell">
+    <header class="maintenance-header">
+      <a class="back-link" href="/admin/admin.html">← لوحة الإدارة</a>
+      <div class="header-brand">
+        <span class="brand-mark">WH</span>
+        <div><small>WALLPAPERHUB / OPERATIONS</small><h1>مركز الصيانة والتحكم</h1><p>تحكم في إتاحة الموقع والخدمات والصفحات، وجدولة التنبيهات للمستخدمين.</p></div>
+      </div>
+      <button id="refresh-maintenance" class="refresh-button" type="button">↻ تحديث الحالة</button>
+    </header>
+
+    <section class="status-overview" aria-label="حالة الموقع">
+      <article class="status-card">
+        <span class="status-icon site-icon">◉</span>
+        <div><small>الموقع بالكامل</small><strong id="site-status">جارٍ التحقق...</strong><span id="site-status-detail">حالة الإتاحة العامة</span></div>
+      </article>
+      <article class="status-card">
+        <span class="status-icon server-icon">⌘</span>
+        <div><small>خدمات الخادم</small><strong id="server-status">جارٍ التحقق...</strong><span id="server-status-detail">واجهات البيانات والعمليات</span></div>
+      </article>
+      <article class="status-card">
+        <span class="status-icon pages-icon">▦</span>
+        <div><small>الصفحات المتوقفة</small><strong id="pages-status">—</strong><span>حسب قواعد الصيانة النشطة</span></div>
+      </article>
+    </section>
+
+    <section class="important-note">
+      <span class="note-icon">i</span>
+      <p><b>حماية المالك:</b> عندما توقف الموقع أو الخادم، يتم منع المستخدمين العاديين فقط. حساب مالك الموقع ولوحة الإدارة يبقيان متاحين. زر «إيقاف خدمات الخادم» يوقف واجهات API للمستخدمين ولا يوقف عملية Vercel نفسها، لأن إيقاف عملية الاستضافة سيمنع المالك أيضاً.</p>
+    </section>
+
+    <section class="control-section">
+      <div class="section-title">
+        <div><small>GLOBAL ACCESS / 01</small><h2>صيانة الموقع بالكامل</h2><p>اعرض شاشة صيانة موحدة وامنع المستخدمين من فتح صفحات الموقع حتى انتهاء النافذة المحددة.</p></div>
+        <label class="switch-control" for="site-enabled"><input id="site-enabled" type="checkbox"><span></span></label>
+      </div>
+      <div class="fields-grid">
+        <label class="field"><span>عنوان الصيانة</span><input id="site-title" maxlength="100" placeholder="صيانة مجدولة"></label>
+        <label class="field"><span>وقت بداية الصيانة</span><input id="site-start" type="datetime-local"></label>
+        <label class="field"><span>وقت انتهاء الصيانة المتوقع</span><input id="site-end" type="datetime-local"></label>
+        <label class="field field-wide"><span>رسالة تظهر للمستخدمين</span><textarea id="site-message" rows="3" maxlength="1200" placeholder="اشرح للمستخدمين سبب الصيانة وموعد العودة..."></textarea></label>
+      </div>
+      <div class="section-foot">
+        <span class="hint">اترك وقت البداية فارغاً لتفعيل الصيانة فور حفظ الإعدادات، واترك النهاية فارغة عند عدم تحديد موعد.</span>
+        <span id="site-window-state" class="state-pill">غير مفعّل</span>
+      </div>
+    </section>
+
+    <section class="control-section server-section">
+      <div class="section-title">
+        <div><small>SERVER SERVICES / 02</small><h2>إيقاف خدمات الخادم للمستخدمين</h2><p>أوقف طلبات البيانات والعمليات الخلفية للمستخدمين، مع إبقاء مسارات المالك ولوحة الإدارة عاملة.</p></div>
+        <label class="switch-control switch-danger" for="server-paused"><input id="server-paused" type="checkbox"><span></span></label>
+      </div>
+      <div class="fields-grid compact-grid">
+        <label class="field"><span>بداية الإيقاف</span><input id="server-start" type="datetime-local"></label>
+        <label class="field"><span>نهاية الإيقاف المتوقعة</span><input id="server-end" type="datetime-local"></label>
+      </div>
+      <div class="section-foot">
+        <span class="hint">الصفحات الثابتة قد تفتح، لكن وظائفها التي تعتمد على الخادم ستتلقى حالة صيانة.</span>
+        <span id="server-window-state" class="state-pill">يعمل</span>
+      </div>
+    </section>
+
+    <section class="control-section page-section">
+      <div class="section-title">
+        <div><small>PAGE ACCESS / 03</small><h2>إيقاف صفحات محددة</h2><p>اختر صفحة واحدة أو عدة صفحات، وحدد لكل صفحة وقتها ورسالة الصيانة الخاصة بها.</p></div>
+        <span class="section-count" id="page-rule-count">0 صفحة محددة</span>
+      </div>
+      <div id="page-controls" class="page-controls">
+        <div class="loading-panel">جارٍ تحميل قائمة الصفحات...</div>
+      </div>
+    </section>
+
+    <div class="save-bar">
+      <div><strong>حفظ إعدادات التحكم</strong><small>يتم تطبيق القواعد من الخادم، وليس من المتصفح فقط.</small></div>
+      <button id="save-maintenance" type="button">حفظ وتطبيق الإعدادات <span>↗</span></button>
+    </div>
+
+    <section class="control-section notification-section">
+      <div class="section-title">
+        <div><small>MAINTENANCE ANNOUNCEMENT / 04</small><h2>إرسال إشعار صيانة</h2><p>أرسل تنبيهاً داخل صفحة الإشعارات، ويمكنك إرسال تنبيه الهاتف أيضاً.</p></div>
+        <span class="notify-symbol">✉</span>
+      </div>
+      <form id="maintenance-notice-form">
+        <div class="fields-grid">
+          <label class="field"><span>نطاق الإشعار</span><select id="notice-target-type"><option value="all">الموقع بالكامل</option><option value="page">صفحة معينة</option></select></label>
+          <label class="field" id="notice-page-wrap" hidden><span>الصفحة المستهدفة</span><select id="notice-target-page"></select></label>
+          <label class="field"><span>عنوان الإشعار</span><input id="notice-title" maxlength="100" required value="صيانة مجدولة على WallpaperHub"></label>
+          <label class="field"><span>بداية الصيانة</span><input id="notice-start" type="datetime-local"></label>
+          <label class="field"><span>نهاية الصيانة المتوقعة</span><input id="notice-end" type="datetime-local"></label>
+          <label class="field field-wide"><span>رسالة الإشعار</span><textarea id="notice-message" rows="4" maxlength="1200" required placeholder="اكتب تفاصيل الصيانة وسببها والصفحات المتأثرة..."></textarea></label>
+        </div>
+        <div class="notice-options">
+          <label class="check-option"><input id="notice-push" type="checkbox" checked><span><b>إرسال إشعار للهاتف</b><small>إلى الأجهزة التي تسمح إعداداتها باستقبال الإشعارات.</small></span></label>
+          <span class="hint">الإشعار الداخلي يصل للمستخدمين الذين فعّلوا الإشعارات في إعداداتهم، ويحتوي رابط النطاق المحدد.</span>
+        </div>
+        <div class="notice-actions">
+          <span id="notice-result" class="inline-result" role="status"></span>
+          <button id="send-maintenance-notice" type="submit">إرسال إشعار الصيانة <span>↗</span></button>
+        </div>
+      </form>
+    </section>
+
+    <footer class="maintenance-footer"><span>WALLPAPERHUB / ADMIN OPERATIONS</span><a href="/admin/admin.html">العودة إلى لوحة القيادة ↑</a></footer>
+    <div id="maintenance-toast" class="maintenance-toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script type="module" src="/admin/admin-auth.js"></script>
+  <script type="module" src="/admin/maintenance.js?v=20261217-maintenance-control-1"></script>
+</body>
+</html>
