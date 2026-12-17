@@ -205,3 +205,20 @@ body.dark .notification-maintenance-btn{
   border-color:#344966;background:#1a2b42;color:#b7d0f3;
 }
 body.dark .notification-maintenance-btn:hover{background:#203753}
+
+/* Official maintenance notices */
+.notification-maintenance-btn{
+  display:inline-flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;margin-top:8px;padding:9px 11px;
+  border:1px solid #dce7f6;border-radius:11px;
+  background:linear-gradient(105deg,#f3f8ff,#f8fbff);
+  color:#4e74a9;font:800 10px inherit;text-align:right;cursor:pointer;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease
+}
+.notification-maintenance-btn:after{content:"↗";font-size:14px;font-weight:900}
+.notification-maintenance-btn:hover{border-color:#bdd0eb;background:#edf5ff;transform:translateY(-1px)}
+.notif-card:has(.notification-maintenance-btn) .type-badge{background:#fff4e4;color:#b27a2e}
+body.dark .notification-maintenance-btn{
+  border-color:#344967;background:#1c2d45;color:#b8cdeb
+}
+body.dark .notification-maintenance-btn:hover{background:#243a58;border-color:#4a6790}
