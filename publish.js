@@ -912,7 +912,7 @@ form.addEventListener("submit",async e=>{
         const metadataInfo=await metadataPromise;
         await pauseAtSafePoint();
         const fileTitle=files.length>1
-          ?publishConfig.title+" - "+file.name.replace(/\\.[^.]+$/,"")
+          ?publishConfig.title+" - "+file.name.replace(/\.[^.]+$/,"")
           :publishConfig.title;
         const payload={
           title:fileTitle,
