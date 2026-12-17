@@ -5229,7 +5229,9 @@ async function createNotification({
         "community_support_owner_reply","community_support_ai_reply","community_support_escalation"
     ]);
     const isSupportNotification=supportTypes.has(notificationType);
-    const ownerSupportEvent=notificationType==="community_support_user_message"||notificationType==="community_support_escalation";
+    const ownerSupportEvent=notificationType==="community_support_user_message"||
+        notificationType==="community_support_escalation"||
+        (notificationType==="community_support_ai_reply"&&Boolean(String(fromUser||"").trim()));
     const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"تحديث في محادثة الدعم",community_support_owner_reply:"تحديث في محادثة الدعم",community_support_ai_reply:"تحديث في محادثة الدعم",community_support_escalation:"تحديث في محادثة الدعم",community_appeal_update:"تحديث في محادثة الدعم",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
     const supportPushTag=ownerSupportEvent
         ?"wh-support-thread-owner-"+String(fromUser||"unknown")
@@ -6382,7 +6384,7 @@ app.patch("/api/notifications/support/read",async(req,res)=>{
             .eq("user_id",recipientUID).eq("is_read",false);
 
         if(ownerSide){
-            supportTypes=["community_support_user_message","community_support_escalation"];
+            supportTypes=["community_support_user_message","community_support_ai_reply","community_support_escalation"];
             if(conversationUserId){
                 if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationUserId)){
                     return res.status(400).json({success:false,message:"معرّف محادثة الدعم غير صالح"});
@@ -14881,6 +14883,18 @@ async function insertContactSupportAssistantReply(userId,sourceMessageId,replyTe
       recipientUID:String(userId),fromUser:"",type:"community_support_ai_reply",messageId:null,
       message:"رد جديد من مساعد الذكاء الاصطناعي في محادثة الدعم."
     });
+    const ownerUid=String(process.env.SITE_OWNER_UID||"").trim()||
+      String(process.env.ADMIN_UIDS||"").split(",").map(value=>value.trim()).filter(Boolean)[0]||"";
+    if(ownerUid&&ownerUid!==String(userId)){
+      try{
+        await createCommunityEventNotification({
+          recipientUID:ownerUid,fromUser:String(userId),type:"community_support_ai_reply",messageId:null,
+          message:"أكمل مساعد الذكاء الاصطناعي الرد على العضو في محادثة الدعم."
+        });
+      }catch(ownerNoticeError){
+        console.log("CONTACT SUPPORT OWNER AI NOTICE ERROR:",ownerNoticeError?.message||ownerNoticeError);
+      }
+    }
   }
   return stored;
 }
