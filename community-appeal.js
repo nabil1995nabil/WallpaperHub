@@ -149,7 +149,18 @@ document.addEventListener("DOMContentLoaded",()=>{
         let formatted="";
         try{formatted=new Intl.DateTimeFormat("ar-MA",{dateStyle:"medium",timeStyle:"short"}).format(date);}
         catch(_error){formatted=date.toLocaleString("ar");}
-        return "حظر مؤقت — ينتهي في "+formatted;
+        const remaining=date.getTime()-Date.now();
+        if(remaining>0){
+          const days=Math.floor(remaining/86400000);
+          const hours=Math.floor((remaining%86400000)/3600000);
+          const minutes=Math.floor((remaining%3600000)/60000);
+          const parts=[];
+          if(days) parts.push(days+" يوم");
+          if(hours) parts.push(hours+" ساعة");
+          if(!days&&!hours) parts.push(Math.max(1,minutes)+" دقيقة");
+          return "حظر مؤقت — المتبقي "+parts.join(" و ")+" — ينتهي في "+formatted;
+        }
+        return "حظر مؤقت — انتهت المدة في "+formatted;
       }
     }
     return String(fields?.banDuration||"غير متوفر");
