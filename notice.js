@@ -253,79 +253,156 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
-  function collapseSupportAiReplyNotifications(source){
+  const SUPPORT_NOTIFICATION_TYPES=new Set([
+    "community_appeal_update","community_support_user_message",
+    "community_support_owner_reply","community_support_ai_reply","community_support_escalation"
+  ]);
+
+  function collapseSupportNotifications(source){
     const rows=Array.isArray(source)?source:[];
-    const aiRows=rows.filter(row=>String(row.type||"")==="community_support_ai_reply");
-    if(aiRows.length<2) return rows;
-    const others=rows.filter(row=>String(row.type||"")!=="community_support_ai_reply");
-    const latest=[...aiRows].sort((a,b)=>
-      new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime()
-    )[0];
-    const unread=aiRows.some(isUnread);
-    const count=aiRows.reduce((total,row)=>total+Math.max(1,Number(row.supportCount)||1),0);
-    const grouped={
-      ...latest,
-      supportCount:count,
-      supportNotificationIds:aiRows.map(row=>String(row.id||"")).filter(Boolean),
-      is_read:!unread,
-      read:!unread,
-      content:"مساعد الذكاء الاصطناعي أرسل "+count+" ردود في محادثة الدعم.",
-      message:"مساعد الذكاء الاصطناعي أرسل "+count+" ردود في محادثة الدعم."
-    };
-    return [...others,grouped].sort((a,b)=>
+    const groups=new Map();
+    const others=[];
+    rows.forEach(row=>{
+      const type=String(row.type||"");
+      if(!SUPPORT_NOTIFICATION_TYPES.has(type)){others.push(row);return;}
+      const ownerSide=type==="community_support_user_message"||type==="community_support_escalation";
+      const conversationUserId=ownerSide
+        ?notificationActorId(row)
+        :String(currentUser?.id||row.recipientUID||"");
+      const groupKey=ownerSide
+        ?"owner:"+String(conversationUserId||"unknown")
+        :"member:"+String(conversationUserId||"current");
+      if(!groups.has(groupKey)) groups.set(groupKey,[]);
+      groups.get(groupKey).push(row);
+    });
+
+    const collapsed=[];
+    groups.forEach((groupRows,groupKey)=>{
+      const ordered=groupRows.slice().sort((a,b)=>
+        new Date(a.created_at||0).getTime()-new Date(b.created_at||0).getTime()
+      );
+      const latest=ordered[ordered.length-1];
+      const ownerSide=groupKey.startsWith("owner:");
+      const conversationUserId=ownerSide?groupKey.slice(6):String(currentUser?.id||latest.recipientUID||"");
+      const count=groupRows.length;
+      const userMessages=groupRows.filter(row=>String(row.type||"")==="community_support_user_message").length;
+      const aiReplies=groupRows.filter(row=>String(row.type||"")==="community_support_ai_reply").length;
+      const ownerReplies=groupRows.filter(row=>String(row.type||"")==="community_support_owner_reply").length;
+      const escalations=groupRows.filter(row=>String(row.type||"")==="community_support_escalation").length;
+      const unread=groupRows.some(isUnread);
+      const actorRow=ownerSide?ordered.slice().reverse().find(row=>row.userName||row.avatar)||latest:latest;
+      let summary="";
+      if(ownerSide){
+        summary=userMessages>1
+          ?"أرسل العضو "+userMessages+" رسائل جديدة إلى فريق الدعم."
+          :userMessages===1
+            ?"أرسل العضو رسالة جديدة إلى فريق الدعم."
+            :"يوجد تحديث جديد في محادثة الدعم.";
+        if(escalations) summary+=" طلبات تدخل الإدارة: "+escalations+".";
+      }else{
+        const parts=[];
+        if(aiReplies) parts.push(aiReplies+" ردود من المساعد الذكي");
+        if(ownerReplies) parts.push(ownerReplies+" ردود من فريق الدعم");
+        if(!parts.length) parts.push(count+" تحديثات في المحادثة");
+        summary="لديك تحديث في محادثة الدعم: "+parts.join(" و ")+".";
+      }
+      collapsed.push({
+        ...latest,
+        type:"community_support_thread",
+        title:"تحديث في محادثة الدعم",
+        content:summary,
+        message:summary,
+        userName:ownerSide?(actorRow.userName||"عضو"):"فريق دعم WallpaperHub",
+        avatar:ownerSide?(actorRow.avatar||"assets/images/user.png"):"",
+        supportGroup:true,
+        supportGroupRole:ownerSide?"owner":"member",
+        supportConversationUserId,
+        supportCount:count,
+        supportUserMessageCount:userMessages,
+        supportAiReplyCount:aiReplies,
+        supportOwnerReplyCount:ownerReplies,
+        supportEscalationCount:escalations,
+        supportNotificationIds:[...new Set(groupRows.map(row=>String(row.id||"")).filter(Boolean))],
+        is_read:!unread,
+        read:!unread
+      });
+    });
+    return [...others,...collapsed].sort((a,b)=>
       new Date(b.created_at||0).getTime()-new Date(a.created_at||0).getTime()
     );
   }
 
   function renderCommunityNotification(notif) {
-    const type = String(notif.type || "");
-    if (!type.startsWith("community_")) return null;
+    const type=String(notif.type||"");
+    if(!type.startsWith("community_")) return null;
 
-    const userMessage = type === "community_support_user_message";
-    const ownerReply = type === "community_support_owner_reply";
-    const aiReply = type === "community_support_ai_reply";
-    const escalation = type === "community_support_escalation";
-    const supportNotice = userMessage || ownerReply || aiReply || escalation;
-    const appeal = type === "community_moderation" || type === "community_appeal_update" || supportNotice;
-    const supportCount = aiReply ? Math.max(1,Number(notif.supportCount)||1) : 1;
+    const supportGroup=notif.supportGroup===true;
+    const supportOwnerSide=supportGroup&&String(notif.supportGroupRole||"")==="owner";
+    const userMessage=type==="community_support_user_message";
+    const ownerReply=type==="community_support_owner_reply";
+    const aiReply=type==="community_support_ai_reply";
+    const escalation=type==="community_support_escalation";
+    const supportNotice=supportGroup||userMessage||ownerReply||aiReply||escalation;
+    const appeal=type==="community_moderation"||type==="community_appeal_update"||supportNotice;
+    const supportCount=supportGroup
+      ?Math.max(1,Number(notif.supportCount)||1)
+      :aiReply?Math.max(1,Number(notif.supportCount)||1):1;
 
-    let icon = "forum", badge = "💬", title = "إشعار من المجتمع", action = "فتح المحادثة";
-    let supportTone = type === "community_appeal_update" ? "green" : escalation ? "orange" : "";
-    if (type === "community_message_reply") { icon = "reply"; badge = "↩️"; title = "رد على رسالتك في المجتمع"; action = "عرض الرد"; }
-    else if (type === "community_mention") { icon = "alternate_email"; badge = "@"; title = "تمت الإشارة إليك في المجتمع"; action = "عرض الإشارة"; }
-    else if (type === "community_message_reaction") { icon = "add_reaction"; badge = "✨"; title = "تفاعل مع رسالتك"; action = "عرض الرسالة"; }
-    else if (type === "community_moderation") { icon = "gavel"; badge = "⚠️"; title = "إجراء إداري بخصوص المجتمع"; action = "مراجعة القرار والتواصل"; }
-    else if (type === "community_appeal_update") { icon = "support_agent"; badge = "💬"; title = "رد من فريق الدعم"; action = "متابعة المحادثة"; }
-    else if (userMessage) { icon = "mark_chat_unread"; badge = "●"; supportTone = "blue"; title = "أرسل رسالة جديدة إلى فريق الدعم"; action = "فتح المحادثة"; }
-    else if (ownerReply) { icon = "support_agent"; badge = "●"; supportTone = "green"; title = "أرسل رداً على محادثتك"; action = "متابعة المحادثة"; }
-    else if (aiReply) { icon = "smart_toy"; badge = supportCount>1?String(supportCount):"●"; supportTone = "yellow"; title = supportCount>1?"أرسل "+supportCount+" ردود على محادثتك":"أرسل رداً على محادثتك"; action = "فتح الرد"; }
-    else if (escalation) { icon = "priority_high"; badge = "⚑"; title = "العضو يطلب تدخل الإدارة"; action = "مراجعة المحادثة"; }
+    let icon="forum",badge="💬",title="إشعار من المجتمع",action="فتح المحادثة";
+    let supportTone=type==="community_appeal_update"?"green":escalation?"orange":"";
+    if(supportGroup){
+      icon=supportOwnerSide?"forum":"smart_toy";
+      badge=supportCount>1?String(supportCount):"●";
+      supportTone=supportOwnerSide?"blue":"yellow";
+      title=supportOwnerSide
+        ?(Number(notif.supportUserMessageCount)>1
+          ?"أرسل "+Number(notif.supportUserMessageCount)+" رسائل جديدة إلى فريق الدعم"
+          :"أرسل رسالة جديدة إلى فريق الدعم")
+        :"تحديث جديد في محادثة الدعم";
+      action=supportOwnerSide?"فتح محادثة العضو":"فتح المحادثة";
+    }else if(type==="community_message_reply"){icon="reply";badge="↩️";title="رد على رسالتك في المجتمع";action="عرض الرد";}
+    else if(type==="community_mention"){icon="alternate_email";badge="@";title="تمت الإشارة إليك في المجتمع";action="عرض الإشارة";}
+    else if(type==="community_message_reaction"){icon="add_reaction";badge="✨";title="تفاعل مع رسالتك";action="عرض الرسالة";}
+    else if(type==="community_moderation"){icon="gavel";badge="⚠️";title="إجراء إداري بخصوص المجتمع";action="مراجعة القرار والتواصل";}
+    else if(type==="community_appeal_update"){icon="support_agent";badge="💬";title="رد من فريق الدعم";action="متابعة المحادثة";}
+    else if(userMessage){icon="mark_chat_unread";badge="●";supportTone="blue";title="أرسل رسالة جديدة إلى فريق الدعم";action="فتح المحادثة";}
+    else if(ownerReply){icon="support_agent";badge="●";supportTone="green";title="أرسل رداً على محادثتك";action="متابعة المحادثة";}
+    else if(aiReply){icon="smart_toy";badge=supportCount>1?String(supportCount):"●";supportTone="yellow";title=supportCount>1?"أرسل "+supportCount+" ردود على محادثتك":"أرسل رداً على محادثتك";action="فتح الرد";}
+    else if(escalation){icon="priority_high";badge="⚑";title="العضو يطلب تدخل الإدارة";action="مراجعة المحادثة";}
 
-    const cardText = escapeHTML(aiReply && supportCount>1
-      ? "وصلك "+supportCount+" ردود من مساعد الذكاء الاصطناعي في محادثتك."
-      : notif.content || notif.message || title);
-    const avatar = escapeHTML(notif.avatar || "assets/images/user.png");
-    const userName = escapeHTML(aiReply ? "مساعد الذكاء الاصطناعي" : escalation ? "نظام دعم WallpaperHub" : notif.userName || (appeal ? "فريق الدعم" : "عضو المجتمع"));
-    const date = escapeHTML(notif.date || "الآن");
-    const target = escalation
-      ? (notificationActorId(notif) ? "community-appeal.html?user="+encodeURIComponent(notificationActorId(notif)) : "community-appeal.html")
-      : appeal ? "community-appeal.html" : communityUrl(notif.communityMessageId || notif.community_message_id || notif.messageId || "");
-    const accent = supportTone === "blue" ? "#3184f6" : supportTone === "green" ? "#16a36b" : supportTone === "yellow" ? "#e5ad22" : supportTone === "orange" ? "#e05b45" : appeal ? "#ef795c" : "#5967ef";
-    const avatarMarkup = aiReply
-      ? '<div class="avatar ai-support-avatar"><span class="material-icons">smart_toy</span></div>'
-      : '<img src="' + avatar + '" class="avatar" loading="lazy" onerror="this.src=\'assets/images/user.png\'">';
+    const cardText=escapeHTML(supportGroup
+      ?notif.content||"يوجد تحديث جديد في محادثة الدعم."
+      :aiReply&&supportCount>1
+        ?"وصلك "+supportCount+" ردود من مساعد الذكاء الاصطناعي في محادثتك."
+        :notif.content||notif.message||title);
+    const avatar=escapeHTML(notif.avatar||"assets/images/user.png");
+    const userName=escapeHTML(supportGroup
+      ?(supportOwnerSide?notif.userName||"عضو":"مساعد WallpaperHub وفريق الدعم")
+      :aiReply?"مساعد الذكاء الاصطناعي":escalation?"نظام دعم WallpaperHub":notif.userName||(appeal?"فريق الدعم":"عضو المجتمع"));
+    const date=escapeHTML(notif.date||"الآن");
+    const target=supportGroup
+      ?(supportOwnerSide&&notif.supportConversationUserId
+        ?"community-appeal.html?user="+encodeURIComponent(notif.supportConversationUserId)
+        :"community-appeal.html")
+      :escalation
+        ?(notificationActorId(notif)?"community-appeal.html?user="+encodeURIComponent(notificationActorId(notif)):"community-appeal.html")
+        :appeal?"community-appeal.html":communityUrl(notif.communityMessageId||notif.community_message_id||notif.messageId||"");
+    const accent=supportTone==="blue"?"#3184f6":supportTone==="green"?"#16a36b":supportTone==="yellow"?"#e5ad22":supportTone==="orange"?"#e05b45":appeal?"#ef795c":"#5967ef";
+    const avatarMarkup=(supportGroup&&!supportOwnerSide)||aiReply
+      ?'<div class="avatar ai-support-avatar"><span class="material-icons">smart_toy</span></div>'
+      :'<img src="'+avatar+'" class="avatar" loading="lazy" onerror="this.src=\'assets/images/user.png\'">';
     return {
       category:"community",
       html:`
         <div class="card-side-indicator" style="background:${accent}"></div>
         <div class="avatar-container">
           ${avatarMarkup}
-          <span class="type-badge ${appeal ? "admin" : "comment-badge"} ${supportNotice ? "support-" + supportTone : ""} ${aiReply&&supportCount>1?"support-count":""}">${badge}</span>
+          <span class="type-badge ${appeal?"admin":"comment-badge"} ${supportNotice?"support-"+supportTone:""} ${(supportGroup||aiReply)&&supportCount>1?"support-count":""}">${badge}</span>
         </div>
         <div class="notif-body">
           <p class="notif-text"><strong>${userName}</strong> ${escapeHTML(title)}</p>
-          <div class="comment-quote ${appeal ? "" : "mention-comment"}">${cardText}</div>
-          <button type="button" class="community-open-btn ${appeal ? "community-appeal-btn" : ""} ${supportNotice ? "support-" + supportTone : ""}" data-community-target="${escapeHTML(target)}">
+          <div class="comment-quote ${appeal?"":"mention-comment"}">${cardText}</div>
+          <button type="button" class="community-open-btn ${appeal?"community-appeal-btn":""} ${supportNotice?"support-"+supportTone:""}" data-community-target="${escapeHTML(target)}">
             <span>${escapeHTML(action)}</span><span class="material-icons">${icon}</span>
           </button>
           <div class="notif-meta">${date}</div>
@@ -344,7 +421,7 @@ document.addEventListener("DOMContentLoaded", () => {
     annFeed.innerHTML = "";
 
     let shown = 0;
-    const displayNotifications=collapseSupportAiReplyNotifications(notifications);
+    const displayNotifications=collapseSupportNotifications(notifications);
     const filtered = displayNotifications.filter(n => {
       const cat = typeCategory(n.type);
       const okFilter = activeFilter === "all" || (activeFilter === "unread" ? isUnread(n) : cat === activeFilter);
@@ -361,9 +438,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const card = document.createElement("article");
       card.className = `notif-card ${isUnread(n) ? "unread" : ""} ${rendered.category === "community" ? "community-notification" : ""}`;
       card.dataset.notificationId = String(n.id || "");
-      if(Array.isArray(n.supportNotificationIds) && n.supportNotificationIds.length){
-        card.dataset.notificationGroup="community_support_ai_reply";
+      if(n.supportGroup===true&&Array.isArray(n.supportNotificationIds)&&n.supportNotificationIds.length){
+        card.dataset.notificationGroup="support_thread";
         card.dataset.notificationIds=n.supportNotificationIds.join(",");
+        card.dataset.supportGroupRole=String(n.supportGroupRole||"");
+        card.dataset.conversationUserId=String(n.supportConversationUserId||"");
       }
       card.dataset.category = rendered.category;
       card.dataset.wallpaperId = String(n.wallpaperId || "");
@@ -414,7 +493,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateUnread() {
-    const count = collapseSupportAiReplyNotifications(notifications).filter(isUnread).length;
+    const count = collapseSupportNotifications(notifications).filter(isUnread).length;
     $("#unread-count").textContent = String(count);
     $("#unread-tab-count").textContent = String(count);
     $("#header-summary").textContent = count ? `لديك ${count} إشعار غير مقروء` : "أنت على اطلاع بكل جديد";
@@ -474,8 +553,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (checkNew && initialized) {
         const fresh = next.filter(n => n.id && !lastNotificationIds.has(String(n.id)));
         if (fresh.length) {
+          const freshDisplay=collapseSupportNotifications(fresh);
           await playNotificationSound();
-          showToast(fresh.length === 1 ? "🔔 وصل إشعار جديد" : `🔔 وصل ${fresh.length} إشعارات جديدة`);
+          showToast(freshDisplay.length===1
+            ?"🔔 وصل إشعار جديد"
+            :"🔔 وصل "+freshDisplay.length+" إشعارات جديدة");
           window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
         }
       }
@@ -500,20 +582,28 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const session = await getSession();
       if (!session?.access_token) return;
-      const groupedAiReplies=card.dataset.notificationGroup==="community_support_ai_reply";
-      const endpoint=groupedAiReplies
-        ? "/api/notifications/support-ai/read"
-        : `/api/notifications/${encodeURIComponent(id)}/read`;
-      const r = await fetch(endpoint, {
-        method:"PATCH",cache:"no-store",headers:{Authorization:`Bearer ${session.access_token}`}
-      });
-      if (!r.ok) throw new Error("READ_API");
-      if(groupedAiReplies){
-        notifications.filter(n=>String(n.type||"")==="community_support_ai_reply")
+      const groupedSupport=card.dataset.notificationGroup==="support_thread";
+      const endpoint=groupedSupport
+        ?"/api/notifications/support/read"
+        :`/api/notifications/${encodeURIComponent(id)}/read`;
+      const headers={Authorization:`Bearer ${session.access_token}`};
+      const options={method:"PATCH",cache:"no-store",headers};
+      if(groupedSupport){
+        headers["Content-Type"]="application/json";
+        options.body=JSON.stringify(
+          card.dataset.supportGroupRole==="owner"&&card.dataset.conversationUserId
+            ?{conversationUserId:card.dataset.conversationUserId}:{}
+        );
+      }
+      const r=await fetch(endpoint,options);
+      if(!r.ok) throw new Error("READ_API");
+      if(groupedSupport){
+        const groupedIds=new Set(String(card.dataset.notificationIds||"").split(",").filter(Boolean));
+        notifications.filter(n=>groupedIds.has(String(n.id)))
           .forEach(item=>{item.is_read=true;item.read=true;});
       }else{
-        const item = notifications.find(n => String(n.id) === id);
-        if (item) { item.is_read=true; item.read=true; }
+        const item=notifications.find(n=>String(n.id)===id);
+        if(item){item.is_read=true;item.read=true;}
       }
       card.classList.remove("unread");
       updateUnread();
@@ -534,16 +624,13 @@ document.addEventListener("DOMContentLoaded", () => {
         headers:{Authorization:`Bearer ${session.access_token}`}
       });
       if (!r.ok) throw new Error("READ_ALL_NOTICE_API");
-      const supportTypes=new Set([
-        "community_appeal_update",
-        "community_support_user_message",
-        "community_support_owner_reply",
-        "community_support_ai_reply",
-        "community_support_escalation"
-      ]);
-      notifications.forEach(n => {
-        if(!supportTypes.has(String(n.type||""))){n.is_read=true;n.read=true;}
+      const supportResponse=await fetch("/api/notifications/support/read",{
+        method:"PATCH",cache:"no-store",
+        headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},
+        body:"{}"
       });
+      if(!supportResponse.ok) throw new Error("READ_ALL_SUPPORT_NOTIFICATIONS");
+      notifications.forEach(n=>{n.is_read=true;n.read=true;});
       render();
       window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
       showToast("✓ تم تحديد الإشعارات والإعلانات كمقروءة");
