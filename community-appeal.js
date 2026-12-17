@@ -125,19 +125,72 @@ document.addEventListener("DOMContentLoaded",()=>{
   function addSupportFormField(container,labelText,value,options={}){
     const label=document.createElement("label");label.className="support-form-field";
     const title=document.createElement("span");title.textContent=labelText;
-    const field=document.createElement("input");
-    field.type=options.type||"text";field.value=String(value||"");
+    const field=options.multiline?document.createElement("textarea"):document.createElement("input");
+    if(!options.multiline) field.type=options.type||"text";
+    if(options.multiline) field.rows=2;
+    field.value=String(value??"");
     field.maxLength=options.maxLength||120;field.autocomplete=options.autocomplete||"off";
     field.readOnly=Boolean(options.readOnly);field.required=Boolean(options.required);
     if(options.readOnly) field.classList.add("readonly");
+    if(options.formId!==undefined){
+      field.dataset.supportFormId=String(options.formId);
+      field.dataset.supportFormField=String(options.fieldKey||"");
+    }
     label.append(title,field);container.append(label);return field;
   }
 
-  function renderBanAppealForm(message,wrap){
+  function formatBanDurationValue(fields){
+    const type=String(fields?.banType||"").toLowerCase();
+    if(type==="permanent") return "حظر دائم";
+    const until=String(fields?.banUntil||"").trim();
+    if(type==="temporary"&&until){
+      const date=new Date(until);
+      if(!Number.isNaN(date.getTime())){
+        let formatted="";
+        try{formatted=new Intl.DateTimeFormat("ar-MA",{dateStyle:"medium",timeStyle:"short"}).format(date);}
+        catch(_error){formatted=date.toLocaleString("ar");}
+        return "حظر مؤقت — ينتهي في "+formatted;
+      }
+    }
+    return String(fields?.banDuration||"غير متوفر");
+  }
+
+  function captureSupportFormDrafts(){
+    const drafts=new Map();
+    feed.querySelectorAll(".support-form-card[data-form-id]").forEach(card=>{
+      const values={};
+      card.querySelectorAll("[data-support-form-field]").forEach(field=>{
+        values[field.dataset.supportFormField]=field.value;
+      });
+      drafts.set(String(card.dataset.formId),values);
+    });
+    const active=document.activeElement;
+    let focused=null;
+    if(active&&active.dataset?.supportFormId&&active.dataset?.supportFormField){
+      focused={
+        formId:String(active.dataset.supportFormId),
+        fieldKey:String(active.dataset.supportFormField),
+        start:null,end:null,direction:"none"
+      };
+      try{
+        focused.start=active.selectionStart;
+        focused.end=active.selectionEnd;
+        focused.direction=active.selectionDirection||"none";
+      }catch(_error){}
+    }
+    return {
+      drafts,focused,scrollTop:feed.scrollTop,
+      wasAtBottom:feed.scrollHeight-feed.clientHeight-feed.scrollTop<48
+    };
+  }
+
+  function renderBanAppealForm(message,wrap,draftFields={}){
     const data=message.message_data&&typeof message.message_data==="object"?message.message_data:{};
     const fields=data.fields&&typeof data.fields==="object"?data.fields:{};
+    const value=key=>Object.prototype.hasOwnProperty.call(draftFields,key)?draftFields[key]:fields[key];
     const completed=String(data.status||"pending")==="submitted";
     const card=document.createElement("section");card.className="support-form-card";
+    card.dataset.formId=String(message.id);
     const heading=document.createElement("div");heading.className="support-form-heading";
     const icon=document.createElement("span");icon.className="material-icons-round";icon.textContent="fact_check";
     const title=document.createElement("strong");title.textContent="استمارة مراجعة الحظر";
@@ -147,10 +200,13 @@ document.addEventListener("DOMContentLoaded",()=>{
     card.append(heading,description);
 
     const grid=document.createElement("div");grid.className="support-form-fields";
-    const fullName=addSupportFormField(grid,"الاسم الكامل",fields.fullName,{maxLength:120,autocomplete:"name",required:true,readOnly:isOwner||completed});
-    const username=addSupportFormField(grid,"اسم المستخدم",fields.username,{maxLength:80,autocomplete:"username",required:true,readOnly:isOwner||completed});
-    const email=addSupportFormField(grid,"البريد الإلكتروني",fields.email,{type:"email",maxLength:254,autocomplete:"email",required:true,readOnly:isOwner||completed});
-    const profileId=addSupportFormField(grid,"معرّف الحساب (UID)",fields.profileId,{maxLength:64,readOnly:true});
+    const formId=String(message.id);
+    const fullName=addSupportFormField(grid,"الاسم الكامل",value("fullName"),{maxLength:120,autocomplete:"name",required:true,readOnly:isOwner||completed,formId,fieldKey:"fullName"});
+    const username=addSupportFormField(grid,"اسم المستخدم",value("username"),{maxLength:80,autocomplete:"username",required:true,readOnly:isOwner||completed,formId,fieldKey:"username"});
+    const email=addSupportFormField(grid,"البريد الإلكتروني",value("email"),{type:"email",maxLength:254,autocomplete:"email",required:true,readOnly:isOwner||completed,formId,fieldKey:"email"});
+    const profileId=addSupportFormField(grid,"معرّف الحساب (UID)",value("profileId"),{maxLength:64,readOnly:true,formId,fieldKey:"profileId"});
+    const banDuration=addSupportFormField(grid,"مدة الحظر المسجلة",formatBanDurationValue(fields),{maxLength:180,readOnly:true,formId,fieldKey:"banDuration"});
+    const banReason=addSupportFormField(grid,"سبب الحظر المسجل",value("banReason"),{maxLength:500,readOnly:true,multiline:true,formId,fieldKey:"banReason"});
     card.append(grid);
 
     const actions=document.createElement("div");actions.className="support-form-id-actions";
@@ -213,7 +269,9 @@ document.addEventListener("DOMContentLoaded",()=>{
       ["الاسم الكامل",fields.fullName],
       ["اسم المستخدم",fields.username],
       ["البريد الإلكتروني",fields.email],
-      ["معرّف الحساب",fields.profileId]
+      ["معرّف الحساب",fields.profileId],
+      ["مدة الحظر",formatBanDurationValue(fields)],
+      ["سبب الحظر",fields.banReason]
     ].forEach(([label,value])=>{
       const row=document.createElement("div");
       const dt=document.createElement("dt");dt.textContent=label;
@@ -231,6 +289,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   }
 
   function render(){
+    const snapshot=captureSupportFormDrafts();
     feed.replaceChildren();
     if(!items.length){
       const empty=document.createElement("div");empty.className="empty-conversation";feed.append(empty);return;
@@ -246,14 +305,30 @@ document.addEventListener("DOMContentLoaded",()=>{
         const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=String(message.message);wrap.append(sender,bubble);
       }else wrap.append(sender);
       const messageType=String(message.message_type||"text");
-      if(messageType==="form"&&String(message.message_data?.formType||"")==="ban_appeal") renderBanAppealForm(message,wrap);
-      else if(messageType==="form_submission"&&String(message.message_data?.formType||"")==="ban_appeal") renderBanAppealSubmission(message,wrap);
+      if(messageType==="form"&&String(message.message_data?.formType||"")==="ban_appeal"){
+        renderBanAppealForm(message,wrap,snapshot.drafts.get(String(message.id))||{});
+      }else if(messageType==="form_submission"&&String(message.message_data?.formType||"")==="ban_appeal") renderBanAppealSubmission(message,wrap);
       addMessageImages(wrap,message.attachments);
       const time=document.createElement("span");time.className="time";
       time.textContent=message.created_at?new Date(message.created_at).toLocaleString("ar"):"الآن";
       wrap.append(time);feed.append(wrap);
     });
-    feed.scrollTop=feed.scrollHeight;
+    if(snapshot.wasAtBottom) feed.scrollTop=feed.scrollHeight;
+    else feed.scrollTop=snapshot.scrollTop;
+    if(snapshot.focused){
+      const target=Array.from(feed.querySelectorAll("[data-support-form-field]")).find(field=>
+        String(field.dataset.supportFormId)===snapshot.focused.formId&&
+        String(field.dataset.supportFormField)===snapshot.focused.fieldKey
+      );
+      if(target&&!target.readOnly){
+        try{target.focus({preventScroll:true});}
+        catch(_error){target.focus();}
+        if(snapshot.focused.start!==null&&snapshot.focused.end!==null){
+          try{target.setSelectionRange(snapshot.focused.start,snapshot.focused.end,snapshot.focused.direction);}
+          catch(_error){}
+        }
+      }
+    }
   }
 
   async function load(){
