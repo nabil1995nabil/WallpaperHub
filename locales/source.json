@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6034,
+  "count": 6035,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -4191,6 +4191,7 @@
     "صفحة اكتشف",
     "صفحة الإشعارات",
     "صفحة الإشعارات ↗",
+    "صفحة البداية",
     "صفحة الدعم والمساعدة",
     "صفحة العضو",
     "صفحة المجتمع",
