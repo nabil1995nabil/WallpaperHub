@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6074,
+  "count": 6076,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -734,6 +734,7 @@
     "إشراف آلي:",
     "إشعار جديد",
     "إشعار جديد في WallpaperHub",
+    "إشعار صيانة من WallpaperHub",
     "إشعار صيانة من WallpaperHub 🛠️",
     "إشعار من المجتمع",
     "إشعاراً داخلياً. إشعارات الهاتف المرسلة:",
@@ -4520,6 +4521,7 @@
     "فتح الخلفيات",
     "فتح الرد",
     "فتح الرسائل",
+    "فتح الصفحة المتأثرة",
     "فتح الصورة",
     "فتح الغرفة الصوتية",
     "فتح القائمة",
