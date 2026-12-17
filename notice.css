@@ -193,3 +193,15 @@ body.dark .post-text{color:#bdc8da}
 .type-badge.support-count{width:auto;min-width:21px;padding:0 5px;border-radius:8px;font-size:9px;font-weight:900}
 .type-badge.support-orange{background:#e05b45;color:#fff}
 .community-notification .community-appeal-btn.support-orange{background:#fff1ed;border-color:#ffd5ca;color:#b63f2c}
+
+/* Official maintenance notices */
+.notification-maintenance-btn{
+  width:100%;min-height:34px;margin-top:7px;padding:7px 10px;
+  border:1px solid #d8e5f5;border-radius:10px;
+  background:#f4f8ff;color:#426fa9;font-size:10px;font-weight:850;text-align:right;
+}
+.notification-maintenance-btn:hover{background:#eaf2ff;border-color:#c5d9f2}
+body.dark .notification-maintenance-btn{
+  border-color:#344966;background:#1a2b42;color:#b7d0f3;
+}
+body.dark .notification-maintenance-btn:hover{background:#203753}
