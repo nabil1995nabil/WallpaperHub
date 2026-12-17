@@ -5223,16 +5223,26 @@ async function createNotification({
 
     if(error) throw error;
     const saved = notificationFromDb(data);
-    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"رسالة جديدة لفريق الدعم",community_support_owner_reply:"رد من فريق الدعم",community_support_ai_reply:"رد الذكاء الاصطناعي",community_support_escalation:"طلب تدخل الإدارة",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
+    const notificationType=String(type||"");
+    const supportTypes=new Set([
+        "community_appeal_update","community_support_user_message",
+        "community_support_owner_reply","community_support_ai_reply","community_support_escalation"
+    ]);
+    const isSupportNotification=supportTypes.has(notificationType);
+    const ownerSupportEvent=notificationType==="community_support_user_message"||notificationType==="community_support_escalation";
+    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"تحديث في محادثة الدعم",community_support_owner_reply:"تحديث في محادثة الدعم",community_support_ai_reply:"تحديث في محادثة الدعم",community_support_escalation:"تحديث في محادثة الدعم",community_appeal_update:"تحديث في محادثة الدعم",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
+    const supportPushTag=ownerSupportEvent
+        ?"wh-support-thread-owner-"+String(fromUser||"unknown")
+        :"wh-support-thread-member-"+String(recipientUID);
     sendPushToUser(recipientUID,{
-        type:String(type||""),
+        type:notificationType,
         preferences:recipientPreferences,
-        title:pushTitles[String(type||"")]||"إشعار جديد في WallpaperHub",
+        title:pushTitles[notificationType]||(isSupportNotification?"تحديث في محادثة الدعم":"إشعار جديد في WallpaperHub"),
         body:message||"لديك إشعار جديد",
-        url:String(type||"")==="community_support_escalation"&&fromUser
+        url:ownerSupportEvent&&fromUser
             ?"/community-appeal.html?user="+encodeURIComponent(String(fromUser))
-            :["community_appeal_update","community_support_user_message","community_support_owner_reply","community_support_ai_reply"].includes(String(type||""))?"/community-appeal.html":type==="new_wallpaper"&&wallpaperId?`/wallpaper.html?id=${encodeURIComponent(wallpaperId)}`:type==="social_poll_new"&&socialPostId?`/social.html?post=${encodeURIComponent(socialPostId)}`:"/notifications.html",
-        tag:`wh-${String(type||"notification")}-${String(data?.id||Date.now())}`
+            :isSupportNotification?"/community-appeal.html":type==="new_wallpaper"&&wallpaperId?"/wallpaper.html?id="+encodeURIComponent(wallpaperId):type==="social_poll_new"&&socialPostId?"/social.html?post="+encodeURIComponent(socialPostId):"/notifications.html",
+        tag:isSupportNotification?supportPushTag:"wh-"+notificationType+"-"+String(data?.id||Date.now())
     }).catch(()=>{});
     return saved;
 }
@@ -6358,6 +6368,42 @@ async function analyzeImageWithGemini(imageUrl){
 // ======================================
 // Mark Notification As Read
 // ======================================
+
+app.patch("/api/notifications/support/read",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        const recipientUID=String(user?.id||"").trim();
+        if(!recipientUID) return res.status(401).json({success:false,message:"يجب تسجيل الدخول"});
+
+        const ownerSide=isSupportOwner(user);
+        const conversationUserId=String(req.body?.conversationUserId||"").trim();
+        let supportTypes=[];
+        let query=supabase.from("notifications").update({is_read:true})
+            .eq("user_id",recipientUID).eq("is_read",false);
+
+        if(ownerSide){
+            supportTypes=["community_support_user_message","community_support_escalation"];
+            if(conversationUserId){
+                if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationUserId)){
+                    return res.status(400).json({success:false,message:"معرّف محادثة الدعم غير صالح"});
+                }
+                query=query.eq("from_user",conversationUserId);
+            }
+        }else{
+            if(conversationUserId) return res.status(403).json({success:false,message:"غير مصرح بتحديد محادثة عضو آخر"});
+            supportTypes=["community_appeal_update","community_support_owner_reply","community_support_ai_reply"];
+        }
+
+        const {data,error}=await query.in("type",supportTypes).select("id");
+        if(error) throw error;
+        return res.set("Cache-Control","no-store").json({
+            success:true,updated:Array.isArray(data)?data.length:0
+        });
+    }catch(error){
+        console.log("MARK SUPPORT THREAD NOTIFICATIONS READ ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر تحديد إشعارات محادثة الدعم كمقروءة"});
+    }
+});
 
 app.patch("/api/notifications/support-ai/read",async(req,res)=>{
     try{
