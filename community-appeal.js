@@ -27,6 +27,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   let timer=null;
   let sending=false;
   let loading=false;
+  const submittingForms=new Set();
 
   function toast(message){
     toastBox.textContent=String(message||"");
@@ -105,41 +106,127 @@ document.addEventListener("DOMContentLoaded",()=>{
     container.append(strip);
   }
 
+  async function copySupportProfileId(value){
+    const text=String(value||"").trim();
+    if(!text) return;
+    try{
+      if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+      else{
+        const field=document.createElement("textarea");
+        field.value=text;field.style.position="fixed";field.style.opacity="0";
+        document.body.append(field);field.select();
+        const copied=document.execCommand("copy");field.remove();
+        if(!copied) throw new Error("COPY_FAILED");
+      }
+      toast("تم نسخ معرّف الحساب");
+    }catch(error){toast("تعذر نسخ المعرّف");}
+  }
+
+  function addSupportFormField(container,labelText,value,options={}){
+    const label=document.createElement("label");label.className="support-form-field";
+    const title=document.createElement("span");title.textContent=labelText;
+    const field=document.createElement("input");
+    field.type=options.type||"text";field.value=String(value||"");
+    field.maxLength=options.maxLength||120;field.autocomplete=options.autocomplete||"off";
+    field.readOnly=Boolean(options.readOnly);field.required=Boolean(options.required);
+    if(options.readOnly) field.classList.add("readonly");
+    label.append(title,field);container.append(label);return field;
+  }
+
+  function renderBanAppealForm(message,wrap){
+    const data=message.message_data&&typeof message.message_data==="object"?message.message_data:{};
+    const fields=data.fields&&typeof data.fields==="object"?data.fields:{};
+    const completed=String(data.status||"pending")==="submitted";
+    const card=document.createElement("section");card.className="support-form-card";
+    const heading=document.createElement("div");heading.className="support-form-heading";
+    const icon=document.createElement("span");icon.className="material-icons-round";icon.textContent="fact_check";
+    const title=document.createElement("strong");title.textContent="استمارة مراجعة الحظر";
+    heading.append(icon,title);
+    const description=document.createElement("p");description.className="support-form-description";
+    description.textContent="راجع معلومات حسابك وأكمل البيانات المطلوبة لإرسال طلب المراجعة لفريق الدعم.";
+    card.append(heading,description);
+
+    const grid=document.createElement("div");grid.className="support-form-fields";
+    const fullName=addSupportFormField(grid,"الاسم الكامل",fields.fullName,{maxLength:120,autocomplete:"name",required:true,readOnly:isOwner||completed});
+    const username=addSupportFormField(grid,"اسم المستخدم",fields.username,{maxLength:80,autocomplete:"username",required:true,readOnly:isOwner||completed});
+    const email=addSupportFormField(grid,"البريد الإلكتروني",fields.email,{type:"email",maxLength:254,autocomplete:"email",required:true,readOnly:isOwner||completed});
+    const profileId=addSupportFormField(grid,"معرّف الحساب (UID)",fields.profileId,{maxLength:64,readOnly:true});
+    card.append(grid);
+
+    const actions=document.createElement("div");actions.className="support-form-id-actions";
+    const hint=document.createElement("span");hint.textContent="هذا المعرّف مرتبط بحسابك ولا يمكن تغييره.";
+    const copy=document.createElement("button");copy.type="button";copy.className="support-form-copy";
+    const copyIcon=document.createElement("span");copyIcon.className="material-icons-round";copyIcon.textContent="content_copy";
+    copy.append(copyIcon,document.createTextNode("نسخ المعرّف"));
+    copy.addEventListener("click",()=>copySupportProfileId(profileId.value));
+    actions.append(hint,copy);card.append(actions);
+
+    const footer=document.createElement("div");footer.className="support-form-footer";
+    const status=document.createElement("span");
+    status.className="support-form-status "+(completed?"submitted":"pending");
+    status.textContent=completed?"تم إرسال الاستمارة":"بانتظار تعبئة الاستمارة";
+    footer.append(status);
+    if(!isOwner&&!completed){
+      const submit=document.createElement("button");submit.type="button";submit.className="support-form-submit";submit.textContent="إرسال الاستمارة";
+      submit.addEventListener("click",async()=>{
+        const formId=Number(message.id);
+        if(!Number.isSafeInteger(formId)||formId<=0||submittingForms.has(formId)) return;
+        const values={fullName:fullName.value.trim(),username:username.value.trim().replace(/^@/,""),email:email.value.trim()};
+        if(!values.fullName||!values.username||!values.email){toast("أكمل الاسم واسم المستخدم والبريد الإلكتروني");return;}
+        if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email)){toast("تحقق من صحة البريد الإلكتروني");return;}
+        submittingForms.add(formId);submit.disabled=true;submit.textContent="جارٍ الإرسال...";
+        try{
+          const result=await api("/api/community/appeals/form-submission",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({formMessageId:formId,formData:values})
+          });
+          if(result.duplicate){toast("تم إرسال هذه الاستمارة من قبل");await load();return;}
+          if(result.formMessage){
+            const index=items.findIndex(item=>String(item.id)===String(formId));
+            if(index>=0) items[index]=result.formMessage;
+          }
+          if(result.message) items.push(result.message);
+          if(result.reply) items.push(result.reply);
+          render();toast("تم إرسال الاستمارة إلى فريق الدعم");
+        }catch(error){toast(error.message||"تعذر إرسال الاستمارة");submit.disabled=false;submit.textContent="إعادة المحاولة";}
+        finally{submittingForms.delete(formId);}
+      });
+      footer.append(submit);
+    }else if(isOwner&&!completed){
+      const waiting=document.createElement("span");waiting.className="support-form-owner-hint";waiting.textContent="بانتظار العضو لإكمال البيانات";footer.append(waiting);
+    }
+    card.append(footer);wrap.append(card);
+  }
+
+  function renderBanAppealSubmission(message,wrap){
+    const note=document.createElement("div");
+    note.className="support-form-submitted-note";
+    note.textContent="تم إرسال استمارة مراجعة الحظر إلى فريق الدعم.";
+    wrap.append(note);
+  }
+
   function render(){
     feed.replaceChildren();
     if(!items.length){
-      const empty=document.createElement("div");
-      empty.className="empty-conversation";
-      feed.append(empty);
-      return;
+      const empty=document.createElement("div");empty.className="empty-conversation";feed.append(empty);return;
     }
     items.forEach(message=>{
       const role=["user","owner","assistant"].includes(String(message.sender_role||""))?String(message.sender_role):"user";
       const sameSender=String(message.sender_id)===String(session?.user?.id);
       const mine=sameSender&&(role==="user"||(isOwner&&role==="owner"));
-      const wrap=document.createElement("article");
-      wrap.className="appeal-message sender-"+role+(mine?" mine":"");
-
-      const sender=document.createElement("span");
-      sender.className="sender sender-"+role;
+      const wrap=document.createElement("article");wrap.className="appeal-message sender-"+role+(mine?" mine":"");
+      const sender=document.createElement("span");sender.className="sender sender-"+role;
       sender.textContent=role==="assistant"?"مساعد الذكاء الاصطناعي":role==="owner"?(mine?"أنت":"فريق الدعم"):(mine?"أنت":"العضو");
-
       if(message.message){
-        const bubble=document.createElement("div");
-        bubble.className="bubble";
-        bubble.textContent=String(message.message);
-        wrap.append(sender,bubble);
-      }else{
-        wrap.append(sender);
-      }
-
+        const bubble=document.createElement("div");bubble.className="bubble";bubble.textContent=String(message.message);wrap.append(sender,bubble);
+      }else wrap.append(sender);
+      const messageType=String(message.message_type||"text");
+      if(messageType==="form"&&String(message.message_data?.formType||"")==="ban_appeal") renderBanAppealForm(message,wrap);
+      else if(messageType==="form_submission"&&String(message.message_data?.formType||"")==="ban_appeal") renderBanAppealSubmission(message,wrap);
       addMessageImages(wrap,message.attachments);
-
-      const time=document.createElement("span");
-      time.className="time";
+      const time=document.createElement("span");time.className="time";
       time.textContent=message.created_at?new Date(message.created_at).toLocaleString("ar"):"الآن";
-      wrap.append(time);
-      feed.append(wrap);
+      wrap.append(time);feed.append(wrap);
     });
     feed.scrollTop=feed.scrollHeight;
   }
