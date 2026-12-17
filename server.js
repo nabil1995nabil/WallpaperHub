@@ -1111,6 +1111,9 @@ app.post("/api/admin/session/logout",(req,res)=>{
     return res.json({success:true});
 });
 
+// Register the maintenance gate before public API routes. Keeping it after the
+// owner-only admin API gate means maintenance can never lock the owner out.
+app.use(siteMaintenanceRequestGate);
 
 function whRateLimitHash(scope,actor){
     return crypto.createHash("sha256")
@@ -4713,6 +4716,7 @@ app.use((req,res,next)=>{
 
 // ================= WallpaperHub Site Maintenance Control =================
 const SITE_MAINTENANCE_PAGE_CATALOG = Object.freeze([
+  {path:"index.html",label:"صفحة البداية"},
   {path:"home.html",label:"الصفحة الرئيسية"},
   {path:"explore.html",label:"صفحة اكتشف"},
   {path:"community.html",label:"صفحة المجتمع"},
@@ -4870,7 +4874,7 @@ function sendMaintenancePage(res,settings,kind,rule=null){
     .set("Retry-After","300").set("X-Robots-Tag","noindex, nofollow, noarchive")
     .type("html").end(buildSiteMaintenanceHtml({title,message,endsAt:end,kind}));
 }
-app.use(async(req,res,next)=>{
+async function siteMaintenanceRequestGate(req,res,next){
   const requestPath=String(req.path||"/");
   const isApi=requestPath.startsWith("/api/");
   const isDocument=isMaintenanceDocumentRequest(req);
@@ -4894,7 +4898,7 @@ app.use(async(req,res,next)=>{
     if(pageRule) return sendMaintenancePage(res,settings,"page",pageRule);
   }
   return next();
-});
+}
 // ================= End Site Maintenance Control =================
 
 
