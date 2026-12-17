@@ -14648,7 +14648,7 @@ async function notifyContactSupportEscalation(conversationUserId,userMessage,ass
         if(!data) throw new Error("CONTACT_SUPPORT_ESCALATION_UPDATE_MISSING");
         sendPushToUser(ownerUid,{type,preferences,title:"طلب تدخل الإدارة",body:message,
             url:"/community-appeal.html?user="+encodeURIComponent(memberId),
-            tag:"wh-community-support-escalation-"+String(data.id)}).catch(()=>{});
+            tag:"wh-support-thread-owner-"+memberId}).catch(()=>{});
         return notificationFromDb(data);
     }
     return createNotification({recipientUID:ownerUid,fromUser:memberId,type,message});
