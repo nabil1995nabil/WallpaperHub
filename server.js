@@ -273,7 +273,7 @@ function notificationPreferenceAllows(preferences,type){
  if(prefs.notifications===false||prefs.notificationsEnabled===false)return false;
  const normalized=String(type||"").toLowerCase();
  const reactions=new Set(["like","new_like","wallpaper_like","comment","new_comment","wallpaper_comment","comment_reply","comment_like","rating","wallpaper_rating","social_post_like","social_post_comment","social_like","social_comment"]);
- const announcements=new Set(["announcement","admin_announcement","site_update","wallpaperhub_announcement"]);
+ const announcements=new Set(["announcement","admin_announcement","site_update","wallpaperhub_announcement","site_maintenance"]);
  if(reactions.has(normalized)&&prefs.ratingsNotify===false)return false;
  if(announcements.has(normalized)&&prefs.updatesNotify===false)return false;
  return true;
@@ -655,12 +655,15 @@ function whSetOwnerCookie(res,userId){
     const token=whCreateOwnerCookieToken(userId);
     if(!token)return false;
     res.setHeader("Set-Cookie",WH_ADMIN_OWNER_COOKIE+"="+token+
-        "; Path=/admin; Max-Age="+WH_ADMIN_OWNER_COOKIE_TTL+
+        "; Path=/; Max-Age="+WH_ADMIN_OWNER_COOKIE_TTL+
         "; HttpOnly; Secure; SameSite=Strict");
     return true;
 }
 function whClearOwnerCookie(res){
-    res.setHeader("Set-Cookie",WH_ADMIN_OWNER_COOKIE+"=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict");
+    res.setHeader("Set-Cookie",[
+        WH_ADMIN_OWNER_COOKIE+"=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict",
+        WH_ADMIN_OWNER_COOKIE+"=; Path=/admin; Max-Age=0; HttpOnly; Secure; SameSite=Strict"
+    ]);
 }
 function whAdminPrivateNotFoundHtml(){
     return `<!doctype html>
@@ -2996,6 +2999,162 @@ app.get("/api/admin/me", async (req, res) => {
     }
 });
 
+app.get("/api/maintenance/status",async(req,res)=>{
+  const settings=await getSiteMaintenanceSettings();
+  return res.set("Cache-Control","no-store").json({
+    success:true,
+    siteActive:settings.site.active,
+    serverActive:settings.server.active,
+    siteTitle:settings.site.active?settings.site.title:"",
+    siteEndsAt:settings.site.active?settings.site.endsAt:null
+  });
+});
+
+app.get("/api/admin/maintenance",async(req,res)=>{
+  try{
+    const settings=await getSiteMaintenanceSettings(true);
+    return res.set("Cache-Control","private, no-store").json({
+      success:true,
+      settings,
+      pages:SITE_MAINTENANCE_PAGE_CATALOG
+    });
+  }catch(error){
+    console.error("ADMIN GET MAINTENANCE ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل إعدادات الصيانة."});
+  }
+});
+
+app.put("/api/admin/maintenance",async(req,res)=>{
+  try{
+    const body=req.body&&typeof req.body==="object"&&!Array.isArray(req.body)?req.body:{};
+    const siteStarts=normalizeMaintenanceDate(body.siteStartsAt);
+    const siteEnds=normalizeMaintenanceDate(body.siteEndsAt);
+    const serverStarts=normalizeMaintenanceDate(body.serverStartsAt);
+    const serverEnds=normalizeMaintenanceDate(body.serverEndsAt);
+    const validateWindow=(start,end)=>start.valid&&end.valid&&!(start.value&&end.value&&new Date(end.value)<=new Date(start.value));
+    if(!validateWindow(siteStarts,siteEnds)||!validateWindow(serverStarts,serverEnds)){
+      return res.status(400).json({success:false,message:"تحقق من تواريخ البداية والنهاية؛ يجب أن تكون النهاية بعد البداية."});
+    }
+    const rawRules=Array.isArray(body.pageRules)?body.pageRules:[];
+    if(rawRules.length>24) return res.status(400).json({success:false,message:"عدد الصفحات المحدد أكبر من الحد المسموح."});
+    const rules=cleanMaintenancePageRules(rawRules);
+    if(rules.length!==rawRules.filter(row=>row&&SITE_MAINTENANCE_PAGE_PATHS.has(String(row.path||"").trim().toLowerCase())).length){
+      return res.status(400).json({success:false,message:"إحدى قواعد الصفحات أو تواريخها غير صالحة."});
+    }
+    const payload={
+      id:1,
+      site_enabled:body.siteEnabled===true,
+      site_starts_at:siteStarts.value,
+      site_ends_at:siteEnds.value,
+      site_title:cleanMaintenanceText(body.siteTitle,100,"صيانة مجدولة")||"صيانة مجدولة",
+      site_message:cleanMaintenanceText(body.siteMessage,1200,"نعمل على تحسين WallpaperHub. سنعود إليكم قريباً."),
+      server_paused:body.serverPaused===true,
+      server_starts_at:serverStarts.value,
+      server_ends_at:serverEnds.value,
+      page_rules:rules,
+      updated_by:String(req.whSiteOwner?.id||"")||null,
+      updated_at:new Date().toISOString()
+    };
+    const {error}=await supabase.from("site_maintenance_settings").upsert(payload,{onConflict:"id"});
+    if(error) throw error;
+    siteMaintenanceCache={expiresAt:0,value:null};
+    const settings=await getSiteMaintenanceSettings(true);
+    return res.set("Cache-Control","no-store").json({success:true,settings});
+  }catch(error){
+    console.error("ADMIN SAVE MAINTENANCE ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر حفظ إعدادات الصيانة. تأكد من تطبيق ترحيل قاعدة البيانات."});
+  }
+});
+
+app.post("/api/admin/maintenance/notify",async(req,res)=>{
+  try{
+    const body=req.body&&typeof req.body==="object"&&!Array.isArray(req.body)?req.body:{};
+    const title=cleanMaintenanceText(body.title,100,"صيانة مجدولة")||"صيانة مجدولة";
+    const message=cleanMaintenanceText(body.message,1200,"سيتم إجراء صيانة على WallpaperHub.")||"سيتم إجراء صيانة على WallpaperHub.";
+    const targetType=String(body.targetType||"all")==="page"?"page":"all";
+    const targetPage=targetType==="page"?String(body.targetPage||"").trim().toLowerCase():"";
+    if(targetType==="page"&&!SITE_MAINTENANCE_PAGE_PATHS.has(targetPage)){
+      return res.status(400).json({success:false,message:"اختر صفحة صالحة لإشعار الصيانة."});
+    }
+    const starts=normalizeMaintenanceDate(body.startsAt);
+    const ends=normalizeMaintenanceDate(body.endsAt);
+    if(!starts.valid||!ends.valid||(starts.value&&ends.value&&new Date(ends.value)<=new Date(starts.value))){
+      return res.status(400).json({success:false,message:"وقت الصيانة غير صالح."});
+    }
+    const scheduleText=[
+      starts.value?"بداية الصيانة: "+new Date(starts.value).toLocaleString("ar-MA"):"",
+      ends.value?"النهاية المتوقعة: "+new Date(ends.value).toLocaleString("ar-MA"):""
+    ].filter(Boolean).join(" — ");
+    const pageLabel=targetType==="page"
+      ?SITE_MAINTENANCE_PAGE_CATALOG.find(page=>page.path===targetPage)?.label||targetPage
+      :"الموقع بالكامل";
+    const fullMessage=[message,"النطاق: "+pageLabel,scheduleText].filter(Boolean).join("\n").slice(0,1800);
+    const {data:profiles,error:profilesError}=await supabase.from("profiles")
+      .select("id").order("id",{ascending:true}).limit(10000);
+    if(profilesError) throw profilesError;
+    const ownerId=String(req.whSiteOwner?.id||"");
+    const recipientIds=[...new Set((profiles||[]).map(row=>String(row.id||"").trim()).filter(id=>id&&id!==ownerId))];
+    if(!recipientIds.length) return res.json({success:true,recipients:0,inserted:0,pushSent:0,message:"لا يوجد مستخدمون لاستلام الإشعار."});
+
+    const preferenceByUser=new Map();
+    for(let offset=0;offset<recipientIds.length;offset+=500){
+      const chunk=recipientIds.slice(offset,offset+500);
+      const {data:preferenceRows,error:preferenceError}=await supabase.from("user_settings")
+        .select("user_id,preferences").in("user_id",chunk);
+      if(preferenceError) throw preferenceError;
+      (preferenceRows||[]).forEach(row=>preferenceByUser.set(String(row.user_id),cleanUserSettingsPreferences(row.preferences||{})));
+    }
+    const recipients=recipientIds.filter(id=>notificationPreferenceAllows(preferenceByUser.get(id)||{},"site_maintenance"));
+    if(!recipients.length) return res.json({success:true,recipients:0,inserted:0,pushSent:0,message:"لم يسمح إعداد الإشعارات لدى المستخدمين بإرسال هذا التنبيه."});
+
+    const targetPath=targetType==="page"?"/"+targetPage:"/";
+    const now=Date.now()*1000;
+    let inserted=0;
+    for(let offset=0;offset<recipients.length;offset+=500){
+      const chunk=recipients.slice(offset,offset+500);
+      const rows=chunk.map((recipientUID,index)=>({
+        id:now+offset+index,
+        user_id:recipientUID,
+        from_user:ownerId,
+        type:"site_maintenance",
+        wallpaper_id:null,
+        comment_id:null,
+        community_message_id:null,
+        social_post_id:null,
+        maintenance_target:targetPath,
+        message:fullMessage,
+        is_read:false
+      }));
+      const {error:insertError}=await supabase.from("notifications").insert(rows);
+      if(insertError) throw insertError;
+      inserted+=rows.length;
+    }
+    let pushSent=0;
+    if(body.sendPush===true){
+      const pushResult=await sendPushToAll({
+        type:"site_maintenance",
+        title,
+        body:message,
+        url:targetPath,
+        tag:"wh-site-maintenance-"+(targetType==="page"?targetPage:"all")
+      },ownerId);
+      pushSent=Number(pushResult?.sent||0);
+    }
+    return res.set("Cache-Control","no-store").json({
+      success:true,
+      recipients:recipients.length,
+      inserted,
+      pushSent,
+      target:targetPath
+    });
+  }catch(error){
+    console.error("ADMIN SEND MAINTENANCE NOTICE ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر إرسال إشعار الصيانة. قد يكون جزء من الإشعارات أُرسل بالفعل؛ حدّث القائمة قبل إعادة المحاولة."});
+  }
+});
+
+
+
 
 
 
@@ -4552,6 +4711,193 @@ app.use((req,res,next)=>{
         .send(whAdminPrivateNotFoundHtml());
 });
 
+// ================= WallpaperHub Site Maintenance Control =================
+const SITE_MAINTENANCE_PAGE_CATALOG = Object.freeze([
+  {path:"home.html",label:"الصفحة الرئيسية"},
+  {path:"explore.html",label:"صفحة اكتشف"},
+  {path:"community.html",label:"صفحة المجتمع"},
+  {path:"notice.html",label:"صفحة الإشعارات"},
+  {path:"profile.html",label:"الملف الشخصي"},
+  {path:"wallpaper.html",label:"تفاصيل الخلفية"},
+  {path:"developers.html",label:"مركز المطورين"},
+  {path:"settings.html",label:"الإعدادات"},
+  {path:"social.html",label:"الصفحة الاجتماعية"},
+  {path:"monthly-book.html",label:"كتاب الشهر"},
+  {path:"virtual-gallery.html",label:"المعرض الافتراضي"},
+  {path:"photo-editor.html",label:"محرر الصور"}
+]);
+const SITE_MAINTENANCE_PAGE_PATHS = new Set(SITE_MAINTENANCE_PAGE_CATALOG.map(row=>row.path));
+const SITE_MAINTENANCE_CACHE_MS = 4000;
+let siteMaintenanceCache = {expiresAt:0,value:null};
+
+function normalizeMaintenanceDate(value){
+  if(value===null||value===undefined||String(value).trim()==="") return {valid:true,value:null};
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime())) return {valid:false,value:null};
+  return {valid:true,value:date.toISOString()};
+}
+function cleanMaintenanceText(value,maxLength,fallback=""){
+  return String(value??fallback).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g," ").replace(/\s+/g," ").trim().slice(0,maxLength);
+}
+function maintenanceWindowActive(enabled,startsAt,endsAt,now=Date.now()){
+  if(!enabled) return false;
+  const start=startsAt?new Date(startsAt).getTime():0;
+  const end=endsAt?new Date(endsAt).getTime():0;
+  if(start&&Number.isFinite(start)&&now<start) return false;
+  if(end&&Number.isFinite(end)&&now>=end) return false;
+  return true;
+}
+function maintenanceWindowState(enabled,startsAt,endsAt,now=Date.now()){
+  if(!enabled) return "off";
+  const start=startsAt?new Date(startsAt).getTime():0;
+  const end=endsAt?new Date(endsAt).getTime():0;
+  if(start&&Number.isFinite(start)&&now<start) return "scheduled";
+  if(end&&Number.isFinite(end)&&now>=end) return "ended";
+  return "active";
+}
+function cleanMaintenancePageRules(value){
+  const source=Array.isArray(value)?value:[];
+  const seen=new Set();
+  return source.filter(row=>row&&typeof row==="object"&&!Array.isArray(row)).map(row=>{
+    const pagePath=String(row.path||"").trim().toLowerCase();
+    if(!SITE_MAINTENANCE_PAGE_PATHS.has(pagePath)||seen.has(pagePath)) return null;
+    seen.add(pagePath);
+    const starts=normalizeMaintenanceDate(row.startsAt??row.starts_at);
+    const ends=normalizeMaintenanceDate(row.endsAt??row.ends_at);
+    if(!starts.valid||!ends.valid||(starts.value&&ends.value&&new Date(ends.value)<=new Date(starts.value))) return null;
+    return {
+      path:pagePath,
+      enabled:row.enabled===true,
+      startsAt:starts.value,
+      endsAt:ends.value,
+      message:cleanMaintenanceText(row.message,700,"هذه الصفحة متوقفة مؤقتاً لأعمال الصيانة.")
+    };
+  }).filter(Boolean);
+}
+function normalizeMaintenanceSettings(row){
+  const source=row&&typeof row==="object"?row:{};
+  const siteStart=normalizeMaintenanceDate(source.site_starts_at);
+  const siteEnd=normalizeMaintenanceDate(source.site_ends_at);
+  const serverStart=normalizeMaintenanceDate(source.server_starts_at);
+  const serverEnd=normalizeMaintenanceDate(source.server_ends_at);
+  const pageRules=cleanMaintenancePageRules(source.page_rules);
+  const now=Date.now();
+  return {
+    site:{
+      enabled:source.site_enabled===true,
+      startsAt:siteStart.value,
+      endsAt:siteEnd.value,
+      title:cleanMaintenanceText(source.site_title,100,"صيانة مجدولة"),
+      message:cleanMaintenanceText(source.site_message,1200,"نعمل على تحسين WallpaperHub. سنعود إليكم قريباً."),
+      state:maintenanceWindowState(source.site_enabled===true,siteStart.value,siteEnd.value,now),
+      active:maintenanceWindowActive(source.site_enabled===true,siteStart.value,siteEnd.value,now)
+    },
+    server:{
+      paused:source.server_paused===true,
+      startsAt:serverStart.value,
+      endsAt:serverEnd.value,
+      state:maintenanceWindowState(source.server_paused===true,serverStart.value,serverEnd.value,now),
+      active:maintenanceWindowActive(source.server_paused===true,serverStart.value,serverEnd.value,now)
+    },
+    pageRules:pageRules.map(rule=>({
+      ...rule,
+      state:maintenanceWindowState(rule.enabled,rule.startsAt,rule.endsAt,now),
+      active:maintenanceWindowActive(rule.enabled,rule.startsAt,rule.endsAt,now)
+    })),
+    updatedAt:source.updated_at||null,
+    updatedBy:source.updated_by||null
+  };
+}
+async function getSiteMaintenanceSettings(forceRefresh=false){
+  if(!forceRefresh&&siteMaintenanceCache.value&&siteMaintenanceCache.expiresAt>Date.now()){
+    return siteMaintenanceCache.value;
+  }
+  try{
+    const {data,error}=await supabase.from("site_maintenance_settings")
+      .select("id,site_enabled,site_starts_at,site_ends_at,site_title,site_message,server_paused,server_starts_at,server_ends_at,page_rules,updated_by,updated_at")
+      .eq("id",1).maybeSingle();
+    if(error) throw error;
+    const value=normalizeMaintenanceSettings(data||{});
+    siteMaintenanceCache={value,expiresAt:Date.now()+SITE_MAINTENANCE_CACHE_MS};
+    return value;
+  }catch(error){
+    console.error("SITE MAINTENANCE SETTINGS READ ERROR:",error?.message||error);
+    if(siteMaintenanceCache.value) return siteMaintenanceCache.value;
+    return normalizeMaintenanceSettings({});
+  }
+}
+function maintenanceEscapeHtml(value){
+  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[ch]));
+}
+function buildSiteMaintenanceHtml({title,message,startsAt=null,endsAt=null,kind="site"}){
+  const safeTitle=maintenanceEscapeHtml(title||"صيانة WallpaperHub");
+  const safeMessage=maintenanceEscapeHtml(message||"نعمل على تحسين تجربتك. سنعود قريباً.");
+  const until=endsAt?maintenanceEscapeHtml(new Date(endsAt).toLocaleString("ar-MA",{dateStyle:"full",timeStyle:"short"})):"";
+  const headline=kind==="server"?"خدمات الخادم تحت الصيانة":kind==="page"?"هذه الصفحة تحت الصيانة":"WallpaperHub في وضع الصيانة";
+  return "<!doctype html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex,nofollow,noarchive\"><meta name=\"theme-color\" content=\"#101a2d\"><title>"+safeTitle+" | WallpaperHub</title><style>"+
+    "*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Tahoma,Arial,sans-serif;background:#0c1424;color:#eef4ff}body{min-height:100vh;display:grid;place-items:center;padding:22px;overflow:hidden}body:before,body:after{content:\"\";position:fixed;width:360px;height:360px;border-radius:50%;filter:blur(100px);opacity:.2;pointer-events:none}body:before{background:#377ddd;top:-190px;right:-130px}body:after{background:#735ce5;bottom:-210px;left:-130px}main{position:relative;width:min(100%,560px);padding:clamp(25px,6vw,48px);border:1px solid rgba(176,198,233,.15);border-radius:28px;background:linear-gradient(145deg,rgba(25,40,64,.97),rgba(14,24,41,.98));box-shadow:0 30px 100px rgba(0,0,0,.42);text-align:center}.brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:26px;color:#cbd9ef;font-size:12px;font-weight:800;letter-spacing:1px}.mark{width:42px;height:42px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#477ddd,#7465d9);color:white;font-size:16px;box-shadow:0 9px 26px rgba(71,125,221,.24)}.symbol{width:70px;height:70px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid rgba(129,171,234,.23);border-radius:22px;background:rgba(66,116,190,.13);color:#a9c9fb;font-size:32px}small{display:block;color:#90a7c7;font-size:10px;font-weight:800;letter-spacing:2px}h1{margin:8px 0 0;color:#f5f8ff;font-size:clamp(22px,5vw,30px);line-height:1.5}h2{margin:6px 0 0;color:#9fc3fb;font-size:15px}p{margin:17px auto 0;max-width:440px;color:#bac8dc;font-size:14px;line-height:2.1;white-space:pre-wrap}.until{margin-top:23px;padding:12px 14px;border:1px solid rgba(127,164,218,.14);border-radius:13px;background:rgba(255,255,255,.035);color:#9fb4d3;font-size:11px}.footer{margin-top:28px;color:#627895;font-size:9px;letter-spacing:2px;font-weight:800}a{display:inline-flex;align-items:center;justify-content:center;margin-top:19px;min-height:42px;padding:0 20px;border-radius:11px;background:rgba(109,151,219,.13);border:1px solid rgba(140,177,235,.22);color:#d6e7ff;text-decoration:none;font-size:11px;font-weight:700}@media(max-width:480px){main{border-radius:21px}p{font-size:13px}}"+
+    "</style></head><body><main><div class=\"brand\"><span class=\"mark\">WH</span> WALLPAPERHUB MOROCCO</div><div class=\"symbol\">"+(kind==="server"?"⚙":kind==="page"?"◈":"✦")+"</div><small>MAINTENANCE MODE</small><h1>"+headline+"</h1><h2>"+safeTitle+"</h2><p>"+safeMessage+"</p>"+(until?"<div class=\"until\">العودة المتوقعة: "+until+"</div>":"")+(kind==="page"?"<a href=\"/home.html\">العودة إلى الصفحة الرئيسية</a>":"")+"<div class=\"footer\">شكراً لصبركم وثقتكم</div></main></body></html>";
+}
+function maintenanceDocumentKey(req){
+  let requested=String(req.path||"/").split("?")[0].split("#")[0];
+  try{requested=decodeURIComponent(requested);}catch(_error){}
+  requested=requested.replace(/\\/g,"/").replace(/\/+$/,"")||"/";
+  if(requested==="/") return "index.html";
+  let base=path.posix.basename(requested).toLowerCase();
+  if(!base.includes(".")) base+=".html";
+  return base;
+}
+function isMaintenanceDocumentRequest(req){
+  if(!["GET","HEAD"].includes(String(req.method||"").toUpperCase())) return false;
+  const pathname=String(req.path||"/");
+  if(pathname.startsWith("/api/")||pathname.startsWith("/admin/")) return false;
+  const last=path.posix.basename(pathname);
+  return pathname==="/"||/\.html?$/i.test(pathname)||!path.extname(last);
+}
+function isMaintenanceOwnerRequest(req){
+  if(req.whSiteOwner&&isSiteOwnerUser(req.whSiteOwner)) return true;
+  return whHasValidOwnerCookie(req);
+}
+function sendMaintenancePage(res,settings,kind,rule=null){
+  const title=kind==="server"?"توقف مؤقت لخدمات الخادم":kind==="page"?"صيانة الصفحة":settings.site.title;
+  const message=kind==="server"
+    ?"خدمات WallpaperHub غير متاحة مؤقتاً بسبب أعمال صيانة تقنية. سنعيد تشغيلها فور الانتهاء."
+    :kind==="page"
+      ?rule?.message||"هذه الصفحة متوقفة مؤقتاً لأعمال الصيانة. يمكنك العودة لاحقاً."
+      :settings.site.message;
+  const end=kind==="server"?settings.server.endsAt:kind==="page"?rule?.endsAt:settings.site.endsAt;
+  return res.status(503).set("Cache-Control","no-store, no-cache, must-revalidate")
+    .set("Retry-After","300").set("X-Robots-Tag","noindex, nofollow, noarchive")
+    .type("html").end(buildSiteMaintenanceHtml({title,message,endsAt:end,kind}));
+}
+app.use(async(req,res,next)=>{
+  const requestPath=String(req.path||"/");
+  const isApi=requestPath.startsWith("/api/");
+  const isDocument=isMaintenanceDocumentRequest(req);
+  if(!isApi&&!isDocument) return next();
+  if(requestPath==="/api/maintenance/status"||requestPath.startsWith("/api/admin/")) return next();
+  if(isMaintenanceOwnerRequest(req)) return next();
+  const settings=await getSiteMaintenanceSettings();
+  const now=Date.now();
+  const siteActive=maintenanceWindowActive(settings.site.enabled,settings.site.startsAt,settings.site.endsAt,now);
+  const serverActive=maintenanceWindowActive(settings.server.paused,settings.server.startsAt,settings.server.endsAt,now);
+  if(siteActive){
+    if(isApi) return res.status(503).set("Cache-Control","no-store").json({success:false,code:"SITE_MAINTENANCE",title:settings.site.title,message:settings.site.message,endsAt:settings.site.endsAt});
+    return sendMaintenancePage(res,settings,"site");
+  }
+  if(serverActive&&isApi){
+    return res.status(503).set("Cache-Control","no-store").json({success:false,code:"SERVER_MAINTENANCE",message:"خدمات الخادم متوقفة مؤقتاً للصيانة."});
+  }
+  if(isDocument){
+    const pageKey=maintenanceDocumentKey(req);
+    const pageRule=settings.pageRules.find(rule=>rule.path===pageKey&&maintenanceWindowActive(rule.enabled,rule.startsAt,rule.endsAt,now));
+    if(pageRule) return sendMaintenancePage(res,settings,"page",pageRule);
+  }
+  return next();
+});
+// ================= End Site Maintenance Control =================
+
+
 // Transform full-page HTML files served directly from the static directory.
 app.use((req,res,next)=>{
     if(req.method!=="GET" || !/\.html?$/i.test(String(req.path||""))) return next();
@@ -4947,6 +5293,7 @@ function notificationTitle(type){
     if(type === "community_mention") return "تمت الإشارة إليك في المجتمع 💙";
     if(type === "community_message_reaction") return "تفاعل جديد مع رسالتك ✨";
     if(type === "social_poll_new") return "تصويت جديد من المجتمع 🗳️";
+    if(type === "site_maintenance") return "إشعار صيانة من WallpaperHub 🛠️";
     return "إشعار جديد";
 }
 
@@ -4968,6 +5315,7 @@ function notificationFromDb(row, extra = {}){
         commentId: row.comment_id ?? extra.commentId ?? "",
         commentText: row.comment_text ?? extra.commentText ?? "",
         socialPostId: row.social_post_id ?? extra.socialPostId ?? "",
+        maintenanceTarget: row.maintenance_target ?? "",
         socialPostImageUrl: extra.socialPostImageUrl ?? "",
 
         // هوية مرسل الإشعار. يتم إثراؤها من profiles/comments بدلاً من
