@@ -319,7 +319,7 @@ document.addEventListener("DOMContentLoaded", () => {
         avatar:ownerSide?(actorRow.avatar||"assets/images/user.png"):"",
         supportGroup:true,
         supportGroupRole:ownerSide?"owner":"member",
-        supportConversationUserId,
+        supportConversationUserId:conversationUserId,
         supportCount:count,
         supportUserMessageCount:userMessages,
         supportAiReplyCount:aiReplies,
