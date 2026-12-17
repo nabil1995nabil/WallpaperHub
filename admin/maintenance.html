@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/admin/maintenance.css?v=20261217-maintenance-control-1">
+  <link rel="stylesheet" href="/admin/maintenance.css?v=20261217-maintenance-control-2">
 </head>
 <body class="maintenance-admin-page">
   <main class="maintenance-shell">
@@ -98,19 +98,31 @@
           <label class="field"><span>نطاق الإشعار</span><select id="notice-target-type"><option value="all">الموقع بالكامل</option><option value="page">صفحة معينة</option></select></label>
           <label class="field" id="notice-page-wrap" hidden><span>الصفحة المستهدفة</span><select id="notice-target-page"></select></label>
           <label class="field"><span>عنوان الإشعار</span><input id="notice-title" maxlength="100" required value="صيانة مجدولة على WallpaperHub"></label>
+          <label class="field"><span>موعد إرسال الإشعار</span><input id="notice-scheduled" type="datetime-local" required></label>
           <label class="field"><span>بداية الصيانة</span><input id="notice-start" type="datetime-local"></label>
           <label class="field"><span>نهاية الصيانة المتوقعة</span><input id="notice-end" type="datetime-local"></label>
           <label class="field field-wide"><span>رسالة الإشعار</span><textarea id="notice-message" rows="4" maxlength="1200" required placeholder="اكتب تفاصيل الصيانة وسببها والصفحات المتأثرة..."></textarea></label>
         </div>
         <div class="notice-options">
           <label class="check-option"><input id="notice-push" type="checkbox" checked><span><b>إرسال إشعار للهاتف</b><small>إلى الأجهزة التي تسمح إعداداتها باستقبال الإشعارات.</small></span></label>
-          <span class="hint">يُرسل الإشعار فور الضغط على الزر، ويذكر وقت بداية الصيانة ونهايتها. يصل للمستخدمين الذين سمحوا بإشعارات التحديث، ويتضمن رابط الصفحة أو الموقع المستهدف.</span>
+          <span class="hint">يُحفظ الإشعار في قائمة انتظار آمنة، ويرسله مجدول قاعدة البيانات تلقائياً عند الموعد المحدد. عند اختيار «إرسال الآن» يبدأ الإرسال في دورة المجدول التالية.</span>
         </div>
         <div class="notice-actions">
           <span id="notice-result" class="inline-result" role="status"></span>
-          <button id="send-maintenance-notice" type="submit">إرسال إشعار الصيانة <span>↗</span></button>
+          <button id="send-maintenance-notice" type="submit">جدولة الإشعار <span>↗</span></button>
+          <button id="send-maintenance-notice-now" class="secondary-notice-button" type="button">إرسال الآن <span>↗</span></button>
         </div>
       </form>
+    </section>
+
+    <section class="control-section scheduled-queue-section">
+      <div class="section-title">
+        <div><small>SCHEDULED DELIVERY / 05</small><h2>سجل إشعارات الصيانة</h2><p>تابع الإشعارات التي تنتظر موعدها أو أُرسلت أو فشلت.</p></div>
+        <button id="refresh-notice-queue" class="refresh-button" type="button">↻ تحديث السجل</button>
+      </div>
+      <div id="maintenance-notice-queue" class="maintenance-notice-queue">
+        <div class="loading-panel">جارٍ تحميل إشعارات الصيانة...</div>
+      </div>
     </section>
 
     <footer class="maintenance-footer"><span>WALLPAPERHUB / ADMIN OPERATIONS</span><a href="/admin/admin.html">العودة إلى لوحة القيادة ↑</a></footer>
@@ -118,6 +130,6 @@
   </main>
 
   <script type="module" src="/admin/admin-auth.js"></script>
-  <script type="module" src="/admin/maintenance.js?v=20261217-maintenance-control-1"></script>
+  <script type="module" src="/admin/maintenance.js?v=20261217-maintenance-control-2"></script>
 </body>
 </html>
