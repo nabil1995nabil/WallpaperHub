@@ -6521,7 +6521,8 @@ app.get(
                 .from("notifications")
                 .select("*")
                 .eq("user_id", recipientUID)
-                .order("created_at", { ascending: false });
+                .order("created_at", { ascending: false })
+                .limit(500);
 
             if(error) throw error;
 
@@ -13165,7 +13166,8 @@ await supabase
 {
 ascending:false
 }
-);
+)
+.limit(100);
 
 
 
