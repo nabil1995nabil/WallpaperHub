@@ -14715,7 +14715,18 @@ function detectContactSupportFormType(message,messageType="text"){
   const supportContext=/(بخصوص|بسبب|حساب|مشكل|مشكله|مراجعه|اعتراض|استئناف|رفع|فك|توقيف|توقف|تم|تعرضت|نهضر|سبب|علاش|appeal|review|unban|unblock|account|problem|issue|my account|i was)/i.test(text);
   return banTopic&&supportContext?"ban_appeal":"";
 }
-function getContactSupportBanFormFields(control){
+function formatContactSupportBanDuration(milliseconds){
+  const seconds=Math.max(0,Math.round(Number(milliseconds||0)/1000));
+  const days=Math.floor(seconds/86400);
+  const hours=Math.floor((seconds%86400)/3600);
+  const minutes=Math.floor((seconds%3600)/60);
+  const parts=[];
+  if(days) parts.push(days+" "+(days===1?"يوم":"أيام"));
+  if(hours) parts.push(hours+" "+(hours===1?"ساعة":"ساعات"));
+  if(!days&&!hours&&minutes) parts.push(minutes+" "+(minutes===1?"دقيقة":"دقائق"));
+  return parts.join(" و ")||"أقل من دقيقة";
+}
+async function getContactSupportBanFormFields(control,userId){
   const active=String(control?.status||"").toLowerCase()==="banned";
   if(!active){
     return {
@@ -14728,9 +14739,33 @@ function getContactSupportBanFormFields(control){
   const banType=String(control?.ban_type||"").toLowerCase()==="permanent"?"permanent":"temporary";
   const untilDate=control?.ban_until?new Date(control.ban_until):null;
   const banUntil=untilDate&&Number.isFinite(untilDate.getTime())?untilDate.toISOString():"";
+  let banDuration=banType==="permanent"?"حظر دائم":banUntil?"حظر مؤقت":"حظر مؤقت — تاريخ الانتهاء غير متوفر";
+  if(banType==="temporary"&&banUntil&&userId){
+    try{
+      const {data:auditRows,error:auditError}=await supabase.from("admin_audit_logs")
+        .select("created_at,details")
+        .eq("target_user_id",String(userId))
+        .eq("action","change_user_status")
+        .order("created_at",{ascending:false}).limit(20);
+      if(auditError) throw auditError;
+      const banEvent=(auditRows||[]).find(row=>{
+        const before=row.details?.before&&typeof row.details.before==="object"?row.details.before:{};
+        const after=row.details?.after&&typeof row.details.after==="object"?row.details.after:{};
+        return String(after.status||"")==="banned"&&String(before.status||"")!=="banned"&&
+          String(after.ban_type||"")==="temporary"&&String(after.ban_until||"")===String(control.ban_until||"");
+      });
+      const startedAt=banEvent?.created_at?new Date(banEvent.created_at).getTime():NaN;
+      const endsAt=untilDate?.getTime()||NaN;
+      if(Number.isFinite(startedAt)&&Number.isFinite(endsAt)&&endsAt>startedAt){
+        banDuration="حظر مؤقت — المدة المسجلة: "+formatContactSupportBanDuration(endsAt-startedAt);
+      }
+    }catch(auditError){
+      console.log("CONTACT SUPPORT BAN DURATION AUDIT ERROR:",auditError?.message||auditError);
+    }
+  }
   return {
     banReason:String(control?.ban_reason||"لم يُسجّل سبب للحظر في لوحة الإدارة.").trim().slice(0,500),
-    banDuration:banType==="permanent"?"حظر دائم":banUntil?"حظر مؤقت":"حظر مؤقت — تاريخ الانتهاء غير متوفر",
+    banDuration,
     banType,
     banUntil
   };
@@ -14754,12 +14789,13 @@ async function getContactSupportFormDefaults(userId){
     console.log("CONTACT SUPPORT BAN PREFILL ERROR:",error?.message||error);
   }
   const metadata=authUser?.user_metadata&&typeof authUser.user_metadata==="object"?authUser.user_metadata:{};
+  const banFields=await getContactSupportBanFormFields(control,memberId);
   return {
     fullName:String(profile.full_name||metadata.full_name||metadata.name||"").trim().slice(0,120),
     username:String(profile.username||metadata.username||"").trim().replace(/^@/,"").slice(0,80),
     email:String(authUser?.email||"").trim().slice(0,254),
     profileId:memberId,
-    ...getContactSupportBanFormFields(control)
+    ...banFields
   };
 }
 function cleanContactSupportFormText(value,maxLength){
@@ -15134,7 +15170,7 @@ app.post("/api/community/appeals/form-submission",async(req,res)=>{
       ?formMessage.message_data.fields:{};
     let currentBanFields={};
     if(!storedFields.banDuration||!storedFields.banType){
-      try{currentBanFields=getContactSupportBanFormFields(await getUserAdminControl(conversationUserId));}
+      try{currentBanFields=await getContactSupportBanFormFields(await getUserAdminControl(conversationUserId),conversationUserId);}
       catch(banError){console.log("BAN APPEAL SUBMISSION SNAPSHOT ERROR:",banError?.message||banError);}
     }
     // Ban details come from the server-created form snapshot, never from editable client input.
