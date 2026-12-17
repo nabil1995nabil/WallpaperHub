@@ -14726,7 +14726,8 @@ function getContactSupportBanFormFields(control){
     };
   }
   const banType=String(control?.ban_type||"").toLowerCase()==="permanent"?"permanent":"temporary";
-  const banUntil=control?.ban_until?new Date(control.ban_until).toISOString():"";
+  const untilDate=control?.ban_until?new Date(control.ban_until):null;
+  const banUntil=untilDate&&Number.isFinite(untilDate.getTime())?untilDate.toISOString():"";
   return {
     banReason:String(control?.ban_reason||"لم يُسجّل سبب للحظر في لوحة الإدارة.").trim().slice(0,500),
     banDuration:banType==="permanent"?"حظر دائم":banUntil?"حظر مؤقت":"حظر مؤقت — تاريخ الانتهاء غير متوفر",
