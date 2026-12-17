@@ -13,6 +13,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let lastNotificationIds = new Set();
   let initialized = false;
   let audioUnlocked = false;
+  let notificationLoadInFlight = false;
+  let notificationLoadQueued = false;
+  let notificationLoadQueuedCheckNew = false;
 
   const audio = $("#notification-audio");
   function readWallpaperSettings(){
@@ -529,33 +532,42 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadUserNotifications({checkNew=true}={}) {
-    if(readWallpaperSettings().notifications===false || readWallpaperSettings().notificationsEnabled===false){
-      notifications=[];
-      render();
-      setConnection(false,"مركز الإشعارات متوقف من الإعدادات");
-      return true;
+    if(notificationLoadInFlight){
+      notificationLoadQueued=true;
+      notificationLoadQueuedCheckNew=notificationLoadQueuedCheckNew||Boolean(checkNew);
+      return false;
     }
+    notificationLoadInFlight=true;
     try {
-      const session = await getSession();
-      currentUser = session?.user || null;
-      if (!currentUser) {
-        notifications = [];
+      if(readWallpaperSettings().notifications===false || readWallpaperSettings().notificationsEnabled===false){
+        notifications=[];
+        lastNotificationIds=new Set();
         render();
-        setConnection(false, "سجل الدخول لرؤية إشعاراتك");
+        setConnection(false,"مركز الإشعارات متوقف من الإعدادات");
+        return true;
+      }
+      const session=await getSession();
+      currentUser=session?.user||null;
+      if(!currentUser){
+        notifications=[];
+        lastNotificationIds=new Set();
+        render();
+        setConnection(false,"سجل الدخول لرؤية إشعاراتك");
         return true;
       }
 
-      const r = await fetch("/api/notifications", {
+      const r=await fetch("/api/notifications",{
         cache:"no-store",
         headers:{Authorization:`Bearer ${session.access_token}`}
       });
-      if (!r.ok) throw new Error(`NOTIFICATIONS_API_${r.status}`);
-      const data = await r.json();
-      const next = Array.isArray(data) ? data : [];
+      if(!r.ok) throw new Error(`NOTIFICATIONS_API_${r.status}`);
+      const data=await r.json();
+      const next=Array.isArray(data)?data:[];
+      const nextIds=new Set(next.map(n=>String(n.id||"")).filter(Boolean));
 
-      if (checkNew && initialized) {
-        const fresh = next.filter(n => n.id && !lastNotificationIds.has(String(n.id)));
-        if (fresh.length) {
+      if(checkNew&&initialized){
+        const fresh=next.filter(n=>n.id&&!lastNotificationIds.has(String(n.id)));
+        if(fresh.length){
           const freshDisplay=collapseSupportNotifications(fresh);
           await playNotificationSound();
           showToast(freshDisplay.length===1
@@ -565,20 +577,27 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      notifications = next;
-      lastNotificationIds = new Set(notifications.map(n => String(n.id)));
-      initialized = true;
-      setConnection(true, "مزامنة مباشرة");
+      notifications=next;
+      lastNotificationIds=nextIds;
+      initialized=true;
+      setConnection(true,"مزامنة مباشرة");
       render();
       return true;
-    } catch (e) {
-      console.error("USER NOTIFICATIONS ERROR:", e);
-      setConnection(false, "تعذر مزامنة الإشعارات");
-      if (!notifications.length) render();
+    }catch(error){
+      console.error("USER NOTIFICATIONS ERROR:",error);
+      setConnection(false,"تعذر مزامنة الإشعارات");
+      if(!notifications.length) render();
       return false;
+    }finally{
+      notificationLoadInFlight=false;
+      if(notificationLoadQueued){
+        const queuedCheckNew=notificationLoadQueuedCheckNew;
+        notificationLoadQueued=false;
+        notificationLoadQueuedCheckNew=false;
+        Promise.resolve().then(()=>loadUserNotifications({checkNew:queuedCheckNew}));
+      }
     }
   }
-
   async function markRead(card) {
     const id = String(card?.dataset?.notificationId || "").trim();
     if (!id || !card.classList.contains("unread")) return;
