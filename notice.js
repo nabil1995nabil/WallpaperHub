@@ -133,6 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (["wallpaper_mention","community_mention"].includes(value)) return "mention";
     if (["follow","user_follow","new_follower","new_follow","follow_user","user_followed"].includes(value)) return "follow";
     if (value === "new_wallpaper") return "wallpaper";
+    if (value === "site_maintenance") return "admin";
     if (value.startsWith("community_")) return "community";
     if (["account_verified","account_unverified","account_banned","account_unbanned","account_disabled","account_enabled","role_changed","admin_warning","medal_awarded","medal_removed","content_removed"].includes(value)) return "account";
     return "other";
@@ -150,13 +151,17 @@ document.addEventListener("DOMContentLoaded", () => {
     const content = escapeHTML(notif.content || "");
     const commentText = escapeHTML(notif.commentText || "");
     const date = escapeHTML(notif.date || "الآن");
-    const userName = escapeHTML(type === "content_removed" ? "إدارة WallpaperHub" : (notif.userName || "مستخدم"));
+    const userName = escapeHTML(type === "content_removed" || type === "site_maintenance" ? "إدارة WallpaperHub" : (notif.userName || "مستخدم"));
 
     let category, badge, indicator, quote = "";
     if (type === "wallpaper_like") { category="like"; badge="❤️"; indicator="like-indicator"; }
     else if (type === "comment_like") { category="like"; badge="❤️"; indicator="like-indicator"; quote=`<div class="comment-quote">"${commentText}"</div>`; }
     else if (type === "wallpaper_comment") { category="comment"; badge="💬"; indicator=""; quote=`<div class="comment-quote">💬 ${commentText || "تعليق جديد"}</div>`; }
     else if (type === "wallpaper_mention") { category="mention"; badge="@"; indicator="mention-indicator"; quote=`<div class="comment-quote mention-comment">💬 ${formatMentionText(notif.commentText || "تمت الإشارة إليك في تعليق")}</div>`; }
+    else if (type === "site_maintenance") {
+      category="admin"; badge="🛠️"; indicator="";
+      quote=`<div class="comment-quote">${escapeHTML("إشعار رسمي بخصوص أعمال الصيانة في WallpaperHub.")}</div>`;
+    }
     else if (type === "content_removed") {
       category="account"; badge="🛡️"; indicator="";
       const rawMessage=String(notif.content || notif.message || "");
@@ -169,6 +174,7 @@ document.addEventListener("DOMContentLoaded", () => {
       category = typeCategory(type);
       const labels = {
         new_wallpaper:["wallpaper","🖼️","خلفية جديدة"],
+        site_maintenance:["admin","🛠️","إشعار صيانة من WallpaperHub"],
         comment_reply:["comment","↩️","رد على تعليقك"],
         account_verified:["account","✓","تم توثيق حسابك"],
         account_unverified:["account","⚠️","تحديث حالة التوثيق"],
@@ -192,9 +198,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const contentHTML = type === "content_removed"
       ? escapeHTML(String(notif.content || notif.message || "تم حذف منشور من قبل الإدارة.").split(/\r?\n/)[0])
-      : type === "wallpaper_mention"
+      : type === "site_maintenance"
+        ? content
+        : type === "wallpaper_mention"
         ? formatMentionText(content || "أشار إليك في تعليق")
         : (content || (type==="wallpaper_comment" ? "علق على خلفيتك" : type==="comment_like" ? "أعجب بتعليقك" : "أعجب بخلفيتك"));
+
+    const rawMaintenanceTarget=String(notif.maintenanceTarget||notif.maintenance_target||"").trim();
+    const maintenanceTarget=/^\/(?:[A-Za-z0-9._-]+\/?)*$/.test(rawMaintenanceTarget)
+      ?rawMaintenanceTarget:"";
+    const maintenanceAction=type==="site_maintenance"&&maintenanceTarget
+      ?`<button type="button" class="notification-maintenance-btn" data-maintenance-target="${escapeHTML(maintenanceTarget)}">فتح الصفحة المتأثرة</button>`
+      :"";
 
     return {
       category,
@@ -212,6 +227,7 @@ document.addEventListener("DOMContentLoaded", () => {
             فتح الخلفية
             <span>${wallpaperTitle}</span>
           </button>` : ""}
+          ${maintenanceAction}
           <div class="notif-meta">${date}</div>
         </div>
         <button class="card-check-read" type="button" title="تحديد كمقروء" aria-label="تحديد كمقروء">
@@ -743,6 +759,13 @@ document.addEventListener("DOMContentLoaded", () => {
       const card=communityBtn.closest(".notif-card");
       await markRead(card);
       location.href=communityBtn.dataset.communityTarget || "community.html";
+      return;
+    }
+    const maintenanceBtn=e.target.closest(".notification-maintenance-btn");
+    if(maintenanceBtn){
+      const card=maintenanceBtn.closest(".notif-card");
+      await markRead(card);
+      location.href=maintenanceBtn.dataset.maintenanceTarget||"/";
       return;
     }
     const wallpaperBtn=e.target.closest(".notification-wallpaper-btn");
