@@ -1406,6 +1406,9 @@ app.use(
     }
 );
 
+// Apply global/page maintenance gates before public API routes and document delivery.
+app.use(siteMaintenanceRequestGate);
+
 
 
 // ======================================
@@ -3069,6 +3072,206 @@ app.put("/api/admin/maintenance",async(req,res)=>{
   }
 });
 
+async function deliverMaintenanceNoticeRecord(notice){
+  const ownerId=String(notice.created_by||whGetSiteOwnerUid()||"");
+  const targetType=String(notice.target_type||"all")==="page"?"page":"all";
+  const targetPage=targetType==="page"?String(notice.target_page||""):"";
+  if(targetType==="page"&&!SITE_MAINTENANCE_PAGE_PATHS.has(targetPage)){
+    throw new Error("MAINTENANCE_NOTICE_INVALID_TARGET");
+  }
+  const targetPath=targetType==="page"?"/"+targetPage:"/";
+  const pageLabel=targetType==="page"
+    ?SITE_MAINTENANCE_PAGE_CATALOG.find(page=>page.path===targetPage)?.label||targetPage
+    :"الموقع بالكامل";
+  const scheduleText=[
+    notice.maintenance_starts_at?"بداية الصيانة: "+new Date(notice.maintenance_starts_at).toLocaleString("ar-MA"):"",
+    notice.maintenance_ends_at?"النهاية المتوقعة: "+new Date(notice.maintenance_ends_at).toLocaleString("ar-MA"):""
+  ].filter(Boolean).join(" — ");
+  const fullMessage=[notice.message,"النطاق: "+pageLabel,scheduleText].filter(Boolean).join("\n").slice(0,1800);
+
+  const users=await listAllAuthUsers();
+  const recipientIds=[...new Set((users||[])
+    .map(user=>String(user?.id||"").trim())
+    .filter(id=>id&&id!==ownerId))];
+  const preferenceByUser=new Map();
+  for(let offset=0;offset<recipientIds.length;offset+=500){
+    const chunk=recipientIds.slice(offset,offset+500);
+    const {data,error}=await supabase.from("user_settings")
+      .select("user_id,preferences").in("user_id",chunk);
+    if(error) throw error;
+    (data||[]).forEach(row=>preferenceByUser.set(
+      String(row.user_id),cleanUserSettingsPreferences(row.preferences||{})
+    ));
+  }
+  const recipients=recipientIds.filter(id=>
+    notificationPreferenceAllows(preferenceByUser.get(id)||{},"site_maintenance")
+  );
+  let inserted=0;
+  for(let offset=0;offset<recipients.length;offset+=400){
+    const chunk=recipients.slice(offset,offset+400);
+    const baseId=Date.now()*1000+Number(notice.id||0)*10000+offset;
+    const rows=chunk.map((recipientUID,index)=>({
+      id:baseId+index,
+      user_id:recipientUID,
+      from_user:ownerId,
+      type:"site_maintenance",
+      wallpaper_id:null,
+      comment_id:null,
+      community_message_id:null,
+      social_post_id:null,
+      maintenance_target:targetPath,
+      maintenance_notice_id:Number(notice.id),
+      message:fullMessage,
+      is_read:false
+    }));
+    const {data,error}=await supabase.from("notifications")
+      .upsert(rows,{onConflict:"maintenance_notice_id,user_id",ignoreDuplicates:true})
+      .select("id");
+    if(error) throw error;
+    inserted+=(data||[]).length;
+  }
+  let pushSent=0;
+  if(notice.send_push===true){
+    const result=await sendPushToAll({
+      type:"site_maintenance",
+      title:String(notice.title||"صيانة مجدولة"),
+      body:String(notice.message||"سيتم إجراء صيانة على WallpaperHub."),
+      url:targetPath,
+      tag:"wh-site-maintenance-notice-"+String(notice.id)
+    },ownerId);
+    pushSent=Number(result?.sent||0);
+  }
+  return {recipients:recipients.length,inserted,pushSent,target:targetPath};
+}
+
+app.get("/api/admin/maintenance/notices",async(req,res)=>{
+  try{
+    const {data,error}=await supabase.from("site_maintenance_notice_queue")
+      .select("id,target_type,target_page,title,message,scheduled_at,maintenance_starts_at,maintenance_ends_at,send_push,status,recipients_count,inserted_count,push_sent,error_message,created_at,updated_at,sent_at")
+      .order("scheduled_at",{ascending:false}).limit(100);
+    if(error) throw error;
+    return res.set("Cache-Control","private, no-store").json({success:true,notices:data||[]});
+  }catch(error){
+    console.error("ADMIN GET MAINTENANCE NOTICES ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر تحميل سجل إشعارات الصيانة."});
+  }
+});
+
+app.post("/api/admin/maintenance/notices",async(req,res)=>{
+  try{
+    const body=req.body&&typeof req.body==="object"&&!Array.isArray(req.body)?req.body:{};
+    const title=cleanMaintenanceText(body.title,100,"")||"";
+    const message=cleanMaintenanceText(body.message,1200,"")||"";
+    if(!title||!message) return res.status(400).json({success:false,message:"عنوان الإشعار ونصه مطلوبان."});
+    const targetType=String(body.targetType||"all")==="page"?"page":"all";
+    const targetPage=targetType==="page"?String(body.targetPage||"").trim().toLowerCase():"";
+    if(targetType==="page"&&!SITE_MAINTENANCE_PAGE_PATHS.has(targetPage)){
+      return res.status(400).json({success:false,message:"اختر صفحة صالحة لإشعار الصيانة."});
+    }
+    const scheduled=normalizeMaintenanceDate(body.scheduledAt);
+    const starts=normalizeMaintenanceDate(body.maintenanceStartsAt);
+    const ends=normalizeMaintenanceDate(body.maintenanceEndsAt);
+    if(!scheduled.valid||!scheduled.value||!starts.valid||!ends.valid||
+       (starts.value&&ends.value&&new Date(ends.value)<=new Date(starts.value))){
+      return res.status(400).json({success:false,message:"راجع موعد الإرسال وبداية ونهاية الصيانة."});
+    }
+    const {data,error}=await supabase.from("site_maintenance_notice_queue").insert({
+      created_by:String(req.whSiteOwner?.id||"")||null,
+      target_type:targetType,
+      target_page:targetType==="page"?targetPage:null,
+      title,message,scheduled_at:scheduled.value,
+      maintenance_starts_at:starts.value,
+      maintenance_ends_at:ends.value,
+      send_push:body.sendPush===true,
+      status:"scheduled"
+    }).select("*").single();
+    if(error) throw error;
+    return res.status(201).set("Cache-Control","no-store").json({success:true,notice:data});
+  }catch(error){
+    console.error("ADMIN SCHEDULE MAINTENANCE NOTICE ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر جدولة إشعار الصيانة."});
+  }
+});
+
+app.patch("/api/admin/maintenance/notices/:id/cancel",async(req,res)=>{
+  try{
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<=0) return res.status(400).json({success:false,message:"معرّف الإشعار غير صالح."});
+    const {data,error}=await supabase.from("site_maintenance_notice_queue")
+      .update({status:"cancelled",updated_at:new Date().toISOString()})
+      .eq("id",id).eq("status","scheduled").select("id,status").maybeSingle();
+    if(error) throw error;
+    if(!data) return res.status(409).json({success:false,message:"لا يمكن إلغاء إشعار بدأ إرساله أو أُرسل مسبقاً."});
+    return res.json({success:true,notice:data});
+  }catch(error){
+    console.error("ADMIN CANCEL MAINTENANCE NOTICE ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر إلغاء الإشعار."});
+  }
+});
+
+app.post("/api/admin/maintenance/notices/:id/retry",async(req,res)=>{
+  try{
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<=0) return res.status(400).json({success:false,message:"معرّف الإشعار غير صالح."});
+    const {data,error}=await supabase.from("site_maintenance_notice_queue")
+      .update({status:"scheduled",scheduled_at:new Date().toISOString(),error_message:"",updated_at:new Date().toISOString()})
+      .eq("id",id).eq("status","failed").select("id,status,scheduled_at").maybeSingle();
+    if(error) throw error;
+    if(!data) return res.status(409).json({success:false,message:"يمكن إعادة المحاولة للإشعارات الفاشلة فقط."});
+    return res.json({success:true,notice:data});
+  }catch(error){
+    console.error("ADMIN RETRY MAINTENANCE NOTICE ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"تعذر إعادة جدولة الإشعار."});
+  }
+});
+
+app.get("/api/cron/maintenance-notices",async(req,res)=>{
+  const expected=String(process.env.MAINTENANCE_CRON_SECRET||"").trim();
+  const supplied=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"").trim();
+  if(!expected||!supplied){
+    return res.status(503).json({success:false,message:"Scheduled maintenance dispatcher is not configured."});
+  }
+  const a=Buffer.from(supplied),b=Buffer.from(expected);
+  if(a.length!==b.length||!crypto.timingSafeEqual(a,b)){
+    return res.status(404).json({success:false});
+  }
+  try{
+    const now=new Date().toISOString();
+    const {data:due,error}=await supabase.from("site_maintenance_notice_queue")
+      .select("*").eq("status","scheduled").lte("scheduled_at",now)
+      .order("scheduled_at",{ascending:true}).limit(5);
+    if(error) throw error;
+    let processed=0,failed=0,inserted=0;
+    for(const candidate of due||[]){
+      const {data:claimed,error:claimError}=await supabase.from("site_maintenance_notice_queue")
+        .update({status:"sending",updated_at:new Date().toISOString()})
+        .eq("id",candidate.id).eq("status","scheduled").select("*").maybeSingle();
+      if(claimError) throw claimError;
+      if(!claimed) continue;
+      try{
+        const result=await deliverMaintenanceNoticeRecord(claimed);
+        const {error:finishError}=await supabase.from("site_maintenance_notice_queue").update({
+          status:"sent",recipients_count:result.recipients,inserted_count:result.inserted,
+          push_sent:result.pushSent,error_message:"",sent_at:new Date().toISOString(),
+          updated_at:new Date().toISOString()
+        }).eq("id",claimed.id);
+        if(finishError) throw finishError;
+        processed++;inserted+=result.inserted;
+      }catch(dispatchError){
+        failed++;
+        await supabase.from("site_maintenance_notice_queue").update({
+          status:"failed",error_message:cleanMaintenanceText(dispatchError?.message||dispatchError,500,"Dispatch failed"),
+          updated_at:new Date().toISOString()
+        }).eq("id",claimed.id);
+      }
+    }
+    return res.set("Cache-Control","no-store").json({success:true,processed,failed,inserted});
+  }catch(error){
+    console.error("MAINTENANCE NOTICE CRON ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"Maintenance notice dispatcher failed."});
+  }
+});
+
 app.post("/api/admin/maintenance/notify",async(req,res)=>{
   try{
     const body=req.body&&typeof req.body==="object"&&!Array.isArray(req.body)?req.body:{};
@@ -3092,11 +3295,9 @@ app.post("/api/admin/maintenance/notify",async(req,res)=>{
       ?SITE_MAINTENANCE_PAGE_CATALOG.find(page=>page.path===targetPage)?.label||targetPage
       :"الموقع بالكامل";
     const fullMessage=[message,"النطاق: "+pageLabel,scheduleText].filter(Boolean).join("\n").slice(0,1800);
-    const {data:profiles,error:profilesError}=await supabase.from("profiles")
-      .select("id").order("id",{ascending:true}).limit(10000);
-    if(profilesError) throw profilesError;
+    const allUsers=await listAllAuthUsers();
     const ownerId=String(req.whSiteOwner?.id||"");
-    const recipientIds=[...new Set((profiles||[]).map(row=>String(row.id||"").trim()).filter(id=>id&&id!==ownerId))];
+    const recipientIds=[...new Set((allUsers||[]).map(row=>String(row?.id||"").trim()).filter(id=>id&&id!==ownerId))];
     if(!recipientIds.length) return res.json({success:true,recipients:0,inserted:0,pushSent:0,message:"لا يوجد مستخدمون لاستلام الإشعار."});
 
     const preferenceByUser=new Map();
@@ -4718,17 +4919,24 @@ app.use((req,res,next)=>{
 const SITE_MAINTENANCE_PAGE_CATALOG = Object.freeze([
   {path:"index.html",label:"صفحة البداية"},
   {path:"home.html",label:"الصفحة الرئيسية"},
+  {path:"all-wallpapers.html",label:"كل الخلفيات"},
+  {path:"categories.html",label:"التصنيفات"},
   {path:"explore.html",label:"صفحة اكتشف"},
   {path:"community.html",label:"صفحة المجتمع"},
   {path:"notice.html",label:"صفحة الإشعارات"},
   {path:"profile.html",label:"الملف الشخصي"},
   {path:"wallpaper.html",label:"تفاصيل الخلفية"},
+  {path:"publish.html",label:"نشر خلفية"},
   {path:"developers.html",label:"مركز المطورين"},
   {path:"settings.html",label:"الإعدادات"},
   {path:"social.html",label:"الصفحة الاجتماعية"},
+  {path:"today.html",label:"خلفية اليوم"},
+  {path:"favorites.html",label:"المفضلة"},
+  {path:"points.html",label:"النقاط والمكافآت"},
   {path:"monthly-book.html",label:"كتاب الشهر"},
   {path:"virtual-gallery.html",label:"المعرض الافتراضي"},
-  {path:"photo-editor.html",label:"محرر الصور"}
+  {path:"photo-editor.html",label:"محرر الصور"},
+  {path:"support.html",label:"الدعم والتواصل"}
 ]);
 const SITE_MAINTENANCE_PAGE_PATHS = new Set(SITE_MAINTENANCE_PAGE_CATALOG.map(row=>row.path));
 const SITE_MAINTENANCE_CACHE_MS = 4000;
@@ -4879,7 +5087,9 @@ async function siteMaintenanceRequestGate(req,res,next){
   const isApi=requestPath.startsWith("/api/");
   const isDocument=isMaintenanceDocumentRequest(req);
   if(!isApi&&!isDocument) return next();
-  if(requestPath==="/api/maintenance/status"||requestPath.startsWith("/api/admin/")) return next();
+  if(requestPath==="/api/maintenance/status"||
+     requestPath==="/api/cron/maintenance-notices"||
+     requestPath.startsWith("/api/admin/")) return next();
   if(isMaintenanceOwnerRequest(req)) return next();
   const settings=await getSiteMaintenanceSettings();
   const now=Date.now();
@@ -5320,6 +5530,7 @@ function notificationFromDb(row, extra = {}){
         commentText: row.comment_text ?? extra.commentText ?? "",
         socialPostId: row.social_post_id ?? extra.socialPostId ?? "",
         maintenanceTarget: row.maintenance_target ?? "",
+        maintenanceNoticeId: row.maintenance_notice_id ?? null,
         socialPostImageUrl: extra.socialPostImageUrl ?? "",
 
         // هوية مرسل الإشعار. يتم إثراؤها من profiles/comments بدلاً من
