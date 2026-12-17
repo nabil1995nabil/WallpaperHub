@@ -147,3 +147,46 @@ body.dark .state-pill.danger{background:#3a222b;border-color:#673745;color:#f0ae
  .header-brand p{font-size:9px}
  .admin-page-user{display:none}
 }
+
+/* Scheduled notice queue */
+.secondary-notice-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;
+  padding:0 18px;border:1px solid #dce6f3;border-radius:11px;background:#f5f8fd;
+  color:#55749d;font-size:10px;font-weight:900
+}
+.secondary-notice-button:disabled{opacity:.55;cursor:wait}
+.scheduled-queue-section{margin-top:26px}
+.scheduled-queue-section .section-title{margin-bottom:12px}
+.maintenance-notice-queue{display:flex;flex-direction:column;gap:9px}
+.maintenance-queue-item{
+  display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,1fr);gap:14px;
+  padding:15px;border:1px solid #e5ebf4;border-radius:15px;background:#fff;
+  box-shadow:0 8px 25px rgba(33,57,90,.035)
+}
+.queue-item-main{min-width:0}
+.queue-item-main strong{display:block;color:#243650;font-size:11px}
+.queue-item-main small{display:block;margin-top:3px;color:#8998ad;font-size:8px}
+.queue-item-main p{margin:7px 0 0;color:#697b95;font-size:9px;line-height:1.8;white-space:pre-wrap}
+.queue-item-error{display:block;margin-top:6px;color:#bd545d;font-size:8px}
+.queue-item-side{display:flex;flex-direction:column;align-items:flex-end;gap:7px}
+.queue-status{display:inline-flex;align-items:center;padding:4px 9px;border-radius:20px;background:#f0f3f7;color:#718198;font-size:8px;font-weight:900}
+.queue-status.scheduled{background:#fff5e7;color:#ac772e}
+.queue-status.sending{background:#edf4ff;color:#4879bd}
+.queue-status.sent{background:#e9f7f0;color:#198663}
+.queue-status.failed{background:#fff0f0;color:#bc565c}
+.queue-status.cancelled{background:#f1f2f5;color:#7c8798}
+.queue-item-metrics{color:#96a2b3;font-size:8px;text-align:left}
+.queue-item-actions{display:flex;gap:6px}
+.queue-item-actions button{
+  min-height:30px;padding:0 9px;border:1px solid #e2e9f2;border-radius:8px;
+  background:#fff;color:#617b9f;font-size:8px;font-weight:800
+}
+.queue-item-actions button:hover{background:#f5f8fd}
+.queue-error{padding:17px;border:1px solid #f2d9dc;border-radius:12px;background:#fff7f7;color:#b64f58;font-size:9px}
+@media(max-width:700px){
+  .maintenance-queue-item{grid-template-columns:1fr;gap:9px}
+  .queue-item-side{align-items:flex-start}
+  .queue-item-metrics{text-align:right}
+  .queue-item-actions{width:100%}
+  .queue-item-actions button{flex:1}
+}
