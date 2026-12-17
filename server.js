@@ -6779,10 +6779,10 @@ async function getImageMetadata(imageUrl,prefetchedImagePromise=null){
 // ======================================
 // Detect AI Image Or Camera
 // ======================================
-async function detectImageSource(imageUrl){
+async function detectImageSource(imageUrl,prefetchedImagePromise=null){
     try{
         if(!GEMINI_API_KEY) return "unknown";
-        const fetched=await fetchTrustedWallpaperImage(imageUrl);
+        const fetched=prefetchedImagePromise?await prefetchedImagePromise:await fetchTrustedWallpaperImage(imageUrl);
         if(!fetched) return "unknown";
 
         const allowedGeminiMimeTypes=new Set([
@@ -9636,7 +9636,7 @@ app.post(
                 getImageMetadata(image, imageFetchPromise),
                 analyzeImageWithGemini(image, imageFetchPromise)
             ]);
-            const detectedSource = aiAnalysis.source || await detectImageSource(image);
+            const detectedSource = aiAnalysis.source || await detectImageSource(image, imageFetchPromise);
 
             const requestTags = Array.isArray(body.tags) ? body.tags : [];
             const aiTags = Array.isArray(aiAnalysis.tags) ? aiAnalysis.tags : [];
