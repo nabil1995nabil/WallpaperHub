@@ -14712,7 +14712,7 @@ function detectContactSupportFormType(message,messageType="text"){
   if(String(messageType||"text")!=="text") return "";
   const text=normalizeSupportEscalationText(message);
   const banTopic=/(حظر|محظور|محضور|حظرني|مبند|باند|بان|بلوك|ban|banned|suspend|suspended|blocked)/i.test(text);
-  const supportContext=/(بخصوص|بسبب|حساب|مشكل|مشكله|مراجعه|اعتراض|استئناف|رفع|فك|توقيف|توقف|تم|تعرضت|نهضر|سبب|علاش|appeal|review|unban|unblock)/i.test(text);
+  const supportContext=/(بخصوص|بسبب|حساب|مشكل|مشكله|مراجعه|اعتراض|استئناف|رفع|فك|توقيف|توقف|تم|تعرضت|نهضر|سبب|علاش|appeal|review|unban|unblock|account|problem|issue|my account|i was)/i.test(text);
   return banTopic&&supportContext?"ban_appeal":"";
 }
 async function getContactSupportFormDefaults(userId){
@@ -15087,19 +15087,20 @@ app.post("/api/community/appeals/form-submission",async(req,res)=>{
     if(formError) throw formError;
     if(!formMessage||formMessage.message_data?.formType!=="ban_appeal")
       return res.status(404).json({success:false,message:"الاستمارة غير موجودة في محادثتك"});
-    if(String(formMessage.message_data?.status||"pending")!=="pending")
-      return res.status(409).json({success:false,message:"تم إرسال هذه الاستمارة من قبل"});
-
     const {data:existing,error:existingError}=await supabase.from("community_appeal_messages")
       .select("*").eq("reply_to_message_id",formMessageId)
       .eq("conversation_user_id",conversationUserId).eq("message_type","form_submission").maybeSingle();
     if(existingError) throw existingError;
     if(existing){
       const updatedData={...(formMessage.message_data||{}),status:"submitted",submittedAt:existing.created_at,responseMessageId:existing.id};
-      await supabase.from("community_appeal_messages").update({message_data:updatedData})
-        .eq("id",formMessageId).eq("conversation_user_id",conversationUserId);
-      return res.status(200).json({success:true,duplicate:true,message:existing});
+      const {data:updatedExistingForm,error:existingFormError}=await supabase.from("community_appeal_messages")
+        .update({message_data:updatedData}).eq("id",formMessageId)
+        .eq("conversation_user_id",conversationUserId).select("*").single();
+      if(existingFormError) throw existingFormError;
+      return res.status(200).json({success:true,duplicate:true,message:existing,formMessage:updatedExistingForm});
     }
+    if(String(formMessage.message_data?.status||"pending")!=="pending")
+      return res.status(409).json({success:false,message:"تم إرسال هذه الاستمارة من قبل"});
 
     const now=new Date().toISOString();
     const submissionData={

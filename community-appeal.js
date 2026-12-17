@@ -199,10 +199,35 @@ document.addEventListener("DOMContentLoaded",()=>{
   }
 
   function renderBanAppealSubmission(message,wrap){
-    const note=document.createElement("div");
-    note.className="support-form-submitted-note";
-    note.textContent="تم إرسال استمارة مراجعة الحظر إلى فريق الدعم.";
-    wrap.append(note);
+    const data=message.message_data&&typeof message.message_data==="object"?message.message_data:{};
+    const fields=data.fields&&typeof data.fields==="object"?data.fields:{};
+    const card=document.createElement("section");
+    card.className="support-form-submission";
+    const heading=document.createElement("strong");
+    heading.textContent="استمارة مراجعة الحظر — تم الإرسال";
+    const note=document.createElement("p");
+    note.textContent="وصلت بيانات العضو إلى فريق الدعم.";
+    const details=document.createElement("dl");
+    details.className="support-form-summary";
+    [
+      ["الاسم الكامل",fields.fullName],
+      ["اسم المستخدم",fields.username],
+      ["البريد الإلكتروني",fields.email],
+      ["معرّف الحساب",fields.profileId]
+    ].forEach(([label,value])=>{
+      const row=document.createElement("div");
+      const dt=document.createElement("dt");dt.textContent=label;
+      const dd=document.createElement("dd");dd.textContent=String(value||"—");
+      row.append(dt,dd);details.append(row);
+    });
+    const copy= document.createElement("button");
+    copy.type="button";copy.className="support-form-copy";
+    const copyIcon=document.createElement("span");
+    copyIcon.className="material-icons-round";copyIcon.textContent="content_copy";
+    copy.append(copyIcon,document.createTextNode("نسخ معرّف الحساب"));
+    copy.addEventListener("click",()=>copySupportProfileId(fields.profileId));
+    card.append(heading,note,details,copy);
+    wrap.append(card);
   }
 
   function render(){

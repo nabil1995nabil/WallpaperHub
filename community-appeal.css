@@ -231,3 +231,9 @@ body.wh-page-community-appeal.dark .support-form-field input{background:#292d30;
 body.wh-page-community-appeal.dark .support-form-field input.readonly{background:#292721;color:#c4b687}
 body.wh-page-community-appeal.dark .support-form-copy{background:#302c20;border-color:#66582e;color:#ecd384}
 body.wh-page-community-appeal.dark .support-form-submitted-note{background:#1a3328;border-color:#315d49;color:#8be0b1}
+
+
+.support-form-submission .support-form-copy{margin-top:10px}
+body.wh-page-community-appeal.dark .support-form-submission .support-form-copy{
+  background:#243b30;border-color:#3f6b54;color:#a9e5c2
+}
