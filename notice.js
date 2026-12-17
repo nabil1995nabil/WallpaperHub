@@ -265,7 +265,9 @@ document.addEventListener("DOMContentLoaded", () => {
     rows.forEach(row=>{
       const type=String(row.type||"");
       if(!SUPPORT_NOTIFICATION_TYPES.has(type)){others.push(row);return;}
-      const ownerSide=type==="community_support_user_message"||type==="community_support_escalation";
+      const ownerSide=type==="community_support_user_message"||
+        type==="community_support_escalation"||
+        (type==="community_support_ai_reply"&&Boolean(notificationActorId(row)));
       const conversationUserId=ownerSide
         ?notificationActorId(row)
         :String(currentUser?.id||row.recipientUID||"");
@@ -298,6 +300,7 @@ document.addEventListener("DOMContentLoaded", () => {
           :userMessages===1
             ?"أرسل العضو رسالة جديدة إلى فريق الدعم."
             :"يوجد تحديث جديد في محادثة الدعم.";
+        if(aiReplies) summary+=" وردّ المساعد الذكي على المحادثة "+aiReplies+" "+(aiReplies===1?"مرة.":"مرات.");
         if(escalations) summary+=" طلبات تدخل الإدارة: "+escalations+".";
       }else{
         const parts=[];
