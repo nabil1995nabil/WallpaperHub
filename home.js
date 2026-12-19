@@ -928,8 +928,9 @@ async function createDynamicSections() {
         const categoryUrl = "all-wallpapers.html?category=" + encodeURIComponent(category);
         const sectionActions = category === "religious"
             ? '<div class="religious-section-actions">' +
-                '<a class="religious-view-all" href="' + categoryUrl + '">عرض الكل</a>' +
+                '<a class="religious-mushaf-link" href="https://islamik-woad.vercel.app/#quran" aria-label="فتح مصحف Islamik الكريم"><span class="material-icons-round" aria-hidden="true">menu_book</span><span>مصحف كريم</span></a>' +
                 '<a class="religious-general-link" href="/islamic.html" aria-label="فتح الركن الإسلامي العامة">العامة</a>' +
+                '<a class="religious-view-all" href="' + categoryUrl + '">عرض الكل</a>' +
               '</div>'
             : '<a href="' + categoryUrl + '">عرض الكل</a>';
         const safeCategoryName = escapeHomeHtml(categoryNames[category] || definition.name || category);
