@@ -1180,6 +1180,23 @@ body.dark{
     padding:0 4px;
     color:var(--primary);
 }
+.home-dynamic-section[data-home-category="religious"] .religious-section-actions .religious-mushaf-link{
+    gap:6px;
+    border:1px solid #2d6849;
+    background:linear-gradient(135deg,#43825a,#285f43);
+    color:#fff;
+    box-shadow:0 4px 12px rgba(40,95,67,.16);
+    transition:filter .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.home-dynamic-section[data-home-category="religious"] .religious-section-actions .religious-mushaf-link .material-icons-round{
+    font-size:16px;
+    line-height:1;
+}
+.home-dynamic-section[data-home-category="religious"] .religious-section-actions .religious-mushaf-link:active{
+    transform:scale(.97);
+    filter:brightness(.94);
+    box-shadow:0 2px 7px rgba(40,95,67,.12);
+}
 .home-dynamic-section[data-home-category="religious"] .religious-section-actions .religious-general-link{
     border:1px solid #dce9dd;
     background:#eef5ed;
