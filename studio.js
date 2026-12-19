@@ -1,700 +1,781 @@
 (() => {
-  'use strict';
-  const $ = (selector, root=document) => root.querySelector(selector);
-  const $$ = (selector, root=document) => [...root.querySelectorAll(selector)];
-  const palettes = {
-    violet:{a:'#17113f',b:'#5d35b6',c:'#d86bb0',accent:'#cbb4ff',light:'#fff2ff'},
-    ocean:{a:'#052c43',b:'#126a9f',c:'#77d4dc',accent:'#a6f4fa',light:'#e9ffff'},
-    sunset:{a:'#4b1e56',b:'#bb477c',c:'#ffb66f',accent:'#ffe0a7',light:'#fff4df'},
-    forest:{a:'#082d35',b:'#1d806d',c:'#b6d989',accent:'#c6f6d7',light:'#f0ffe8'},
-    mono:{a:'#1d2442',b:'#56658c',c:'#b7c0dc',accent:'#e1e8ff',light:'#f5f7ff'},
-    rose:{a:'#50132f',b:'#c13e78',c:'#ffc0b8',accent:'#ffe0e7',light:'#fff2f6'},
-    amber:{a:'#482509',b:'#bd6f18',c:'#ffd98a',accent:'#fff0bd',light:'#fff8e7'},
-    ice:{a:'#132f55',b:'#5798c9',c:'#d8f1ff',accent:'#e1f8ff',light:'#f1fbff'},
-    emerald:{a:'#06372f',b:'#118c75',c:'#b9e8a8',accent:'#d2ffe0',light:'#effff4'}
-  };
-  const toolLabels={wallpaper:'تصميم الخلفيات',theme:'ثيمات الهاتف',icons:'حزم الأيقونات',widget:'الودجات',lock:'شاشة القفل'};
-  const presets=['aurora','mountain','waves','minimal','geometry','dots','stripes'];
-  const appIcons=[['☎','phone','الهاتف'],['▧','photos','الصور'],['◉','camera','الكاميرا'],['♫','music','الموسيقى'],['✉','messages','الرسائل'],['◎','browser','المتصفح'],['⚙','settings','الإعدادات'],['◈','files','الملفات'],['✦','store','المتجر']];
-const widgetCatalog=[{id:'chrome',name:'بحث Google',hint:'شريط بحث',wide:true},{id:'weather',name:'الطقس',hint:'الحرارة والجو'},{id:'clock',name:'الساعة',hint:'الوقت الحالي'},{id:'calendar',name:'التقويم',hint:'اليوم والتاريخ'},{id:'phone',name:'المكالمات',hint:'اختصار الاتصال'},{id:'messages',name:'الرسائل',hint:'فتح الرسائل'},{id:'photos',name:'الصور',hint:'معرض الصور'},{id:'music',name:'الموسيقى',hint:'مشغل الموسيقى'},{id:'maps',name:'الخرائط',hint:'خرائط Google'},{id:'gmail',name:'Gmail',hint:'البريد الإلكتروني'},{id:'youtube',name:'YouTube',hint:'الفيديوهات'},{id:'battery',name:'البطارية',hint:'مستوى الشحن'},{id:'notes',name:'ملاحظاتي',hint:'ملاحظة شخصية'}];
-const widgetIds=new Set(widgetCatalog.map(function(item){return item.id}));
-const widgetCities={casablanca:{name:'الدار البيضاء',lat:33.5731,lon:-7.5898},rabat:{name:'الرباط',lat:34.0209,lon:-6.8416},marrakech:{name:'مراكش',lat:31.6295,lon:-7.9811},fes:{name:'فاس',lat:34.0331,lon:-5.0003},tangier:{name:'طنجة',lat:35.7595,lon:-5.834},agadir:{name:'أكادير',lat:30.4278,lon:-9.5981},'beni-mellal':{name:'بني ملال',lat:32.3373,lon:-6.3498},oujda:{name:'وجدة',lat:34.6814,lon:-1.9086}};
-  const state={tool:'wallpaper',palette:'violet',preset:'aurora',title:'لمسة بنفسجية',subtitle:'اصنع لحظتك الخاصة',glow:65,clock:true,clockStyle:'digital',clockFormat:'24',clockSize:100,clockColor:'auto',showDate:true,showStatusBar:true,screenMode:'lock',iconShape:'rounded',iconScale:100,showIconLabels:true,widgets:['chrome','weather','calendar'],widgetShape:'rounded',widgetScale:100,widgetCity:'casablanca',widgetNote:'ملاحظة جميلة لهذا اليوم',weather:{temperature:null,code:null,description:'اضغط لتحديث الطقس',city:'الدار البيضاء'},batteryLevel:null,widgetHitAreas:[],clockX:540,clockY:400,appsX:540,appsY:1050,subtitleX:540,subtitleY:1740,dragTarget:null,client:null,user:null,savedId:null,backgroundUrl:'',backgroundImage:null,forums:[],publishing:false,shareImageUrl:null,shareSaved:false,successfulDestinations:new Set(),shareThemeUrl:null,shareConfigKey:null,galleryItems:[],galleryFilter:'all'};
-  const canvas=$('#designCanvas');
-  const ctx=canvas?.getContext('2d');
-  const toastNode=$('#studioToast');
+'use strict';
+/* =====================================================================
+   WallpaperHub Studio — v2026.12 "Canvas"
+   Phone customizer rewritten: immersive editor, undo/redo, local images,
+   palette-from-image, looks, snap guides, real widget shapes, pagination.
+   Data contracts (studio_designs config v3, publish APIs) are unchanged.
+===================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const W = 1080, H = 1920;
+const FONT = "Cairo, system-ui, 'Segoe UI', Tahoma, sans-serif";
+const SESSION_KEY = 'wh_studio_session_v1';
+const HEX = /^#[0-9a-f]{6}$/i;
+const NS = 'http://www.w3.org/2000/svg';
 
-  function toast(message){if(!toastNode)return;toastNode.textContent=message;toastNode.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>toastNode.classList.remove('show'),3200)}
-  function syncChoice(selector,key,value,className){
-    $$(selector).forEach(button=>{
-      const selected=button.dataset[key]===String(value);
-      button.classList.toggle(className,selected);
-      button.setAttribute('aria-pressed',String(selected));
-    });
-  }
-  function roundedRect(x,y,w,h,r,fill,stroke){const radius=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+radius,y);ctx.arcTo(x+w,y,x+w,y+h,radius);ctx.arcTo(x+w,y+h,x,y+h,radius);ctx.arcTo(x,y+h,x,y,radius);ctx.arcTo(x,y,x+w,y,radius);ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
-  function drawGlow(x,y,r,color,alpha){const gradient=ctx.createRadialGradient(x,y,0,x,y,r);gradient.addColorStop(0,color);gradient.addColorStop(1,'rgba(0,0,0,0)');ctx.globalAlpha=alpha;ctx.fillStyle=gradient;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.globalAlpha=1}
-  function drawStars(p){let seed=71;const rand=()=>{seed=(seed*9301+49297)%233280;return seed/233280};for(let i=0;i<75;i++){const x=rand()*1080,y=rand()*1100,r=rand()*3+1;ctx.globalAlpha=rand()*.5+.15;ctx.fillStyle=p.light;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
-  function drawMountains(p){const layers=[{c:p.a,points:[[0,1430],[190,1080],[360,1320],[560,930],[760,1260],[930,1040],[1080,1370]]},{c:'#111638',points:[[0,1510],[190,1280],[390,1510],[620,1200],[840,1480],[1000,1280],[1080,1390]]}];for(const layer of layers){ctx.beginPath();ctx.moveTo(0,1920);ctx.lineTo(...layer.points[0]);layer.points.slice(1).forEach(pt=>ctx.lineTo(...pt));ctx.lineTo(1080,1920);ctx.closePath();ctx.fillStyle=layer.c;ctx.globalAlpha=.78;ctx.fill();ctx.globalAlpha=1}const floor=ctx.createLinearGradient(0,1450,0,1920);floor.addColorStop(0,'rgba(17,17,58,.1)');floor.addColorStop(1,'rgba(5,9,32,.85)');ctx.fillStyle=floor;ctx.fillRect(0,1450,1080,470)}
-  function drawWaves(p){for(let j=0;j<7;j++){ctx.beginPath();for(let x=0;x<=1080;x+=12){const y=1160+j*90+Math.sin(x/100+j*.65)*32+Math.cos(x/180+j)*22;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.strokeStyle=j%2?p.accent:p.c;ctx.globalAlpha=.12+j*.025;ctx.lineWidth=18-j;ctx.stroke()}ctx.globalAlpha=1}
-  function drawIcons(p){
-    const items=appIcons.map(([symbol,key,label])=>[symbol,label]);
-    const scale=state.iconScale/100,size=176*scale,gap=42*scale,cols=3;
-    const startX=state.appsX-(cols*size+(cols-1)*gap)/2,startY=state.appsY;
-    items.forEach(([symbol,label],i)=>{
-      const x=startX+(i%cols)*(size+gap),y=startY+Math.floor(i/cols)*(size+gap+42*scale),radius=state.iconShape==='circle'?size/2:state.iconShape==='square'?18*scale:42*scale;
-      roundedRect(x,y,size,size,radius,`rgba(255,255,255,${.15+(i%3)*.035})`,'rgba(255,255,255,.38)');
-      ctx.save();ctx.shadowColor=p.c;ctx.shadowBlur=22;ctx.fillStyle=p.light;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`bold ${78*scale}px Arial`;ctx.fillText(symbol,x+size/2,y+size/2+3);ctx.restore();
-      if(state.showIconLabels){ctx.fillStyle='rgba(255,255,255,.96)';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.font=`600 ${25*scale}px Cairo, sans-serif`;ctx.fillText(label,x+size/2,y+size+30*scale)}
-    });
-  }
-  function drawWidget(p){
-  var now=new Date(),rects=[],y=235,col=0,left=100,right=550;
-  for(var i=0;i<state.widgets.length;i++){var id=state.widgets[i],entry=widgetCatalog.find(function(v){return v.id===id});if(!entry)continue;if(entry.wide){if(col){y+=190;col=0;}rects.push({id:id,x:100,y:y,w:880,h:140});y+=160;}else{rects.push({id:id,x:col?right:left,y:y,w:430,h:180});if(col){col=0;y+=190;}else col=1;}}
-  state.widgetHitAreas=rects;
-  for(var k=0;k<rects.length;k++){var r=rects[k];roundedRect(r.x,r.y,r.w,r.h,28,'rgba(255,255,255,.18)','rgba(255,255,255,.34)');ctx.save();ctx.fillStyle=p.light;ctx.textAlign='right';ctx.font='700 28px Cairo, sans-serif';ctx.fillText(r.id,r.x+r.w-24,r.y+40);ctx.font='50px Cairo, sans-serif';var value=r.id==='weather'?(state.weather.temperature===null?'--°':Math.round(state.weather.temperature)+'°'):r.id==='clock'?formatLiveTime(now):r.id==='calendar'?formatLiveDate(now):r.id==='chrome'?'Google':r.id==='phone'?'☎':r.id==='messages'?'✉':r.id==='photos'?'▧':r.id==='music'?'♫':r.id==='maps'?'⌖':r.id==='gmail'?'M':r.id==='youtube'?'▶':r.id==='battery'?'--%':String(state.widgetNote||'ملاحظة');ctx.fillText(value,r.x+r.w-24,r.y+112);ctx.restore();}
+/* ---------- data ---------- */
+const palettes = {
+  violet: { a: '#17113f', b: '#5d35b6', c: '#d86bb0', accent: '#cbb4ff', light: '#fff2ff' },
+  ocean: { a: '#052c43', b: '#126a9f', c: '#77d4dc', accent: '#a6f4fa', light: '#e9ffff' },
+  sunset: { a: '#4b1e56', b: '#bb477c', c: '#ffb66f', accent: '#ffe0a7', light: '#fff4df' },
+  forest: { a: '#082d35', b: '#1d806d', c: '#b6d989', accent: '#c6f6d7', light: '#f0ffe8' },
+  mono: { a: '#1d2442', b: '#56658c', c: '#b7c0dc', accent: '#e1e8ff', light: '#f5f7ff' },
+  rose: { a: '#50132f', b: '#c13e78', c: '#ffc0b8', accent: '#ffe0e7', light: '#fff2f6' },
+  amber: { a: '#482509', b: '#bd6f18', c: '#ffd98a', accent: '#fff0bd', light: '#fff8e7' },
+  ice: { a: '#132f55', b: '#5798c9', c: '#d8f1ff', accent: '#e1f8ff', light: '#f1fbff' },
+  emerald: { a: '#06372f', b: '#118c75', c: '#b9e8a8', accent: '#d2ffe0', light: '#effff4' }
+};
+const paletteLabels = { violet: 'بنفسجي', ocean: 'محيط', sunset: 'غروب', forest: 'غابة', mono: 'رمادي', rose: 'وردي', amber: 'عنبر', ice: 'جليد', emerald: 'زمرد', custom: 'من صورتي' };
+const toolLabels = { wallpaper: 'تصميم الخلفيات', theme: 'ثيمات الهاتف', icons: 'حزم الأيقونات', widget: 'الودجات', lock: 'شاشة القفل' };
+const presets = ['aurora', 'mountain', 'waves', 'minimal', 'geometry', 'dots', 'stripes'];
+const presetLabels = { aurora: 'الشفق', mountain: 'جبال', waves: 'أمواج', minimal: 'بسيط', geometry: 'هندسي', dots: 'نقاط', stripes: 'خطوط' };
+const presetThumb = {
+  aurora: 'radial-gradient(circle at 70% 25%,rgba(255,255,255,.6),transparent 46%)',
+  mountain: 'linear-gradient(158deg,transparent 52%,rgba(0,0,0,.55) 53%)',
+  waves: 'repeating-linear-gradient(180deg,rgba(255,255,255,.3) 0 2px,transparent 2px 9px)',
+  minimal: 'linear-gradient(transparent 62%,rgba(255,255,255,.55) 62% 64%,transparent 64%)',
+  geometry: 'repeating-linear-gradient(135deg,rgba(255,255,255,.32) 0 3px,transparent 3px 14px)',
+  dots: 'radial-gradient(rgba(255,255,255,.7) 1.6px,transparent 1.8px) 0 0/10px 10px',
+  stripes: 'repeating-linear-gradient(115deg,rgba(255,255,255,.3) 0 5px,transparent 5px 16px)'
+};
+const appIcons = [['☎', 'phone', 'الهاتف'], ['▧', 'photos', 'الصور'], ['◉', 'camera', 'الكاميرا'], ['♫', 'music', 'الموسيقى'], ['✉', 'messages', 'الرسائل'], ['◎', 'browser', 'المتصفح'], ['⚙', 'settings', 'الإعدادات'], ['◈', 'files', 'الملفات'], ['✦', 'store', 'المتجر']];
+const widgetCatalog = [
+  { id: 'chrome', name: 'بحث Google', hint: 'شريط بحث', wide: true, glyph: 'G' },
+  { id: 'weather', name: 'الطقس', hint: 'الحرارة والجو' },
+  { id: 'clock', name: 'الساعة', hint: 'الوقت الحالي' },
+  { id: 'calendar', name: 'التقويم', hint: 'اليوم والتاريخ' },
+  { id: 'phone', name: 'المكالمات', hint: 'اتصال سريع', glyph: '☎' },
+  { id: 'messages', name: 'الرسائل', hint: 'صندوق الرسائل', glyph: '✉' },
+  { id: 'photos', name: 'الصور', hint: 'معرض الصور', glyph: '▧' },
+  { id: 'music', name: 'الموسيقى', hint: 'مشغل الموسيقى', glyph: '♫' },
+  { id: 'maps', name: 'الخرائط', hint: 'خرائط Google', glyph: '⌖' },
+  { id: 'gmail', name: 'Gmail', hint: 'البريد الإلكتروني', glyph: 'M' },
+  { id: 'youtube', name: 'YouTube', hint: 'الفيديوهات', glyph: '▶' },
+  { id: 'battery', name: 'البطارية', hint: 'مستوى الشحن' },
+  { id: 'notes', name: 'ملاحظاتي', hint: 'ملاحظة شخصية' }
+];
+const widgetById = Object.fromEntries(widgetCatalog.map(w => [w.id, w]));
+const widgetIds = new Set(widgetCatalog.map(w => w.id));
+const widgetCities = { casablanca: { name: 'الدار البيضاء', lat: 33.5731, lon: -7.5898 }, rabat: { name: 'الرباط', lat: 34.0209, lon: -6.8416 }, marrakech: { name: 'مراكش', lat: 31.6295, lon: -7.9811 }, fes: { name: 'فاس', lat: 34.0331, lon: -5.0003 }, tangier: { name: 'طنجة', lat: 35.7595, lon: -5.834 }, agadir: { name: 'أكادير', lat: 30.4278, lon: -9.5981 }, 'beni-mellal': { name: 'بني ملال', lat: 32.3373, lon: -6.3498 }, oujda: { name: 'وجدة', lat: 34.6814, lon: -1.9086 } };
+// Each editor tab maps to the legacy "tool" (stored as category) and the best preview mode.
+const TABS = { look: { tool: 'theme', mode: 'home' }, bg: { tool: 'wallpaper', mode: 'wallpaper' }, screen: { tool: 'lock', mode: 'lock' }, icons: { tool: 'icons', mode: 'home' }, widgets: { tool: 'widget', mode: 'home' }, export: { tool: null, mode: null } };
+const TOOL_TAB = { theme: 'look', wallpaper: 'bg', lock: 'screen', icons: 'icons', widget: 'widgets' };
+const looks = [
+  { id: 'neon', name: 'ليل نيون', sub: 'بنفسجي · هندسي', palette: 'violet', preset: 'geometry', glow: 88, clockStyle: 'digital', clockColor: 'white', iconShape: 'rounded', widgets: ['clock', 'weather', 'music'], widgetShape: 'glass', subtitle: 'الليل لنا' },
+  { id: 'sunrise', name: 'شروق', sub: 'غروب · شفق', palette: 'sunset', preset: 'aurora', glow: 72, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['weather', 'calendar', 'notes'], widgetShape: 'rounded', subtitle: 'يوم جديد يبدأ' },
+  { id: 'minimal', name: 'مينيمال', sub: 'رمادي · هادئ', palette: 'mono', preset: 'minimal', glow: 38, clockStyle: 'analog', clockColor: 'white', iconShape: 'square', widgets: ['clock', 'calendar'], widgetShape: 'square', subtitle: 'بساطة' },
+  { id: 'forest', name: 'هدوء الغابة', sub: 'غابة · جبال', palette: 'forest', preset: 'mountain', glow: 56, clockStyle: 'digital', clockColor: 'auto', iconShape: 'rounded', widgets: ['weather', 'maps', 'battery'], widgetShape: 'rounded', subtitle: 'تنفّس بعمق' },
+  { id: 'deep', name: 'أعماق', sub: 'محيط · أمواج', palette: 'ocean', preset: 'waves', glow: 60, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['chrome', 'weather', 'music'], widgetShape: 'glass', subtitle: 'أعمق من السطح' },
+  { id: 'blush', name: 'وردة', sub: 'وردي · نقاط', palette: 'rose', preset: 'dots', glow: 62, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['photos', 'calendar', 'notes'], widgetShape: 'rounded', subtitle: 'لحظات جميلة' },
+  { id: 'gold', name: 'لمسة ذهب', sub: 'عنبر · خطوط', palette: 'amber', preset: 'stripes', glow: 76, clockStyle: 'digital', clockColor: 'gold', iconShape: 'rounded', widgets: ['clock', 'gmail', 'calendar'], widgetShape: 'glass', subtitle: 'فخامة هادئة' },
+  { id: 'frost', name: 'صقيع', sub: 'جليد · هندسي', palette: 'ice', preset: 'geometry', glow: 50, clockStyle: 'analog', clockColor: 'white', iconShape: 'square', widgets: ['weather', 'clock', 'battery'], widgetShape: 'glass', subtitle: 'برد منعش' }
+];
+
+/* ---------- state ---------- */
+const defaults = () => ({
+  tool: 'theme', palette: 'violet', customPalette: null, preset: 'aurora', title: 'لمسة بنفسجية', subtitle: 'اصنع لحظتك الخاصة',
+  glow: 65, dim: 0, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
+  screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true,
+  widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
+  clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1760
+});
+let d = defaults();
+const bg = { image: null, url: '', file: null, objectUrl: '' };
+const ui = { tab: 'look', sel: null, drag: null, guide: false, pushed: false, frame: 0, nudge: 'clock' };
+const S = { client: null, user: null, savedId: null, forums: [], publishing: false, shareImageUrl: null, shareThemeUrl: null, shareSaved: false, shareConfigKey: null, done: new Set(), weather: { temperature: null, code: null, city: 'الدار البيضاء' }, battery: null, widgetRects: [] };
+const gal = { items: [], offset: 0, size: 24, done: false, loading: false, filter: 'all', term: '' };
+
+const canvas = $('#designCanvas');
+const ctx = canvas.getContext('2d');
+const heroCanvas = $('#heroCanvas');
+const heroCtx = heroCanvas ? heroCanvas.getContext('2d') : null;
+const editor = $('#sxEditor');
+const toastEl = $('#studioToast');
+
+/* ---------- tiny helpers ---------- */
+function toast(message) { if (!toastEl) return; toastEl.textContent = message; toastEl.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove('show'), 3200); }
+function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function ico(id) { const s = document.createElementNS(NS, 'svg'); const u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#i-' + id); s.appendChild(u); return s; }
+function setIco(svg, id) { const u = svg.querySelector('use'); if (u) u.setAttribute('href', '#i-' + id); }
+const pal = () => (d.palette === 'custom' && d.customPalette) ? d.customPalette : (palettes[d.palette] || palettes.violet);
+function mix(h1, h2, t) { const a = hexRgb(h1), b = hexRgb(h2); return rgbHex(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function rgbHex(r, g, b) { return '#' + [r, g, b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join(''); }
+function rgbHsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2; if (mx !== mn) { const dd = mx - mn; s = l > .5 ? dd / (2 - mx - mn) : dd / (mx + mn); h = mx === r ? (g - b) / dd + (g < b ? 6 : 0) : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h /= 6; } return [h, s, l]; }
+function hslRgb(h, s, l) { const f = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [f(p, q, h + 1 / 3) * 255, f(p, q, h) * 255, f(p, q, h - 1 / 3) * 255]; }
+function boost(hex, sat, lum) { const [r, g, b] = hexRgb(hex); const [h, s, l] = rgbHsl(r, g, b); return rgbHex(...hslRgb(h, clamp(s * sat, 0, 1), clamp(l + lum, .04, .96))); }
+
+/* ---------- canvas drawing ---------- */
+function rr(c, x, y, w, h, r) { const q = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + q, y); c.arcTo(x + w, y, x + w, y + h, q); c.arcTo(x + w, y + h, x, y + h, q); c.arcTo(x, y + h, x, y, q); c.arcTo(x, y, x + w, y, q); c.closePath(); }
+function box(x, y, w, h, r, fill, stroke, lw) { rr(ctx, x, y, w, h, r); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); } }
+function glow(x, y, r, color, alpha) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = alpha; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+function textW(t, font) { ctx.save(); ctx.font = font; const w = ctx.measureText(t).width; ctx.restore(); return w; }
+function stars(p) { let seed = 71; const rand = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }; for (let i = 0; i < 75; i++) { const x = rand() * W, y = rand() * 1100, r = rand() * 3 + 1; ctx.globalAlpha = rand() * .5 + .15; ctx.fillStyle = p.light; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
+function mountains(p) { const layers = [{ c: p.a, pts: [[0, 1430], [190, 1080], [360, 1320], [560, 930], [760, 1260], [930, 1040], [1080, 1370]] }, { c: '#111638', pts: [[0, 1510], [190, 1280], [390, 1510], [620, 1200], [840, 1480], [1000, 1280], [1080, 1390]] }]; for (const l of layers) { ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(...l.pts[0]); l.pts.slice(1).forEach(pt => ctx.lineTo(...pt)); ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = l.c; ctx.globalAlpha = .78; ctx.fill(); ctx.globalAlpha = 1; } const f = ctx.createLinearGradient(0, 1450, 0, H); f.addColorStop(0, 'rgba(17,17,58,.1)'); f.addColorStop(1, 'rgba(5,9,32,.85)'); ctx.fillStyle = f; ctx.fillRect(0, 1450, W, 470); }
+function waves(p) { for (let j = 0; j < 7; j++) { ctx.beginPath(); for (let x = 0; x <= W; x += 12) { const y = 1160 + j * 90 + Math.sin(x / 100 + j * .65) * 32 + Math.cos(x / 180 + j) * 22; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.strokeStyle = j % 2 ? p.accent : p.c; ctx.globalAlpha = .12 + j * .025; ctx.lineWidth = 18 - j; ctx.stroke(); } ctx.globalAlpha = 1; }
+function geometry(p) { ctx.save(); ctx.globalAlpha = .22; for (let i = 0; i < 7; i++) { ctx.strokeStyle = i % 2 ? p.light : p.accent; ctx.lineWidth = 12 - i; ctx.beginPath(); ctx.moveTo(-100 + i * 180, 1250); ctx.lineTo(260 + i * 180, 880); ctx.lineTo(620 + i * 180, 1250); ctx.stroke(); } ctx.restore(); }
+function dots(p) { ctx.save(); ctx.fillStyle = p.light; for (let y = 150; y < 1500; y += 70) for (let x = 45 + (Math.floor(y / 70) % 2) * 35; x < W; x += 70) { ctx.globalAlpha = .14 + ((x + y) % 5) * .035; ctx.beginPath(); ctx.arc(x, y, 3 + ((x + y) % 3), 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+function stripes(p) { ctx.save(); ctx.globalAlpha = .16; ctx.strokeStyle = p.accent; ctx.lineWidth = 22; for (let x = -1200; x < 1800; x += 105) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + 1920, H); ctx.stroke(); } ctx.restore(); }
+function cover(image) { const s = Math.max(W / image.width, H / image.height), w = image.width * s, h = image.height * s; ctx.drawImage(image, (W - w) / 2, (H - h) / 2, w, h); }
+
+const timeText = (now = new Date()) => new Intl.DateTimeFormat('ar-MA', { hour: '2-digit', minute: '2-digit', hourCycle: d.clockFormat === '12' ? 'h12' : 'h23' }).format(now);
+const dateText = (now = new Date()) => new Intl.DateTimeFormat('ar-MA', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+const clockInk = p => d.clockColor === 'white' ? '#ffffff' : d.clockColor === 'dark' ? '#15152b' : d.clockColor === 'gold' ? '#ffe6a4' : p.light;
+function weatherText(c) { if (c == null) return 'اضغط للتحديث'; if (c === 0) return 'صافٍ'; if (c <= 3) return 'غائم جزئياً'; if (c === 45 || c === 48) return 'ضباب'; if (c >= 51 && c <= 57) return 'رذاذ'; if (c >= 61 && c <= 67) return 'أمطار'; if (c >= 71 && c <= 77) return 'ثلوج'; if (c >= 80 && c <= 82) return 'زخات'; if (c >= 95) return 'عاصفة'; return 'متقلب'; }
+
+/* geometry of draggable things (shared by drawing, hit-testing and clamping) */
+function clockBox(now = new Date()) {
+  const s = d.clockSize / 100;
+  if (d.clockStyle === 'analog') { const r = 150 * s; return { x: d.clockX - r - 26, y: d.clockY - r - 26, w: 2 * r + 52, h: 2 * r + 52 + (d.showDate ? 84 * s : 0) }; }
+  const tw = textW(timeText(now), `500 ${112 * s}px ${FONT}`);
+  return { x: d.clockX - tw / 2 - 26, y: d.clockY - 112 * s * .92, w: tw + 52, h: 112 * s * .92 + (d.showDate ? 62 * s + 18 : 0) + 30 };
 }
-function renderWidgetCatalog(){
-  var target=$('#widgetCatalog');if(!target)return;target.replaceChildren();
-  for(var i=0;i<widgetCatalog.length;i++){var item=widgetCatalog[i],button=document.createElement('button');button.type='button';button.className='widget-choice';button.dataset.widget=item.id;button.setAttribute('aria-pressed',String(state.widgets.indexOf(item.id)>=0));var copy=document.createElement('span');copy.className='widget-choice-copy';var name=document.createElement('b');name.textContent=item.name;copy.append(name);var mark=document.createElement('span');mark.className='widget-choice-mark material-icons-round';mark.textContent=state.widgets.indexOf(item.id)>=0?'check_circle':'add_circle_outline';button.append(copy,mark);target.appendChild(button);}syncWidgetUI();
+function iconGrid() { const sc = d.iconScale / 100, size = 176 * sc, gap = 42 * sc, cols = 3, rowStep = size + gap + 42 * sc; const w = cols * size + (cols - 1) * gap, h = 2 * rowStep + size + 40 * sc; return { sc, size, gap, cols, rowStep, w, h, x: d.appsX - w / 2, y: d.appsY }; }
+function appsBox() { const g = iconGrid(); return { x: g.x - 16, y: g.y - 16, w: g.w + 32, h: g.h + 32 }; }
+function subtitleBox() { const t = (d.subtitle || '').slice(0, 48), w = textW(t, `500 34px ${FONT}`); return { x: d.subtitleX - w / 2 - 24, y: d.subtitleY - 44, w: w + 48, h: 66 }; }
+function activeTargets(mode, now) {
+  const t = [];
+  if (mode === 'lock' && d.clock) t.push({ id: 'clock', ...clockBox(now) });
+  if (mode === 'home') t.push({ id: 'apps', ...appsBox() });
+  if (mode !== 'wallpaper' && d.subtitle) t.push({ id: 'subtitle', ...subtitleBox() });
+  return t;
 }
-function syncWidgetUI(){
-  $$('.widget-choice').forEach(function(b){var active=state.widgets.indexOf(b.dataset.widget)>=0;b.classList.toggle('is-selected',active);var mark=$('.widget-choice-mark',b);if(mark)mark.textContent=active?'check_circle':'add_circle_outline';});
-  var count=$('#widgetCount');if(count)count.textContent=state.widgets.length+' / 6';var scale=$('#widgetScaleValue');if(scale)scale.textContent=state.widgetScale+'%';
+function clampTarget(id) {
+  const now = new Date();
+  if (id === 'clock') { const b = clockBox(now); d.clockX = clamp(d.clockX, b.w / 2 + 8, W - b.w / 2 - 8); d.clockY = clamp(d.clockY, 150, 1300); }
+  if (id === 'apps') { const g = iconGrid(); d.appsX = clamp(d.appsX, g.w / 2 + 24, W - g.w / 2 - 24); d.appsY = clamp(d.appsY, 300, H - g.h - 120); }
+  if (id === 'subtitle') { const b = subtitleBox(); d.subtitleX = clamp(d.subtitleX, b.w / 2 + 8, W - b.w / 2 - 8); d.subtitleY = clamp(d.subtitleY, 1300, 1870); }
 }
-function toggleWidget(id){if(!widgetIds.has(id))return;var index=state.widgets.indexOf(id);if(index>=0)state.widgets.splice(index,1);else if(state.widgets.length<6)state.widgets.push(id);else{toast('يمكنك اختيار ستة ودجات كحد أقصى');return;}syncWidgetUI();render();if(id==='weather'&&state.widgets.indexOf(id)>=0)refreshWeather();}
-async function refreshWeather(){
-  if(state.widgets.indexOf('weather')<0)return;var button=$('#refreshWeather');if(button)button.disabled=true;
-  try{var city=widgetCities[$('#widgetCity')?.value||state.widgetCity]||widgetCities.casablanca;var params=new URLSearchParams({latitude:String(city.lat),longitude:String(city.lon),current:'temperature_2m,weather_code',timezone:'auto'});var response=await fetch('https://api.open-meteo.com/v1/forecast?'+params.toString());if(!response.ok)throw new Error('weather');var data=await response.json();state.weather={city:city.name,temperature:data.current.temperature_2m,code:data.current.weather_code,description:'حالة الطقس'};render();}
-  catch(error){toast('تعذر تحديث الطقس حالياً');}
-  finally{if(button)button.disabled=false;}
-}
-function onWidgetCanvasClick(event){
-  if(state.screenMode!=='home')return;var box=canvas.getBoundingClientRect(),x=(event.clientX-box.left)*canvas.width/box.width,y=(event.clientY-box.top)*canvas.height/box.height;
-  var hit=state.widgetHitAreas.find(function(v){return x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h;});if(!hit)return;
-  if(hit.id==='weather'){refreshWeather();return;}if(hit.id==='notes'){var note=prompt('اكتب ملاحظتك',state.widgetNote);if(note!==null){state.widgetNote=note;render();}return;}
-  if(hit.id==='phone'||hit.id==='messages'){var number=prompt('رقم الهاتف');if(number)location.href=(hit.id==='phone'?'tel:':'sms:')+number;return;}
-  var urls={chrome:'https://www.google.com',calendar:'https://calendar.google.com',photos:'https://photos.google.com',music:'https://music.youtube.com',maps:'https://maps.google.com',gmail:'https://mail.google.com',youtube:'https://youtube.com'};if(urls[hit.id])window.open(urls[hit.id],'_blank','noopener,noreferrer');
-}
-  function drawGeometry(p){ctx.save();ctx.globalAlpha=.22;for(let i=0;i<7;i++){ctx.strokeStyle=i%2?p.light:p.accent;ctx.lineWidth=12-i;ctx.beginPath();ctx.moveTo(-100+i*180,1250);ctx.lineTo(260+i*180,880);ctx.lineTo(620+i*180,1250);ctx.stroke()}ctx.restore()}
-  function drawDots(p){ctx.save();ctx.fillStyle=p.light;for(let y=150;y<1500;y+=70)for(let x=45+(Math.floor(y/70)%2)*35;x<1080;x+=70){ctx.globalAlpha=.14+((x+y)%5)*.035;ctx.beginPath();ctx.arc(x,y,3+((x+y)%3),0,Math.PI*2);ctx.fill()}ctx.restore()}
-  function drawStripes(p){ctx.save();ctx.globalAlpha=.16;ctx.strokeStyle=p.accent;ctx.lineWidth=22;for(let x=-1200;x<1800;x+=105){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+1920,1920);ctx.stroke()}ctx.restore()}
-  function drawCoverImage(image){const scale=Math.max(canvas.width/image.width,canvas.height/image.height);const w=image.width*scale,h=image.height*scale;ctx.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h)}
-  function formatLiveTime(date=new Date()){
-    return new Intl.DateTimeFormat('ar-MA',{hour:'2-digit',minute:'2-digit',hourCycle:state.clockFormat==='12'?'h12':'h23'}).format(date);
+
+function drawClock(p, now) {
+  const ink = clockInk(p), s = d.clockSize / 100;
+  ctx.save(); ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.shadowColor = 'rgba(0,0,0,.22)'; ctx.shadowBlur = 18;
+  if (d.clockStyle === 'analog') {
+    const r = 150 * s, cx = d.clockX, cy = d.clockY;
+    ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 - Math.PI / 2; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14)); ctx.lineTo(cx + Math.cos(a) * (r - (i % 3 === 0 ? 38 : 28)), cy + Math.sin(a) * (r - (i % 3 === 0 ? 38 : 28))); ctx.lineWidth = i % 3 === 0 ? 8 : 4; ctx.stroke(); }
+    const minute = now.getMinutes() + now.getSeconds() / 60, hour = (now.getHours() % 12) + minute / 60;
+    [[hour / 12 * Math.PI * 2 - Math.PI / 2, r * .5, 12], [minute / 60 * Math.PI * 2 - Math.PI / 2, r * .74, 8], [now.getSeconds() / 60 * Math.PI * 2 - Math.PI / 2, r * .84, 3]].forEach(([a, len, w], i) => { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len); ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.strokeStyle = i === 2 ? '#ff7b9a' : ink; ctx.stroke(); });
+    ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+    if (d.showDate) { ctx.shadowBlur = 8; ctx.font = `${36 * s}px ${FONT}`; ctx.fillText(dateText(now), cx, cy + r + 76 * s); }
+  } else {
+    ctx.font = `500 ${112 * s}px ${FONT}`; ctx.fillText(timeText(now), d.clockX, d.clockY);
+    if (d.showDate) { ctx.shadowBlur = 8; ctx.font = `${34 * s}px ${FONT}`; ctx.fillText(dateText(now), d.clockX, d.clockY + 62 * s); }
   }
-  function formatLiveDate(date=new Date()){
-    return new Intl.DateTimeFormat('ar-MA',{weekday:'long',day:'numeric',month:'long'}).format(date);
+  ctx.restore();
+}
+function drawStatusBar(p, now) {
+  if (!d.showStatusBar) return;
+  const ink = clockInk(p), lvl = S.battery ? S.battery.level : .82;
+  ctx.save(); ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.globalAlpha = .95;
+  ctx.font = `700 34px ${FONT}`; ctx.fillText(timeText(now), 96, 94);
+  for (let i = 0; i < 4; i++) { const h = 10 + i * 7; ctx.globalAlpha = i < 3 ? .95 : .4; rr(ctx, 770 + i * 14, 94 - h, 8, h, 2); ctx.fill(); }
+  ctx.globalAlpha = .95; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  [26, 17, 8].forEach(r => { ctx.beginPath(); ctx.arc(875, 96, r, Math.PI * 1.25, Math.PI * 1.75); ctx.stroke(); });
+  ctx.beginPath(); ctx.arc(875, 92, 3, 0, 7); ctx.fill();
+  ctx.lineWidth = 3; rr(ctx, 925, 68, 58, 28, 9); ctx.stroke(); rr(ctx, 929, 72, Math.max(6, 50 * lvl), 20, 6); ctx.fill(); rr(ctx, 986, 76, 5, 12, 2); ctx.fill();
+  ctx.restore();
+}
+function drawIcons(p) {
+  const g = iconGrid();
+  appIcons.forEach(([symbol, , label], i) => {
+    const x = g.x + (i % g.cols) * (g.size + g.gap), y = g.y + Math.floor(i / g.cols) * g.rowStep;
+    const radius = d.iconShape === 'circle' ? g.size / 2 : d.iconShape === 'square' ? 18 * g.sc : 42 * g.sc;
+    box(x, y, g.size, g.size, radius, `rgba(255,255,255,${.15 + (i % 3) * .035})`, 'rgba(255,255,255,.38)', 2);
+    ctx.save(); ctx.shadowColor = p.c; ctx.shadowBlur = 22; ctx.fillStyle = p.light; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${78 * g.sc}px Arial`; ctx.fillText(symbol, x + g.size / 2, y + g.size / 2 + 3); ctx.restore();
+    if (d.showIconLabels) { ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${25 * g.sc}px ${FONT}`; ctx.fillText(label, x + g.size / 2, y + g.size + 32 * g.sc); }
+  });
+}
+function layoutWidgets() {
+  const sc = d.widgetScale / 100, rects = [], gapY = 18; let y = 215, col = 0, pend = 0;
+  for (const id of d.widgets) {
+    const e = widgetById[id]; if (!e) continue;
+    const h = (e.wide ? 132 : 168) * sc;
+    if (e.wide) { if (col) { y += pend + gapY; col = 0; } rects.push({ id, x: 100, y, w: 880, h }); y += h + gapY; }
+    else { rects.push({ id, x: col ? 550 : 100, y, w: 430, h }); if (col) { y += Math.max(pend, h) + gapY; col = 0; } else { col = 1; pend = h; } }
   }
-  function clockInk(p){
-    return state.clockColor==='white'?'#ffffff':state.clockColor==='dark'?'#15152b':state.clockColor==='gold'?'#ffe6a4':p.light;
+  return rects;
+}
+function widgetValue(id, now) {
+  const e = widgetById[id];
+  switch (id) {
+    case 'chrome': return { text: 'ابحث في الويب', sub: 'Google' };
+    case 'weather': return { text: S.weather.temperature == null ? '--°' : Math.round(S.weather.temperature) + '°', sub: S.weather.temperature == null ? weatherText(null) : weatherText(S.weather.code) + ' · ' + S.weather.city };
+    case 'clock': return { text: timeText(now), sub: new Intl.DateTimeFormat('ar-MA', { weekday: 'long' }).format(now) };
+    case 'calendar': return { text: new Intl.DateTimeFormat('ar-MA', { day: 'numeric' }).format(now), sub: new Intl.DateTimeFormat('ar-MA', { month: 'long', weekday: 'short' }).format(now) };
+    case 'battery': return { text: S.battery ? Math.round(S.battery.level * 100) + '%' : '82%', sub: S.battery && S.battery.charging ? 'قيد الشحن' : 'مستوى الشحن' };
+    case 'notes': { const n = String(d.widgetNote || 'ملاحظة').trim(); return { text: n.length > 17 ? n.slice(0, 16) + '…' : n, sub: 'ملاحظتي', small: true }; }
+    default: return { text: e.glyph || '•', sub: e.hint };
   }
-  function drawLiveClock(p,now=new Date()){
-    const color=clockInk(p);ctx.save();ctx.fillStyle=color;ctx.strokeStyle=color;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.shadowColor='rgba(0,0,0,.22)';ctx.shadowBlur=18;
-    if(state.clockStyle==='analog'){
-      const sizeScale=state.clockSize/100,radius=Math.max(42,60*sizeScale),cx=state.clockX,cy=state.clockY;
-      ctx.lineWidth=7;ctx.beginPath();ctx.arc(cx,cy,radius,0,Math.PI*2);ctx.stroke();
-      for(let i=0;i<12;i++){const a=i*Math.PI/6-Math.PI/2;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*(radius-10),cy+Math.sin(a)*(radius-10));ctx.lineTo(cx+Math.cos(a)*(radius-20),cy+Math.sin(a)*(radius-20));ctx.lineWidth=i%3===0?6:3;ctx.stroke()}
-      const minute=now.getMinutes()+now.getSeconds()/60,hour=(now.getHours()%12)+minute/60;
-      const hands=[[hour/12*Math.PI*2-Math.PI/2,radius*.48,7],[minute/60*Math.PI*2-Math.PI/2,radius*.7,5],[now.getSeconds()/60*Math.PI*2-Math.PI/2,radius*.78,2]];
-      hands.forEach(([angle,length,width],i)=>{ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(angle)*length,cy+Math.sin(angle)*length);ctx.lineWidth=width;ctx.strokeStyle=i===2?'#ff7b9a':color;ctx.stroke()});
-      ctx.beginPath();ctx.arc(cx,cy,8,0,Math.PI*2);ctx.fill();
-      if(state.showDate){ctx.shadowBlur=8;ctx.font=`${34*sizeScale}px Cairo, sans-serif`;ctx.fillText(formatLiveDate(now),cx,cy+radius+62*sizeScale)}
-    }else{
-      ctx.font=`500 ${112*(state.clockSize/100)}px Cairo, sans-serif`;ctx.fillText(formatLiveTime(now),state.clockX,state.clockY);
-      if(state.showDate){ctx.shadowBlur=8;ctx.font=`${34*(state.clockSize/100)}px Cairo, sans-serif`;ctx.fillText(formatLiveDate(now),state.clockX,state.clockY+62*(state.clockSize/100))}
-    }
+}
+function drawWidgets(p, now) {
+  const sc = d.widgetScale / 100; S.widgetRects = layoutWidgets();
+  for (const r of S.widgetRects) {
+    const radius = d.widgetShape === 'square' ? 10 : d.widgetShape === 'glass' ? Math.min(60, r.h * .34) : 34;
+    if (d.widgetShape === 'glass') { const g = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h); g.addColorStop(0, 'rgba(255,255,255,.36)'); g.addColorStop(1, 'rgba(255,255,255,.08)'); box(r.x, r.y, r.w, r.h, radius, g, 'rgba(255,255,255,.6)', 2.5); ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(r.x + radius, r.y + 7); ctx.lineTo(r.x + r.w - radius, r.y + 7); ctx.stroke(); ctx.restore(); }
+    else box(r.x, r.y, r.w, r.h, radius, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.34)', 2);
+    const v = widgetValue(r.id, now), rx = r.x + r.w - 28, wide = !!widgetById[r.id].wide;
+    ctx.save(); ctx.fillStyle = p.light; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = .82; ctx.font = `700 ${25 * sc}px ${FONT}`; ctx.fillText(widgetById[r.id].name, rx, r.y + 40 * sc);
+    ctx.globalAlpha = 1; ctx.font = `700 ${(v.small ? 38 : wide ? 46 : 58) * sc}px ${FONT}`; ctx.fillText(v.text, rx, r.y + r.h - (v.sub ? 56 : 34) * sc);
+    if (v.sub) { ctx.globalAlpha = .78; ctx.font = `600 ${23 * sc}px ${FONT}`; ctx.fillText(v.sub, rx, r.y + r.h - 24 * sc); }
     ctx.restore();
   }
-  function drawStatusBar(p,now=new Date()){
-    if(!state.showStatusBar)return;
-    ctx.save();ctx.fillStyle=clockInk(p);ctx.globalAlpha=.94;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='600 34px Cairo, sans-serif';ctx.fillText(formatLiveTime(now),120,88);ctx.restore();
-  }
-  function render(){
-    if(!ctx||!canvas)return;
-    const p=palettes[state.palette]||palettes.violet,now=new Date();
-    if(state.backgroundImage?.complete&&state.backgroundImage.naturalWidth){drawCoverImage(state.backgroundImage);const overlay=ctx.createLinearGradient(0,0,canvas.width,canvas.height);overlay.addColorStop(0,p.a+'55');overlay.addColorStop(.55,p.b+'44');overlay.addColorStop(1,p.c+'66');ctx.fillStyle=overlay;ctx.fillRect(0,0,canvas.width,canvas.height)}
-    else{const g=ctx.createLinearGradient(0,0,canvas.width,canvas.height);g.addColorStop(0,p.a);g.addColorStop(.56,p.b);g.addColorStop(1,p.c);ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height)}
-    drawGlow(780,420,530,p.c,state.glow/145);drawGlow(190,1000,470,p.accent,state.glow/230);
-    if(state.preset==='aurora'){drawStars(p);ctx.globalAlpha=.2;for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(540,1080,650-i*74,160+i*22,-.22,0,Math.PI*2);ctx.strokeStyle=p.accent;ctx.lineWidth=12-i;ctx.stroke()}ctx.globalAlpha=1}
-    if(state.preset==='mountain')drawMountains(p);
-    if(state.preset==='waves')drawWaves(p);
-    if(state.preset==='minimal'){drawGlow(540,850,630,p.accent,.18);roundedRect(92,980,896,8,4,'rgba(255,255,255,.28)')}
-    if(state.preset==='geometry')drawGeometry(p);
-    if(state.preset==='dots')drawDots(p);
-    if(state.preset==='stripes')drawStripes(p);
-    if(state.screenMode==='home'){
-      drawWidget(p);
-      drawIcons(p);
-    }else if(state.screenMode==='lock'){
-      if(state.tool==='icons'||state.tool==='theme')drawIcons(p);
-    }
-    if(state.screenMode==='lock'&&state.clock)drawLiveClock(p,now);
-    if(state.screenMode!=='wallpaper')drawStatusBar(p,now);
-    if(state.screenMode!=='wallpaper'&&state.subtitle){ctx.save();ctx.fillStyle='rgba(255,255,255,.94)';ctx.textAlign='center';ctx.font='500 34px Cairo, sans-serif';ctx.fillText(state.subtitle.slice(0,48),state.subtitleX,state.subtitleY);ctx.restore()}
-    if(state.screenMode!=='wallpaper'){ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.48)';ctx.font='600 22px Cairo, sans-serif';ctx.fillText('WALLPAPERHUB',540,1850)}
-  }
-  function updateTool(tool){
-    if(!toolLabels[tool])return;
-    state.tool=tool;
-    state.screenMode=tool==='lock'||tool==='wallpaper'?'lock':'home';
-    syncChoice('.tool-card','tool',state.tool,'is-active');
-    syncChoice('.screen-mode-button','screenMode',state.screenMode,'is-active');
-    $('#activeToolLabel').textContent=toolLabels[tool];
-    render();
-  }
-  function readControls(){
- state.title=$('#designTitle').value.trim()||'تصميم جديد';state.subtitle=$('#designSubtitle').value.trim();state.glow=Number($('#glowStrength').value)||0;state.clock=$('#showClock').checked;state.clockStyle=$('#clockStyle').value;state.clockFormat=$('#clockFormat').value;state.clockSize=Number($('#clockSize').value)||100;state.clockColor=$('#clockColor').value;state.showDate=$('#showDate').checked;state.showStatusBar=$('#showStatusBar').checked;state.iconShape=$('#iconShape').value;state.iconScale=Number($('#iconScale').value)||100;state.showIconLabels=$('#showIconLabels').checked;state.widgetShape=$('#widgetShape').value;state.widgetScale=Number($('#widgetScale').value)||100;state.widgetCity=$('#widgetCity').value;$('#glowValue').textContent=state.glow+'%';$('#clockSizeValue').textContent=state.clockSize+'%';$('#iconScaleValue').textContent=state.iconScale+'%';syncWidgetUI();render();
 }
-  function designConfig(){return {format:'wallpaperhub-theme',version:3,tool:state.tool,palette:state.palette,preset:state.preset,title:state.title,subtitle:state.subtitle,glow:state.glow,clock:state.clock,clockStyle:state.clockStyle,clockFormat:state.clockFormat,clockSize:state.clockSize,clockColor:state.clockColor,showDate:state.showDate,showStatusBar:state.showStatusBar,screenMode:state.screenMode,iconShape:state.iconShape,iconScale:state.iconScale,showIconLabels:state.showIconLabels,widgets:state.widgets.slice(0,6),widgetShape:state.widgetShape,widgetScale:state.widgetScale,widgetCity:state.widgetCity,widgetNote:state.widgetNote,clockX:state.clockX,clockY:state.clockY,appsX:state.appsX,appsY:state.appsY,subtitleX:state.subtitleX,subtitleY:state.subtitleY,backgroundUrl:state.backgroundUrl||null};}
-  function dataForSave(visibility,imageUrl=null,themeUrl=null){return {user_id:state.user.id,title:state.title,category:state.tool,visibility,config:{...designConfig(),themeUrl:themeUrl||null},image_url:imageUrl,updated_at:new Date().toISOString()}}
-  async function authToken(){const {data,error}=await state.client.auth.getSession();if(error)throw error;const token=data?.session?.access_token;if(!token)throw new Error('انتهت جلستك، سجّل الدخول من جديد');return token}
-  async function uploadToImageKit(file,fileName){
-    const token=await authToken();
-    const signatureResponse=await fetch('/api/publish/media-signature',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({mimeType:file.type||'image/png'})});
-    const signature=await signatureResponse.json().catch(()=>({}));
-    if(!signatureResponse.ok||!signature.signature)throw new Error(signature.message||'تعذر تجهيز رفع ImageKit');
-    const form=new FormData();form.append('file',file,fileName);form.append('fileName',fileName);form.append('publicKey',signature.publicKey);form.append('signature',signature.signature);form.append('expire',String(signature.expire));form.append('token',signature.token);form.append('folder',`wallpaperhub/studio/${String(state.user.id)}`);
-    const response=await fetch('https://upload.imagekit.io/api/v1/files/upload',{method:'POST',body:form});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok||!result.url)throw new Error(result.message||result.help||'فشل رفع الصورة إلى ImageKit');
-    return result.url;
-  }
-  function loadBackground(url){return new Promise((resolve,reject)=>{if(!url){state.backgroundImage=null;state.backgroundUrl='';render();resolve();return}const image=new Image();image.crossOrigin='anonymous';image.onload=()=>{state.backgroundImage=image;state.backgroundUrl=url;render();resolve()};image.onerror=()=>reject(new Error('تعذر تحميل الصورة المختارة من ImageKit'));image.src=url})}
-  async function onChooseBackground(file){if(!file)return;if(!['image/jpeg','image/png','image/webp','image/avif'].includes(file.type)){toast('اختر صورة JPG أو PNG أو WEBP أو AVIF');return}if(file.size>15*1024*1024){toast('حجم الصورة يجب ألا يتجاوز 15MB');return}if(!state.user||!state.client){toast('سجّل الدخول أولاً لاستخدام صورك');return}
-    const button=$('#chooseBackgroundImage');const status=$('#backgroundImageStatus');button.disabled=true;status.textContent='جاري رفع صورتك بأمان إلى ImageKit...';
-    try{const ext=(file.name.split('.').pop()||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,8)||'jpg';const url=await uploadToImageKit(file,`studio-background-${Date.now()}.${ext}`);await loadBackground(url);$('#removeBackgroundImage').classList.remove('hidden');status.textContent='تم تحميل صورتك — يمكنك تغيير الألوان والأنماط فوقها';toast('تمت إضافة صورتك إلى التصميم')}
-    catch(error){console.error('STUDIO BACKGROUND UPLOAD:',error);status.textContent='تعذر رفع الصورة. حاول مرة أخرى';toast(error.message||'تعذر رفع الصورة')}
-    finally{button.disabled=false;$('#backgroundImageInput').value=''}
-  }
-  async function initSupabase(){
- updateProfile();
- try{
-  var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},9000),response;
-  try{response=await fetch('/api/supabase/config',{cache:'no-store',signal:controller.signal});}finally{clearTimeout(timer);}
-  if(!response.ok)throw new Error('تعذر تحميل إعدادات الاتصال');
-  var cfg=await response.json();if(!cfg.url||!cfg.anonKey||!window.supabase||!window.supabase.createClient)throw new Error('إعدادات Supabase غير مكتملة');
-  state.client=window.supabase.createClient(cfg.url,cfg.anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-  try{var session=await state.client.auth.getSession();state.user=session&&session.data&&session.data.session?session.data.session.user:null;}catch(sessionError){console.warn('STUDIO SESSION:',sessionError);}
-  updateProfile();state.client.auth.onAuthStateChange(function(_event,session){state.user=session?session.user:null;updateProfile();void loadDrafts();});
- }catch(error){console.warn('STUDIO SUPABASE INIT:',error);toast('تعذر الاتصال بالمكتبة الآن؛ يمكنك مواصلة التصميم دون اتصال');}
- var results=await Promise.allSettled([loadGallery(),loadDrafts()]);
- results.forEach(function(result,index){if(result.status==='rejected')console.warn(index?'STUDIO DRAFTS':'STUDIO GALLERY',result.reason);});
- var sharedId=new URLSearchParams(location.search).get('import');if(sharedId){if(state.client)await loadSharedTheme(sharedId);else toast('تعذر الاتصال لاستيراد الثيم؛ حاول تحديث الصفحة');}
+let renderQueued = 0;
+function scheduleRender() { if (renderQueued) return; renderQueued = requestAnimationFrame(() => { renderQueued = 0; render(); }); }
+function render(opts = {}) {
+  const clean = !!opts.clean, mode = opts.mode || d.screenMode, p = pal(), now = new Date();
+  ctx.clearRect(0, 0, W, H);
+  if (bg.image && bg.image.complete && bg.image.naturalWidth) {
+    cover(bg.image);
+    const o = ctx.createLinearGradient(0, 0, W, H); o.addColorStop(0, p.a + '55'); o.addColorStop(.55, p.b + '44'); o.addColorStop(1, p.c + '66'); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
+    if (d.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${(d.dim / 100) * .75})`; ctx.fillRect(0, 0, W, H); }
+  } else { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, p.a); g.addColorStop(.56, p.b); g.addColorStop(1, p.c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  glow(780, 420, 530, p.c, d.glow / 145); glow(190, 1000, 470, p.accent, d.glow / 230);
+  if (d.preset === 'aurora') { stars(p); ctx.globalAlpha = .2; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(540, 1080, 650 - i * 74, 160 + i * 22, -.22, 0, Math.PI * 2); ctx.strokeStyle = p.accent; ctx.lineWidth = 12 - i; ctx.stroke(); } ctx.globalAlpha = 1; }
+  if (d.preset === 'mountain') mountains(p);
+  if (d.preset === 'waves') waves(p);
+  if (d.preset === 'minimal') { glow(540, 850, 630, p.accent, .18); box(92, 980, 896, 8, 4, 'rgba(255,255,255,.28)'); }
+  if (d.preset === 'geometry') geometry(p);
+  if (d.preset === 'dots') dots(p);
+  if (d.preset === 'stripes') stripes(p);
+  if (mode === 'home') { drawWidgets(p, now); drawIcons(p); } else S.widgetRects = [];
+  if (mode === 'lock' && d.clock) drawClock(p, now);
+  if (mode !== 'wallpaper') drawStatusBar(p, now);
+  if (mode !== 'wallpaper' && d.subtitle) { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `500 34px ${FONT}`; ctx.fillText(d.subtitle.slice(0, 48), d.subtitleX, d.subtitleY); ctx.restore(); }
+  if (mode !== 'wallpaper') { ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.48)'; ctx.font = `600 22px ${FONT}`; ctx.fillText('WALLPAPERHUB', 540, 1850); }
+  if (!clean) drawSelection(mode, now);
+  if (heroCtx && !opts.noHero) { try { heroCtx.drawImage(canvas, 0, 0, heroCanvas.width, heroCanvas.height); } catch (_e) { /* ignore */ } }
 }
-  function updateProfile(){const node=$('#studioAvatar');if(!node)return;const meta=state.user?.user_metadata||{};const avatar=meta.avatar_url||meta.avatarUrl||meta.picture||'';if(avatar){node.innerHTML='';const img=document.createElement('img');img.src=avatar;img.alt='';node.appendChild(img)}else node.textContent=(meta.full_name||meta.name||state.user?.email||'U').trim().slice(0,1).toUpperCase()}
-  async function saveDesign(visibility){if(!state.user||!state.client){toast('سجّل الدخول أولاً لحفظ تصميمك');return}const button=visibility==='published'?$('#publishDesign'):$('#saveDraft');button.disabled=true;try{const payload=dataForSave(visibility,null);let query;if(state.savedId){query=await state.client.from('studio_designs').update(payload).eq('id',state.savedId).eq('user_id',state.user.id).select('id').single()}else{query=await state.client.from('studio_designs').insert(payload).select('id').single()}if(query.error)throw query.error;state.savedId=query.data.id;toast('تم حفظ التصميم في مسوداتك');loadDrafts()}catch(error){console.error('STUDIO SAVE:',error);toast(error.message?.includes('studio_designs')?'تحقق من صلاحيات جدول studio_designs وإعدادات Data API في Supabase':'تعذر حفظ التصميم، تحقق من اتصالك ثم حاول مجدداً')}finally{button.disabled=false}}
-  async function savePublishedDesign(imageUrl,themeUrl){const payload=dataForSave('published',imageUrl,themeUrl);let query;if(state.savedId){query=await state.client.from('studio_designs').update(payload).eq('id',state.savedId).eq('user_id',state.user.id).select('id').single()}else{query=await state.client.from('studio_designs').insert(payload).select('id').single()}if(query.error)throw query.error;state.savedId=query.data.id}
-  function renderGallery(){
-    const target=$('#creationGrid');
-    if(!target)return;
-    const term=String($('#gallerySearch')?.value||'').trim().toLowerCase();
-    const filter=state.galleryFilter||'all';
-    const filtered=state.galleryItems.filter(item=>{
-      const c=item.config||{};
-      const mode=c.screenMode||((c.tool==='lock')?'lock':(['theme','icons','widget'].includes(c.tool)?'home':'wallpaper'));
-      const matchesFilter=filter==='all'||mode===filter;
-      const haystack=[item.title,c.subtitle,c.palette,c.preset,c.tool].filter(Boolean).join(' ').toLowerCase();
-      return matchesFilter&&(!term||haystack.includes(term));
-    });
+function drawSelection(mode, now) {
+  if (!ui.sel || editor.hidden) return;
+  const t = activeTargets(mode, now).find(x => x.id === ui.sel); if (!t) return;
+  ctx.save(); ctx.setLineDash([18, 12]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 8; rr(ctx, t.x, t.y, t.w, t.h, 26); ctx.stroke(); ctx.restore();
+  if (ui.guide) { ctx.save(); ctx.strokeStyle = 'rgba(120,255,220,.95)'; ctx.lineWidth = 3; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(540, 0); ctx.lineTo(540, H); ctx.stroke(); ctx.restore(); }
+}
+
+/* ---------- history, session ---------- */
+const hist = { stack: [], i: -1, timer: 0, lock: false };
+function histSnap() { const c = designConfig(); delete c.tool; delete c.screenMode; return JSON.stringify(c); }
+function pushHist(force) {
+  if (hist.lock) return; clearTimeout(hist.timer);
+  const snap = histSnap(), last = hist.stack[hist.i];
+  if (!force && last && last.cfg === snap && last.bg.image === bg.image) return updateHistButtons();
+  hist.stack = hist.stack.slice(0, hist.i + 1); hist.stack.push({ cfg: snap, bg: { ...bg } });
+  if (hist.stack.length > 60) hist.stack.shift(); hist.i = hist.stack.length - 1; updateHistButtons();
+}
+function scheduleHist() { clearTimeout(hist.timer); hist.timer = setTimeout(() => pushHist(), 420); }
+function updateHistButtons() { const u = $('#undoBtn'), r = $('#redoBtn'); if (u) u.disabled = hist.i <= 0; if (r) r.disabled = hist.i >= hist.stack.length - 1; }
+function restoreHist(i) {
+  const h = hist.stack[i]; if (!h) return; hist.lock = true;
+  try { const keep = { tool: d.tool, screenMode: d.screenMode }; d = { ...defaults(), ...sanitize(JSON.parse(h.cfg)), ...keep }; Object.assign(bg, h.bg); hist.i = i; syncUI(); render(); saveSession(); }
+  finally { hist.lock = false; updateHistButtons(); }
+}
+let sessionTimer = 0;
+function saveSession() { clearTimeout(sessionTimer); sessionTimer = setTimeout(() => { try { localStorage.setItem(SESSION_KEY, JSON.stringify({ t: Date.now(), cfg: designConfig() })); } catch (_e) { /* storage unavailable */ } }, 700); }
+function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); if (s && s.cfg && Date.now() - s.t < 30 * 864e5) return s; } catch (_e) { /* ignore */ } return null; }
+
+/* ---------- config ---------- */
+function designConfig() {
+  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
+}
+function sanitize(c, title) {
+  c = c || {}; const o = {};
+  const cp = c.customPalette && ['a', 'b', 'c', 'accent', 'light'].every(k => HEX.test(String(c.customPalette[k] || ''))) ? Object.fromEntries(['a', 'b', 'c', 'accent', 'light'].map(k => [k, String(c.customPalette[k]).toLowerCase()])) : null;
+  o.customPalette = cp;
+  o.tool = toolLabels[c.tool] ? c.tool : 'theme';
+  o.palette = palettes[c.palette] ? c.palette : (c.palette === 'custom' && cp ? 'custom' : 'violet');
+  o.preset = presets.includes(c.preset) ? c.preset : 'aurora';
+  o.title = String(title || c.title || 'تصميم محفوظ').slice(0, 60);
+  o.subtitle = String(c.subtitle ?? '').slice(0, 48);
+  o.glow = clamp(Number(c.glow ?? 65), 0, 100); o.dim = clamp(Number(c.dim ?? 0), 0, 70);
+  o.clock = c.clock !== false; o.clockStyle = c.clockStyle === 'analog' ? 'analog' : 'digital'; o.clockFormat = c.clockFormat === '12' ? '12' : '24';
+  o.clockSize = clamp(Number(c.clockSize) || 100, 70, 150); o.clockColor = ['auto', 'white', 'dark', 'gold'].includes(c.clockColor) ? c.clockColor : 'auto';
+  o.showDate = c.showDate !== false; o.showStatusBar = c.showStatusBar !== false;
+  o.screenMode = ['lock', 'home', 'wallpaper'].includes(c.screenMode) ? c.screenMode : (['icons', 'theme', 'widget'].includes(o.tool) ? 'home' : 'lock');
+  o.iconShape = ['rounded', 'circle', 'square'].includes(c.iconShape) ? c.iconShape : 'rounded'; o.iconScale = clamp(Number(c.iconScale) || 100, 75, 125); o.showIconLabels = c.showIconLabels !== false;
+  o.widgets = Array.isArray(c.widgets) ? [...new Set(c.widgets.filter(id => widgetIds.has(id)))].slice(0, 6) : (o.tool === 'widget' ? ['chrome', 'weather', 'calendar'] : []);
+  o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
+  o.widgetCity = widgetCities[c.widgetCity] ? c.widgetCity : 'casablanca'; o.widgetNote = String(c.widgetNote || '').slice(0, 80);
+  const num = (v, dflt) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : dflt);
+  o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 980); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1760);
+  // Older designs kept the previous untouched defaults, which made the caption overlap the last icon row.
+  if (o.appsY === 1050) o.appsY = 980; if (o.subtitleY === 1740) o.subtitleY = 1760;
+  return o;
+}
+function dataForSave(visibility, imageUrl = null, themeUrl = null) { return { user_id: S.user.id, title: d.title || 'تصميم جديد', category: d.tool, visibility, config: { ...designConfig(), themeUrl: themeUrl || null }, image_url: imageUrl, updated_at: new Date().toISOString() }; }
+
+/* ---------- UI sync ---------- */
+function commit(o = {}) { scheduleRender(); if (o.hist !== false) scheduleHist(); saveSession(); }
+function syncUI() {
+  const set = (id, v) => { const n = $('#' + id); if (n) n.value = String(v); };
+  const chk = (id, v) => { const n = $('#' + id); if (n) n.checked = !!v; };
+  const out = (id, v) => { const n = $('#' + id); if (n) n.textContent = v; };
+  set('designTitle', d.title); set('designSubtitle', d.subtitle); set('glowStrength', d.glow); out('glowValue', d.glow + '%'); set('dimStrength', d.dim); out('dimValue', d.dim + '%');
+  chk('showClock', d.clock); set('clockSize', d.clockSize); out('clockSizeValue', d.clockSize + '%'); chk('showDate', d.showDate); chk('showStatusBar', d.showStatusBar);
+  set('iconScale', d.iconScale); out('iconScaleValue', d.iconScale + '%'); chk('showIconLabels', d.showIconLabels);
+  set('widgetScale', d.widgetScale); out('widgetScaleValue', d.widgetScale + '%'); set('widgetCity', d.widgetCity); set('widgetNote', d.widgetNote);
+  $$('[data-seg]').forEach(seg => { const key = seg.dataset.seg; $$('button[data-val]', seg).forEach(b => { const on = b.dataset.val === String(d[key]); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); }); });
+  $$('#clockColorDots button').forEach(b => { const on = b.dataset.val === d.clockColor; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  $$('#nudgeTarget button').forEach(b => { const on = b.dataset.val === ui.nudge; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  $$('#screenModeSwitch button').forEach(b => { const on = b.dataset.screenMode === d.screenMode; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  $$('#paletteRow button').forEach(b => { const on = b.dataset.palette === d.palette; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); if (b.dataset.palette === 'custom') { b.hidden = !d.customPalette; if (d.customPalette) b.style.setProperty('--g', `linear-gradient(135deg,${d.customPalette.a},${d.customPalette.b},${d.customPalette.c})`); } });
+  $$('#presetGrid button').forEach(b => { const on = b.dataset.preset === d.preset; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+  syncWidgetUI();
+  const has = !!bg.image;
+  const rm = $('#removeBackgroundImage'); if (rm) rm.hidden = !has; const ex = $('#extractPalette'); if (ex) ex.disabled = !has;
+  const df = $('#dimField'); if (df) df.hidden = !has;
+  const st = $('#backgroundImageStatus'); if (st) st.textContent = has ? (bg.file ? 'صورة محلية — تُرفع تلقائياً عند الحفظ أو النشر' : 'صورة التصميم جاهزة للتعديل') : 'JPG · PNG · WEBP · AVIF — حتى 15MB';
+  const fr = $('#phoneFrame'); if (fr) fr.dataset.frame = ['notch', 'punch', 'plain'][ui.frame % 3];
+  updateHistButtons();
+}
+function syncWidgetUI() {
+  $$('#widgetCatalog .sx-wchip').forEach(b => { const on = d.widgets.includes(b.dataset.widget); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); const s = $('svg', b); if (s) setIco(s, on ? 'check' : 'plus'); });
+  const c = $('#widgetCount'); if (c) c.textContent = d.widgets.length + ' / 6';
+  const nf = $('#noteField'); if (nf) nf.hidden = !d.widgets.includes('notes');
+}
+function buildLists() {
+  const row = $('#paletteRow'); row.replaceChildren();
+  [...Object.keys(palettes), 'custom'].forEach(k => { const b = el('button'); b.type = 'button'; b.dataset.palette = k; b.title = paletteLabels[k]; b.setAttribute('aria-label', 'لوحة ' + paletteLabels[k]); const p = palettes[k] || { a: '#222', b: '#555', c: '#999' }; b.style.setProperty('--g', `linear-gradient(135deg,${p.a},${p.b},${p.c})`); if (k === 'custom') b.hidden = true; row.appendChild(b); });
+  const pg = $('#presetGrid'); pg.replaceChildren();
+  presets.forEach(k => { const b = el('button', 'sx-preset'); b.type = 'button'; b.dataset.preset = k; const p = pal(); b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`); b.style.setProperty('--p', presetThumb[k]); b.appendChild(el('span', '', presetLabels[k])); pg.appendChild(b); });
+  const lg = $('#looksGrid'); lg.replaceChildren();
+  looks.forEach(l => { const p = palettes[l.palette], b = el('button', 'sx-look'); b.type = 'button'; b.dataset.look = l.id; b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b} 55%,${p.c})`); b.append(el('b', '', l.name), el('small', '', l.sub)); lg.appendChild(b); });
+  const wc = $('#widgetCatalog'); wc.replaceChildren();
+  widgetCatalog.forEach(w => { const b = el('button', 'sx-wchip'); b.type = 'button'; b.dataset.widget = w.id; const t = el('span'); t.append(el('b', '', w.name), el('small', '', w.hint)); b.append(t, ico('plus')); wc.appendChild(b); });
+}
+function refreshPresetThumbs() { const p = pal(); $$('#presetGrid .sx-preset').forEach(b => b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`)); }
+
+/* ---------- tabs & editor shell ---------- */
+function setTab(tab, o = {}) {
+  if (!TABS[tab]) tab = 'look'; ui.tab = tab;
+  $$('#toolRail button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+  $$('#toolPanel .sx-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  const m = TABS[tab]; if (m.tool) d.tool = m.tool; if (m.mode && !o.keepMode) d.screenMode = m.mode;
+  $('#edBody').classList.remove('is-collapsed'); $('#toolPanel').scrollTop = 0;
+  const cur = $('#toolRail .is-on'); if (cur && !editor.hidden && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_e) { /* ignore */ } }
+  syncUI(); render(); saveSession();
+}
+function openEditor(tab, o = {}) {
+  editor.hidden = false; document.documentElement.classList.add('sx-lock'); document.body.classList.add('sx-editing');
+  const app = $('#sxApp'); if (app) { app.inert = true; app.setAttribute('aria-hidden', 'true'); }
+  setTab(tab || ui.tab, o);
+  if (!o.noPush && !ui.pushed) { try { history.pushState({ sx: 1 }, '', '#design'); ui.pushed = true; } catch (_e) { /* ignore */ } }
+  setTimeout(() => { const b = $('#edClose'); if (b) b.focus({ preventScroll: true }); }, 30);
+}
+function closeEditor(fromPop) {
+  if (editor.hidden) return; editor.hidden = true; document.documentElement.classList.remove('sx-lock'); document.body.classList.remove('sx-editing');
+  const app = $('#sxApp'); if (app) { app.inert = false; app.removeAttribute('aria-hidden'); }
+  if (ui.pushed && !fromPop) { ui.pushed = false; history.back(); } else { ui.pushed = false; if (!fromPop && /#(design|studioEditor)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
+  render();
+}
+function setMode(mode) { d.screenMode = mode; ui.sel = null; syncUI(); render(); saveSession(); }
+
+/* ---------- background image ---------- */
+function loadImage(src, cors) { return new Promise((res, rej) => { const im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error('تعذر تحميل الصورة')); im.src = src; }); }
+async function setLocalBackground(file) {
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) return toast('اختر صورة JPG أو PNG أو WEBP أو AVIF');
+  if (file.size > 15 * 1024 * 1024) return toast('حجم الصورة يجب ألا يتجاوز 15MB');
+  const url = URL.createObjectURL(file);
+  try { const im = await loadImage(url, false); if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: im, url: '', file, objectUrl: url }); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إضافة صورتك — يمكنك الآن تعديل الألوان فوقها'); }
+  catch (_e) { URL.revokeObjectURL(url); toast('تعذر قراءة هذه الصورة، جرّب ملفاً آخر'); }
+}
+async function setRemoteBackground(url) {
+  if (!url) { clearBackground(); return; }
+  try { const im = await loadImage(url, true); if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: im, url, file: null, objectUrl: '' }); }
+  catch (_e) { clearBackground(); toast('تعذر تحميل صورة الخلفية المحفوظة مع هذا الثيم'); }
+}
+function clearBackground() { if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: null, url: '', file: null, objectUrl: '' }); }
+async function ensureRemoteBackground() {
+  if (!bg.file) return; if (!S.user || !S.client) throw new Error('سجّل الدخول لحفظ صورتك مع التصميم');
+  const ext = (bg.file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'jpg';
+  bg.url = await uploadToImageKit(bg.file, `studio-background-${Date.now()}.${ext}`); bg.file = null;
+}
+function paletteFromImage(img) {
+  const s = 56, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, s, s);
+  const px = x.getImageData(0, 0, s, s).data, list = [];
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) list.push([px[i], px[i + 1], px[i + 2], px[i] * .299 + px[i + 1] * .587 + px[i + 2] * .114]);
+  if (list.length < 20) return null; list.sort((p, q) => p[3] - q[3]);
+  const avg = (a, b) => { const sl = list.slice(Math.floor(list.length * a), Math.max(Math.floor(list.length * a) + 1, Math.floor(list.length * b))); const n = sl.length; return rgbHex(sl.reduce((t, v) => t + v[0], 0) / n, sl.reduce((t, v) => t + v[1], 0) / n, sl.reduce((t, v) => t + v[2], 0) / n); };
+  let a = avg(0, .3), b = avg(.3, .72), cc = avg(.72, 1);
+  a = mix(boost(a, 1.1, -.04), '#0b0818', .32); b = boost(b, 1.35, 0); cc = boost(cc, 1.3, .08);
+  return { a, b, c: cc, accent: mix(cc, '#ffffff', .45), light: mix(cc, '#ffffff', .88) };
+}
+
+/* ---------- looks / surprise ---------- */
+function applyLook(l) {
+  Object.assign(d, { palette: l.palette, preset: l.preset, glow: l.glow, clockStyle: l.clockStyle, clockColor: l.clockColor, iconShape: l.iconShape, widgets: l.widgets.slice(), widgetShape: l.widgetShape, subtitle: l.subtitle, clock: true });
+  syncUI(); refreshPresetThumbs(); commit(); toast('تم تطبيق قالب «' + l.name + '»'); if (d.widgets.includes('weather')) refreshWeather(true);
+}
+function surprise() {
+  const pick = a => a[Math.floor(Math.random() * a.length)], keys = Object.keys(palettes); if (d.customPalette) keys.push('custom');
+  d.palette = pick(keys); d.preset = pick(presets); d.glow = 40 + Math.floor(Math.random() * 55); d.clockStyle = Math.random() < .25 ? 'analog' : 'digital'; d.clockColor = pick(['auto', 'white', 'white', 'gold']);
+  d.iconShape = pick(['rounded', 'circle', 'square']); d.widgetShape = pick(['rounded', 'square', 'glass']);
+  d.widgets = widgetCatalog.map(w => w.id).filter(id => id !== 'chrome' || Math.random() < .35).sort(() => Math.random() - .5).slice(0, 3 + Math.floor(Math.random() * 2));
+  syncUI(); refreshPresetThumbs(); commit(); toast('مزيج جديد — إن أعجبك احفظه، وإلا اضغط مرة أخرى'); if (d.widgets.includes('weather')) refreshWeather(true);
+}
+
+/* ---------- weather / battery ---------- */
+async function refreshWeather(silent) {
+  if (!d.widgets.includes('weather')) return; const btn = $('#refreshWeather'); if (btn) btn.disabled = true;
+  try {
+    const city = widgetCities[d.widgetCity] || widgetCities.casablanca, ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
+    const params = new URLSearchParams({ latitude: String(city.lat), longitude: String(city.lon), current: 'temperature_2m,weather_code', timezone: 'auto' });
+    let res; try { res = await fetch('https://api.open-meteo.com/v1/forecast?' + params, { signal: ctl.signal }); } finally { clearTimeout(t); }
+    if (!res.ok) throw new Error('weather'); const data = await res.json();
+    S.weather = { city: city.name, temperature: data.current.temperature_2m, code: data.current.weather_code }; render();
+  } catch (_e) { if (!silent) toast('تعذر تحديث الطقس حالياً'); } finally { if (btn) btn.disabled = false; }
+}
+function initBattery() { if (navigator.getBattery) navigator.getBattery().then(b => { const u = () => { S.battery = { level: b.level, charging: b.charging }; scheduleRender(); }; u(); b.addEventListener('levelchange', u); b.addEventListener('chargingchange', u); }).catch(() => {}); }
+function toggleWidget(id) {
+  if (!widgetIds.has(id)) return; const i = d.widgets.indexOf(id);
+  if (i >= 0) d.widgets.splice(i, 1); else if (d.widgets.length < 6) d.widgets.push(id); else return toast('يمكنك اختيار ستة ودجات كحد أقصى');
+  syncWidgetUI(); commit(); if (id === 'weather' && d.widgets.includes('weather')) refreshWeather(); if (id === 'notes' && d.widgets.includes('notes')) setTimeout(() => { const n = $('#widgetNote'); if (n && !n.closest('[hidden]')) n.focus({ preventScroll: true }); }, 60);
+}
+
+/* ---------- pointer interaction on the phone ---------- */
+function cpoint(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function hitTarget(pt) { const ts = activeTargets(d.screenMode, new Date()); for (let i = ts.length - 1; i >= 0; i--) { const t = ts[i]; if (pt.x >= t.x && pt.x <= t.x + t.w && pt.y >= t.y && pt.y <= t.y + t.h) return t.id; } return null; }
+function anchorOf(id) { return id === 'clock' ? ['clockX', 'clockY'] : id === 'apps' ? ['appsX', 'appsY'] : ['subtitleX', 'subtitleY']; }
+function onDown(e) {
+  if (e.button > 0) return; const pt = cpoint(e), id = hitTarget(pt);
+  ui.drag = { id, start: pt, moved: false, widget: id ? null : S.widgetRects.find(r => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) || null };
+  if (id) { const [kx, ky] = anchorOf(id); ui.drag.ox = pt.x - d[kx]; ui.drag.oy = pt.y - d[ky]; ui.sel = id; ui.nudge = id; try { canvas.setPointerCapture(e.pointerId); } catch (_e) { /* ignore */ } canvas.style.cursor = 'grabbing'; e.preventDefault(); } else ui.sel = null;
+  render();
+}
+function onMove(e) {
+  const pt = cpoint(e), dr = ui.drag;
+  if (!dr || !dr.id) { if (!dr) canvas.style.cursor = hitTarget(pt) ? 'grab' : 'default'; return; }
+  if (!dr.moved && Math.hypot(pt.x - dr.start.x, pt.y - dr.start.y) < 8) return; dr.moved = true;
+  const [kx, ky] = anchorOf(dr.id); d[kx] = pt.x - dr.ox; d[ky] = pt.y - dr.oy; clampTarget(dr.id);
+  ui.guide = false; if (Math.abs(d[kx] - 540) < 14) { d[kx] = 540; ui.guide = true; }
+  scheduleRender();
+}
+function onUp() {
+  const dr = ui.drag; ui.drag = null; ui.guide = false; canvas.style.cursor = 'default'; if (!dr) return;
+  if (dr.id && dr.moved) { commit(); syncUI(); return; }
+  if (!dr.id && dr.widget && d.screenMode === 'home') { if (dr.widget.id === 'weather') { setTab('widgets', { keepMode: true }); refreshWeather(); } else if (dr.widget.id === 'notes') { setTab('widgets', { keepMode: true }); setTimeout(() => { const n = $('#widgetNote'); if (n) n.focus(); }, 80); } else setTab('widgets', { keepMode: true }); return; }
+  render(); syncUI();
+}
+function nudge(dx, dy) { const id = ui.nudge, [kx, ky] = anchorOf(id), step = 12; if (id === 'clock' && d.screenMode !== 'lock') setMode('lock'); if (id === 'apps' && d.screenMode !== 'home') setMode('home'); ui.sel = id; d[kx] += dx * step; d[ky] += dy * step; clampTarget(id); commit(); }
+
+/* ---------- supabase ---------- */
+async function authToken() { const { data, error } = await S.client.auth.getSession(); if (error) throw error; const t = data && data.session && data.session.access_token; if (!t) throw new Error('انتهت جلستك، سجّل الدخول من جديد'); return t; }
+async function uploadToImageKit(file, fileName) {
+  const token = await authToken();
+  const sr = await fetch('/api/publish/media-signature', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ mimeType: file.type || 'image/png' }) });
+  const sig = await sr.json().catch(() => ({})); if (!sr.ok || !sig.signature) throw new Error(sig.message || 'تعذر تجهيز رفع ImageKit');
+  const form = new FormData(); form.append('file', file, fileName); form.append('fileName', fileName); form.append('publicKey', sig.publicKey); form.append('signature', sig.signature); form.append('expire', String(sig.expire)); form.append('token', sig.token); form.append('folder', `wallpaperhub/studio/${String(S.user.id)}`);
+  const res = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: form }); const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.url) throw new Error(out.message || out.help || 'فشل رفع الصورة إلى ImageKit'); return out.url;
+}
+function updateProfile() { const n = $('#studioAvatar'); if (!n) return; const m = (S.user && S.user.user_metadata) || {}; const av = m.avatar_url || m.avatarUrl || m.picture || ''; if (av) { n.textContent = ''; const im = el('img'); im.src = av; im.alt = ''; n.appendChild(im); } else n.textContent = String(m.full_name || m.name || (S.user && S.user.email) || 'U').trim().slice(0, 1).toUpperCase(); }
+async function initSupabase() {
+  updateProfile();
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000); let res;
+    try { res = await fetch('/api/supabase/config', { cache: 'no-store', signal: ctl.signal }); } finally { clearTimeout(t); }
+    if (!res.ok) throw new Error('تعذر تحميل إعدادات الاتصال');
+    const cfg = await res.json(); if (!cfg.url || !cfg.anonKey || !window.supabase || !window.supabase.createClient) throw new Error('إعدادات Supabase غير مكتملة');
+    S.client = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+    try { const s = await S.client.auth.getSession(); S.user = s && s.data && s.data.session ? s.data.session.user : null; } catch (e) { console.warn('STUDIO SESSION:', e); }
+    updateProfile(); S.client.auth.onAuthStateChange((_ev, session) => { S.user = session ? session.user : null; updateProfile(); void loadDrafts(); });
+  } catch (e) { console.warn('STUDIO SUPABASE INIT:', e); toast('تعذر الاتصال بالمكتبة الآن؛ يمكنك مواصلة التصميم دون اتصال'); }
+  const results = await Promise.allSettled([loadGallery(true), loadDrafts()]); results.forEach((r, i) => { if (r.status === 'rejected') console.warn(i ? 'STUDIO DRAFTS' : 'STUDIO GALLERY', r.reason); });
+  const sid = new URLSearchParams(location.search).get('import'); if (sid) { if (S.client) await loadSharedTheme(sid); else toast('تعذر الاتصال لاستيراد الثيم؛ حاول تحديث الصفحة'); }
+}
+async function saveDesign(visibility) {
+  if (!S.user || !S.client) { toast('سجّل الدخول أولاً لحفظ تصميمك'); return; }
+  const btn = $('#saveDraft'); btn.disabled = true;
+  try {
+    await ensureRemoteBackground();
+    const payload = dataForSave(visibility, null); let q;
+    if (S.savedId) q = await S.client.from('studio_designs').update(payload).eq('id', S.savedId).eq('user_id', S.user.id).select('id').single();
+    else q = await S.client.from('studio_designs').insert(payload).select('id').single();
+    if (q.error) throw q.error; S.savedId = q.data.id; toast('تم حفظ التصميم في مسوداتك'); loadDrafts();
+  } catch (e) { console.error('STUDIO SAVE:', e); toast(e.message && e.message.includes('studio_designs') ? 'تحقق من صلاحيات جدول studio_designs وإعدادات Data API في Supabase' : (e.message || 'تعذر حفظ التصميم، تحقق من اتصالك ثم حاول مجدداً')); }
+  finally { btn.disabled = false; }
+}
+async function savePublishedDesign(imageUrl, themeUrl) {
+  const payload = dataForSave('published', imageUrl, themeUrl); let q;
+  if (S.savedId) q = await S.client.from('studio_designs').update(payload).eq('id', S.savedId).eq('user_id', S.user.id).select('id').single();
+  else q = await S.client.from('studio_designs').insert(payload).select('id').single();
+  if (q.error) throw q.error; S.savedId = q.data.id;
+}
+async function applyItem(item, o = {}) {
+  const c = item.config || {}; S.savedId = o.asCopy ? null : item.id; S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; S.shareConfigKey = null; S.done = new Set();
+  d = { ...defaults(), ...sanitize(c, item.title || c.title) }; clearBackground();
+  if (c.backgroundUrl) { try { const u = new URL(String(c.backgroundUrl)); if (u.protocol === 'https:') await setRemoteBackground(u.href); } catch (_e) { /* invalid url */ } }
+  hist.stack = []; hist.i = -1; syncUI(); refreshPresetThumbs(); render(); pushHist(true); saveSession();
+  openEditor(TOOL_TAB[d.tool] || 'look', { keepMode: true });
+  toast(o.asCopy ? 'تم استيراد نسخة مستقلة من الثيم — احفظها أو انشرها باسمك' : 'تم فتح المسودة في المحرر');
+}
+function modeOf(c) { return c.screenMode || (c.tool === 'lock' ? 'lock' : (['theme', 'icons', 'widget'].includes(c.tool) ? 'home' : 'wallpaper')); }
+function renderGallery() {
+  const target = $('#creationGrid'); if (!target) return; const term = gal.term.trim().toLowerCase();
+  const list = gal.items.filter(it => { const c = it.config || {}; return (gal.filter === 'all' || modeOf(c) === gal.filter) && (!term || [it.title, c.subtitle, c.palette, c.preset, c.tool].filter(Boolean).join(' ').toLowerCase().includes(term)); });
+  target.replaceChildren();
+  if (!gal.items.length) { const e = el('div', 'sx-empty'); e.style.gridColumn = '1/-1'; e.append(ico('sparkle'), el('b', '', 'كن أول من يشارك ثيمه'), el('small', '', 'صمّم ثيمك ثم انشره ليظهر هنا مع إعداداته الكاملة.')); target.appendChild(e); }
+  else if (!list.length) { const e = el('div', 'sx-empty'); e.style.gridColumn = '1/-1'; e.append(ico('search'), el('b', '', 'لا توجد نتائج مطابقة'), el('small', '', 'جرّب كلمة بحث أخرى أو اختر تصنيفاً مختلفاً.')); target.appendChild(e); }
+  list.forEach(it => {
+    const c = it.config || {}, p = palettes[c.palette] || (c.customPalette && HEX.test(c.customPalette.a || '') ? c.customPalette : palettes.violet);
+    const card = el('article', 'sx-card'); card.style.setProperty('--art', `linear-gradient(150deg,${p.a},${p.b},${p.c})`);
+    const link = el('a', 'sx-card-link'); link.href = '/community-creation.html?id=' + encodeURIComponent(it.id); link.setAttribute('aria-label', 'عرض ' + (it.title || 'إبداع المجتمع'));
+    if (it.image_url) { const im = el('img'); im.src = it.image_url; im.alt = it.title || 'تصميم من المجتمع'; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; link.appendChild(im); } else { const ph = el('span', 'sx-card-ph'); ph.appendChild(ico('palette')); link.appendChild(ph); }
+    const cap = el('span', 'sx-card-cap'); cap.append(el('b', '', it.title || 'تصميم من المجتمع'), el('small', '', (c.screenMode === 'lock' ? 'شاشة القفل' : c.screenMode === 'home' ? 'الشاشة الرئيسية' : toolLabels[c.tool || it.category] || 'تصميم') + ' · ' + new Date(it.created_at).toLocaleDateString('ar-MA'))); link.appendChild(cap);
+    if (c.themeUrl) link.appendChild(el('span', 'sx-card-pack', 'حزمة'));
+    const use = el('button', 'sx-card-use'); use.type = 'button'; use.setAttribute('aria-label', 'استيراد نسخة من ' + (it.title || 'الثيم')); use.appendChild(ico('wand')); use.addEventListener('click', () => applyItem(it, { asCopy: true }));
+    card.append(link, use); target.appendChild(card);
+  });
+  const more = $('#galleryMore'); if (more) { more.classList.toggle('sx-hidden', gal.done || !gal.items.length); more.disabled = gal.loading; }
+}
+function galleryMessage(icon, title, sub) { const t = $('#creationGrid'); if (!t) return; t.replaceChildren(); const e = el('div', 'sx-empty'); e.style.gridColumn = '1/-1'; e.append(ico(icon), el('b', '', title), el('small', '', sub)); t.appendChild(e); const m = $('#galleryMore'); if (m) m.classList.add('sx-hidden'); }
+async function loadGallery(reset) {
+  if (gal.loading) return;
+  if (!S.client) { galleryMessage('cloud', 'المكتبة غير متاحة الآن', 'يمكنك استخدام المصمم وتصدير الثيم على جهازك.'); return; }
+  if (reset) { gal.items = []; gal.offset = 0; gal.done = false; }
+  gal.loading = true; const m = $('#galleryMore'); if (m) m.disabled = true;
+  try {
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,created_at').eq('visibility', 'published').order('created_at', { ascending: false }).range(gal.offset, gal.offset + gal.size - 1);
+    if (error) throw error; const rows = Array.isArray(data) ? data : []; gal.items = gal.items.concat(rows); gal.offset += rows.length; if (rows.length < gal.size) gal.done = true; gal.loading = false; renderGallery();
+  } catch (e) { console.warn('STUDIO GALLERY:', e); gal.loading = false; if (!gal.items.length) galleryMessage('info', 'المكتبة غير متاحة حالياً', 'تعذر قراءة الثيمات المنشورة من قاعدة البيانات.'); else toast('تعذر تحميل المزيد الآن'); }
+  finally { gal.loading = false; if (m) m.disabled = false; }
+}
+async function loadDrafts() {
+  const target = $('#draftGrid'); if (!target) return;
+  const note = (icon, title, sub) => { target.replaceChildren(); const e = el('div', 'sx-empty'); e.append(ico(icon), el('b', '', title), el('small', '', sub)); target.appendChild(e); };
+  if (!S.user || !S.client) return note('bookmark', 'سجّل الدخول لفتح أرشيفك', 'احفظ تصميمك كمسودة لتكمل العمل عليه لاحقاً.');
+  try {
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,created_at').eq('visibility', 'draft').eq('user_id', S.user.id).order('updated_at', { ascending: false }).limit(12); if (error) throw error;
+    if (!data || !data.length) return note('plus', 'لا توجد مسودات بعد', 'احفظ أول تصميم لتكمل العمل عليه لاحقاً.');
     target.replaceChildren();
-    if(!state.galleryItems.length){
-      target.innerHTML='<div class="gallery-loading"><span class="material-icons-round">auto_awesome</span><b>كن أول من يشارك ثيمه</b><small>صمّم ثيمك ثم انشره ليظهر هنا مع إعداداته الكاملة.</small></div>';
-      return;
-    }
-    if(!filtered.length){
-      target.innerHTML='<div class="gallery-empty">لا توجد نتائج مطابقة. جرّب كلمة بحث أخرى أو اختر تصنيفاً مختلفاً.</div>';
-      return;
-    }
-    filtered.forEach(item=>{
-      const p=palettes[item.config?.palette]||palettes.violet;
-      const card=document.createElement('a');
-      card.className='creation-card';
-      card.href='/community-creation.html?id='+encodeURIComponent(item.id);
-      card.setAttribute('aria-label','عرض '+(item.title||'إبداع المجتمع'));
-      const art=document.createElement('div');
-      art.className='creation-art';
-      if(item.image_url){
-        const image=document.createElement('img');
-        image.src=item.image_url;
-        image.alt=item.title||'تصميم من المجتمع';
-        image.loading='lazy';
-        image.decoding='async';
-        image.referrerPolicy='no-referrer';
-        art.appendChild(image);
-      }else{
-        art.style.setProperty('--art-bg','linear-gradient(145deg,'+p.a+','+p.b+','+p.c+')');
-        const icon=document.createElement('span');
-        icon.className='material-icons-round';
-        icon.textContent=({wallpaper:'landscape',theme:'palette',icons:'apps',widget:'dashboard_customize',lock:'lock'})[item.category]||'auto_awesome';
-        art.appendChild(icon);
-      }
-      const meta=document.createElement('div');
-      meta.className='creation-meta';
-      const title=document.createElement('b');
-      title.textContent=item.title||'تصميم من المجتمع';
-      const sub=document.createElement('small');
-      const category=item.config?.screenMode==='lock'?'شاشة القفل':item.config?.screenMode==='home'?'الشاشة الرئيسية':toolLabels[item.config?.tool||item.category]||'تصميم';
-      sub.textContent=category+' · '+new Date(item.created_at).toLocaleDateString('ar-MA');
-      meta.append(title,sub);
-      if(item.config?.themeUrl){
-        const pack=document.createElement('small');
-        pack.className='creation-pack-badge';
-        pack.textContent='حزمة الهاتف متاحة';
-        meta.appendChild(pack);
-      }
-      card.append(art,meta);
-      target.appendChild(card);
+    data.forEach(it => {
+      const c = it.config || {}, p = palettes[c.palette] || (c.customPalette && HEX.test(c.customPalette.a || '') ? c.customPalette : palettes.violet);
+      const card = el('article', 'sx-draft'), art = el('span', 'sx-draft-art'); art.style.setProperty('--art', `linear-gradient(150deg,${p.a},${p.b},${p.c})`);
+      if (c.backgroundUrl) { try { const u = new URL(String(c.backgroundUrl)); if (u.protocol === 'https:') art.style.setProperty('--art', `url("${u.href.replace(/["\\]/g, '')}")`); } catch (_e) { /* ignore */ } }
+      art.appendChild(ico('edit'));
+      const copy = el('span', 'sx-draft-copy'); copy.append(el('b', '', it.title || 'تصميم بدون اسم'), el('small', '', (toolLabels[it.category] || 'تصميم') + ' · ' + new Date(it.created_at).toLocaleDateString('ar-MA')));
+      const hit = el('button', 'sx-draft-hit'); hit.type = 'button'; hit.setAttribute('aria-label', 'فتح ' + (it.title || 'المسودة')); hit.addEventListener('click', () => applyItem(it));
+      const del = el('button', 'sx-draft-del'); del.type = 'button'; del.setAttribute('aria-label', 'حذف المسودة'); del.appendChild(ico('trash')); del.addEventListener('click', () => deleteDraft(it));
+      card.append(art, copy, hit, del); target.appendChild(card);
     });
-  }
-  async function loadGallery(){
-    const target=$('#creationGrid');
-    if(!target)return;
-    if(!state.client){
-      target.innerHTML='<div class="gallery-loading"><span class="material-icons-round">cloud_off</span><b>المكتبة غير متاحة الآن</b><small>يمكنك استخدام المصمم وتصدير الثيم على جهازك.</small></div>';
-      return;
-    }
-    try{
-      const {data,error}=await state.client.from('studio_designs')
-        .select('id,title,category,config,image_url,created_at')
-        .eq('visibility','published')
-        .order('created_at',{ascending:false})
-        .limit(60);
-      if(error)throw error;
-      state.galleryItems=Array.isArray(data)?data:[];
-      renderGallery();
-    }catch(error){
-      console.warn('STUDIO GALLERY:',error);
-      target.innerHTML='<div class="gallery-loading"><span class="material-icons-round">info</span><b>المكتبة غير متاحة حالياً</b><small>تعذر قراءة الثيمات المنشورة من قاعدة البيانات.</small></div>';
-    }
-  }
-  async function loadDraftIntoEditor(item,options={}){
-    const c=item.config||{};state.savedId=options.asCopy?null:item.id;state.shareImageUrl=null;state.shareThemeUrl=null;state.shareSaved=false;state.shareConfigKey=null;state.successfulDestinations=new Set();
-    state.tool=toolLabels[c.tool]?c.tool:'wallpaper';state.palette=palettes[c.palette]?c.palette:'violet';state.preset=presets.includes(c.preset)?c.preset:'aurora';
-    state.title=String(item.title||c.title||'تصميم محفوظ');state.subtitle=String(c.subtitle||'');state.glow=Math.max(0,Math.min(100,Number(c.glow??65)));state.clock=c.clock!==false;
-    state.clockStyle=c.clockStyle==='analog'?'analog':'digital';state.clockFormat=c.clockFormat==='12'?'12':'24';state.clockSize=Math.max(70,Math.min(150,Number(c.clockSize)||100));state.clockColor=['auto','white','dark','gold'].includes(c.clockColor)?c.clockColor:'auto';state.showDate=c.showDate!==false;state.showStatusBar=c.showStatusBar!==false;
-    state.screenMode=['lock','home','wallpaper'].includes(c.screenMode)?c.screenMode:(['icons','theme','widget'].includes(state.tool)?'home':'lock');state.iconShape=['rounded','circle','square'].includes(c.iconShape)?c.iconShape:'rounded';state.iconScale=Math.max(75,Math.min(125,Number(c.iconScale)||100));state.showIconLabels=c.showIconLabels!==false;state.widgets=Array.isArray(c.widgets)?[...new Set(c.widgets.filter(function(id){return widgetIds.has(id);}))].slice(0,6):(state.tool==='widget'?['chrome','weather','calendar']:[]);state.widgetShape=['rounded','square','glass'].includes(c.widgetShape)?c.widgetShape:'rounded';state.widgetScale=Math.max(80,Math.min(120,Number(c.widgetScale)||100));state.widgetCity=widgetCities[c.widgetCity]?c.widgetCity:'casablanca';state.widgetNote=String(c.widgetNote||'').slice(0,80);
-    state.clockX=Number(c.clockX)||540;state.clockY=Number(c.clockY)||400;state.appsX=Number(c.appsX)||540;state.appsY=Number(c.appsY)||1050;state.subtitleX=Number(c.subtitleX)||540;state.subtitleY=Number(c.subtitleY)||1740;
-    $('#designTitle').value=state.title;$('#designSubtitle').value=state.subtitle;$('#glowStrength').value=String(state.glow);$('#showClock').checked=state.clock;
-    $('#clockStyle').value=state.clockStyle;$('#clockFormat').value=state.clockFormat;$('#clockSize').value=String(state.clockSize);$('#clockColor').value=state.clockColor;$('#showDate').checked=state.showDate;$('#showStatusBar').checked=state.showStatusBar;
-    $('#iconShape').value=state.iconShape;$('#iconScale').value=String(state.iconScale);$('#showIconLabels').checked=state.showIconLabels;$('#widgetShape').value=state.widgetShape;$('#widgetScale').value=String(state.widgetScale);$('#widgetCity').value=state.widgetCity;syncWidgetUI();
-    syncChoice('.tool-card','tool',state.tool,'is-active');syncChoice('.screen-mode-button','screenMode',state.screenMode,'is-active');$('#activeToolLabel').textContent=toolLabels[state.tool];
-    syncChoice('.palette-swatch','palette',state.palette,'selected');syncChoice('.preset-button','preset',state.preset,'selected');
-    try{await loadBackground(c.backgroundUrl||'');$('#removeBackgroundImage').classList.toggle('hidden',!state.backgroundUrl);$('#backgroundImageStatus').textContent=state.backgroundUrl?'صورة التصميم المحفوظة جاهزة للتعديل':'JPG · PNG · WEBP · AVIF — حتى 15MB'}catch(error){toast(error.message)}
-    readControls();$('#studioEditor').scrollIntoView({behavior:'smooth',block:'start'});toast(options.asCopy?'تم استيراد نسخة مستقلة من الثيم — احفظها أو انشرها باسمك':'تم فتح المسودة في مساحة التصميم');
-  }
-  async function loadDrafts(){const section=$('#draftSection'),target=$('#draftGrid');if(!section||!target)return;section.classList.toggle('hidden',!state.user);if(!state.user||!state.client){target.innerHTML='<div class="gallery-loading"><span class="material-icons-round">bookmark_border</span><b>سجّل الدخول لحفظ مسوداتك</b><small>يمكنك تنزيل التصميم الآن أو تسجيل الدخول لحفظه.</small></div>';return}try{const {data,error}=await state.client.from('studio_designs').select('id,title,category,config,created_at').eq('visibility','draft').order('updated_at',{ascending:false}).limit(8);if(error)throw error;target.replaceChildren();if(!data?.length){target.innerHTML='<div class="gallery-loading"><span class="material-icons-round">bookmark_add</span><b>لا توجد مسودات بعد</b><small>احفظ أول تصميم لتكمل العمل عليه لاحقاً.</small></div>';return}data.forEach(item=>{const p=palettes[item.config?.palette]||palettes.violet;const button=document.createElement('button');button.type='button';button.className='draft-card';const art=document.createElement('span');art.className='draft-art';if(item.config?.backgroundUrl){art.style.backgroundImage=`url("${String(item.config.backgroundUrl).replace(/["\\]/g,'')}")`;art.style.backgroundSize='cover';art.style.backgroundPosition='center'}else art.style.setProperty('--art-bg',`linear-gradient(145deg,${p.a},${p.b},${p.c})`);art.innerHTML='<span class="material-icons-round">edit</span>';const copy=document.createElement('span');copy.className='draft-copy';const title=document.createElement('b');title.textContent=item.title||'تصميم بدون اسم';const meta=document.createElement('small');meta.textContent=toolLabels[item.category]||'تصميم';copy.append(title,meta);const action=document.createElement('span');action.className='material-icons-round draft-open';action.textContent='arrow_back';button.append(art,copy,action);button.addEventListener('click',()=>loadDraftIntoEditor(item));target.appendChild(button)})}catch(error){console.warn('STUDIO DRAFTS:',error);target.innerHTML='<div class="gallery-loading"><span class="material-icons-round">info</span><b>تعذر تحميل المسودات</b><small>تحقق من صلاحيات الوصول إلى جدول الاستوديو في Supabase.</small></div>'}}
-  function canvasBlob(){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('تعذر تجهيز صورة التصميم. جرّب إزالة الصورة وإضافتها مجدداً.')),'image/png',.95))}
-  async function download(){try{readControls();const blob=await canvasBlob();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.download=`wallpaperhub-${state.tool}-${Date.now()}.png`;link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('تم تجهيز التصميم للتنزيل بجودة 1080 × 1920')}catch(error){toast(error.message||'تعذر تنزيل التصميم')}}
-  function crc32(bytes){
-    let crc=0xffffffff;
-    for(let i=0;i<bytes.length;i++){crc^=bytes[i];for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
-    return (crc^0xffffffff)>>>0;
-  }
-  function zipStored(files){
-    const encoder=new TextEncoder(),locals=[],centrals=[];let offset=0,totalCentral=0;
-    const now=new Date(),dosTime=(now.getHours()<<11)|(now.getMinutes()<<5)|(Math.floor(now.getSeconds()/2)),dosDate=((Math.max(1980,now.getFullYear())-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
-    files.forEach(file=>{
-      const name=encoder.encode(file.name),data=file.data instanceof Uint8Array?file.data:new Uint8Array(file.data),crc=crc32(data),local=new Uint8Array(30+name.length+data.length),lv=new DataView(local.buffer);
-      lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);lv.setUint16(10,dosTime,true);lv.setUint16(12,dosDate,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,name.length,true);lv.setUint16(28,0,true);local.set(name,30);local.set(data,30+name.length);locals.push(local);
-      const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);cv.setUint16(12,dosTime,true);cv.setUint16(14,dosDate,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,name.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint16(36,0,true);cv.setUint32(38,0,true);cv.setUint32(42,offset,true);central.set(name,46);centrals.push(central);offset+=local.length;totalCentral+=central.length;
-    });
-    const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,totalCentral,true);ev.setUint32(16,offset,true);ev.setUint16(20,0,true);
-    return new Blob([...locals,...centrals,end],{type:'application/zip'});
-  }
-  function makeIconBlob(symbol,p,index){
-    return new Promise((resolve,reject)=>{
-      const iconCanvas=document.createElement('canvas');iconCanvas.width=512;iconCanvas.height=512;const c=iconCanvas.getContext('2d');
-      const gradient=c.createLinearGradient(30,30,482,482);gradient.addColorStop(0,p.a);gradient.addColorStop(.58,p.b);gradient.addColorStop(1,p.c);c.fillStyle=gradient;c.fillRect(0,0,512,512);
-      c.save();c.fillStyle='rgba(255,255,255,.18)';c.strokeStyle='rgba(255,255,255,.42)';c.lineWidth=5;
-      if(state.iconShape==='circle'){c.beginPath();c.arc(256,256,208,0,Math.PI*2);c.fill();c.stroke()}
-      else if(state.iconShape==='square'){c.fillRect(48,48,416,416);c.strokeRect(48,48,416,416)}
-      else{c.beginPath();c.roundRect(48,48,416,416,104);c.fill();c.stroke()}
-      c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='bold 220px Arial';c.shadowColor='rgba(0,0,0,.2)';c.shadowBlur=20;c.fillText(symbol,256,265);c.restore();
-      iconCanvas.toBlob(blob=>blob?blob.arrayBuffer().then(buffer=>resolve(new Uint8Array(buffer))).catch(reject):reject(new Error('تعذر إنشاء إحدى صور الأيقونات')),'image/png');
-    });
-  }
-  async function buildThemePackBlob(){
-    readControls();
-    const previousMode=state.screenMode;
-    let wallpaper;
-    try{
-      state.screenMode='wallpaper';
-      render();
-      wallpaper=await canvasBlob();
-    }finally{
-      state.screenMode=previousMode;
-      render();
-    }
-    const files=[{name:'wallpaper.png',data:new Uint8Array(await wallpaper.arrayBuffer())}];
-    const p=palettes[state.palette]||palettes.violet;
-    for(const [symbol,key] of appIcons){
-      files.push({name:`icons/${key}.png`,data:await makeIconBlob(symbol,p)});
-    }
-    const completeConfig=designConfig();
-    const packageData={format:'wallpaperhub-theme',version:2,name:state.title,createdAt:new Date().toISOString(),config:completeConfig};
-    const manifest={
-      format:'wallpaperhub-theme-package',
-      version:2,
-      name:state.title,
-      createdAt:new Date().toISOString(),
-      palette:state.palette,
-      paletteColors:[p.a,p.b,p.c,p.accent,p.light],
-      preset:state.preset,
-      iconShape:state.iconShape,
-      iconScale:state.iconScale,
-      config:completeConfig,
-      assets:{wallpaper:'wallpaper.png',icons:appIcons.map(item=>'icons/'+item[1]+'.png'),settings:'theme-config.json'},
-      platform:'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.'
-    };
-    files.push({name:'theme-config.json',data:new TextEncoder().encode(JSON.stringify(packageData,null,2))});
-    files.push({name:'manifest.json',data:new TextEncoder().encode(JSON.stringify(manifest,null,2))});
-    files.push({name:'اقرأني.txt',data:new TextEncoder().encode('حزمة ثيم WallpaperHub\n\nالمحتويات:\n- wallpaper.png: خلفية الهاتف بدقة 1080 × 1920.\n- icons/: تسع صور أيقونات PNG منفصلة.\n- theme-config.json: جميع إعدادات المصمم، بما فيها الألوان والساعة والأيقونات والودجات المختارة وأحجامها وأشكالها ومدينة الطقس ومواضع العناصر ونوع الشاشة.\n- manifest.json: معلومات الحزمة والأصول.\n\nاستيراد الإعدادات إلى WallpaperHub: افتح استوديو التخصيص، اضغط استيراد ثيم، واختر ملف ZIP نفسه أو theme-config.json.\n\nتطبيق على الهاتف: احفظ wallpaper.png كخلفية، ثم استخدم Launcher يدعم الأيقونات المخصصة واختر صور icons واحدة تلو الأخرى.\n\nتنبيه: هذه حزمة إعدادات وصور وليست APK. تثبيت ودجات Android أصلية يحتاج تطبيقاً مرافقاً أو Launcher يدعمها؛ اختيارات الودجات تُحفظ مع الثيم وتظهر في معاينة WallpaperHub.')});
-    return zipStored(files);
-  }
-  async function downloadThemePack(){
-    const button=$('#downloadThemePack');if(button.disabled)return;
-    button.disabled=true;
-    const oldText=button.innerHTML;
-    button.innerHTML='<span class="material-icons-round">sync</span> تجهيز الحزمة...';
-    try{
-      const zip=await buildThemePackBlob();
-      const url=URL.createObjectURL(zip);
-      const link=document.createElement('a');
-      link.href=url;
-      link.download=`wallpaperhub-theme-${Date.now()}.zip`;
-      link.click();
-      setTimeout(()=>URL.revokeObjectURL(url),2500);
-      toast('تم تنزيل حزمة الهاتف مع الخلفية والأيقونات وجميع الإعدادات');
-    }catch(error){
-      console.error('STUDIO THEME EXPORT:',error);
-      toast(error.message||'تعذر إنشاء حزمة الثيم');
-    }finally{
-      button.disabled=false;
-      button.innerHTML=oldText;
-    }
-  }
-    
-  function downloadBlob(blob,fileName){
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement('a');
-    link.href=url;
-    link.download=fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),3000);
-  }
-  function downloadThemeConfig(){
-    try{
-      readControls();
-      const payload={
-        format:'wallpaperhub-theme',
-        version:2,
-        name:state.title,
-        createdAt:new Date().toISOString(),
-        config:designConfig()
-      };
-      const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
-      downloadBlob(blob,'wallpaperhub-theme-settings.json');
-      toast('تم تصدير جميع إعدادات الثيم إلى ملف JSON');
-    }catch(error){
-      console.error('STUDIO CONFIG EXPORT:',error);
-      toast(error.message||'تعذر تصدير الإعدادات');
-    }
-  }
-  async function unzipThemeConfig(file){
-    const buffer=await file.arrayBuffer();
-    const view=new DataView(buffer);
-    const bytes=new Uint8Array(buffer);
-    const decoder=new TextDecoder();
-    let offset=0;
-    let manifestText='';
-    let configText='';
-    while(offset+30<=bytes.length&&view.getUint32(offset,true)===0x04034b50){
-      const flags=view.getUint16(offset+6,true);
-      const method=view.getUint16(offset+8,true);
-      const compressedSize=view.getUint32(offset+18,true);
-      const nameLength=view.getUint16(offset+26,true);
-      const extraLength=view.getUint16(offset+28,true);
-      const nameStart=offset+30;
-      const name=decoder.decode(bytes.subarray(nameStart,nameStart+nameLength));
-      const dataStart=nameStart+nameLength+extraLength;
-      const dataEnd=dataStart+compressedSize;
-      if(dataEnd>bytes.length)throw new Error('ملف ZIP غير مكتمل أو تالف');
-      if(name==='theme-config.json'||name==='manifest.json'){
-        let payload=bytes.subarray(dataStart,dataEnd);
-        if(method===8){
-          if(typeof DecompressionStream!=='function')throw new Error('متصفحك لا يدعم فك ضغط هذه الحزمة؛ نزّل ملف JSON بدلاً منها');
-          const stream=new Blob([payload]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-          payload=new Uint8Array(await new Response(stream).arrayBuffer());
-        }else if(method!==0){
-          throw new Error('صيغة ضغط ZIP غير مدعومة. استخدم حزمة WallpaperHub الأصلية.');
-        }
-        const textValue=decoder.decode(payload);
-        if(name==='theme-config.json')configText=textValue;
-        else manifestText=textValue;
-      }
-      offset=dataEnd;
-      if(flags&8)throw new Error('حزمة ZIP تستخدم تنسيقاً غير مدعوم. أعد تنزيلها من WallpaperHub.');
-    }
-    const raw=configText||manifestText;
-    if(!raw)throw new Error('لم نعثر على إعدادات الثيم داخل ملف ZIP');
-    return JSON.parse(raw);
-  }
-  function normalizeImportedTheme(data){
-    if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('ملف الثيم غير صالح');
-    const config=data.config||data.theme?.config||data.manifest?.config||data;
-    if(!config||typeof config!=='object'||Array.isArray(config))throw new Error('لا يحتوي الملف على إعدادات قابلة للاستيراد');
-    if(config.format==='wallpaperhub-theme'&&config.config) return normalizeImportedTheme(config);
-    const allowedTools=['wallpaper','theme','icons','widget','lock'];
-    const safe={
-      ...config,
-      tool:allowedTools.includes(config.tool)?config.tool:'wallpaper',
-      title:String(data.name||data.title||config.title||'ثيم مستورد').slice(0,60),widgets:Array.isArray(config.widgets)?[...new Set(config.widgets.filter(function(id){return widgetIds.has(id);}))].slice(0,6):[],widgetShape:['rounded','square','glass'].includes(config.widgetShape)?config.widgetShape:'rounded',widgetScale:Math.max(80,Math.min(120,Number(config.widgetScale)||100)),widgetCity:widgetCities[config.widgetCity]?config.widgetCity:'casablanca',widgetNote:String(config.widgetNote||'').slice(0,80)
-    };
-    if(safe.backgroundUrl){
-      try{
-        const url=new URL(String(safe.backgroundUrl),location.origin);
-        if(url.protocol!=='https:')safe.backgroundUrl=null;
-        else safe.backgroundUrl=url.href;
-      }catch(_error){safe.backgroundUrl=null}
-    }
-    return safe;
-  }
-  async function importThemeFile(file){
-    if(!file)return;
-    if(file.size>35*1024*1024){toast('حجم ملف الثيم كبير جداً؛ الحد الأقصى 35MB');return}
-    const button=$('#importThemeButton');
-    if(button)button.disabled=true;
-    try{
-      let parsed;
-      const isZip=/\.zip$|\.whubtheme$/i.test(file.name)||file.type==='application/zip';
-      if(isZip)parsed=await unzipThemeConfig(file);
-      else{
-        if(file.size>2*1024*1024)throw new Error('ملف إعدادات JSON أكبر من الحجم المتوقع');
-        parsed=JSON.parse(await file.text());
-      }
-      const config=normalizeImportedTheme(parsed);
-      await loadDraftIntoEditor({id:null,title:config.title||'ثيم مستورد',category:config.tool,config:config},{asCopy:true});
-      toast('تم استيراد الثيم بكل إعداداته. هذه نسخة خاصة بك.');
-      history.replaceState(null,'',location.pathname+location.hash);
-    }catch(error){
-      console.error('STUDIO THEME IMPORT:',error);
-      toast(error.message||'تعذر استيراد ملف الثيم');
-    }finally{
-      if(button)button.disabled=false;
-      $('#importThemeFile').value='';
-    }
-  }
-  async function loadSharedTheme(themeId){
-    const id=String(themeId||'').trim();
-    if(!/^[0-9a-f-]{20,60}$/i.test(id)){toast('رابط الثيم غير صالح');return}
-    if(!state.client){toast('تعذر الاتصال باستوديو الثيمات');return}
-    try{
-      toast('جاري تحميل إعدادات الثيم المشترك...');
-      const {data,error}=await state.client.from('studio_designs')
-        .select('id,title,category,config,image_url,created_at')
-        .eq('id',id)
-        .eq('visibility','published')
-        .single();
-      if(error||!data)throw error||new Error('لم نعثر على هذا الثيم أو لم يعد منشوراً');
-      await loadDraftIntoEditor(data,{asCopy:true});
-      history.replaceState(null,'',location.pathname+location.hash);
-      toast('تم استيراد ثيم المجتمع كنسخة مستقلة. يمكنك تعديله وحفظه باسمك.');
-    }catch(error){
-      console.warn('STUDIO SHARED THEME IMPORT:',error);
-      toast(error.message||'تعذر استيراد الثيم المشترك');
-    }
-  }
+  } catch (e) { console.warn('STUDIO DRAFTS:', e); note('info', 'تعذر تحميل المسودات', 'تحقق من صلاحيات الوصول إلى جدول الاستوديو في Supabase.'); }
+}
+async function deleteDraft(it) {
+  if (!S.user || !S.client) return; if (!window.confirm('حذف المسودة «' + (it.title || 'بدون اسم') + '» نهائياً؟')) return;
+  try { const { error } = await S.client.from('studio_designs').delete().eq('id', it.id).eq('user_id', S.user.id).eq('visibility', 'draft'); if (error) throw error; if (S.savedId === it.id) S.savedId = null; toast('تم حذف المسودة'); loadDrafts(); }
+  catch (e) { console.warn('STUDIO DELETE DRAFT:', e); toast('تعذر حذف المسودة'); }
+}
 
-  function reset(){
-    state.palette='violet';state.preset='aurora';state.title='لمسة بنفسجية';state.subtitle='اصنع لحظتك الخاصة';state.glow=65;state.clock=true;state.clockStyle='digital';state.clockFormat='24';state.clockSize=100;state.clockColor='auto';state.showDate=true;state.showStatusBar=true;state.screenMode=state.tool==='icons'||state.tool==='theme'||state.tool==='widget'?'home':'lock';state.iconShape='rounded';state.iconScale=100;state.showIconLabels=true;state.widgets=['chrome','weather','calendar'];state.widgetShape='rounded';state.widgetScale=100;state.widgetCity='casablanca';state.widgetNote='ملاحظة جميلة لهذا اليوم';state.clockX=540;state.clockY=400;state.appsX=540;state.appsY=1050;state.subtitleX=540;state.subtitleY=1740;state.savedId=null;state.shareImageUrl=null;state.shareThemeUrl=null;state.shareSaved=false;state.shareConfigKey=null;state.successfulDestinations=new Set();
-    $('#designTitle').value=state.title;$('#designSubtitle').value=state.subtitle;$('#glowStrength').value='65';$('#showClock').checked=true;$('#clockStyle').value='digital';$('#clockFormat').value='24';$('#clockSize').value='100';$('#clockColor').value='auto';$('#showDate').checked=true;$('#showStatusBar').checked=true;$('#iconShape').value='rounded';$('#iconScale').value='100';$('#showIconLabels').checked=true;$('#widgetShape').value='rounded';$('#widgetScale').value='100';$('#widgetCity').value='casablanca';syncWidgetUI();
-    syncChoice('.screen-mode-button','screenMode',state.screenMode,'is-active');syncChoice('.tool-card','tool',state.tool,'is-active');syncChoice('.palette-swatch','palette','violet','selected');syncChoice('.preset-button','preset','aurora','selected');
-    loadBackground('').then(()=>{$('#removeBackgroundImage').classList.add('hidden');$('#backgroundImageStatus').textContent='JPG · PNG · WEBP · AVIF — حتى 15MB'});readControls();toast('تمت إعادة ضبط التصميم');
-  }
-  function openPublishModal(){
-    if(!state.user||!state.client){toast('سجّل الدخول أولاً لمشاركة تصميمك');location.href='/login';return}
-    readControls();
-    const configKey=JSON.stringify(designConfig());
-    if(state.shareConfigKey!==configKey){
-      state.shareConfigKey=configKey;
-      state.shareImageUrl=null;
-      state.shareThemeUrl=null;
-      state.shareSaved=false;
-      state.successfulDestinations=new Set();
+/* ---------- export ---------- */
+function canvasBlob(m) { render({ clean: true, mode: m || d.screenMode, noHero: true }); const p = new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('تعذر تجهيز صورة التصميم. جرّب إزالة الصورة وإضافتها مجدداً.')), 'image/png', .95)); render(); return p; }
+async function download() { try { const b = await canvasBlob(); downloadBlob(b, `wallpaperhub-${d.tool}-${Date.now()}.png`); toast('تم تجهيز التصميم للتنزيل بجودة 1080 × 1920'); } catch (e) { toast(e.message || 'تعذر تنزيل التصميم'); } }
+function downloadBlob(blob, name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); }
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function zipStored(files) {
+  const enc = new TextEncoder(), locals = [], centrals = []; let offset = 0, totalCentral = 0;
+  const now = new Date(), dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2), dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data), crc = crc32(data), local = new Uint8Array(30 + name.length + data.length), lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true); lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true); lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true); lv.setUint16(28, 0, true); local.set(name, 30); local.set(data, 30 + name.length); locals.push(local);
+    const central = new Uint8Array(46 + name.length), cv = new DataView(central.buffer); cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true); central.set(name, 46); centrals.push(central); offset += local.length; totalCentral += central.length;
+  });
+  const end = new Uint8Array(22), ev = new DataView(end.buffer); ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, totalCentral, true); ev.setUint32(16, offset, true);
+  return new Blob([...locals, ...centrals, end], { type: 'application/zip' });
+}
+function makeIconBlob(symbol, p) {
+  return new Promise((resolve, reject) => {
+    const ic = document.createElement('canvas'); ic.width = ic.height = 512; const c = ic.getContext('2d');
+    const g = c.createLinearGradient(30, 30, 482, 482); g.addColorStop(0, p.a); g.addColorStop(.58, p.b); g.addColorStop(1, p.c); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+    c.save(); c.fillStyle = 'rgba(255,255,255,.18)'; c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = 5;
+    if (d.iconShape === 'circle') { c.beginPath(); c.arc(256, 256, 208, 0, Math.PI * 2); c.fill(); c.stroke(); } else if (d.iconShape === 'square') { c.fillRect(48, 48, 416, 416); c.strokeRect(48, 48, 416, 416); } else { rr(c, 48, 48, 416, 416, 104); c.fill(); c.stroke(); }
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 220px Arial'; c.shadowColor = 'rgba(0,0,0,.2)'; c.shadowBlur = 20; c.fillText(symbol, 256, 265); c.restore();
+    ic.toBlob(b => b ? b.arrayBuffer().then(buf => resolve(new Uint8Array(buf))).catch(reject) : reject(new Error('تعذر إنشاء إحدى صور الأيقونات')), 'image/png');
+  });
+}
+async function buildThemePackBlob() {
+  const wp = await canvasBlob('wallpaper'), files = [{ name: 'wallpaper.png', data: new Uint8Array(await wp.arrayBuffer()) }], p = pal();
+  for (const [symbol, key] of appIcons) files.push({ name: `icons/${key}.png`, data: await makeIconBlob(symbol, p) });
+  const cfg = designConfig(), enc = s => new TextEncoder().encode(s);
+  const pkg = { format: 'wallpaperhub-theme', version: 2, name: d.title, createdAt: new Date().toISOString(), config: cfg };
+  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, assets: { wallpaper: 'wallpaper.png', icons: appIcons.map(i => 'icons/' + i[1] + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
+  files.push({ name: 'theme-config.json', data: enc(JSON.stringify(pkg, null, 2)) }, { name: 'manifest.json', data: enc(JSON.stringify(manifest, null, 2)) });
+  files.push({ name: 'اقرأني.txt', data: enc('حزمة ثيم WallpaperHub\n\nالمحتويات:\n- wallpaper.png: خلفية الهاتف بدقة 1080 × 1920.\n- icons/: تسع صور أيقونات PNG منفصلة.\n- theme-config.json: جميع إعدادات المصمم، بما فيها الألوان والساعة والأيقونات والودجات المختارة وأحجامها وأشكالها ومدينة الطقس ومواضع العناصر ونوع الشاشة.\n- manifest.json: معلومات الحزمة والأصول.\n\nاستيراد الإعدادات إلى WallpaperHub: افتح استوديو التخصيص، اضغط استيراد ثيم، واختر ملف ZIP نفسه أو theme-config.json.\n\nتطبيق على الهاتف: احفظ wallpaper.png كخلفية، ثم استخدم Launcher يدعم الأيقونات المخصصة واختر صور icons واحدة تلو الأخرى.\n\nتنبيه: هذه حزمة إعدادات وصور وليست APK. تثبيت ودجات Android أصلية يحتاج تطبيقاً مرافقاً أو Launcher يدعمها؛ اختيارات الودجات تُحفظ مع الثيم وتظهر في معاينة WallpaperHub.') });
+  return zipStored(files);
+}
+async function downloadThemePack() {
+  const btn = $('#downloadThemePack'); if (btn.disabled) return; btn.disabled = true; const sub = $('small', btn), old = sub ? sub.textContent : ''; if (sub) sub.textContent = 'جاري تجهيز الحزمة...';
+  try { const zip = await buildThemePackBlob(); downloadBlob(zip, `wallpaperhub-theme-${Date.now()}.zip`); toast('تم تنزيل حزمة الهاتف مع الخلفية والأيقونات وجميع الإعدادات'); }
+  catch (e) { console.error('STUDIO THEME EXPORT:', e); toast(e.message || 'تعذر إنشاء حزمة الثيم'); }
+  finally { btn.disabled = false; if (sub) sub.textContent = old; }
+}
+function downloadThemeConfig() { try { downloadBlob(new Blob([JSON.stringify({ format: 'wallpaperhub-theme', version: 2, name: d.title, createdAt: new Date().toISOString(), config: designConfig() }, null, 2)], { type: 'application/json;charset=utf-8' }), 'wallpaperhub-theme-settings.json'); toast('تم تصدير جميع إعدادات الثيم إلى ملف JSON'); } catch (e) { toast(e.message || 'تعذر تصدير الإعدادات'); } }
+async function unzipThemeConfig(file) {
+  const buffer = await file.arrayBuffer(), view = new DataView(buffer), bytes = new Uint8Array(buffer), dec = new TextDecoder(); let offset = 0, manifestText = '', configText = '';
+  while (offset + 30 <= bytes.length && view.getUint32(offset, true) === 0x04034b50) {
+    const flags = view.getUint16(offset + 6, true), method = view.getUint16(offset + 8, true), size = view.getUint32(offset + 18, true), nl = view.getUint16(offset + 26, true), xl = view.getUint16(offset + 28, true), ns = offset + 30, name = dec.decode(bytes.subarray(ns, ns + nl)), ds = ns + nl + xl, de = ds + size;
+    if (flags & 8) throw new Error('حزمة ZIP تستخدم تنسيقاً غير مدعوم. أعد تنزيلها من WallpaperHub.');
+    if (de > bytes.length) throw new Error('ملف ZIP غير مكتمل أو تالف');
+    if (name === 'theme-config.json' || name === 'manifest.json') {
+      let payload = bytes.subarray(ds, de);
+      if (method === 8) { if (typeof DecompressionStream !== 'function') throw new Error('متصفحك لا يدعم فك ضغط هذه الحزمة؛ نزّل ملف JSON بدلاً منها'); payload = new Uint8Array(await new Response(new Blob([payload]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+      else if (method !== 0) throw new Error('صيغة ضغط ZIP غير مدعومة. استخدم حزمة WallpaperHub الأصلية.');
+      const txt = dec.decode(payload); if (name === 'theme-config.json') configText = txt; else manifestText = txt;
     }
-    $('#publishCaption').value=state.subtitle||state.title;
-    $('#publishDestinationsModal').classList.remove('hidden');
-    $('#publishDestinationsModal').setAttribute('aria-hidden','false');
-    requestAnimationFrame(()=>$('#publishDestinationsModal').classList.add('is-open'));
-    $('#multiPublishStatus').classList.add('hidden');
-    loadShareForums();
+    offset = de;
   }
-  function closePublishModal(){const modal=$('#publishDestinationsModal');modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');setTimeout(()=>{if(!modal.classList.contains('is-open'))modal.classList.add('hidden')},200)}
-  async function loadShareForums(){const target=$('#publishForumChoices'),all=$('#selectAllForums');target.innerHTML='<div class="forum-choice-empty">جاري تحميل منتدياتك...</div>';all.disabled=true;try{const {data:members,error:memberError}=await state.client.from('community_room_members').select('room_id,role,status').eq('user_id',state.user.id).eq('status','active');if(memberError)throw memberError;const ids=(members||[]).map(m=>m.room_id);if(!ids.length){state.forums=[];target.innerHTML='<div class="forum-choice-empty">لا تنتمي إلى أي منتدى بعد.<br><a href="/community.html">أنشئ منتدى أو انضم إلى منتدى من صفحة المجتمع</a></div>';return}const {data:rooms,error:roomError}=await state.client.from('community_rooms').select('id,name,is_private').in('id',ids).order('name');if(roomError)throw roomError;state.forums=rooms||[];target.replaceChildren();if(!state.forums.length){target.innerHTML='<div class="forum-choice-empty">لا توجد منتديات متاحة حالياً.</div>';return}state.forums.forEach(room=>{const label=document.createElement('label');label.className='publish-forum-choice';const input=document.createElement('input');input.type='checkbox';input.value=room.id;input.dataset.forumId=room.id;const name=document.createElement('span');name.textContent=`${room.is_private?'🔒 ':'🌐 '}${room.name}`;label.append(input,name);target.append(label)});all.disabled=false}catch(error){console.warn('STUDIO LOAD FORUMS:',error);state.forums=[];target.innerHTML='<div class="forum-choice-empty">تعذر تحميل المنتديات. تأكد أنك عضو في المنتدى وأن قاعدة بيانات المنتديات مفعّلة.</div>'}}
-  function showPublishStatus(message,isError=false){const node=$('#multiPublishStatus');node.textContent=message;node.classList.toggle('is-error',isError);node.classList.remove('hidden')}
-  async function publishToSelectedDestinations(){
-    if(state.publishing)return;
-    if(!state.user||!state.client){toast('سجّل الدخول أولاً');return}
-    const selected=[];
-    if($('#publishToPosts').checked)selected.push({key:'posts',label:'منشورات المجتمع'});
-    if($('#publishToGeneral').checked)selected.push({key:'general',label:'دردشة المجتمع العامة'});
-    $$('.publish-forum-choice input:checked').forEach(input=>{
-      const room=state.forums.find(item=>String(item.id)===String(input.value));
-      selected.push({key:`forum:${input.value}`,label:`منتدى ${room?.name||''}`,roomId:input.value,room});
-    });
-    if(!selected.length){showPublishStatus('اختر وجهة واحدة على الأقل قبل النشر.',true);return}
-    const pending=selected.filter(item=>!state.successfulDestinations.has(item.key));
-    if(!pending.length){
-      showPublishStatus('تم النشر مسبقاً في جميع الوجهات المختارة.');
-      toast('هذا التصميم منشور بالفعل في الوجهات المحددة');
-      return;
-    }
-    state.publishing=true;
-    const button=$('#confirmMultiPublish');
-    button.disabled=true;
-    button.innerHTML='<span class="material-icons-round">sync</span> جاري النشر...';
-    showPublishStatus('يتم تجهيز التصميم ومشاركته في الوجهات التي لم يكتمل النشر فيها...');
-    try{
-      readControls();
-      if(!state.shareImageUrl){
-        const blob=await canvasBlob();
-        state.shareImageUrl=await uploadToImageKit(blob,`studio-design-${Date.now()}.png`);
-      }
-      if(!state.shareThemeUrl){
-        const themeBlob=await buildThemePackBlob();
-        state.shareThemeUrl=await uploadToImageKit(themeBlob,`wallpaperhub-theme-${Date.now()}.zip`);
-      }
-      if(!state.shareSaved){
-        await savePublishedDesign(state.shareImageUrl,state.shareThemeUrl);
-        state.shareSaved=true;
-      }
-      const imageUrl=state.shareImageUrl;
-      const themeUrl=state.shareThemeUrl;
-      const caption=$('#publishCaption').value.trim().slice(0,1550)||state.title;
-      const shareText=`${caption}\n\n📦 ملف الثيم ZIP: ${themeUrl}`;
-      const jobs=pending.map(item=>({
-        key:item.key,
-        label:item.label,
-        promise:(async()=>{
-          if(item.key==='posts'){
-            const token=await authToken();
-            const response=await fetch('/api/social/posts',{
-              method:'POST',
-              headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
-              body:JSON.stringify({body:shareText,mediaUrl:imageUrl,mediaType:'image/png',visibility:'public'})
-            });
-            const payload=await response.json().catch(()=>({}));
-            if(!response.ok||payload.success!==true)throw new Error(payload.message||'تعذر نشر المشاركة');
-            return;
-          }
-          if(item.key==='general'){
-            const token=await authToken();
-            const response=await fetch('/api/community/messages',{
-              method:'POST',
-              headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
-              body:JSON.stringify({content:shareText,imageUrl})
-            });
-            const result=await response.json().catch(()=>({}));
-            if(!response.ok||result.success===false)throw new Error(result.message||'تعذر النشر في دردشة المجتمع');
-            return;
-          }
-          const token=await authToken();
-          const response=await fetch('/api/community/rooms/'+encodeURIComponent(item.roomId)+'/messages',{
-            method:'POST',
-            headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
-            body:JSON.stringify({content:shareText,imageUrl})
-          });
-          const payload=await response.json().catch(()=>({}));
-          if(!response.ok||payload.success!==true)throw new Error(payload.message||'تعذر النشر في المنتدى');
-        })()
-      }));
-      const settled=await Promise.allSettled(jobs.map(job=>job.promise));
-      const ok=[];
-      const failed=[];
-      settled.forEach((result,index)=>{
-        const job=jobs[index];
-        if(result.status==='fulfilled'){
-          state.successfulDestinations.add(job.key);
-          ok.push(job.label);
-        }else{
-          failed.push(`${job.label}: ${result.reason?.message||'تعذر النشر'}`);
-        }
-      });
-      await loadGallery();
-      await loadDrafts();
-      const summary=ok.length?`تم النشر بنجاح في: ${ok.join('، ')}.`:'لم تنجح أي وجهة في هذه المحاولة.';
-      const suffix=failed.length?` تعذر النشر في ${failed.length} وجهة: ${failed.join('؛ ')}. يمكنك إعادة المحاولة دون تكرار الوجهات الناجحة.`:'';
-      showPublishStatus(summary+suffix,failed.length>0);
-      if(!failed.length){
-        toast('تم نشر تصميمك في جميع الوجهات المختارة');
-        setTimeout(closePublishModal,1200);
-      }else if(ok.length){
-        toast('تم النشر جزئياً؛ يمكنك إعادة محاولة الوجهات الفاشلة فقط');
-      }else{
-        toast('تعذر النشر في الوجهات المختارة؛ يمكنك إعادة المحاولة');
-      }
-    }catch(error){
-      console.error('STUDIO MULTI PUBLISH:',error);
-      showPublishStatus(error.message||'تعذر نشر التصميم. تحقق من إعداد ImageKit والاتصال.',true);
-      toast(error.message||'تعذر نشر التصميم');
-    }finally{
-      state.publishing=false;
-      button.disabled=false;
-      button.innerHTML='<span class="material-icons-round">send</span> نشر في الاختيارات';
-    }
-  }
-  function profileName(){const m=state.user?.user_metadata||{};return m.full_name||m.name||m.user_name||state.user?.email?.split('@')[0]||'عضو WallpaperHub'}
-  function profileAvatar(){const m=state.user?.user_metadata||{};return m.avatar_url||m.picture||''}
+  const raw = configText || manifestText; if (!raw) throw new Error('لم نعثر على إعدادات الثيم داخل ملف ZIP'); return JSON.parse(raw);
+}
+function normalizeImportedTheme(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('ملف الثيم غير صالح');
+  const config = data.config || (data.theme && data.theme.config) || (data.manifest && data.manifest.config) || data;
+  if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('لا يحتوي الملف على إعدادات قابلة للاستيراد');
+  if (config.format === 'wallpaperhub-theme' && config.config) return normalizeImportedTheme(config);
+  return { ...config, title: String(data.name || data.title || config.title || 'ثيم مستورد').slice(0, 60) };
+}
+async function importThemeFile(file) {
+  if (!file) return; if (file.size > 35 * 1024 * 1024) { toast('حجم ملف الثيم كبير جداً؛ الحد الأقصى 35MB'); return; }
+  try {
+    let parsed; if (/\.zip$|\.whubtheme$/i.test(file.name) || file.type === 'application/zip') parsed = await unzipThemeConfig(file); else { if (file.size > 2 * 1024 * 1024) throw new Error('ملف إعدادات JSON أكبر من الحجم المتوقع'); parsed = JSON.parse(await file.text()); }
+    const config = normalizeImportedTheme(parsed); await applyItem({ id: null, title: config.title || 'ثيم مستورد', category: config.tool, config }, { asCopy: true });
+    toast('تم استيراد الثيم بكل إعداداته. هذه نسخة خاصة بك.'); history.replaceState(null, '', location.pathname + location.hash);
+  } catch (e) { console.error('STUDIO THEME IMPORT:', e); toast(e.message || 'تعذر استيراد ملف الثيم'); }
+  finally { const f = $('#importThemeFile'); if (f) f.value = ''; }
+}
+async function loadSharedTheme(themeId) {
+  const id = String(themeId || '').trim(); if (!/^[0-9a-f-]{20,60}$/i.test(id)) { toast('رابط الثيم غير صالح'); return; } if (!S.client) { toast('تعذر الاتصال باستوديو الثيمات'); return; }
+  try {
+    toast('جاري تحميل إعدادات الثيم المشترك...');
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,created_at').eq('id', id).eq('visibility', 'published').single();
+    if (error || !data) throw error || new Error('لم نعثر على هذا الثيم أو لم يعد منشوراً');
+    await applyItem(data, { asCopy: true }); history.replaceState(null, '', location.pathname + location.hash); toast('تم استيراد ثيم المجتمع كنسخة مستقلة. يمكنك تعديله وحفظه باسمك.');
+  } catch (e) { console.warn('STUDIO SHARED THEME IMPORT:', e); toast(e.message || 'تعذر استيراد الثيم المشترك'); }
+}
+function resetDesign() {
+  const keepTool = d.tool; d = { ...defaults(), tool: keepTool, screenMode: d.screenMode }; clearBackground(); S.savedId = null; S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; S.shareConfigKey = null; S.done = new Set(); ui.sel = null;
+  syncUI(); refreshPresetThumbs(); render(); pushHist(true); saveSession(); toast('تمت إعادة ضبط التصميم');
+}
 
-  function canvasPoint(event){const rect=canvas.getBoundingClientRect();return {x:(event.clientX-rect.left)/rect.width*canvas.width,y:(event.clientY-rect.top)/rect.height*canvas.height}}
-  function onCanvasPointerDown(event){
-    const point=canvasPoint(event);let target=null;
-    if(state.screenMode==='lock'&&state.clock&&Math.abs(point.x-state.clockX)<430&&Math.abs(point.y-state.clockY)<190)target='clock';
-    else if((state.screenMode==='home'||state.tool==='icons'||state.tool==='theme')&&Math.abs(point.x-state.appsX)<490&&point.y>=state.appsY-35&&point.y<=state.appsY+790)target='apps';
-    else if(state.subtitle&&Math.abs(point.x-state.subtitleX)<470&&Math.abs(point.y-state.subtitleY)<75)target='subtitle';
-    if(!target)return;state.dragTarget={target,point};canvas.setPointerCapture?.(event.pointerId);canvas.style.cursor='grabbing';event.preventDefault();
-  }
-  function onCanvasPointerMove(event){
-    if(!state.dragTarget)return;const point=canvasPoint(event),dx=point.x-state.dragTarget.point.x,dy=point.y-state.dragTarget.point.y;
-    if(state.dragTarget.target==='clock'){state.clockX=Math.max(160,Math.min(920,state.clockX+dx));state.clockY=Math.max(180,Math.min(1180,state.clockY+dy))}
-    if(state.dragTarget.target==='apps'){state.appsX=Math.max(250,Math.min(830,state.appsX+dx));state.appsY=Math.max(450,Math.min(1120,state.appsY+dy))}
-    if(state.dragTarget.target==='subtitle'){state.subtitleX=Math.max(100,Math.min(980,state.subtitleX+dx));state.subtitleY=Math.max(1450,Math.min(1850,state.subtitleY+dy))}
-    state.dragTarget.point=point;render();
-  }
-  function onCanvasPointerUp(){state.dragTarget=null;canvas.style.cursor='grab'}
-  
-    $$('.tool-card').forEach(button=>button.addEventListener('click',()=>updateTool(button.dataset.tool)));
-  $$('.screen-mode-button').forEach(button=>button.addEventListener('click',()=>{state.screenMode=button.dataset.screenMode;syncChoice('.screen-mode-button','screenMode',state.screenMode,'is-active');render()}));
-  canvas.addEventListener('pointerdown',onCanvasPointerDown);canvas.addEventListener('pointermove',onCanvasPointerMove);canvas.addEventListener('pointerup',onCanvasPointerUp);canvas.addEventListener('pointercancel',onCanvasPointerUp);canvas.addEventListener('click',onWidgetCanvasClick);
-  $$('.palette-swatch').forEach(button=>button.addEventListener('click',()=>{state.palette=button.dataset.palette;syncChoice('.palette-swatch','palette',state.palette,'selected');render()}));
-  $$('.preset-button').forEach(button=>button.addEventListener('click',()=>{state.preset=button.dataset.preset;syncChoice('.preset-button','preset',state.preset,'selected');render()}));
-  ['#designTitle','#designSubtitle','#glowStrength','#showClock','#clockStyle','#clockFormat','#clockSize','#clockColor','#showDate','#showStatusBar','#iconShape','#iconScale','#showIconLabels'].forEach(selector=>{const node=$(selector);node.addEventListener('input',readControls);node.addEventListener('change',readControls)});
-  $('#chooseBackgroundImage').addEventListener('click',()=>{if(!state.user){toast('سجّل الدخول أولاً');location.href='/login';return}$('#backgroundImageInput').click()});
-  $('#backgroundImageInput').addEventListener('change',event=>onChooseBackground(event.target.files?.[0]));
-  $('#removeBackgroundImage').addEventListener('click',()=>{loadBackground('').then(()=>{$('#removeBackgroundImage').classList.add('hidden');$('#backgroundImageStatus').textContent='JPG · PNG · WEBP · AVIF — حتى 15MB';toast('تمت إزالة الصورة من التصميم')})});
-  $('#downloadDesign').addEventListener('click',download);
-  $('#downloadThemePack').addEventListener('click',downloadThemePack);
-  $('#downloadThemeConfig').addEventListener('click',downloadThemeConfig);
-  $('#importThemeButton').addEventListener('click',()=>$('#importThemeFile').click());
-  $('#importThemeFile').addEventListener('change',event=>importThemeFile(event.target.files?.[0]));
-  $('#gallerySearch').addEventListener('input',renderGallery);
-  $('#widgetCatalog').addEventListener('click',function(event){var button=event.target.closest('[data-widget]');if(button)toggleWidget(button.dataset.widget);});
-  $('#widgetShape').addEventListener('change',readControls);$('#widgetScale').addEventListener('input',readControls);
-  $('#widgetCity').addEventListener('change',function(){state.widgetCity=$('#widgetCity').value;refreshWeather();});$('#refreshWeather').addEventListener('click',refreshWeather);
-  $$('.gallery-filter').forEach(button=>button.addEventListener('click',()=>{
-    state.galleryFilter=button.dataset.galleryFilter||'all';
-    syncChoice('.gallery-filter','galleryFilter',state.galleryFilter,'is-active');
-    renderGallery();
-  }));
-  $('#saveDraft').addEventListener('click',()=>saveDesign('draft'));
-  $('#publishDesign').addEventListener('click',openPublishModal);
-  $('#resetDesign').addEventListener('click',reset);
-  $('#studioProfile').addEventListener('click',()=>{location.href=state.user?'/profile':'/login'});
-  $('#closePublishDestinations').addEventListener('click',closePublishModal);$('#publishDestinationsModal').addEventListener('click',event=>{if(event.target===$('#publishDestinationsModal'))closePublishModal()});$('#confirmMultiPublish').addEventListener('click',publishToSelectedDestinations);$('#selectAllForums').addEventListener('click',()=>{$$('#publishForumChoices input[type="checkbox"]').forEach(input=>input.checked=true)});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('#publishDestinationsModal').classList.contains('hidden'))closePublishModal()});
-  syncChoice('.tool-card','tool',state.tool,'is-active');syncChoice('.screen-mode-button','screenMode',state.screenMode,'is-active');syncChoice('.palette-swatch','palette',state.palette,'selected');syncChoice('.preset-button','preset',state.preset,'selected');syncChoice('.gallery-filter','galleryFilter',state.galleryFilter,'is-active');
-  renderWidgetCatalog();render();if(state.widgets.indexOf('weather')>=0)refreshWeather();if(document.fonts?.ready)document.fonts.ready.then(render).catch(()=>{});let lastLiveClockStamp='';setInterval(()=>{const now=new Date(),stamp=state.clockStyle==='analog'?`a-${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}-${now.getSeconds()}`:`d-${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;if(stamp!==lastLiveClockStamp){lastLiveClockStamp=stamp;render()}},1000);initSupabase();
+/* ---------- publish ---------- */
+function openModal() { const m = $('#publishDestinationsModal'); m.hidden = false; m.setAttribute('aria-hidden', 'false'); editor.inert = true; requestAnimationFrame(() => m.classList.add('is-open')); setTimeout(() => { const b = $('#closePublishDestinations'); if (b) b.focus({ preventScroll: true }); }, 40); }
+function closePublishModal() { const m = $('#publishDestinationsModal'); m.classList.remove('is-open'); m.setAttribute('aria-hidden', 'true'); editor.inert = false; setTimeout(() => { if (!m.classList.contains('is-open')) m.hidden = true; }, 220); const b = $('#publishDesign'); if (b) b.focus({ preventScroll: true }); }
+function openPublishModal() {
+  if (!S.user || !S.client) { toast('سجّل الدخول أولاً لمشاركة تصميمك'); setTimeout(() => { location.href = '/login'; }, 700); return; }
+  const key = JSON.stringify(designConfig()) + (bg.file ? ':local' : ''); if (S.shareConfigKey !== key) { S.shareConfigKey = key; S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; S.done = new Set(); }
+  $('#publishCaption').value = d.subtitle || d.title; $('#multiPublishStatus').hidden = true; openModal(); loadShareForums();
+}
+async function loadShareForums() {
+  const target = $('#publishForumChoices'), all = $('#selectAllForums'); target.replaceChildren(el('div', 'sx-forum-empty', 'جاري تحميل منتدياتك...')); all.disabled = true;
+  try {
+    const { data: members, error: me } = await S.client.from('community_room_members').select('room_id,role,status').eq('user_id', S.user.id).eq('status', 'active'); if (me) throw me;
+    const ids = (members || []).map(m => m.room_id);
+    if (!ids.length) { S.forums = []; target.replaceChildren(); const e = el('div', 'sx-forum-empty', 'لا تنتمي إلى أي منتدى بعد. '); const a = el('a', '', 'أنشئ منتدى أو انضم إلى منتدى من صفحة المجتمع'); a.href = '/community.html'; e.appendChild(a); target.appendChild(e); return; }
+    const { data: rooms, error: re } = await S.client.from('community_rooms').select('id,name,is_private').in('id', ids).order('name'); if (re) throw re;
+    S.forums = rooms || []; target.replaceChildren(); if (!S.forums.length) { target.appendChild(el('div', 'sx-forum-empty', 'لا توجد منتديات متاحة حالياً.')); return; }
+    S.forums.forEach(room => { const label = el('label', 'sx-forum'), input = el('input'); input.type = 'checkbox'; input.value = room.id; input.dataset.forumId = room.id; label.append(input, el('span', '', (room.is_private ? '🔒 ' : '🌐 ') + room.name)); target.appendChild(label); }); all.disabled = false;
+  } catch (e) { console.warn('STUDIO LOAD FORUMS:', e); S.forums = []; target.replaceChildren(el('div', 'sx-forum-empty', 'تعذر تحميل المنتديات. تأكد أنك عضو في المنتدى وأن قاعدة بيانات المنتديات مفعّلة.')); }
+}
+function pubStatus(msg, err) { const n = $('#multiPublishStatus'); n.textContent = msg; n.classList.toggle('is-error', !!err); n.hidden = false; }
+async function publishSelected() {
+  if (S.publishing) return; if (!S.user || !S.client) { toast('سجّل الدخول أولاً'); return; }
+  const selected = []; if ($('#publishToPosts').checked) selected.push({ key: 'posts', label: 'منشورات المجتمع' }); if ($('#publishToGeneral').checked) selected.push({ key: 'general', label: 'دردشة المجتمع العامة' });
+  $$('#publishForumChoices input:checked').forEach(i => { const room = S.forums.find(r => String(r.id) === String(i.value)); selected.push({ key: 'forum:' + i.value, label: 'منتدى ' + (room ? room.name : ''), roomId: i.value }); });
+  if (!selected.length) { pubStatus('اختر وجهة واحدة على الأقل قبل النشر.', true); return; }
+  const pending = selected.filter(i => !S.done.has(i.key)); if (!pending.length) { pubStatus('تم النشر مسبقاً في جميع الوجهات المختارة.'); toast('هذا التصميم منشور بالفعل في الوجهات المحددة'); return; }
+  S.publishing = true; const btn = $('#confirmMultiPublish'); btn.disabled = true; btn.lastChild.textContent = ' جاري النشر...'; pubStatus('يتم تجهيز التصميم ومشاركته في الوجهات التي لم يكتمل النشر فيها...');
+  try {
+    await ensureRemoteBackground();
+    if (!S.shareImageUrl) S.shareImageUrl = await uploadToImageKit(await canvasBlob(), `studio-design-${Date.now()}.png`);
+    if (!S.shareThemeUrl) S.shareThemeUrl = await uploadToImageKit(await buildThemePackBlob(), `wallpaperhub-theme-${Date.now()}.zip`);
+    if (!S.shareSaved) { await savePublishedDesign(S.shareImageUrl, S.shareThemeUrl); S.shareSaved = true; }
+    const imageUrl = S.shareImageUrl, themeUrl = S.shareThemeUrl, caption = $('#publishCaption').value.trim().slice(0, 1550) || d.title, shareText = `${caption}\n\n📦 ملف الثيم ZIP: ${themeUrl}`;
+    const jobs = pending.map(item => ({ key: item.key, label: item.label, promise: (async () => {
+      const token = await authToken();
+      if (item.key === 'posts') { const r = await fetch('/api/social/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ body: shareText, mediaUrl: imageUrl, mediaType: 'image/png', visibility: 'public' }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success !== true) throw new Error(p.message || 'تعذر نشر المشاركة'); return; }
+      if (item.key === 'general') { const r = await fetch('/api/community/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ content: shareText, imageUrl }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success === false) throw new Error(p.message || 'تعذر النشر في دردشة المجتمع'); return; }
+      const r = await fetch('/api/community/rooms/' + encodeURIComponent(item.roomId) + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ content: shareText, imageUrl }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success !== true) throw new Error(p.message || 'تعذر النشر في المنتدى');
+    })() }));
+    const settled = await Promise.allSettled(jobs.map(j => j.promise)), ok = [], failed = [];
+    settled.forEach((r, i) => { const j = jobs[i]; if (r.status === 'fulfilled') { S.done.add(j.key); ok.push(j.label); } else failed.push(`${j.label}: ${(r.reason && r.reason.message) || 'تعذر النشر'}`); });
+    await loadGallery(true); await loadDrafts();
+    pubStatus((ok.length ? `تم النشر بنجاح في: ${ok.join('، ')}.` : 'لم تنجح أي وجهة في هذه المحاولة.') + (failed.length ? ` تعذر النشر في ${failed.length} وجهة: ${failed.join('؛ ')}. يمكنك إعادة المحاولة دون تكرار الوجهات الناجحة.` : ''), failed.length > 0);
+    if (!failed.length) { toast('تم نشر تصميمك في جميع الوجهات المختارة'); setTimeout(closePublishModal, 1200); } else toast(ok.length ? 'تم النشر جزئياً؛ يمكنك إعادة محاولة الوجهات الفاشلة فقط' : 'تعذر النشر في الوجهات المختارة؛ يمكنك إعادة المحاولة');
+  } catch (e) { console.error('STUDIO MULTI PUBLISH:', e); pubStatus(e.message || 'تعذر نشر التصميم. تحقق من إعداد ImageKit والاتصال.', true); toast(e.message || 'تعذر نشر التصميم'); }
+  finally { S.publishing = false; btn.disabled = false; btn.lastChild.textContent = ' نشر الثيم'; }
+}
+
+/* ---------- wiring ---------- */
+function bindRange(id, key, outId) { const n = $('#' + id); if (!n) return; n.addEventListener('input', () => { d[key] = Number(n.value) || 0; const o = $('#' + outId); if (o) o.textContent = n.value + '%'; commit(); }); }
+function bindSwitch(id, key) { const n = $('#' + id); if (n) n.addEventListener('change', () => { d[key] = n.checked; commit(); }); }
+function wire() {
+  buildLists();
+  $$('#toolRail button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('#toolRail').addEventListener('keydown', e => { if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return; const bs = $$('#toolRail button'), i = bs.findIndex(b => b.dataset.tab === ui.tab), dir = (e.key === 'ArrowLeft' ? 1 : -1) * (document.documentElement.dir === 'ltr' ? -1 : 1); const n = bs[(i + dir + bs.length) % bs.length]; setTab(n.dataset.tab); n.focus(); });
+  $('#sheetHandle').addEventListener('click', () => $('#edBody').classList.toggle('is-collapsed'));
+  $$('#screenModeSwitch button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.screenMode)));
+  $('#frameBtn').addEventListener('click', () => { ui.frame++; syncUI(); });
+  $('#edClose').addEventListener('click', () => closeEditor(false));
+  $('#undoBtn').addEventListener('click', () => { pushHist(); if (hist.i > 0) restoreHist(hist.i - 1); });
+  $('#redoBtn').addEventListener('click', () => { if (hist.i < hist.stack.length - 1) restoreHist(hist.i + 1); });
+  $('#designTitle').addEventListener('input', e => { d.title = e.target.value; commit(); });
+  $('#designTitle').addEventListener('blur', e => { if (!e.target.value.trim()) { d.title = 'تصميم جديد'; e.target.value = d.title; } });
+  $('#designSubtitle').addEventListener('input', e => { d.subtitle = e.target.value.slice(0, 48); commit(); });
+  bindRange('glowStrength', 'glow', 'glowValue'); bindRange('dimStrength', 'dim', 'dimValue'); bindRange('clockSize', 'clockSize', 'clockSizeValue'); bindRange('iconScale', 'iconScale', 'iconScaleValue'); bindRange('widgetScale', 'widgetScale', 'widgetScaleValue');
+  bindSwitch('showClock', 'clock'); bindSwitch('showDate', 'showDate'); bindSwitch('showStatusBar', 'showStatusBar'); bindSwitch('showIconLabels', 'showIconLabels');
+  $$('[data-seg]').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; d[seg.dataset.seg] = b.dataset.val; syncUI(); commit(); }));
+  $('#clockColorDots').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; d.clockColor = b.dataset.val; syncUI(); commit(); });
+  $('#nudgeTarget').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; ui.nudge = b.dataset.val; ui.sel = ui.nudge; syncUI(); render(); });
+  $('#nudgePad').addEventListener('click', e => { const b = e.target.closest('button[data-dx]'); if (b) nudge(Number(b.dataset.dx), Number(b.dataset.dy)); });
+  $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1760 }); commit(); toast('تمت إعادة المواضع'); });
+  $('#paletteRow').addEventListener('click', e => { const b = e.target.closest('button[data-palette]'); if (!b || b.hidden) return; d.palette = b.dataset.palette; syncUI(); refreshPresetThumbs(); commit(); });
+  $('#presetGrid').addEventListener('click', e => { const b = e.target.closest('button[data-preset]'); if (!b) return; d.preset = b.dataset.preset; syncUI(); commit(); });
+  $('#looksGrid').addEventListener('click', e => { const b = e.target.closest('button[data-look]'); if (!b) return; const l = looks.find(x => x.id === b.dataset.look); if (l) applyLook(l); });
+  $('#widgetCatalog').addEventListener('click', e => { const b = e.target.closest('[data-widget]'); if (b) toggleWidget(b.dataset.widget); });
+  $('#widgetCity').addEventListener('change', e => { d.widgetCity = e.target.value; commit(); refreshWeather(); });
+  $('#refreshWeather').addEventListener('click', () => refreshWeather());
+  $('#widgetNote').addEventListener('input', e => { d.widgetNote = e.target.value.slice(0, 80); commit(); });
+  $('#chooseBackgroundImage').addEventListener('click', () => $('#backgroundImageInput').click());
+  $('#backgroundImageInput').addEventListener('change', e => { setLocalBackground(e.target.files && e.target.files[0]); e.target.value = ''; });
+  $('#removeBackgroundImage').addEventListener('click', () => { clearBackground(); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إزالة الصورة من التصميم'); });
+  $('#extractPalette').addEventListener('click', () => { if (!bg.image) return; const p = paletteFromImage(bg.image); if (!p) return toast('تعذر استخراج الألوان من هذه الصورة'); d.customPalette = p; d.palette = 'custom'; syncUI(); refreshPresetThumbs(); commit(); toast('تم إنشاء لوحة ألوان من صورتك'); });
+  $('#surpriseBtn').addEventListener('click', surprise); $('#surpriseHero').addEventListener('click', () => { surprise(); openEditor('look'); });
+  $('#downloadDesign').addEventListener('click', download); $('#downloadThemePack').addEventListener('click', downloadThemePack); $('#downloadThemeConfig').addEventListener('click', downloadThemeConfig); $('#resetDesign').addEventListener('click', resetDesign);
+  const pick = () => $('#importThemeFile').click(); $('#importThemeButton').addEventListener('click', pick); $('#importThemeButton2').addEventListener('click', pick); $('#importThemeFile').addEventListener('change', e => importThemeFile(e.target.files && e.target.files[0]));
+  $('#saveDraft').addEventListener('click', () => saveDesign('draft')); $('#publishDesign').addEventListener('click', openPublishModal);
+  $('#studioProfile').addEventListener('click', () => { location.href = S.user ? '/profile' : '/login'; });
+  $('#closePublishDestinations').addEventListener('click', closePublishModal); $('#publishDestinationsModal').addEventListener('click', e => { if (e.target === $('#publishDestinationsModal')) closePublishModal(); });
+  $('#confirmMultiPublish').addEventListener('click', publishSelected); $('#selectAllForums').addEventListener('click', () => $$('#publishForumChoices input[type="checkbox"]').forEach(i => { i.checked = true; }));
+  ['#startDesign', '#startDesign2', '#fabDesign', '#heroOpen'].forEach(s => { const n = $(s); if (n) n.addEventListener('click', () => openEditor('look')); });
+  const rc = $('#resumeChip'); const ses = readSession(); if (rc && ses && JSON.stringify(ses.cfg) !== JSON.stringify(designConfig())) { rc.classList.remove('sx-hidden'); rc.addEventListener('click', () => { d = { ...defaults(), ...sanitize(ses.cfg) }; clearBackground(); hist.stack = []; hist.i = -1; syncUI(); refreshPresetThumbs(); render(); pushHist(true); openEditor(TOOL_TAB[d.tool] || 'look', { keepMode: true }); const bu = ses.cfg.backgroundUrl; if (bu) { try { const u = new URL(String(bu)); if (u.protocol === 'https:') setRemoteBackground(u.href).then(() => { syncUI(); render(); }); } catch (_e) { /* ignore */ } } }); }
+  canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('keydown', e => { const m = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (m) { e.preventDefault(); if (!ui.sel) { ui.nudge = ui.nudge || 'clock'; } nudge(m[0], m[1]); } if (e.key === 'Escape') { ui.sel = null; render(); } });
+  $('#galleryFilters').addEventListener('click', e => { const b = e.target.closest('[data-gallery-filter]'); if (!b) return; gal.filter = b.dataset.galleryFilter || 'all'; $$('#galleryFilters .sx-chip').forEach(c => { const on = c === b; c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', String(on)); }); renderGallery(); });
+  $('#gallerySearch').addEventListener('input', e => { gal.term = e.target.value; renderGallery(); });
+  $('#galleryMore').addEventListener('click', () => loadGallery(false));
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return; const m = $('#publishDestinationsModal');
+    if (m && !m.hidden) closePublishModal(); else if (!editor.hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) closeEditor(false);
+  });
+  window.addEventListener('popstate', () => { if (!editor.hidden && !/#(design|studioEditor)/.test(location.hash)) closeEditor(true); else if (editor.hidden && /#design/.test(location.hash)) openEditor(null, { noPush: true }); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRender(); });
+  window.addEventListener('pagehide', () => { if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); });
+  // active section highlight (top nav + bottom nav)
+  const ids = ['start', 'tools', 'drafts', 'gallery'];
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) { $$('[data-nav]').forEach(a => a.classList.toggle('is-active', a.dataset.nav === en.target.id)); } }); }, { rootMargin: '-35% 0px -55% 0px' }); ids.forEach(id => { const s = document.getElementById(id); if (s) io.observe(s); }); }
+}
+
+/* ---------- boot ---------- */
+wire(); syncUI(); render(); pushHist(true); initBattery();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleRender()).catch(() => {});
+if (d.widgets.includes('weather')) refreshWeather(true);
+let lastStamp = '';
+setInterval(() => { if (document.hidden) return; const n = new Date(), st = d.clockStyle === 'analog' ? n.getSeconds() + ':' + n.getMinutes() : n.getMinutes() + ':' + n.getHours(); const full = st + d.clockStyle; if (full !== lastStamp) { lastStamp = full; scheduleRender(); } }, 1000);
+if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: true });
+window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render };
+initSupabase();
 })();

@@ -1,159 +1,266 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
+<!-- Google tag (gtag.js) - WallpaperHub -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YE6V0P7R13"></script>
+<script data-wh-google-analytics="1">
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-YE6V0P7R13');
+</script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d19"><meta name="description" content="WallpaperHub Studio — مساحة موحدة لتحرير الخلفيات والصور والفيديو وتصميم شاشة الهاتف.">
+<meta name="theme-color" content="#f4f3fb"><meta name="description" content="WallpaperHub Studio — استوديو موحّد لتحرير الخلفيات والصور والفيديو وتصميم شاشة الهاتف مع معاينة مباشرة ومشاركة مع المجتمع.">
 <title>WallpaperHub Studio | مساحة الإبداع</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261214-restore-design-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261217-canvas"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
+
+<script defer src="/theme.js?v=20261122-page-palettes" data-wh-global-theme-script="1"></script>
+<link rel="canonical" href="https://wallpaperhub-morocco.vercel.app/studio">
+<meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/studio">
+<link rel="stylesheet" href="/ai-site-help.css?v=20261128-readonly-help-1" data-wh-ai-help-style="1">
+<link rel="stylesheet" href="/css/theme.css?v=20261122-page-palettes-v2" data-wh-global-theme="1">
 </head>
 <body>
-<div class="studio-app">
-<header class="studio-topbar">
-<a class="studio-brand" href="/home.html" aria-label="WallpaperHub الرئيسية"><span class="brand-logo"><span class="material-icons-round">wallpaper</span></span><span class="brand-name">Wallpaper<span>Hub</span><small>STUDIO EDITION</small></span></a>
-<div class="topbar-center">استوديو الإبداع</div>
-<div class="topbar-actions"><a class="topbar-link" href="/social.html"><span class="material-icons-round">groups</span><span>المجتمع</span></a><button class="studio-user" id="studioProfile" type="button" aria-label="الملف الشخصي"><span id="studioAvatar">U</span></button></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-wallpaper" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16.5" cy="8" r="1.4"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+<symbol id="i-apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-widgets" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></symbol>
+<symbol id="i-sparkle" viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/></symbol>
+<symbol id="i-wand" viewBox="0 0 24 24"><path d="m4 20 11-11"/><path d="m14 4 .9 2.1L17 7l-2.1.9L14 10l-.9-2.1L11 7l2.1-.9z"/><path d="m19 13 .6 1.4L21 15l-1.4.6L19 17l-.6-1.4L17 15l1.4-.6z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"/><path d="m6 7 1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4h6v3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
+<symbol id="i-dice" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/></symbol>
+<symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+<symbol id="i-package" viewBox="0 0 24 24"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-5 4 5 4m8-8 5 4-5 4M14 5l-4 14"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/></symbol>
+<symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></symbol>
+<symbol id="i-frame" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="M10 5.5h4"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 11 3.5 3.5 0 0 1 19 18z"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</defs></svg>
+
+<div class="sx-app" id="sxApp">
+<header class="sx-top">
+  <a class="sx-brand" href="/home.html" aria-label="WallpaperHub الرئيسية"><span class="sx-logo"><svg><use href="#i-wallpaper"/></svg></span><span class="sx-brand-t">Wallpaper<b>Hub</b><small>STUDIO</small></span></a>
+  <nav class="sx-nav" id="sxNav" aria-label="أقسام الاستوديو">
+    <a href="#start" data-nav="start" class="is-active">ابدأ</a><a href="#tools" data-nav="tools">الأدوات</a><a href="#drafts" data-nav="drafts">مسوداتي</a><a href="#gallery" data-nav="gallery">المعرض</a>
+  </nav>
+  <div class="sx-top-actions">
+    <button class="sx-btn sx-btn-ghost sx-only-wide" id="importThemeButton" type="button"><svg><use href="#i-upload"/></svg><span>استيراد ثيم</span></button>
+    <input id="importThemeFile" type="file" accept=".zip,.json,.whubtheme,application/zip,application/json" hidden>
+    <a class="sx-ib" href="/social.html" aria-label="المجتمع"><svg><use href="#i-users"/></svg></a>
+    <button class="sx-avatar" id="studioProfile" type="button" aria-label="الملف الشخصي"><span id="studioAvatar">U</span></button>
+  </div>
 </header>
-<nav class="studio-nav" aria-label="التنقل داخل الاستوديو">
-<a href="#creativeTools">مساحة الإبداع</a><a href="#studioEditor">تخصيص الهاتف</a><a href="#draftTitle">مسوداتي</a><a href="#galleryTitle">معرض المجتمع</a><a href="photo-editor.html?mode=wallpaper">محرر الخلفيات</a>
-<button id="importThemeButton" type="button"><span class="material-icons-round">file_upload</span> استيراد ثيم</button><input id="importThemeFile" type="file" accept=".zip,.json,.whubtheme,application/zip,application/json" hidden>
-</nav>
-<main class="studio-main">
-<section class="studio-welcome" aria-labelledby="welcomeTitle">
-<div class="lead-story">
-<div class="welcome-copy"><span class="eyebrow">WALLPAPERHUB STUDIO</span><h1 id="welcomeTitle">صمّم شاشة<br><em>تشبهك.</em></h1>
-<p>من تعديل خلفية واحدة إلى تصميم هوية كاملة لهاتفك. حرّر الصور والفيديو، اصنع خلفياتك، خصّص شاشة هاتفك، ثم احفظ أعمالك وشاركها مع المجتمع من مساحة واحدة.</p>
-<div class="welcome-actions"><a href="#studioEditor" class="button button-primary"><span class="material-icons-round">edit</span> ابدأ التصميم</a><a href="#communityCreations" class="button button-soft"><span class="material-icons-round">auto_stories</span> تصفّح الإبداعات</a></div>
-<div class="welcome-benefits"><span><i class="material-icons-round">tune</i> تحكم كامل بالإعدادات</span><span><i class="material-icons-round">share</i> رابط لكل ثيم</span><span><i class="material-icons-round">file_download</i> حزمة قابلة للاستيراد</span></div></div>
-<div class="welcome-visual"><div class="cover-frame"><div class="cover-kicker">معاينة الثيم</div><div class="cover-phone"><div class="cover-phone-screen"><div class="cover-phone-status"><span>9:41</span><span>● ● ▰</span></div><div class="cover-phone-time">10:28</div><div class="cover-phone-date">الأحد · وقتك أجمل</div><div class="cover-sun"></div><div class="cover-hill hill-one"></div><div class="cover-hill hill-two"></div><div class="cover-dock"><i>◉</i><i>▣</i><i>✉</i><i>✦</i></div></div></div><div class="cover-caption">تصميمك القادم<br><b>يبدأ من هنا</b></div></div><span class="cover-seal">صمّم<br>بذوقك</span></div>
-</div></section>
 
-
-<section class="creative-suite" id="creativeTools" aria-labelledby="creativeSuiteTitle">
-  <div class="creative-suite-head">
-    <div>
-      <span class="section-kicker">مساحة العمل · ٠١</span>
-      <h2 id="creativeSuiteTitle">كل أدوات الإبداع في مكان واحد</h2>
-      <p>اختر نوع مشروعك. ستبقى أدوات التحرير والحفظ والتصدير ضمن تجربة Studio واحدة.</p>
+<main>
+<section class="sx-hero" id="start" aria-labelledby="heroTitle">
+  <div class="sx-hero-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="sx-hero-copy">
+    <span class="sx-eyebrow"><svg><use href="#i-sparkle"/></svg> WALLPAPERHUB STUDIO</span>
+    <h1 id="heroTitle">اصنع شاشة هاتفك <em>بيدك</em></h1>
+    <p>حرّر الصور والفيديو، وصمّم الخلفية والساعة والأيقونات والودجات في مكان واحد، ثم احفظ ثيمك وشاركه مع المجتمع.</p>
+    <div class="sx-hero-cta">
+      <button class="sx-btn sx-btn-brand sx-btn-lg" id="startDesign" type="button"><svg><use href="#i-wand"/></svg> ابدأ التصميم</button>
+      <button class="sx-btn sx-btn-glass sx-btn-lg" id="surpriseHero" type="button"><svg><use href="#i-dice"/></svg> فاجئني</button>
     </div>
-    <span class="creative-suite-mark"><span class="material-icons-round">auto_awesome</span> CREATIVE WORKSPACE</span>
+    <button class="sx-resume sx-hidden" id="resumeChip" type="button"><svg><use href="#i-clock"/></svg> تابع من حيث توقفت</button>
+    <ul class="sx-facts"><li><b>9</b> لوحات ألوان</li><li><b>13</b> ودجة</li><li><b>3</b> صيغ تصدير</li><li><b><bdi dir="ltr">1080×1920</bdi></b> دقة عالية</li></ul>
   </div>
-  <div class="creative-suite-grid">
-    <a class="creative-mode-card creative-mode-featured" href="photo-editor.html?mode=wallpaper">
-      <span class="creative-mode-icon"><span class="material-icons-round">wallpaper</span></span>
-      <span class="creative-mode-copy"><small>01 · WALLPAPER EDITOR</small><b>محرر الخلفيات</b><em>قصّ وملاءمة 9:16، ألوان، إضاءة، تمويه، تأثيرات ونصوص لتجهيز خلفية هاتفك.</em><strong>ابدأ تحرير الخلفية <span class="material-icons-round">arrow_back</span></strong></span>
-      <span class="creative-mode-art" aria-hidden="true"><i></i><i></i><i></i></span>
-    </a>
-    <a class="creative-mode-card" href="photo-editor.html?mode=photo">
-      <span class="creative-mode-icon"><span class="material-icons-round">photo_library</span></span>
-      <span class="creative-mode-copy"><small>02 · PHOTO EDITOR</small><b>محرر الصور</b><em>طبقات، فلاتر، نصوص، ملصقات، رسم، إطارات وتحكم بالألوان.</em><strong>تحرير صورة <span class="material-icons-round">arrow_back</span></strong></span>
-    </a>
-    <a class="creative-mode-card" href="photo-editor.html?mode=video">
-      <span class="creative-mode-icon"><span class="material-icons-round">movie_edit</span></span>
-      <span class="creative-mode-copy"><small>03 · VIDEO EDITOR</small><b>محرر الفيديو</b><em>مسارات زمنية، قص وتقسيم، سرعة، صوت، انتقالات وتصدير.</em><strong>تحرير فيديو <span class="material-icons-round">arrow_back</span></strong></span>
-    </a>
-    <a class="creative-mode-card creative-mode-theme" href="#studioEditor">
-      <span class="creative-mode-icon"><span class="material-icons-round">phone_android</span></span>
-      <span class="creative-mode-copy"><small>04 · PHONE CUSTOMIZER</small><b>تخصيص شاشة الهاتف</b><em>رتّب الخلفية والساعة والأيقونات والودجات وشاشة القفل، مع معاينة مباشرة.</em><strong>افتح مصمم الثيمات <span class="material-icons-round">arrow_back</span></strong></span>
-    </a>
+  <div class="sx-hero-phone">
+    <button class="sx-hero-device" id="heroOpen" type="button" aria-label="افتح مصمم الهاتف"><canvas id="heroCanvas" width="270" height="480" aria-hidden="true"></canvas></button>
+    <span class="sx-hero-badge">معاينة مباشرة لتصميمك</span>
   </div>
 </section>
 
-<section class="tool-section" aria-labelledby="toolsTitle">
-<div class="section-heading"><div><span class="section-kicker">مصمم شاشة الهاتف · ٠٢</span><h2 id="toolsTitle">تخصيص شاشة هاتفك</h2><p>عدّل الخلفية والساعة والأيقونات والودجات مع معاينة فورية.</p></div><span class="heading-icon">الفهرس</span></div>
-<div class="tool-grid" id="toolGrid">
-<button class="tool-card is-active" data-tool="wallpaper" type="button" aria-pressed="true"><span class="tool-number">01</span><span class="tool-icon icon-wallpaper"><span class="material-icons-round">image</span></span><b>خلفية الثيم</b><small>أنماط وألوان وصورة شاشة هاتفك</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
-<button class="tool-card" data-tool="theme" type="button" aria-pressed="false"><span class="tool-number">02</span><span class="tool-icon icon-theme"><span class="material-icons-round">palette</span></span><b>ثيم الهاتف</b><small>ألوان وهوية بصرية متكاملة</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
-<button class="tool-card" data-tool="icons" type="button" aria-pressed="false"><span class="tool-number">03</span><span class="tool-icon icon-icons"><span class="material-icons-round">apps</span></span><b>الأيقونات</b><small>ترتيب موحّد لرموز التطبيقات</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
-<button class="tool-card" data-tool="widget" type="button" aria-pressed="false"><span class="tool-number">04</span><span class="tool-icon icon-widget"><span class="material-icons-round">widgets</span></span><b>الودجات</b><small>الوقت والتاريخ ومعلومات الشاشة</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
-<button class="tool-card" data-tool="lock" type="button" aria-pressed="false"><span class="tool-number">05</span><span class="tool-icon icon-lock"><span class="material-icons-round">lock</span></span><b>شاشة القفل</b><small>مكان الساعة والعبارة والتاريخ</small><span class="tool-card-arrow material-icons-round">arrow_back</span></button>
-</div></section>
-
-<section class="editor-section" id="studioEditor" aria-labelledby="editorTitle">
-<div class="section-heading editor-heading"><div><span class="section-kicker">أدوات التصميم · ٠٢</span><h2 id="editorTitle">اصنع صفحتك الخاصة</h2><p>التفاصيل الدقيقة تصنع الفرق. كل تعديل يظهر في معاينة الهاتف.</p></div><span class="live-pill"><i></i> تحديث مباشر</span></div>
-<div class="editor-layout">
-<aside class="control-panel" aria-label="إعدادات تصميم الثيم">
-<div class="panel-heading"><span class="panel-heading-icon material-icons-round">tune</span><div><b>لوحة المحرر</b><small id="activeToolLabel">تصميم الخلفيات</small></div><span class="panel-step">EDITOR</span></div>
-<div class="control-block"><div class="block-title"><span>هوية التصميم</span><small>تفاصيل الثيم</small></div>
-<label class="field-label" for="designTitle">عنوان الثيم</label><input class="studio-input" id="designTitle" maxlength="60" value="لمسة بنفسجية" placeholder="اكتب عنواناً لتصميمك">
-<label class="field-label" for="designSubtitle">عبارة تظهر على الشاشة <span>اختياري</span></label><input class="studio-input" id="designSubtitle" maxlength="48" value="اصنع لحظتك الخاصة" placeholder="كلمات قليلة تعبّر عنك"></div>
-<div class="control-block"><div class="block-title"><span>لوحة الألوان</span><small>الألوان</small></div>
-<div class="palette-row" id="paletteRow" role="group" aria-label="لوحة الألوان">
-<button type="button" class="palette-swatch selected" data-palette="violet" aria-label="بنفسجي" aria-pressed="true"><i></i></button><button type="button" class="palette-swatch" data-palette="ocean" aria-label="محيطي" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="sunset" aria-label="غروب" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="forest" aria-label="غابة" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="mono" aria-label="هادئ" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="rose" aria-label="وردي" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="amber" aria-label="ذهبي" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="ice" aria-label="ثلجي" aria-pressed="false"><i></i></button><button type="button" class="palette-swatch" data-palette="emerald" aria-label="زمردي" aria-pressed="false"><i></i></button>
-</div><div class="custom-image-tools"><input id="backgroundImageInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
-<button class="custom-image-button" id="chooseBackgroundImage" type="button"><span class="material-icons-round">add_photo_alternate</span><span><b>اختر صورة من جهازك</b><small>اجعل صورتك خلفية رئيسية للثيم</small></span><span class="material-icons-round image-pick-arrow">arrow_back</span></button>
-<button class="remove-background-button hidden" id="removeBackgroundImage" type="button"><span class="material-icons-round">close</span> إزالة الصورة</button><small class="image-upload-hint" id="backgroundImageStatus">JPG · PNG · WEBP · AVIF — حتى 15MB</small></div></div>
-<div class="control-block"><div class="block-title"><span>طابع الخلفية</span><small>أنماط الخلفية</small></div>
-<div class="preset-grid" id="presetGrid" role="group" aria-label="أنماط الخلفية">
-<button type="button" class="preset-button selected" data-preset="aurora" aria-pressed="true"><span class="preset-thumb preset-aurora"></span><small>الشفق</small></button><button type="button" class="preset-button" data-preset="mountain" aria-pressed="false"><span class="preset-thumb preset-mountain"></span><small>الجبال</small></button><button type="button" class="preset-button" data-preset="waves" aria-pressed="false"><span class="preset-thumb preset-waves"></span><small>الموج</small></button><button type="button" class="preset-button" data-preset="minimal" aria-pressed="false"><span class="preset-thumb preset-minimal"></span><small>بسيط</small></button><button type="button" class="preset-button" data-preset="geometry" aria-pressed="false"><span class="preset-thumb preset-geometry"></span><small>هندسي</small></button><button type="button" class="preset-button" data-preset="dots" aria-pressed="false"><span class="preset-thumb preset-dots"></span><small>نقاط</small></button><button type="button" class="preset-button" data-preset="stripes" aria-pressed="false"><span class="preset-thumb preset-stripes"></span><small>خطوط</small></button>
-</div><label class="range-label" for="glowStrength"><span>شدة الإضاءة</span><output id="glowValue">65%</output></label><input type="range" id="glowStrength" min="0" max="100" value="65"></div>
-<details class="advanced-controls" open><summary><span class="material-icons-round">phone_android</span><span>الساعة وشاشة القفل</span><small>01 · LOCK SCREEN</small></summary>
-<label class="toggle-row"><span><b>إظهار الساعة</b><small>وقت حقيقي يتحدث تلقائياً</small></span><input id="showClock" type="checkbox" checked><i></i></label>
-<div class="advanced-control-grid">
-<label class="field-label" for="clockStyle">نوع الساعة<select class="studio-input" id="clockStyle"><option value="digital">رقمية</option><option value="analog">عقارب</option></select></label>
-<label class="field-label" for="clockFormat">تنسيق الوقت<select class="studio-input" id="clockFormat"><option value="24">24 ساعة</option><option value="12">12 ساعة</option></select></label>
-<label class="field-label" for="clockColor">لون الساعة<select class="studio-input" id="clockColor"><option value="auto">متناسق</option><option value="white">أبيض</option><option value="dark">داكن</option><option value="gold">ذهبي</option></select></label>
-<label class="field-label" for="clockSize">حجم الساعة <output id="clockSizeValue">100%</output><input type="range" id="clockSize" min="70" max="150" value="100"></label></div>
-<label class="toggle-row compact-toggle"><span><b>إظهار التاريخ</b><small>التاريخ الفعلي حسب جهازك</small></span><input id="showDate" type="checkbox" checked><i></i></label>
-<label class="toggle-row compact-toggle"><span><b>شريط الحالة</b><small>وقت صغير أعلى المعاينة</small></span><input id="showStatusBar" type="checkbox" checked><i></i></label>
-</details>
-<details class="advanced-controls"><summary><span class="material-icons-round">apps</span><span>الأيقونات والودجات</span><small>02 · HOME SCREEN</small></summary>
-<div class="advanced-control-grid"><label class="field-label" for="iconShape">شكل الأيقونة<select class="studio-input" id="iconShape"><option value="rounded">مستدير</option><option value="circle">دائري</option><option value="square">مربع</option></select></label>
-<label class="field-label" for="iconScale">حجم الأيقونات <output id="iconScaleValue">100%</output><input type="range" id="iconScale" min="75" max="125" value="100"></label></div>
-<label class="toggle-row compact-toggle"><span><b>أسماء التطبيقات</b><small>اسم أسفل كل أيقونة</small></span><input id="showIconLabels" type="checkbox" checked><i></i></label></details>
-<div class="widget-builder" id="widgetBuilder">
-<div class="widget-builder-heading"><span class="widget-builder-icon material-icons-round">widgets</span><span class="widget-builder-copy"><b>اختر ودجات الشاشة الرئيسية</b><small>أضف حتى 6 عناصر وغيّر شكلها وحجمها</small></span><strong id="widgetCount">3 / 6</strong></div>
-<div class="widget-catalog" id="widgetCatalog"></div>
-<div class="widget-widget-settings">
-<label class="field-label" for="widgetShape">شكل الودجات<select class="studio-input" id="widgetShape"><option value="rounded">مستدير</option><option value="square">مربع</option><option value="glass">زجاجي</option></select></label>
-<label class="field-label" for="widgetScale">حجم الودجات <output id="widgetScaleValue">100%</output><input type="range" id="widgetScale" min="80" max="120" value="100"></label>
-</div>
-<div class="widget-weather-settings"><label class="field-label" for="widgetCity">مدينة الطقس<select class="studio-input" id="widgetCity"><option value="casablanca">الدار البيضاء</option><option value="rabat">الرباط</option><option value="marrakech">مراكش</option><option value="fes">فاس</option><option value="tangier">طنجة</option><option value="agadir">أكادير</option><option value="beni-mellal">بني ملال</option><option value="oujda">وجدة</option></select></label><button class="weather-refresh-button" id="refreshWeather" type="button"><span class="material-icons-round">refresh</span> تحديث الطقس</button></div>
-<p class="widget-hint">تُحفظ اختياراتك مع الثيم وتنتقل للعضو الآخر عند استيراده.</p></div>
-<div class="platform-note"><span class="material-icons-round">info</span><p>يمكن معاينة الودجات وحفظها ومشاركتها. تثبيت ودجات Android أصلية يحتاج تطبيق WallpaperHub Android أو Launcher متوافقاً؛ المتصفح وحده لا يستطيع تثبيتها على شاشة الهاتف.</p></div>
-<div class="control-actions">
-<button class="button button-primary full-button" id="downloadDesign" type="button"><span class="material-icons-round">download</span> تنزيل صورة التصميم PNG</button>
-<button class="button button-accent full-button" id="downloadThemePack" type="button"><span class="material-icons-round">inventory_2</span> تنزيل حزمة الهاتف ZIP</button>
-<button class="button button-outline full-button" id="downloadThemeConfig" type="button"><span class="material-icons-round">data_object</span> تصدير كل الإعدادات JSON</button>
-<div class="control-action-split"><button class="button button-soft" id="saveDraft" type="button"><span class="material-icons-round">bookmark_add</span> حفظ مسودة</button><button class="button button-publish" id="publishDesign" type="button"><span class="material-icons-round">share</span> مشاركة الثيم</button></div>
-</div><p class="privacy-note"><span class="material-icons-round">shield</span> المسودات خاصة بك، ولا يظهر الثيم للآخرين إلا بعد نشره.</p>
-</aside>
-
-<section class="preview-panel" aria-label="معاينة هاتفك">
-<div class="preview-head"><div><span class="preview-eyebrow">معاينة مباشرة</span><b>صورة الغلاف · معاينة هاتفك</b><small>اسحب الساعة أو الأيقونات أو العبارة لتغيير مكانها.</small></div><span class="preview-resolution">1080 × 1920</span></div>
-<div class="screen-mode-switch" id="screenModeSwitch" aria-label="وضع معاينة الهاتف"><button type="button" class="screen-mode-button is-active" data-screen-mode="lock" aria-pressed="true">القفل</button><button type="button" class="screen-mode-button" data-screen-mode="home" aria-pressed="false">الرئيسية</button><button type="button" class="screen-mode-button" data-screen-mode="wallpaper" aria-pressed="false">الخلفية</button></div>
-<div class="phone-stage"><div class="phone-frame"><span class="phone-camera"></span><canvas id="designCanvas" width="1080" height="1920" aria-label="معاينة تفاعلية للهاتف"></canvas></div></div>
-<div class="preview-footer"><span><i></i> الصورة تتغير مع كل تعديل</span><button id="resetDesign" type="button"><span class="material-icons-round">restart_alt</span> إعادة التصميم</button></div>
-<div class="preview-meta"><span><b>9:16</b> مقاس الشاشة</span><span><b>1080 × 1920</b> دقة التصدير</span><span><b>PNG</b> صورة عالية الجودة</span></div><div class="preview-caption"><span>المشهد الرئيسي</span><b>تصميمك كما سيظهر على شاشة الهاتف</b></div>
+<section class="sx-section" id="tools" aria-labelledby="toolsTitle">
+  <span id="creativeTools" aria-hidden="true"></span>
+  <div class="sx-sec-head"><div><span class="sx-kicker">01 · مساحة العمل</span><h2 id="toolsTitle">اختر مشروعك</h2><p class="sx-sub">أربع أدوات في استوديو واحد، وتبقى أعمالك مرتبطة بحسابك.</p></div></div>
+  <div class="sx-starters">
+    <a class="sx-starter sx-s-wall" href="photo-editor.html?mode=wallpaper"><span class="sx-st-ico"><svg><use href="#i-wallpaper"/></svg></span><span class="sx-st-copy"><small>WALLPAPER EDITOR</small><b>محرر الخلفيات</b><span>قص وملاءمة 9:16 وألوان وتأثيرات ونصوص.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></a>
+    <a class="sx-starter sx-s-photo" href="photo-editor.html?mode=photo"><span class="sx-st-ico"><svg><use href="#i-image"/></svg></span><span class="sx-st-copy"><small>PHOTO EDITOR</small><b>محرر الصور</b><span>فلاتر ونصوص وملصقات ورسم وإطارات.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></a>
+    <a class="sx-starter sx-s-video" href="photo-editor.html?mode=video"><span class="sx-st-ico"><svg><use href="#i-video"/></svg></span><span class="sx-st-copy"><small>VIDEO EDITOR</small><b>محرر الفيديو</b><span>قص وتقسيم وسرعة وصوت وانتقالات وتصدير.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></a>
+    <button class="sx-starter sx-s-theme" id="startDesign2" type="button"><span class="sx-st-ico"><svg><use href="#i-phone"/></svg></span><span class="sx-st-copy"><small>PHONE CUSTOMIZER</small><b>تخصيص شاشة الهاتف</b><span>خلفية وساعة وأيقونات وودجات بمعاينة حيّة.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></button>
+  </div>
+  <ol class="sx-steps"><li><div><b>صمّم</b><span>اضبط الألوان والخلفية والساعة.</span></div></li><li><div><b>شارك</b><span>انشر الثيم برابط وحزمة كاملة.</span></div></li><li><div><b>استورد وطبّق</b><span>خذ نسخة من أي ثيم وعدّلها باسمك.</span></div></li></ol>
 </section>
-</div></section>
 
-<section class="installation-section"><div class="installation-copy"><span class="section-kicker">من الاستوديو إلى هاتفك</span><h2>الثيم لا يبقى فكرة على الورق</h2><p>حزمة واحدة تجمع الخلفية والأيقونات والإعدادات. انشر رابطك ليتمكن الآخرون من استيراد التصميم داخل استوديوهاتهم.</p></div>
-<div class="installation-steps"><div><span>01</span><b>صمّم</b><small>اضبط الألوان والخلفية والساعة.</small></div><div><span>02</span><b>شارك</b><small>انشر الثيم كرابط أو حزمة كاملة.</small></div><div><span>03</span><b>استورد وطبّق</b><small>استورد الإعدادات وطبّق الملفات على جهازك.</small></div></div></section>
+<section class="sx-section" id="drafts" aria-labelledby="draftTitle">
+  <div class="sx-sec-head"><div><span class="sx-kicker">02 · أرشيفك</span><h2 id="draftTitle">مسوداتي</h2><p class="sx-sub">ملفاتك الخاصة، ولا يراها أحد قبل أن تنشرها.</p></div></div>
+  <div class="sx-rail-list" id="draftGrid"><div class="sx-empty"><svg><use href="#i-bookmark"/></svg><b>سجّل الدخول لفتح أرشيفك</b><small>احفظ تصميمك كمسودة لتكمل العمل عليه لاحقاً.</small></div></div>
+</section>
 
-<section class="draft-section" id="draftSection" aria-labelledby="draftTitle"><div class="section-heading"><div><span class="section-kicker">مسوداتي · ٠٣</span><h2 id="draftTitle">مسوداتي المحفوظة</h2><p>ملفاتك الخاصة التي تستطيع الرجوع إليها في أي وقت.</p></div><span class="heading-icon">الأرشيف</span></div>
-<div class="draft-grid" id="draftGrid"><div class="gallery-loading"><span class="material-icons-round">bookmark_border</span><b>سجّل الدخول لفتح أرشيفك</b><small>احفظ تصميمك كمسودة لتكمل العمل عليه لاحقاً.</small></div></div></section>
+<section class="sx-section" id="gallery" aria-labelledby="galleryTitle">
+  <div class="sx-sec-head"><div><span class="sx-kicker">03 · المجتمع</span><h2 id="galleryTitle">إبداعات الأعضاء</h2><p class="sx-sub">افتح أي ثيم منشور وخذ نسخة منه إلى استوديوك بكل إعداداته.</p></div></div>
+  <div class="sx-gal-bar">
+    <label class="sx-search"><svg><use href="#i-search"/></svg><input id="gallerySearch" type="search" placeholder="ابحث في الثيمات..." aria-label="ابحث في الثيمات"></label>
+    <div class="sx-chips" id="galleryFilters" role="group" aria-label="تصفية الثيمات"><button type="button" class="sx-chip is-on" data-gallery-filter="all">الكل</button><button type="button" class="sx-chip" data-gallery-filter="lock">شاشة القفل</button><button type="button" class="sx-chip" data-gallery-filter="home">الشاشة الرئيسية</button><button type="button" class="sx-chip" data-gallery-filter="wallpaper">الخلفيات</button></div>
+  </div>
+  <div class="sx-grid" id="creationGrid" aria-live="polite"><div class="sx-skel"></div><div class="sx-skel"></div><div class="sx-skel"></div><div class="sx-skel"></div></div>
+  <div class="sx-more"><button class="sx-btn sx-btn-soft sx-hidden" id="galleryMore" type="button">عرض المزيد</button></div>
+</section>
+</main>
 
-<section class="gallery-section" id="communityCreations" aria-labelledby="galleryTitle"><div class="section-heading gallery-heading"><div><span class="section-kicker">تصاميم الأعضاء · ٠٤</span><h2 id="galleryTitle">صفحات من إبداع المجتمع</h2><p>كل تصميم منشور يحمل إعداداته ورابطه؛ افتحه واستورد نسخته إلى استوديوك.</p></div><span class="heading-icon">المعرض</span></div>
-<div class="gallery-toolbar"><label class="gallery-search"><span class="material-icons-round">search</span><input id="gallerySearch" type="search" placeholder="ابحث في أرشيف الثيمات..."></label>
-<div class="gallery-filters" id="galleryFilters" aria-label="تصفية الثيمات"><button type="button" class="gallery-filter is-active" data-gallery-filter="all">كل الصفحات</button><button type="button" class="gallery-filter" data-gallery-filter="lock">شاشة القفل</button><button type="button" class="gallery-filter" data-gallery-filter="home">الشاشة الرئيسية</button><button type="button" class="gallery-filter" data-gallery-filter="wallpaper">الخلفيات</button></div></div>
-<div class="creation-grid" id="creationGrid"><div class="gallery-loading"><span class="material-icons-round">auto_stories</span><b>أرشيف إبداعات المجتمع</b><small>ستظهر هنا الثيمات التي نشرها الأعضاء.</small></div></div></section>
-<footer class="studio-footer"><a href="/social.html">مجتمع WallpaperHub</a><span>اصنعه، شاركه، واترك بصمتك.</span><a href="/home.html">الصفحة الرئيسية</a></footer>
-</main></div>
+<footer class="sx-footer"><a href="/social.html">مجتمع WallpaperHub</a><span>اصنعه، شاركه، واترك بصمتك.</span><a href="/home.html">الصفحة الرئيسية</a></footer>
 
-<div class="publish-destinations-backdrop hidden" id="publishDestinationsModal" aria-hidden="true">
-<section class="publish-destinations-modal" role="dialog" aria-modal="true" aria-labelledby="publishDestinationsTitle">
-<header class="publish-modal-header"><span class="publish-modal-mark material-icons-round">share</span><div><h2 id="publishDestinationsTitle">شارك ثيمك مع المجتمع</h2><p>سيحصل تصميمك على صفحة خاصة ورابط يستطيع الآخرون استيراده بكل إعداداته.</p></div><button id="closePublishDestinations" type="button" aria-label="إغلاق"><span class="material-icons-round">close</span></button></header>
-<label class="field-label" for="publishCaption">كلمة المحرر <span>اختياري</span></label><textarea id="publishCaption" class="studio-input publish-caption" maxlength="1800" rows="3" placeholder="اكتب نبذة عن فكرتك أو الإلهام وراء الثيم..."></textarea>
-<div class="destination-list">
-<label class="destination-option"><input type="checkbox" id="publishToPosts" checked><span class="destination-icon posts"><span class="material-icons-round">dynamic_feed</span></span><span><b>منشورات المجتمع</b><small>صورة الثيم ورابط الاستيراد مع التفاعل والتعليقات</small></span><i></i></label>
-<label class="destination-option"><input type="checkbox" id="publishToGeneral"><span class="destination-icon chat"><span class="material-icons-round">forum</span></span><span><b>دردشة المجتمع العامة</b><small>رسالة تحمل صورة الثيم ورابطه</small></span><i></i></label>
+<nav class="sx-bottom" aria-label="التنقل السريع">
+  <a href="#start" data-nav="start" class="is-active"><svg><use href="#i-home"/></svg><span>ابدأ</span></a>
+  <a href="#tools" data-nav="tools"><svg><use href="#i-apps"/></svg><span>الأدوات</span></a>
+  <button class="sx-fab" id="fabDesign" type="button" aria-label="ابدأ تصميم ثيم جديد"><svg><use href="#i-wand"/></svg></button>
+  <a href="#drafts" data-nav="drafts"><svg><use href="#i-bookmark"/></svg><span>مسوداتي</span></a>
+  <a href="#gallery" data-nav="gallery"><svg><use href="#i-compass"/></svg><span>المعرض</span></a>
+</nav>
 </div>
-<div class="forum-destinations"><div class="forum-destinations-heading"><div><b>منتدياتي</b><small>اختر المنتديات التي أنت عضو فيها</small></div><button id="selectAllForums" type="button" disabled>تحديد الكل</button></div><div id="publishForumChoices" class="publish-forum-choices"><div class="forum-choice-empty">جاري تحميل منتدياتك...</div></div></div>
-<div class="publish-modal-footer"><span class="publish-gallery-note"><span class="material-icons-round">verified</span> سيظهر الثيم في معرض الاستوديو مع إعداداته الكاملة</span><button id="confirmMultiPublish" class="button button-publish" type="button"><span class="material-icons-round">send</span> نشر الثيم</button></div><div id="multiPublishStatus" class="multi-publish-status hidden" role="status" aria-live="polite"></div>
-</section></div>
-<div class="studio-toast" id="studioToast" role="status" aria-live="polite"></div>
-<script src="studio.js?v=20261128-unified"></script>
-</body></html>
+
+<!-- Immersive phone designer -->
+<div class="sx-editor" id="sxEditor" role="dialog" aria-modal="true" aria-labelledby="designTitle" hidden>
+  <header class="sx-ed-bar">
+    <button class="sx-ib" id="edClose" type="button" aria-label="إغلاق المحرر"><svg><use href="#i-close"/></svg></button>
+    <input class="sx-title-input" id="designTitle" maxlength="60" value="لمسة بنفسجية" placeholder="عنوان الثيم" aria-label="عنوان الثيم">
+    <div class="sx-ed-actions">
+      <button class="sx-ib" id="undoBtn" type="button" aria-label="تراجع" disabled><svg><use href="#i-undo"/></svg></button>
+      <button class="sx-ib" id="redoBtn" type="button" aria-label="إعادة" disabled><svg><use href="#i-redo"/></svg></button>
+      <button class="sx-btn sx-btn-soft" id="saveDraft" type="button"><svg><use href="#i-bookmark"/></svg><span>حفظ</span></button>
+      <button class="sx-btn sx-btn-brand" id="publishDesign" type="button"><svg><use href="#i-share"/></svg><span>مشاركة</span></button>
+    </div>
+  </header>
+  <div class="sx-ed-body" id="edBody">
+    <section class="sx-stage" aria-label="معاينة هاتفك">
+      <div class="sx-stage-top">
+        <div class="sx-seg" id="screenModeSwitch" role="group" aria-label="وضع المعاينة"><button type="button" data-screen-mode="lock">القفل</button><button type="button" data-screen-mode="home">الرئيسية</button><button type="button" data-screen-mode="wallpaper">الخلفية</button></div>
+        <span class="sx-pill"><bdi dir="ltr">1080 × 1920</bdi></span>
+        <button class="sx-ib sx-ib-s" id="frameBtn" type="button" aria-label="تغيير شكل إطار الهاتف"><svg><use href="#i-frame"/></svg></button>
+      </div>
+      <div class="sx-phone-wrap"><div class="sx-phone" id="phoneFrame" data-frame="notch"><canvas id="designCanvas" width="1080" height="1920" tabindex="0" aria-label="معاينة تفاعلية للهاتف. اسحب الساعة أو الأيقونات أو العبارة لتغيير مكانها"></canvas></div></div>
+      <div class="sx-stage-bot"><span class="sx-hint" id="stageHint">اسحب الساعة أو الأيقونات أو العبارة لتغيير مكانها</span></div>
+    </section>
+    <nav class="sx-rail" id="toolRail" role="tablist" aria-label="أدوات التصميم">
+      <button type="button" role="tab" data-tab="look"><svg><use href="#i-sparkle"/></svg><span>القوالب</span></button>
+      <button type="button" role="tab" data-tab="bg"><svg><use href="#i-image"/></svg><span>الخلفية</span></button>
+      <button type="button" role="tab" data-tab="screen"><svg><use href="#i-lock"/></svg><span>الشاشة</span></button>
+      <button type="button" role="tab" data-tab="icons"><svg><use href="#i-apps"/></svg><span>الأيقونات</span></button>
+      <button type="button" role="tab" data-tab="widgets"><svg><use href="#i-widgets"/></svg><span>الودجات</span></button>
+      <button type="button" role="tab" data-tab="export"><svg><use href="#i-download"/></svg><span>التصدير</span></button>
+    </nav>
+    <aside class="sx-panel" id="toolPanel" aria-label="إعدادات التصميم">
+      <button class="sx-handle" id="sheetHandle" type="button" aria-label="طيّ أو فتح لوحة الإعدادات"><i></i></button>
+
+      <div class="sx-pane" data-pane="look" role="tabpanel">
+        <button class="sx-bigbtn" id="surpriseBtn" type="button"><svg><use href="#i-dice"/></svg><span><b>فاجئني</b><small>مزيج عشوائي من الألوان والأنماط والودجات</small></span></button>
+        <div class="sx-field"><div class="sx-lab">قوالب جاهزة <small>اضغط لتطبيق الشكل كاملاً</small></div><div class="sx-looks" id="looksGrid"></div></div>
+      </div>
+
+      <div class="sx-pane" data-pane="bg" role="tabpanel" hidden>
+        <div class="sx-field"><div class="sx-lab">صورتك <small id="backgroundImageStatus">JPG · PNG · WEBP · AVIF — حتى 15MB</small></div>
+          <input id="backgroundImageInput" type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+          <button class="sx-bigbtn" id="chooseBackgroundImage" type="button"><svg><use href="#i-image"/></svg><span><b>اختر صورة من جهازك</b><small>تعمل مباشرة دون تسجيل دخول</small></span></button>
+          <button class="sx-bigbtn sx-btn-danger" id="removeBackgroundImage" type="button" hidden><svg><use href="#i-trash"/></svg><span><b>إزالة الصورة</b></span></button>
+        </div>
+        <div class="sx-field"><div class="sx-lab">لوحة الألوان</div><div class="sx-pal" id="paletteRow" role="group" aria-label="لوحة الألوان"></div>
+          <button class="sx-bigbtn" id="extractPalette" type="button" disabled><svg><use href="#i-wand"/></svg><span><b>ألوان من صورتي</b><small>استخرج لوحة ألوان من الصورة المختارة</small></span></button></div>
+        <div class="sx-field"><div class="sx-lab">طابع الخلفية</div><div class="sx-presets" id="presetGrid" role="group" aria-label="أنماط الخلفية"></div></div>
+        <div class="sx-field"><label class="sx-lab" for="glowStrength">شدة الإضاءة <output id="glowValue">65%</output></label><input class="sx-range" id="glowStrength" type="range" min="0" max="100" value="65"></div>
+        <div class="sx-field" id="dimField" hidden><label class="sx-lab" for="dimStrength">تعتيم الصورة <output id="dimValue">0%</output></label><input class="sx-range" id="dimStrength" type="range" min="0" max="70" value="0"></div>
+      </div>
+
+      <div class="sx-pane" data-pane="screen" role="tabpanel" hidden>
+        <div class="sx-field"><label class="sx-lab" for="designSubtitle">عبارة تظهر على الشاشة <small>اختياري</small></label><input class="sx-in" id="designSubtitle" maxlength="48" value="اصنع لحظتك الخاصة" placeholder="كلمات قليلة تعبّر عنك"></div>
+        <label class="sx-sw"><span><b>إظهار الساعة</b><small>وقت حقيقي يتحدث تلقائياً</small></span><input id="showClock" type="checkbox" checked><i></i></label>
+        <div class="sx-two">
+          <div class="sx-field"><div class="sx-lab">نوع الساعة</div><div class="sx-seg sx-fill" data-seg="clockStyle"><button type="button" data-val="digital">رقمية</button><button type="button" data-val="analog">عقارب</button></div></div>
+          <div class="sx-field"><div class="sx-lab">التنسيق</div><div class="sx-seg sx-fill" data-seg="clockFormat"><button type="button" data-val="24">24</button><button type="button" data-val="12">12</button></div></div>
+        </div>
+        <div class="sx-field"><div class="sx-lab">لون الساعة</div><div class="sx-dots" id="clockColorDots" role="group" aria-label="لون الساعة"><button type="button" data-val="auto" style="--c:linear-gradient(135deg,#d86bb0,#5d35b6)" aria-label="متناسق"></button><button type="button" data-val="white" style="--c:#fff" aria-label="أبيض"></button><button type="button" data-val="dark" style="--c:#15152b" aria-label="داكن"></button><button type="button" data-val="gold" style="--c:#ffe6a4" aria-label="ذهبي"></button></div></div>
+        <div class="sx-field"><label class="sx-lab" for="clockSize">حجم الساعة <output id="clockSizeValue">100%</output></label><input class="sx-range" id="clockSize" type="range" min="70" max="150" value="100"></div>
+        <label class="sx-sw"><span><b>إظهار التاريخ</b><small>التاريخ الفعلي حسب جهازك</small></span><input id="showDate" type="checkbox" checked><i></i></label>
+        <label class="sx-sw"><span><b>شريط الحالة</b><small>الوقت والبطارية أعلى الشاشة</small></span><input id="showStatusBar" type="checkbox" checked><i></i></label>
+        <div class="sx-field"><div class="sx-lab">نقل بدقة <small>أو اسحب العنصر على المعاينة</small></div>
+          <div class="sx-seg sx-fill" id="nudgeTarget" role="group" aria-label="العنصر المراد نقله"><button type="button" data-val="clock">الساعة</button><button type="button" data-val="apps">الأيقونات</button><button type="button" data-val="subtitle">العبارة</button></div>
+          <div class="sx-pad" id="nudgePad"><button type="button" class="up" data-dx="0" data-dy="-1" aria-label="أعلى"><svg><use href="#i-up"/></svg></button><button type="button" class="lf" data-dx="-1" data-dy="0" aria-label="يسار"><svg><use href="#i-left"/></svg></button><button type="button" class="dn" data-dx="0" data-dy="1" aria-label="أسفل"><svg><use href="#i-down"/></svg></button><button type="button" class="rt" data-dx="1" data-dy="0" aria-label="يمين"><svg><use href="#i-right"/></svg></button></div>
+          <button class="sx-btn sx-btn-ghost sx-btn-block" id="resetPositions" type="button"><svg><use href="#i-refresh"/></svg> إعادة المواضع</button></div>
+      </div>
+
+      <div class="sx-pane" data-pane="icons" role="tabpanel" hidden>
+        <div class="sx-field"><div class="sx-lab">شكل الأيقونة</div><div class="sx-seg sx-fill" data-seg="iconShape"><button type="button" data-val="rounded">مستدير</button><button type="button" data-val="circle">دائري</button><button type="button" data-val="square">مربع</button></div></div>
+        <div class="sx-field"><label class="sx-lab" for="iconScale">حجم الأيقونات <output id="iconScaleValue">100%</output></label><input class="sx-range" id="iconScale" type="range" min="75" max="125" value="100"></div>
+        <label class="sx-sw"><span><b>أسماء التطبيقات</b><small>اسم أسفل كل أيقونة</small></span><input id="showIconLabels" type="checkbox" checked><i></i></label>
+        <div class="sx-note"><svg><use href="#i-info"/></svg><p>تظهر الأيقونات في وضع «الرئيسية». تُصدَّر مع حزمة الهاتف كصور PNG منفصلة بنفس الشكل واللون.</p></div>
+      </div>
+
+      <div class="sx-pane" data-pane="widgets" role="tabpanel" hidden>
+        <div class="sx-field"><div class="sx-lab">اختر ودجات الشاشة الرئيسية <span class="sx-count" id="widgetCount">3 / 6</span></div><div class="sx-wgrid" id="widgetCatalog"></div></div>
+        <div class="sx-field"><div class="sx-lab">شكل الودجات</div><div class="sx-seg sx-fill" data-seg="widgetShape"><button type="button" data-val="rounded">مستدير</button><button type="button" data-val="square">مربع</button><button type="button" data-val="glass">زجاجي</button></div></div>
+        <div class="sx-field"><label class="sx-lab" for="widgetScale">حجم الودجات <output id="widgetScaleValue">100%</output></label><input class="sx-range" id="widgetScale" type="range" min="80" max="120" value="100"></div>
+        <div class="sx-field"><label class="sx-lab" for="widgetCity">مدينة الطقس</label>
+          <div class="sx-row"><select class="sx-in" id="widgetCity" style="flex:1"><option value="casablanca">الدار البيضاء</option><option value="rabat">الرباط</option><option value="marrakech">مراكش</option><option value="fes">فاس</option><option value="tangier">طنجة</option><option value="agadir">أكادير</option><option value="beni-mellal">بني ملال</option><option value="oujda">وجدة</option></select><button class="sx-ib" id="refreshWeather" type="button" aria-label="تحديث الطقس"><svg><use href="#i-refresh"/></svg></button></div></div>
+        <div class="sx-field" id="noteField" hidden><label class="sx-lab" for="widgetNote">نص ودجة الملاحظات</label><input class="sx-in" id="widgetNote" maxlength="80" placeholder="ملاحظة قصيرة"></div>
+        <div class="sx-note"><svg><use href="#i-info"/></svg><p>تُحفظ اختياراتك مع الثيم وتنتقل للعضو الآخر عند استيراده. تثبيت ودجات Android الأصلية يحتاج تطبيق WallpaperHub Android أو Launcher متوافقاً.</p></div>
+      </div>
+
+      <div class="sx-pane" data-pane="export" role="tabpanel" hidden>
+        <button class="sx-bigbtn" id="downloadDesign" type="button"><svg><use href="#i-download"/></svg><span><b>تنزيل صورة التصميم</b><small>PNG بدقة <bdi dir="ltr">1080 × 1920</bdi></small></span></button>
+        <button class="sx-bigbtn" id="downloadThemePack" type="button"><svg><use href="#i-package"/></svg><span><b>تنزيل حزمة الهاتف</b><small>ZIP: الخلفية + 9 أيقونات + الإعدادات</small></span></button>
+        <button class="sx-bigbtn" id="downloadThemeConfig" type="button"><svg><use href="#i-code"/></svg><span><b>تصدير الإعدادات</b><small>ملف JSON قابل للاستيراد</small></span></button>
+        <button class="sx-bigbtn" id="importThemeButton2" type="button"><svg><use href="#i-upload"/></svg><span><b>استيراد ثيم</b><small>ZIP أو JSON من WallpaperHub</small></span></button>
+        <button class="sx-bigbtn sx-btn-danger" id="resetDesign" type="button"><svg><use href="#i-refresh"/></svg><span><b>إعادة التصميم</b><small>العودة إلى الإعدادات الافتراضية</small></span></button>
+        <div class="sx-note"><svg><use href="#i-info"/></svg><p>المسودات خاصة بك، ولا يظهر الثيم للآخرين إلا بعد نشره.</p></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="sx-modal" id="publishDestinationsModal" role="presentation" hidden aria-hidden="true">
+  <section class="sx-sheet" role="dialog" aria-modal="true" aria-labelledby="publishDestinationsTitle">
+    <header><svg><use href="#i-share"/></svg><div><h2 id="publishDestinationsTitle">شارك ثيمك مع المجتمع</h2><p>سيحصل تصميمك على صفحة خاصة ورابط يستطيع الآخرون استيراده بكل إعداداته.</p></div><button class="sx-ib" id="closePublishDestinations" type="button" aria-label="إغلاق"><svg><use href="#i-close"/></svg></button></header>
+    <label class="sx-lab" for="publishCaption" style="margin-bottom:6px">كلمة المحرر <small>اختياري</small></label>
+    <textarea class="sx-ta" id="publishCaption" maxlength="1800" rows="3" placeholder="اكتب نبذة عن فكرتك أو الإلهام وراء الثيم..."></textarea>
+    <div class="sx-dests">
+      <label class="sx-dest"><input type="checkbox" id="publishToPosts" checked><svg><use href="#i-compass"/></svg><span><b>منشورات المجتمع</b><small>صورة الثيم ورابط الاستيراد مع التفاعل والتعليقات</small></span><i></i></label>
+      <label class="sx-dest"><input type="checkbox" id="publishToGeneral"><svg><use href="#i-users"/></svg><span><b>دردشة المجتمع العامة</b><small>رسالة تحمل صورة الثيم ورابطه</small></span><i></i></label>
+    </div>
+    <div class="sx-forums"><div class="sx-forum-h"><div><b>منتدياتي</b><br><small style="color:var(--sx-muted)">اختر المنتديات التي أنت عضو فيها</small></div><button id="selectAllForums" type="button" disabled>تحديد الكل</button></div><div id="publishForumChoices" style="display:grid;gap:6px"><div class="sx-forum-empty">جاري تحميل منتدياتك...</div></div></div>
+    <button id="confirmMultiPublish" class="sx-btn sx-btn-brand sx-btn-block" type="button"><svg><use href="#i-send"/></svg> نشر الثيم</button>
+    <div id="multiPublishStatus" class="sx-pubstat" role="status" aria-live="polite" hidden></div>
+  </section>
+</div>
+<div class="sx-toast" id="studioToast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:20px;text-align:center">يحتاج الاستوديو إلى تفعيل JavaScript.</p></noscript>
+
+<script src="studio.js?v=20261217-canvas"></script>
+<script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
+<script type="module" src="/points-activity.js?v=20261120-rewards" data-wh-points-activity="1"></script>
+<script defer src="/settings-runtime.js?v=20261122-functional-v1" data-wh-settings-runtime="1"></script>
+<script defer src="/ai-site-help.js?v=20261128-readonly-help-1" data-wh-ai-help-script="1"></script>
+<script defer src="/clean-urls.js?v=20261129-security-1" data-wh-clean-urls="1"></script>
+</body>
+</html>
