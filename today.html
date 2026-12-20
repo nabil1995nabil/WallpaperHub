@@ -1,8 +1,8 @@
 <section class="today-section" aria-label="خلفية اليوم وWallpaperHub AI">
     <div class="banners-grid">
-        <article class="today-card">
+        <article class="today-card" aria-labelledby="todayTitle">
             <div class="today-image-wrapper" aria-hidden="true">
-                <img id="todayImage" alt="" loading="lazy" decoding="async">
+                <img id="todayImage" alt="" loading="eager" decoding="async">
             </div>
             <div class="today-content">
                 <div class="today-badge-wrapper">
@@ -11,38 +11,47 @@
                     <span class="today-date" id="todayDate"></span>
                 </div>
                 <h2 id="todayTitle">نختار لك صورة اليوم</h2>
-                <p id="todayDescription">لحظة جميلة تستحق أن ترافق شاشتك.</p>
+                <p id="todayDescription">خلفية جديدة ترافق شاشتك، يختارها WallpaperHub تلقائياً كل يوم.</p>
                 <div class="today-actions">
                     <button id="todayView" class="today-btn" type="button">
                         <span>شاهد الخلفية</span>
                         <span class="btn-arrow" aria-hidden="true">←</span>
                     </button>
-                    <button id="todayChange" class="today-change-btn" type="button">
-                        <span aria-hidden="true">↻</span>
-                        <span>خلفية أخرى</span>
-                    </button>
                 </div>
             </div>
+            <span class="today-card-index" aria-hidden="true">01 / DAILY PICK</span>
         </article>
 
-        <article class="ai-card">
-            <div class="ai-card-glow ai-card-glow-one" aria-hidden="true"></div>
-            <div class="ai-card-glow ai-card-glow-two" aria-hidden="true"></div>
-            <a class="ai-fab" id="aiFab" href="ai.html" aria-label="افتح WallpaperHub AI" title="WallpaperHub AI">
-                <canvas id="aiCanvas" width="200" height="200" aria-hidden="true"></canvas>
-            </a>
-            <div class="ai-content">
+        <a class="ai-card" id="aiCard" href="ai.html" aria-label="افتح WallpaperHub AI وابدأ بصناعة خلفيتك">
+            <div class="ai-wave-field" aria-hidden="true">
+                <svg viewBox="0 0 1200 340" preserveAspectRatio="none" focusable="false">
+                    <g class="ai-wave-group ai-wave-group-one">
+                        <path d="M-80 230 C 100 30 250 350 430 190 S 770 20 930 150 S 1110 280 1280 90"/>
+                        <path d="M-80 255 C 120 55 270 375 450 215 S 790 45 950 175 S 1130 305 1280 115"/>
+                        <path d="M-80 280 C 140 80 290 400 470 240 S 810 70 970 200 S 1150 330 1280 140"/>
+                        <path d="M-80 205 C 80 5 230 325 410 165 S 750 -5 910 125 S 1090 255 1280 65"/>
+                    </g>
+                    <g class="ai-wave-group ai-wave-group-two">
+                        <path d="M-80 70 C 110 270 270 -20 470 145 S 800 335 970 185 S 1130 45 1280 250"/>
+                        <path d="M-80 95 C 130 295 290 5 490 170 S 820 360 990 210 S 1150 70 1280 275"/>
+                        <path d="M-80 120 C 150 320 310 30 510 195 S 840 385 1010 235 S 1170 95 1280 300"/>
+                    </g>
+                    <g class="ai-wave-orbit">
+                        <path d="M130 350 C 250 70 460 20 610 155 C 760 290 900 260 1080 -20"/>
+                        <path d="M180 360 C 300 110 480 60 630 185 C 780 310 930 285 1120 10"/>
+                    </g>
+                </svg>
+            </div>
+            <div class="ai-card-content">
                 <div class="ai-badge-wrapper">
-                    <span class="ai-badge-icon">AI</span>
-                    <span class="ai-title">WallpaperHub AI</span>
+                    <span class="ai-badge-icon" aria-hidden="true">✦</span>
+                    <span class="ai-title">WALLPAPERHUB AI</span>
                 </div>
                 <h2 class="ai-heading">فكرتك تصبح خلفية</h2>
-                <p class="ai-desc">اكتب ما تتخيله، ودع الذكاء الاصطناعي يصنعه لك.</p>
-                <a href="ai.html" id="aiBtn" class="ai-btn">
-                    <span>ابدأ الإبداع</span>
-                    <span class="btn-arrow" aria-hidden="true">←</span>
-                </a>
+                <p class="ai-desc">تخيّل المشهد بطريقتك. اكتب فكرتك ودع الذكاء الاصطناعي يحوّلها إلى خلفية مميزة.</p>
+                <span class="ai-open-hint">اضغط في أي مكان لبدء الإبداع <span aria-hidden="true">←</span></span>
             </div>
-        </article>
+            <span class="ai-card-corner-mark" aria-hidden="true">AI / CREATE</span>
+        </a>
     </div>
 </section>
