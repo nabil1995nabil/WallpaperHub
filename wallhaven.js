@@ -110,15 +110,15 @@
                 img.src =
                     w.thumbnail ||
                     w.image ||
-                    "assets/logo/no-image.png";
+                    "assets/logo/wallpaperhub-w-logo.svg";
 
                 img.alt = "Wallhaven wallpaper";
                 img.loading = "lazy";
                 img.decoding = "async";
 
                 img.addEventListener("error", () => {
-                    if (img.src.endsWith("no-image.png")) return;
-                    img.src = "assets/logo/no-image.png";
+                    if (img.src.endsWith("wallpaperhub-w-logo.svg")) return;
+                    img.src = "assets/logo/wallpaperhub-w-logo.svg";
                 }, { once: true });
 
                 card.appendChild(img);
