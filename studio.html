@@ -60,6 +60,7 @@ gtag('config', 'G-YE6V0P7R13');
 <symbol id="i-frame" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="M10 5.5h4"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
 <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></symbol>
 <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19.5 11 3.5 3.5 0 0 1 19 18z"/></symbol>
 <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
@@ -189,6 +190,14 @@ gtag('config', 'G-YE6V0P7R13');
         <div class="sx-field"><div class="sx-lab">لوحة الألوان</div><div class="sx-pal" id="paletteRow" role="group" aria-label="لوحة الألوان"></div>
           <button class="sx-bigbtn" id="extractPalette" type="button" disabled><svg><use href="#i-wand"/></svg><span><b>ألوان من صورتي</b><small>استخرج لوحة ألوان من الصورة المختارة</small></span></button></div>
         <div class="sx-field"><div class="sx-lab">طابع الخلفية</div><div class="sx-presets" id="presetGrid" role="group" aria-label="أنماط الخلفية"></div></div>
+        <div class="sx-field"><div class="sx-lab">ألوان مخصصة <small>اختر ألوانك بنفسك</small></div>
+          <div class="sx-colors">
+            <label>الأساسي<input type="color" id="customColorA" value="#17113f"></label>
+            <label>الأوسط<input type="color" id="customColorB" value="#5d35b6"></label>
+            <label>المميز<input type="color" id="customColorC" value="#d86bb0"></label>
+          </div></div>
+        <div class="sx-field" id="blurField" hidden><label class="sx-lab" for="bgBlur">تمويه الصورة <output id="bgBlurValue">0%</output></label><input class="sx-range" id="bgBlur" type="range" min="0" max="100" value="0"></div>
+        <div class="sx-field" id="satField" hidden><label class="sx-lab" for="bgSaturation">تشبع الألوان <output id="bgSaturationValue">100%</output></label><input class="sx-range" id="bgSaturation" type="range" min="0" max="200" value="100"></div>
         <div class="sx-field"><label class="sx-lab" for="glowStrength">شدة الإضاءة <output id="glowValue">65%</output></label><input class="sx-range" id="glowStrength" type="range" min="0" max="100" value="65"></div>
         <div class="sx-field" id="dimField" hidden><label class="sx-lab" for="dimStrength">تعتيم الصورة <output id="dimValue">0%</output></label><input class="sx-range" id="dimStrength" type="range" min="0" max="70" value="0"></div>
       </div>
@@ -228,7 +237,11 @@ gtag('config', 'G-YE6V0P7R13');
       </div>
 
       <div class="sx-pane" data-pane="export" role="tabpanel" hidden>
-        <button class="sx-bigbtn" id="downloadDesign" type="button"><svg><use href="#i-download"/></svg><span><b>تنزيل صورة التصميم</b><small>PNG بدقة <bdi dir="ltr">1080 × 1920</bdi></small></span></button>
+        <div class="sx-two">
+          <div class="sx-field"><label class="sx-lab" for="exportSize">دقة التصدير</label><select class="sx-in" id="exportSize"><option value="720">720 × 1280</option><option value="1080" selected>1080 × 1920</option><option value="1440">1440 × 2560</option></select></div>
+          <div class="sx-field"><label class="sx-lab" for="exportFormat">الصيغة</label><select class="sx-in" id="exportFormat"><option value="image/png" selected>PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></div>
+        </div>
+        <button class="sx-bigbtn" id="downloadDesign" type="button"><svg><use href="#i-download"/></svg><span><b>تنزيل صورة التصميم</b><small id="downloadDesignSub">PNG بدقة <bdi dir="ltr">1080 × 1920</bdi></small></span></button>
         <button class="sx-bigbtn" id="downloadThemePack" type="button"><svg><use href="#i-package"/></svg><span><b>تنزيل حزمة الهاتف</b><small>ZIP: الخلفية + 9 أيقونات + الإعدادات</small></span></button>
         <button class="sx-bigbtn" id="downloadThemeConfig" type="button"><svg><use href="#i-code"/></svg><span><b>تصدير الإعدادات</b><small>ملف JSON قابل للاستيراد</small></span></button>
         <button class="sx-bigbtn" id="importThemeButton2" type="button"><svg><use href="#i-upload"/></svg><span><b>استيراد ثيم</b><small>ZIP أو JSON من WallpaperHub</small></span></button>
