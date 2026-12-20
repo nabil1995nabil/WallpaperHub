@@ -1935,56 +1935,54 @@ body.dark .home-recommendation-note[data-state="ready"]{
 }
 
 /* Official WallpaperHub picks — blue editorial identity. */
-/* WallpaperHub Picks gallery card.
-   The card is a real horizontal panel, separate from the page section.
-   The mobile panel deliberately extends beyond both viewport edges. */
-.wallpaperhub-picks-section .wallpaperhub-picks-card{
-    width:100%;
-    min-width:0;
-    box-sizing:border-box;
-}
-.wallpaperhub-picks-section .wallpaperhub-picks-card > #wallpaperHubPicks.wall-grid{
-    width:100%;
-    min-width:0;
-    margin:0;
-}
-@media (max-width:767px){
-    .wallpaperhub-picks-section .wallpaperhub-picks-card{
-        width:calc(100% + 88px);
-        max-width:none;
-        margin-inline:-44px;
-        padding:12px 16px 14px;
-        box-sizing:border-box;
-        overflow:hidden;
-        border:1px solid rgba(72,119,182,.16);
-        border-radius:32px;
-        background:linear-gradient(155deg,#ffffff 0%,#f5f8ff 100%);
-        box-shadow:0 16px 36px rgba(29,58,101,.11), inset 0 1px 0 rgba(255,255,255,.92);
-        isolation:isolate;
-    }
 
-    .wallpaperhub-picks-section .wallpaperhub-picks-card > #wallpaperHubPicks.wall-grid{
+/* WallpaperHub Picks — the horizontal scroller IS the full-bleed card.
+   No nested card wrappers: the rail itself owns the surface, overhang and swipe. */
+@media (max-width:767px){
+    .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid{
         display:flex;
         flex-flow:row nowrap;
         align-items:stretch;
-        width:100%;
-        max-width:100%;
+        width:calc(100vw + 72px);
+        max-width:none;
         min-width:0;
+        margin-inline:calc((100% - 100vw - 72px) / 2);
+        padding:14px 20px 16px;
+        box-sizing:border-box;
         gap:10px;
-        margin:0;
-        padding:4px 0 10px;
+        border:1px solid rgba(53,105,174,.18);
+        border-radius:34px;
+        background:linear-gradient(145deg,#ffffff 0%,#f1f6ff 58%,#eaf2ff 100%);
+        box-shadow:0 18px 42px rgba(28,67,120,.14),inset 0 1px 0 rgba(255,255,255,.95);
         overflow-x:auto;
         overflow-y:hidden;
-        scroll-padding-inline:0;
+        scroll-padding-inline:20px;
         scroll-snap-type:x mandatory;
         overscroll-behavior-x:contain;
         -webkit-overflow-scrolling:touch;
+        scrollbar-width:none;
+        isolation:isolate;
+    }
+
+    .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid::-webkit-scrollbar{
+        display:none;
+    }
+
+    /* Preserve the existing two-column card scale while the rail itself bleeds. */
+    .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid > .wall-card{
+        flex:0 0 calc((100vw - 34px) / 2);
+        width:calc((100vw - 34px) / 2);
+        min-width:0;
+        max-width:none;
+        scroll-snap-align:start;
     }
 }
-body.dark .wallpaperhub-picks-section .wallpaperhub-picks-card{
-    background:linear-gradient(155deg,#192334 0%,#111a28 100%);
-    border-color:rgba(130,171,225,.18);
-    box-shadow:0 16px 36px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.04);
+@media (max-width:767px){
+    body.dark .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid{
+        border-color:rgba(125,174,235,.2);
+        background:linear-gradient(145deg,#1b2a3d 0%,#121e2f 58%,#101927 100%);
+        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.05);
+    }
 }
 
 .wallpaperhub-picks-section[hidden]{display:none!important}
