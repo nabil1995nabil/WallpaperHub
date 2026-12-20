@@ -2224,7 +2224,8 @@ body.dark .wallpaperhub-pick-badge{
 /* Unified full-bleed wallpaper rails for the entire home page.
    The scrolling grid itself is the card; no nested wrappers or per-section patches. */
 @media (max-width:767px){
-    .wall-section > .home-wallpaper-rail.wall-grid{
+    /* Light mode: keep the page white, but remove the visible panel around every wallpaper rail. */
+    body:not(.dark) .wall-section > .home-wallpaper-rail.wall-grid{
         width:calc(100vw + 72px);
         max-width:none;
         min-width:0;
@@ -2232,10 +2233,10 @@ body.dark .wallpaperhub-pick-badge{
         padding:14px 20px 16px;
         box-sizing:border-box;
         column-gap:10px;
-        border:1px solid rgba(53,105,174,.18);
-        border-radius:34px;
-        background:#ffffff;
-        box-shadow:0 18px 42px rgba(28,67,120,.14),inset 0 1px 0 rgba(255,255,255,.95);
+        border:0;
+        border-radius:0;
+        background:transparent;
+        box-shadow:none;
         overflow-x:auto;
         overflow-y:hidden;
         scroll-padding-inline:20px;
