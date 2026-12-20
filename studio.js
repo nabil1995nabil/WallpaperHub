@@ -76,7 +76,7 @@ const looks = [
 /* ---------- state ---------- */
 const defaults = () => ({
   tool: 'theme', palette: 'violet', customPalette: null, preset: 'aurora', title: 'لمسة بنفسجية', subtitle: 'اصنع لحظتك الخاصة',
-  glow: 65, dim: 0, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
+  glow: 65, dim: 0, bgBlur: 0, bgSaturation: 100, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
   screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true,
   widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
   clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1760
@@ -230,7 +230,16 @@ function render(opts = {}) {
   const clean = !!opts.clean, mode = opts.mode || d.screenMode, p = pal(), now = new Date();
   ctx.clearRect(0, 0, W, H);
   if (bg.image && bg.image.complete && bg.image.naturalWidth) {
-    cover(bg.image);
+    ctx.save();
+    const filters = [];
+    if (d.bgBlur > 0) filters.push(`blur(${(d.bgBlur / 100 * 28).toFixed(1)}px)`);
+    if (d.bgSaturation !== 100) filters.push(`saturate(${d.bgSaturation}%)`);
+    if (filters.length) ctx.filter = filters.join(' ');
+    if (d.bgBlur > 0) { // overscan so blurred edges do not show
+      const s2 = Math.max(W / bg.image.width, H / bg.image.height) * 1.12;
+      ctx.drawImage(bg.image, (W - bg.image.width * s2) / 2, (H - bg.image.height * s2) / 2, bg.image.width * s2, bg.image.height * s2);
+    } else cover(bg.image);
+    ctx.restore();
     const o = ctx.createLinearGradient(0, 0, W, H); o.addColorStop(0, p.a + '55'); o.addColorStop(.55, p.b + '44'); o.addColorStop(1, p.c + '66'); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
     if (d.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${(d.dim / 100) * .75})`; ctx.fillRect(0, 0, W, H); }
   } else { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, p.a); g.addColorStop(.56, p.b); g.addColorStop(1, p.c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
@@ -280,7 +289,7 @@ function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION
 
 /* ---------- config ---------- */
 function designConfig() {
-  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
+  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
 }
 function sanitize(c, title) {
   c = c || {}; const o = {};
@@ -292,6 +301,7 @@ function sanitize(c, title) {
   o.title = String(title || c.title || 'تصميم محفوظ').slice(0, 60);
   o.subtitle = String(c.subtitle ?? '').slice(0, 48);
   o.glow = clamp(Number(c.glow ?? 65), 0, 100); o.dim = clamp(Number(c.dim ?? 0), 0, 70);
+  o.bgBlur = clamp(Number(c.bgBlur ?? 0), 0, 100); o.bgSaturation = clamp(Number(c.bgSaturation ?? 100), 0, 200);
   o.clock = c.clock !== false; o.clockStyle = c.clockStyle === 'analog' ? 'analog' : 'digital'; o.clockFormat = c.clockFormat === '12' ? '12' : '24';
   o.clockSize = clamp(Number(c.clockSize) || 100, 70, 150); o.clockColor = ['auto', 'white', 'dark', 'gold'].includes(c.clockColor) ? c.clockColor : 'auto';
   o.showDate = c.showDate !== false; o.showStatusBar = c.showStatusBar !== false;
@@ -314,7 +324,8 @@ function syncUI() {
   const set = (id, v) => { const n = $('#' + id); if (n) n.value = String(v); };
   const chk = (id, v) => { const n = $('#' + id); if (n) n.checked = !!v; };
   const out = (id, v) => { const n = $('#' + id); if (n) n.textContent = v; };
-  set('designTitle', d.title); set('designSubtitle', d.subtitle); set('glowStrength', d.glow); out('glowValue', d.glow + '%'); set('dimStrength', d.dim); out('dimValue', d.dim + '%');
+  set('designTitle', d.title); set('designSubtitle', d.subtitle); set('glowStrength', d.glow); out('glowValue', d.glow + '%'); set('dimStrength', d.dim); out('dimValue', d.dim + '%'); set('bgBlur', d.bgBlur); out('bgBlurValue', d.bgBlur + '%'); set('bgSaturation', d.bgSaturation); out('bgSaturationValue', d.bgSaturation + '%');
+  { const p0 = pal(); set('customColorA', p0.a); set('customColorB', p0.b); set('customColorC', p0.c); }
   chk('showClock', d.clock); set('clockSize', d.clockSize); out('clockSizeValue', d.clockSize + '%'); chk('showDate', d.showDate); chk('showStatusBar', d.showStatusBar);
   set('iconScale', d.iconScale); out('iconScaleValue', d.iconScale + '%'); chk('showIconLabels', d.showIconLabels);
   set('widgetScale', d.widgetScale); out('widgetScaleValue', d.widgetScale + '%'); set('widgetCity', d.widgetCity); set('widgetNote', d.widgetNote);
@@ -328,6 +339,7 @@ function syncUI() {
   const has = !!bg.image;
   const rm = $('#removeBackgroundImage'); if (rm) rm.hidden = !has; const ex = $('#extractPalette'); if (ex) ex.disabled = !has;
   const df = $('#dimField'); if (df) df.hidden = !has;
+  const bf = $('#blurField'); if (bf) bf.hidden = !has; const sf = $('#satField'); if (sf) sf.hidden = !has;
   const st = $('#backgroundImageStatus'); if (st) st.textContent = has ? (bg.file ? 'صورة محلية — تُرفع تلقائياً عند الحفظ أو النشر' : 'صورة التصميم جاهزة للتعديل') : 'JPG · PNG · WEBP · AVIF — حتى 15MB';
   const fr = $('#phoneFrame'); if (fr) fr.dataset.frame = ['notch', 'punch', 'plain'][ui.frame % 3];
   updateHistButtons();
@@ -550,7 +562,7 @@ async function loadDrafts() {
   const note = (icon, title, sub) => { target.replaceChildren(); const e = el('div', 'sx-empty'); e.append(ico(icon), el('b', '', title), el('small', '', sub)); target.appendChild(e); };
   if (!S.user || !S.client) return note('bookmark', 'سجّل الدخول لفتح أرشيفك', 'احفظ تصميمك كمسودة لتكمل العمل عليه لاحقاً.');
   try {
-    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,created_at').eq('visibility', 'draft').eq('user_id', S.user.id).order('updated_at', { ascending: false }).limit(12); if (error) throw error;
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,created_at').eq('visibility', 'draft').eq('user_id', S.user.id).order('updated_at', { ascending: false }).limit(12); if (error) throw error;
     if (!data || !data.length) return note('plus', 'لا توجد مسودات بعد', 'احفظ أول تصميم لتكمل العمل عليه لاحقاً.');
     target.replaceChildren();
     data.forEach(it => {
@@ -560,10 +572,22 @@ async function loadDrafts() {
       art.appendChild(ico('edit'));
       const copy = el('span', 'sx-draft-copy'); copy.append(el('b', '', it.title || 'تصميم بدون اسم'), el('small', '', (toolLabels[it.category] || 'تصميم') + ' · ' + new Date(it.created_at).toLocaleDateString('ar-MA')));
       const hit = el('button', 'sx-draft-hit'); hit.type = 'button'; hit.setAttribute('aria-label', 'فتح ' + (it.title || 'المسودة')); hit.addEventListener('click', () => applyItem(it));
+      const dup = el('button', 'sx-draft-dup'); dup.type = 'button'; dup.setAttribute('aria-label', 'نسخ المسودة'); dup.appendChild(ico('copy')); dup.addEventListener('click', () => duplicateDraft(it));
       const del = el('button', 'sx-draft-del'); del.type = 'button'; del.setAttribute('aria-label', 'حذف المسودة'); del.appendChild(ico('trash')); del.addEventListener('click', () => deleteDraft(it));
-      card.append(art, copy, hit, del); target.appendChild(card);
+      card.append(art, copy, hit, dup, del); target.appendChild(card);
     });
   } catch (e) { console.warn('STUDIO DRAFTS:', e); note('info', 'تعذر تحميل المسودات', 'تحقق من صلاحيات الوصول إلى جدول الاستوديو في Supabase.'); }
+}
+async function duplicateDraft(it) {
+  if (!S.user || !S.client) return;
+  try {
+    const { error } = await S.client.from('studio_designs').insert({
+      user_id: S.user.id, title: ((it.title || 'تصميم') + ' — نسخة').slice(0, 60),
+      category: it.category, visibility: 'draft', config: it.config || {},
+      image_url: it.image_url || null, updated_at: new Date().toISOString()
+    });
+    if (error) throw error; toast('تم نسخ المسودة'); loadDrafts();
+  } catch (e) { console.warn('STUDIO DUPLICATE DRAFT:', e); toast('تعذر نسخ المسودة'); }
 }
 async function deleteDraft(it) {
   if (!S.user || !S.client) return; if (!window.confirm('حذف المسودة «' + (it.title || 'بدون اسم') + '» نهائياً؟')) return;
@@ -573,7 +597,23 @@ async function deleteDraft(it) {
 
 /* ---------- export ---------- */
 function canvasBlob(m) { render({ clean: true, mode: m || d.screenMode, noHero: true }); const p = new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('تعذر تجهيز صورة التصميم. جرّب إزالة الصورة وإضافتها مجدداً.')), 'image/png', .95)); render(); return p; }
-async function download() { try { const b = await canvasBlob(); downloadBlob(b, `wallpaperhub-${d.tool}-${Date.now()}.png`); toast('تم تجهيز التصميم للتنزيل بجودة 1080 × 1920'); } catch (e) { toast(e.message || 'تعذر تنزيل التصميم'); } }
+async function download() {
+  try {
+    const width = clamp(Number(($('#exportSize') || {}).value) || 1080, 360, 2160);
+    const height = Math.round(width * 16 / 9);
+    const format = ['image/png', 'image/jpeg', 'image/webp'].includes(($('#exportFormat') || {}).value) ? $('#exportFormat').value : 'image/png';
+    const ext = format === 'image/jpeg' ? 'jpg' : format === 'image/webp' ? 'webp' : 'png';
+    render({ clean: true, noHero: true });
+    const out = document.createElement('canvas'); out.width = width; out.height = height;
+    const octx = out.getContext('2d');
+    if (format === 'image/jpeg') { octx.fillStyle = pal().a; octx.fillRect(0, 0, width, height); }
+    octx.drawImage(canvas, 0, 0, width, height);
+    render();
+    const blob = await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('تعذر تجهيز صورة التصميم')), format, .92));
+    downloadBlob(blob, `wallpaperhub-${d.tool}-${width}x${height}-${Date.now()}.${ext}`);
+    toast(`تم تجهيز التصميم للتنزيل بجودة ${width} × ${height}`);
+  } catch (e) { toast(e.message || 'تعذر تنزيل التصميم'); }
+}
 function downloadBlob(blob, name) { const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); }
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
@@ -725,7 +765,7 @@ function wire() {
   $('#designTitle').addEventListener('input', e => { d.title = e.target.value; commit(); });
   $('#designTitle').addEventListener('blur', e => { if (!e.target.value.trim()) { d.title = 'تصميم جديد'; e.target.value = d.title; } });
   $('#designSubtitle').addEventListener('input', e => { d.subtitle = e.target.value.slice(0, 48); commit(); });
-  bindRange('glowStrength', 'glow', 'glowValue'); bindRange('dimStrength', 'dim', 'dimValue'); bindRange('clockSize', 'clockSize', 'clockSizeValue'); bindRange('iconScale', 'iconScale', 'iconScaleValue'); bindRange('widgetScale', 'widgetScale', 'widgetScaleValue');
+  bindRange('glowStrength', 'glow', 'glowValue'); bindRange('dimStrength', 'dim', 'dimValue'); bindRange('bgBlur', 'bgBlur', 'bgBlurValue'); bindRange('bgSaturation', 'bgSaturation', 'bgSaturationValue'); bindRange('clockSize', 'clockSize', 'clockSizeValue'); bindRange('iconScale', 'iconScale', 'iconScaleValue'); bindRange('widgetScale', 'widgetScale', 'widgetScaleValue');
   bindSwitch('showClock', 'clock'); bindSwitch('showDate', 'showDate'); bindSwitch('showStatusBar', 'showStatusBar'); bindSwitch('showIconLabels', 'showIconLabels');
   $$('[data-seg]').forEach(seg => seg.addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; d[seg.dataset.seg] = b.dataset.val; syncUI(); commit(); }));
   $('#clockColorDots').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; d.clockColor = b.dataset.val; syncUI(); commit(); });
@@ -743,6 +783,18 @@ function wire() {
   $('#backgroundImageInput').addEventListener('change', e => { setLocalBackground(e.target.files && e.target.files[0]); e.target.value = ''; });
   $('#removeBackgroundImage').addEventListener('click', () => { clearBackground(); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إزالة الصورة من التصميم'); });
   $('#extractPalette').addEventListener('click', () => { if (!bg.image) return; const p = paletteFromImage(bg.image); if (!p) return toast('تعذر استخراج الألوان من هذه الصورة'); d.customPalette = p; d.palette = 'custom'; syncUI(); refreshPresetThumbs(); commit(); toast('تم إنشاء لوحة ألوان من صورتك'); });
+  [['customColorA', 'a'], ['customColorB', 'b'], ['customColorC', 'c']].forEach(([id, key]) => {
+    const n = $('#' + id); if (!n) return;
+    n.addEventListener('input', () => {
+      const base = { ...pal() }; base[key] = n.value;
+      base.accent = boost(base.c, 1, .18); base.light = boost(base.c, .55, .42);
+      d.customPalette = base; d.palette = 'custom';
+      refreshPresetThumbs(); commit();
+      $$('#paletteRow button').forEach(b => { const on = b.dataset.palette === 'custom'; b.classList.toggle('is-on', on); if (on) { b.hidden = false; b.style.setProperty('--g', `linear-gradient(135deg,${base.a},${base.b},${base.c})`); } });
+    });
+  });
+  const syncExportLabel = () => { const sub = $('#downloadDesignSub'); if (!sub) return; const w = Number(($('#exportSize') || {}).value) || 1080; const f = (($('#exportFormat') || {}).value || 'image/png').split('/')[1].toUpperCase(); sub.textContent = `${f} بدقة ${w} × ${Math.round(w * 16 / 9)}`; };
+  ['exportSize', 'exportFormat'].forEach(id => { const n = $('#' + id); if (n) n.addEventListener('change', syncExportLabel); }); syncExportLabel();
   $('#surpriseBtn').addEventListener('click', surprise); $('#surpriseHero').addEventListener('click', () => { surprise(); openEditor('look'); });
   $('#downloadDesign').addEventListener('click', download); $('#downloadThemePack').addEventListener('click', downloadThemePack); $('#downloadThemeConfig').addEventListener('click', downloadThemeConfig); $('#resetDesign').addEventListener('click', resetDesign);
   const pick = () => $('#importThemeFile').click(); $('#importThemeButton').addEventListener('click', pick); $('#importThemeButton2').addEventListener('click', pick); $('#importThemeFile').addEventListener('change', e => importThemeFile(e.target.files && e.target.files[0]));
@@ -758,6 +810,13 @@ function wire() {
   $('#gallerySearch').addEventListener('input', e => { gal.term = e.target.value; renderGallery(); });
   $('#galleryMore').addEventListener('click', () => loadGallery(false));
   document.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !editor.hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); pushHist(); if (hist.i > 0) restoreHist(hist.i - 1); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); if (hist.i < hist.stack.length - 1) restoreHist(hist.i + 1); return; }
+      if (k === 's') { e.preventDefault(); saveDesign('draft'); return; }
+    }
     if (e.key !== 'Escape') return; const m = $('#publishDestinationsModal');
     if (m && !m.hidden) closePublishModal(); else if (!editor.hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) closeEditor(false);
   });
