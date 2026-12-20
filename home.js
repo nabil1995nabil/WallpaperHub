@@ -938,7 +938,7 @@ async function createDynamicSections() {
         const safeDefinitionName = escapeHomeHtml(definition.name || category);
         section.innerHTML='<div class="title"><h3>' + safeCategoryName + '</h3>' + sectionActions + '</div>' +
             '<div class="home-category-loading" role="status" hidden><span class="home-mini-spinner" aria-hidden="true"></span><span>جارٍ تحميل الخلفيات…</span></div>' +
-            '<div class="wall-grid" id="section-' + safeCategoryId + '" aria-label="' + safeDefinitionName + '"></div>';
+            '<div class="wall-grid home-wallpaper-rail" id="section-' + safeCategoryId + '" aria-label="' + safeDefinitionName + '"></div>';
         dynamicSections.appendChild(section);
         if(observer) observer.observe(section);
         else renderCategory(category);
