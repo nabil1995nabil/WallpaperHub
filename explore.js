@@ -55,7 +55,7 @@ function categoryName(item){
 }
 function getImageUrl(item){
  const raw=String(item?.thumbnail||item?.preview||item?.image||"").trim();
- if(!raw)return "/assets/logo/no-image.png";
+ if(!raw)return "/assets/logo/wallpaperhub-w-logo.svg";
  if(/^(https?:|data:|blob:|\/\/)/i.test(raw)||raw.startsWith("/")){
   return window.WallpaperHubSettings?.optimizeImageUrl?.(raw)||raw;
  }
@@ -107,7 +107,7 @@ function buildMemoryPhoto(item,index){
  image.decoding="async";
  image.addEventListener("error",()=>{
   image.onerror=null;
-  image.src="/assets/logo/no-image.png";
+  image.src="/assets/logo/wallpaperhub-w-logo.svg";
  },{once:true});
  photo.appendChild(image);
 
@@ -139,7 +139,7 @@ function updateFeatured(item){
  featuredWallpaper=item||null;
  if(!item){
   featuredLink.href="all-wallpapers.html";
-  featuredImage.src="/assets/logo/no-image.png";
+  featuredImage.src="/assets/logo/wallpaperhub-w-logo.svg";
   featuredTitle.textContent="افتح المعرض وابدأ الاكتشاف";
   featuredMeta.textContent="كل صورة تقود إلى عالم جديد";
   return;
@@ -152,7 +152,7 @@ function updateFeatured(item){
  featuredImage.alt=wallpaperTitle(item)||categoryName(item);
  featuredImage.onerror=()=>{
   featuredImage.onerror=null;
-  featuredImage.src="/assets/logo/no-image.png";
+  featuredImage.src="/assets/logo/wallpaperhub-w-logo.svg";
  };
  featuredTitle.textContent=wallpaperTitle(item)||categoryName(item);
  featuredMeta.textContent=categoryName(item)+" · من مكتبة WallpaperHub";
