@@ -152,6 +152,13 @@
         document.addEventListener("DOMContentLoaded", applyTheme, { once: true });
     }
 
+    // Register the service worker on public pages only.
+    if ("serviceWorker" in navigator && !window.location.pathname.startsWith("/admin/")) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("/sw.js").catch(() => {});
+        }, { once: true });
+    }
+
     // Load analytics on public pages only. Admin routes are excluded.
     if (!window.location.pathname.startsWith("/admin/")) {
         import("/analytics-tracker.js").catch(error => {
