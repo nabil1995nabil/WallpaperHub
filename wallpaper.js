@@ -19,7 +19,7 @@ try {
 function getImageUrl(url){
 
     if(!url)
-        return "/assets/logo/no-image.png";
+        return "/assets/logo/wallpaperhub-w-logo.svg";
 
     if(
         url.startsWith("http://") ||
@@ -976,7 +976,7 @@ function setupVideo(src){
         wallVideo.style.display="none";
         if(wallImage){
             wallImage.style.display="block";
-            wallImage.src=getImageUrl(currentWallpaper?.thumbnail || "/assets/logo/no-image.png");
+            wallImage.src=getImageUrl(currentWallpaper?.thumbnail || "/assets/logo/wallpaperhub-w-logo.svg");
         }
         return;
     }
@@ -1237,7 +1237,7 @@ function applyPublisherProfile(user, publisherUID, wallpaperId = null) {
     if (avatarEl) {
         avatarEl.src = avatar
             ? getImageUrl(avatar)
-            : "/assets/logo/no-image.png";
+            : "/assets/logo/wallpaperhub-w-logo.svg";
 
         avatarEl.dataset.uid = publisherUID;
         avatarEl.style.cursor = "pointer";
@@ -1248,7 +1248,7 @@ function applyPublisherProfile(user, publisherUID, wallpaperId = null) {
 
         avatarEl.onerror = () => {
             avatarEl.onerror = null;
-            avatarEl.src = "/assets/logo/no-image.png";
+            avatarEl.src = "/assets/logo/wallpaperhub-w-logo.svg";
         };
     }
 
@@ -2100,7 +2100,7 @@ function renderExternalWallpaperDetails(){
 
     const avatar = document.getElementById("wallAuthorAvatar");
     if(avatar){
-        avatar.src = "/assets/logo/no-image.png";
+        avatar.src = "/assets/logo/wallpaperhub-w-logo.svg";
         avatar.onerror = null;
     }
 
@@ -2270,7 +2270,7 @@ if(wallImage){
     // عرض النسخة الأصلية الموجودة في image، وليس thumbnail.
     const originalImageUrl = getImageUrl(
         isVideoMedia(currentWallpaper) && window.WallpaperHubSettings?.videosEnabled?.() === false
-            ? (currentWallpaper.thumbnail || "/assets/logo/no-image.png")
+            ? (currentWallpaper.thumbnail || "/assets/logo/wallpaperhub-w-logo.svg")
             : (currentWallpaper.image || media)
     );
     updateWallpaperSideBackground(originalImageUrl, !currentWallpaper.is360);
@@ -2430,11 +2430,11 @@ if(wallAuthorAvatar){
 
     wallAuthorAvatar.src = avatar
         ? getImageUrl(avatar)
-        : "/assets/logo/no-image.png";
+        : "/assets/logo/wallpaperhub-w-logo.svg";
 
     wallAuthorAvatar.onerror = () => {
         wallAuthorAvatar.onerror = null;
-        wallAuthorAvatar.src = "/assets/logo/no-image.png";
+        wallAuthorAvatar.src = "/assets/logo/wallpaperhub-w-logo.svg";
     };
 }
 
@@ -2876,7 +2876,7 @@ function createSwipePreview(index, direction){
         media = document.createElement("img");
         media.src = getImageUrl(
             isVideoMedia(target) && window.WallpaperHubSettings?.videosEnabled?.() === false
-                ? (target.thumbnail || "/assets/logo/no-image.png")
+                ? (target.thumbnail || "/assets/logo/wallpaperhub-w-logo.svg")
                 : (isGifMedia(target) ? target.image : (target.image || target.thumbnail))
         );
         media.alt = "";
@@ -3434,7 +3434,7 @@ fullscreenImage.decoding = "async";
 prepareWallpaperColorRendering(fullscreenImage, currentWallpaper);
 fullscreenImage.src = getImageUrl(
             isVideoMedia(currentWallpaper) && window.WallpaperHubSettings?.videosEnabled?.() === false
-                ? (currentWallpaper.thumbnail || "/assets/logo/no-image.png")
+                ? (currentWallpaper.thumbnail || "/assets/logo/wallpaperhub-w-logo.svg")
                 : currentWallpaper.image
         );
 
@@ -3480,7 +3480,7 @@ function applyWallpaperMediaSettings(){
             stopVideo();
             if(wallImage){
                 wallImage.style.display="block";
-                const still=currentWallpaper.thumbnail||"/assets/logo/no-image.png";
+                const still=currentWallpaper.thumbnail||"/assets/logo/wallpaperhub-w-logo.svg";
                 setHeroImage(wallImage,getImageUrl(still));
             }
         }else{

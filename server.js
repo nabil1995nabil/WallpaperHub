@@ -5,6 +5,7 @@
 
 const exifParser = require("exif-parser");
 const registerWallpaperHubMcp = require("./wallpaperhub-mcp");
+const {validatePushSubscription} = require("./src/push-validation");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -13,6 +14,10 @@ const crypto = require("crypto");
 const fetch = require("node-fetch");
 
 const { createClient } = require("@supabase/supabase-js");
+
+const WH_SITE_ORIGIN = String(
+    process.env.SITE_URL || "https://wallpaperhub-morocco.vercel.app"
+).trim().replace(/\/+$/,"");
 
 const SUPABASE_SERVER_KEY =
 process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -180,8 +185,8 @@ async function getPremiumAccessForUser(userId){
     const uid=String(userId||"").trim();
     if(!uid) return {allowed:false,isOwner:false,earned:0,total:0};
 
-    const founderUID="0bad1b2a-b993-45f2-992c-f18509d9fa34";
-    const isOwner=uid.toLowerCase()===founderUID.toLowerCase();
+    const founderUID=whGetSiteOwnerUid();
+    const isOwner=Boolean(founderUID)&&uid.toLowerCase()===founderUID.toLowerCase();
     const result=await getUserMedals(uid);
     const catalog=(Array.isArray(result.catalog)?result.catalog:[])
         .filter(m=>String(m?.key||m?.medal_key||"").trim());
@@ -608,6 +613,12 @@ app.use((req,res,next)=>{
     res.setHeader("Referrer-Policy","strict-origin-when-cross-origin");
     res.setHeader("Permissions-Policy","camera=(self), microphone=(self), geolocation=(self)");
     res.setHeader("Cross-Origin-Opener-Policy","same-origin-allow-popups");
+    res.setHeader("Strict-Transport-Security","max-age=31536000; includeSubDomains");
+    res.setHeader("Content-Security-Policy-Report-Only",
+        "default-src 'self' https: data: blob:; script-src 'self' https: 'unsafe-inline'; "+
+        "style-src 'self' https: 'unsafe-inline'; img-src 'self' https: data: blob:; "+
+        "media-src 'self' https: data: blob:; connect-src 'self' https: wss:; "+
+        "font-src 'self' https: data:; frame-src 'self' https:; object-src 'none'; base-uri 'self'");
     next();
 });
 
@@ -622,7 +633,7 @@ function whGetSiteOwnerUid(){
     return admins[0]||"";
 }
 function whAdminCookieSecret(){
-    return String(process.env.SITE_OWNER_SESSION_SECRET||SUPABASE_SERVER_KEY||"").trim();
+    return String(process.env.SITE_OWNER_SESSION_SECRET||"").trim();
 }
 function whCreateOwnerCookieToken(userId){
     const uid=String(userId||"").trim();
@@ -869,7 +880,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         if(cleanPath.toLowerCase().endsWith(".html")) cleanPath=cleanPath.slice(0,-5) || "/";
         if(cleanPath==="/index" || cleanPath==="/") cleanPath="/home";
         if(cleanPath==="/community/community") cleanPath="/community";
-        const canonicalUrl="https://wallpaperhub-morocco.vercel.app"+cleanPath;
+        const canonicalUrl=WH_SITE_ORIGIN+cleanPath;
 
         const replaceHeadTag=(source,tagName,marker,replacement)=>{
             let output="",cursor=0,found=false;
@@ -960,7 +971,7 @@ const PUSH_VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const PUSH_VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
 if (webPush && PUSH_VAPID_PUBLIC_KEY && PUSH_VAPID_PRIVATE_KEY) {
     webPush.setVapidDetails(
-        String(process.env.VAPID_SUBJECT || "https://wallpaperhub-morocco.vercel.app").trim(),
+        String(process.env.VAPID_SUBJECT || WH_SITE_ORIGIN).trim(),
         PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY
     );
 }
@@ -1028,7 +1039,7 @@ async function sendPushToAll(notification,excludeUserId=""){
 // ======================================
 
 const WH_ALLOWED_API_ORIGINS = new Set([
-    "https://wallpaperhub-morocco.vercel.app",
+    WH_SITE_ORIGIN,
     "https://wallpaper-hub-7niz-nabil1995nabil.vercel.app",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -1071,9 +1082,17 @@ app.use((req,res,next)=>{
     return whSiteCors(req,res,next);
 });
 
-app.use(express.json({
-    limit:"20mb"
-}));
+const WH_LARGE_JSON_PREFIXES=[
+    "/api/community","/api/user/profile-media","/api/ai/publish",
+    "/api/chat","/api/support","/api/admin"
+];
+const whJsonParser=express.json({limit:"1mb"});
+const whLargeJsonParser=express.json({limit:"20mb"});
+app.use((req,res,next)=>{
+    const path=String(req.path||"");
+    const large=WH_LARGE_JSON_PREFIXES.some(prefix=>path===prefix||path.startsWith(prefix+"/"));
+    return (large?whLargeJsonParser:whJsonParser)(req,res,next);
+});
 
 app.use(express.urlencoded({
     extended:true,
@@ -1198,6 +1217,17 @@ app.use("/api/admin",async(req,res,next)=>{
     }
 });
 
+// Generous global ceiling for mutating API calls. Sensitive routes keep
+// their own stricter per-user limits on top of this layer.
+app.use("/api",async(req,res,next)=>{
+    if(!["POST","PUT","PATCH","DELETE"].includes(String(req.method||"").toUpperCase()))return next();
+    if(req.path.startsWith("/admin")||req.path.includes("webhook"))return next();
+    if(!await enforceApiRateLimit(req,res,{
+        scope:"api-mutations",ipPerMinute:240,ipPerDay:10000
+    }))return;
+    return next();
+});
+
 // Account settings API: verified account only; never accept a client-supplied user_id.
 app.get("/api/user/settings",async(req,res)=>{
  try{
@@ -1248,6 +1278,7 @@ app.get("/api/push/public-key",(req,res)=>{
     if(!pushIsConfigured())return res.status(503).json({success:false,message:"إشعارات الهاتف غير مهيأة على الخادم."});
     return res.json({success:true,publicKey:PUSH_VAPID_PUBLIC_KEY});
 });
+
 app.post("/api/push/subscribe",async(req,res)=>{
     try{
         const user=await getAuthenticatedUser(req);
@@ -1257,10 +1288,15 @@ app.post("/api/push/subscribe",async(req,res)=>{
             scope:"push-subscribe",ipPerMinute:10,ipPerDay:40,
             userId:user.id,userPerMinute:5,userPerDay:20
         })) return;
-        const subscription=req.body?.subscription;
-        if(!subscription||typeof subscription!=="object"||!subscription.endpoint||!subscription.keys?.p256dh||!subscription.keys?.auth)
+        const subscription=validatePushSubscription(req.body?.subscription);
+        if(!subscription)
             return res.status(400).json({success:false,message:"بيانات اشتراك الإشعارات غير صالحة."});
-        const {error}=await supabase.from("push_subscriptions").upsert({user_id:String(user.id),endpoint:String(subscription.endpoint),subscription},{onConflict:"endpoint"});
+        const {data:existingSubscription,error:existingError}=await supabase
+            .from("push_subscriptions").select("user_id").eq("endpoint",subscription.endpoint).maybeSingle();
+        if(existingError)throw existingError;
+        if(existingSubscription&&String(existingSubscription.user_id)!==String(user.id))
+            return res.status(409).json({success:false,message:"اشتراك الإشعارات هذا مرتبط بحساب آخر."});
+        const {error}=await supabase.from("push_subscriptions").upsert({user_id:String(user.id),endpoint:subscription.endpoint,subscription},{onConflict:"endpoint"});
         if(error)throw error;
         const testDelivery = await sendPushToUser(user.id,{
             force:true,type:"push_test",
@@ -3693,7 +3729,8 @@ app.post("/api/social/media-signature", async (req, res) => {
         const resourceType = isVideo ? "video" : "image";
         const folder = `wallpaperhub/social/posts/${String(user.id).replace(/[^a-zA-Z0-9_-]/g, "")}`;
         const publicId = `post-${Date.now()}-${crypto.randomBytes(8).toString("hex")}`;
-        const signaturePayload = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${CLOUDINARY_API_SECRET}`;
+        const allowedFormats = isVideo ? "mp4,webm,mov" : "jpg,png,webp,gif,avif";
+        const signaturePayload = `allowed_formats=${allowedFormats}&folder=${folder}&public_id=${publicId}&timestamp=${timestamp}${CLOUDINARY_API_SECRET}`;
         const signature = sha1(signaturePayload);
 
         return res.json({
@@ -3704,6 +3741,7 @@ app.post("/api/social/media-signature", async (req, res) => {
             folder,
             publicId,
             signature,
+            allowedFormats,
             resourceType
         });
     } catch (error) {
@@ -4494,7 +4532,7 @@ app.get("/robots.txt", (req, res) => {
         "Disallow: /publish.html",
         "Disallow: /publish-telegram.html",
         "",
-        "Sitemap: https://wallpaperhub-morocco.vercel.app/sitemap.xml",
+        "Sitemap: "+WH_SITE_ORIGIN+"/sitemap.xml",
         ""
     ].join("\n");
     res.status(200);
@@ -4506,7 +4544,7 @@ app.get("/robots.txt", (req, res) => {
 // Dynamic XML Sitemap for Google Search.
 // Lists canonical, public pages and approved wallpaper detail URLs only.
 app.get("/sitemap.xml", async (req, res) => {
-    const SITE_ORIGIN = "https://wallpaperhub-morocco.vercel.app";
+    const SITE_ORIGIN = WH_SITE_ORIGIN;
     const entries = new Map();
 
     const addUrl = (pathname, imageUrl, imageCaption) => {
@@ -4776,7 +4814,7 @@ app.get(["/wallpaper","/wallpaper.html"], async (req, res, next) => {
         const thumbnailUrl = !isVideo && isAllowedWallpaperImageUrl(wallpaper.thumbnail)
             ? String(wallpaper.thumbnail).trim()
             : imageUrl;
-        const canonicalUrl = "https://wallpaperhub-morocco.vercel.app/wallpaper?id=" + encodeURIComponent(id);
+        const canonicalUrl = WH_SITE_ORIGIN+"/wallpaper?id=" + encodeURIComponent(id);
 
         const htmlPath = path.join(__dirname, "wallpaper.html");
         let html = await fs.promises.readFile(htmlPath, "utf8");
@@ -4881,10 +4919,15 @@ app.use((req,res,next)=>{
         "/wallpaperhub-mcp.js",
         "/server_js_insertion.txt",
         "/data/tokens.json",
+        "/data/moderation-lexicon.json",
+        "/data/notifications.json",
+        "/data/wallpapers.json",
+        "/capacitor.config.json",
+        "/readme.txt",
         "/migrate-cloudinary-to-imagekit.js",
         "/project_context.json"
     ]);
-    const privateDirectories=new Set(["supabase","src","node_modules",".git",".github",".vercel"]);
+    const privateDirectories=new Set(["supabase","src","scripts","knowledge","node_modules",".git",".github",".vercel"]);
     const privateDirectory=segments.some(segment=>privateDirectories.has(segment));
     const protectedBasenames=new Set(["server.js","package.json","package-lock.json","package.android.json","vercel.json","wallpaperhub-mcp.js","server_js_insertion.txt","migrate-cloudinary-to-imagekit.js","project_context.json","serviceaccountkey.json"]);
     const privateNestedFile=segments.some(segment=>protectedBasenames.has(segment));
@@ -4892,6 +4935,8 @@ app.use((req,res,next)=>{
         privateNestedFile ||
         hasPrivateHiddenSegment ||
         normalized.endsWith(".sql") ||
+        normalized.endsWith(".md") ||
+        (firstSegment==="data" && normalized!=="/data/categories.json") ||
         normalized.endsWith(".map") ||
         /\.(?:log|bak|backup|old|tmp)$/i.test(normalized);
     if(privateFile || privateDirectory){
@@ -5220,15 +5265,21 @@ app.get(/^\/(.+)$/, async (req, res, next) => {
             .map(part => encodeURIComponent(part))
             .join("/");
 
-        const remote = await fetch(GITHUB_STATIC_BASE + cleanPath);
+        const remote = await fetch(GITHUB_STATIC_BASE + cleanPath, {
+            signal: AbortSignal.timeout(5000),
+            redirect: "error"
+        });
 
         if (!remote.ok) return next();
+        const declaredLength = Number(remote.headers.get("content-length") || 0);
+        if (declaredLength > 5 * 1024 * 1024) return next();
 
         const contentType = remote.headers.get("content-type");
         if (contentType) res.set("Content-Type", contentType);
         res.set("Cache-Control", wallpaperHubStaticCacheControl(req));
 
         const body = await remote.buffer();
+        if (body.length > 5 * 1024 * 1024) return next();
         return res.send(body);
     } catch (error) {
         console.error("Static asset proxy error:", error.message);
@@ -5964,12 +6015,12 @@ async function runGeminiContentModeration({text="",imageUrl="",imageBuffer=null,
     for(const modelName of moderationModels){
         try{
             const response=await fetch(
-                "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(modelName)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
+                "https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(modelName)+":generateContent",
                 {
                     method:"POST",
                     timeout:16000,
                     size:1024*1024,
-                    headers:{"Content-Type":"application/json","Accept":"application/json"},
+                    headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_API_KEY,"Accept":"application/json"},
                     body:JSON.stringify({
                         contents:[{parts}],
                         generationConfig:{temperature:0,responseMimeType:"application/json",maxOutputTokens:400}
@@ -6794,13 +6845,12 @@ async function detectImageSource(imageUrl,prefetchedImagePromise=null){
         const response=await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/"
             + GEMINI_MODEL
-            + ":generateContent?key="
-            + encodeURIComponent(GEMINI_API_KEY),
+            + ":generateContent",
             {
                 method:"POST",
                 timeout:35000,
                 size:2 * 1024 * 1024,
-                headers:{"Content-Type":"application/json","Accept":"application/json"},
+                headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_API_KEY,"Accept":"application/json"},
                 body:JSON.stringify({
                     contents:[{
                         parts:[
@@ -6865,13 +6915,12 @@ async function analyzeImageWithGemini(imageUrl,prefetchedImagePromise=null){
         const response=await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/"
             + GEMINI_MODEL
-            + ":generateContent?key="
-            + encodeURIComponent(GEMINI_API_KEY),
+            + ":generateContent",
             {
                 method:"POST",
                 timeout:35000,
                 size:2 * 1024 * 1024,
-                headers:{"Content-Type":"application/json","Accept":"application/json"},
+                headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_API_KEY,"Accept":"application/json"},
                 body:JSON.stringify({
                     contents:[{
                         parts:[
@@ -9423,7 +9472,7 @@ app.get("/api/referrals/me", async(req,res)=>{
         return res.json({
             success:true,
             code,
-            referralUrl:"https://wallpaperhub-morocco.vercel.app/home.html?ref="+encodeURIComponent(code),
+            referralUrl:WH_SITE_ORIGIN+"/home.html?ref="+encodeURIComponent(code),
             referralCount,
             pointsEarned:Number((referralCount*5).toFixed(2))
         });
@@ -10296,7 +10345,7 @@ app.post("/api/developer/playground",async(req,res)=>{
             const deploymentHost=String(process.env.VERCEL_URL).replace("https://","").replace("http://","");
             baseUrl="https://"+deploymentHost;
         }else if(String(process.env.NODE_ENV||"").toLowerCase()==="production"){
-            baseUrl="https://wallpaperhub-morocco.vercel.app";
+            baseUrl=WH_SITE_ORIGIN;
         }else{
             const host=String(req.get("host")||"localhost:3000");
             baseUrl=(req.secure?"https://":"http://")+host;
@@ -11018,13 +11067,13 @@ app.post("/api/chat",async(req,res)=>{
 
             const baseUrl="https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(candidateModel);
             const requestUrl=wantsStream
-                ?baseUrl+":streamGenerateContent?alt=sse&key="+encodeURIComponent(GEMINI_API_KEY)
-                :baseUrl+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY);
+                ?baseUrl+":streamGenerateContent?alt=sse"
+                :baseUrl+":generateContent";
 
             try{
                 const candidateResponse=await fetch(requestUrl,{
                     method:"POST",
-                    headers:{"Content-Type":"application/json"},
+                    headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_API_KEY},
                     body:requestBody,
                     signal:abortController.signal
                 });
@@ -14032,6 +14081,7 @@ app.patch(
 // صور المجتمع تُضغط في المتصفح ثم تُرفع هنا.
 // ======================================
 const COMMUNITY_MEDIA_BUCKET = "community-media";
+const PRIVATE_MESSAGE_BUCKET = "private-message-media";
 const COMMUNITY_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 
 function parseCommunityImage(value){
@@ -14043,6 +14093,13 @@ function parseCommunityImage(value){
     const buffer = Buffer.from(match[2], "base64");
 
     if(!buffer.length) return null;
+    const sniffed =
+        buffer.length>=3 && buffer[0]===0xff && buffer[1]===0xd8 && buffer[2]===0xff ? "image/jpeg" :
+        buffer.length>=8 && buffer.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) ? "image/png" :
+        buffer.length>=6 && ["GIF87a","GIF89a"].includes(buffer.subarray(0,6).toString("ascii")) ? "image/gif" :
+        buffer.length>=12 && buffer.subarray(0,4).toString("ascii")==="RIFF" &&
+            buffer.subarray(8,12).toString("ascii")==="WEBP" ? "image/webp" : null;
+    if(!sniffed || sniffed!==mimeType) return null;
     if(buffer.length > COMMUNITY_IMAGE_MAX_BYTES){
         throw new Error("حجم الصورة كبير جدًا. الحد الأقصى 8MB.");
     }
@@ -14077,22 +14134,38 @@ async function ensureCommunityMediaBucket(){
     }
 }
 
-async function uploadCommunityImage(imageData,userId,messageId){
+async function ensurePrivateMessageBucket(){
+    const {data:buckets,error:listError} = await supabase.storage.listBuckets();
+    if(listError) throw listError;
+    if((buckets || []).some(bucket => bucket.name === PRIVATE_MESSAGE_BUCKET)) return;
+    const {error:createError} = await supabase.storage.createBucket(
+        PRIVATE_MESSAGE_BUCKET,
+        {public:false,fileSizeLimit:`${COMMUNITY_FILE_MAX_BYTES}B`}
+    );
+    if(createError && !/already exists|duplicate/i.test(String(createError.message || ""))){
+        throw createError;
+    }
+}
+
+async function uploadCommunityImage(imageData,userId,messageId,options={}){
     const parsed = parseCommunityImage(imageData);
     if(!parsed) throw new Error("صيغة الصورة غير مدعومة.");
 
-    await ensureCommunityMediaBucket();
+    const isPrivate = Boolean(options.private);
+    const bucket = isPrivate ? PRIVATE_MESSAGE_BUCKET : COMMUNITY_MEDIA_BUCKET;
+    if(isPrivate) await ensurePrivateMessageBucket(); else await ensureCommunityMediaBucket();
 
     const ext =
         parsed.mimeType === "image/jpeg" ? "jpg" :
         parsed.mimeType === "image/png" ? "png" :
         parsed.mimeType === "image/gif" ? "gif" : "webp";
 
-    const objectPath =
-        `messages/${String(userId)}/${String(messageId)}.${ext}`;
+    const objectPath = isPrivate
+        ? `private/messages/${String(userId)}/${String(messageId)}.${ext}`
+        : `messages/${String(userId)}/${String(messageId)}.${ext}`;
 
     const {error:uploadError} = await supabase.storage
-        .from(COMMUNITY_MEDIA_BUCKET)
+        .from(bucket)
         .upload(objectPath,parsed.buffer,{
             contentType:parsed.mimeType,
             cacheControl:"31536000",
@@ -14101,17 +14174,27 @@ async function uploadCommunityImage(imageData,userId,messageId){
 
     if(uploadError) throw uploadError;
 
-    const {data} = supabase.storage
-        .from(COMMUNITY_MEDIA_BUCKET)
-        .getPublicUrl(objectPath);
-
-    if(!data?.publicUrl){
-        await supabase.storage.from(COMMUNITY_MEDIA_BUCKET).remove([objectPath]).catch(()=>{});
-        throw new Error("تعذر إنشاء رابط الصورة.");
+    let imageUrl = "";
+    if(isPrivate){
+        const {data:signed,error:signError} = await supabase.storage
+            .from(bucket).createSignedUrl(objectPath,3600);
+        if(signError || !signed?.signedUrl){
+            await supabase.storage.from(bucket).remove([objectPath]).catch(()=>{});
+            throw new Error("تعذر إنشاء رابط الصورة.");
+        }
+        imageUrl = String(signed.signedUrl);
+    }else{
+        const {data} = supabase.storage.from(bucket).getPublicUrl(objectPath);
+        if(!data?.publicUrl){
+            await supabase.storage.from(bucket).remove([objectPath]).catch(()=>{});
+            throw new Error("تعذر إنشاء رابط الصورة.");
+        }
+        imageUrl = String(data.publicUrl);
     }
 
     return {
-        imageUrl:String(data.publicUrl),
+        imageUrl,
+        storedImageUrl:isPrivate ? null : imageUrl,
         imagePath:objectPath,
         buffer:parsed.buffer,
         mimeType:parsed.mimeType
@@ -14121,8 +14204,10 @@ async function uploadCommunityImage(imageData,userId,messageId){
 async function deleteCommunityImage(imagePath){
     if(!imagePath) return;
     try{
+        const bucket = String(imagePath).startsWith("private/")
+            ? PRIVATE_MESSAGE_BUCKET : COMMUNITY_MEDIA_BUCKET;
         await supabase.storage
-            .from(COMMUNITY_MEDIA_BUCKET)
+            .from(bucket)
             .remove([String(imagePath)]);
     }catch(error){
         console.log("COMMUNITY IMAGE CLEANUP ERROR:",error?.message || error);
@@ -14286,7 +14371,7 @@ function safeFileExtension(name,mime){
     return map[String(mime||"").toLowerCase()] || "bin";
 }
 
-async function uploadCommunityFile(fileData,userId,messageId){
+async function uploadCommunityFile(fileData,userId,messageId,options={}){
     const parsed=parseCommunityFile(fileData?.dataUrl || fileData);
     if(!parsed) throw new Error("صيغة الملف غير مدعومة.");
 
@@ -14298,13 +14383,25 @@ async function uploadCommunityFile(fileData,userId,messageId){
     }
     const blocked=/\.(exe|apk|bat|cmd|com|msi|scr|sh|ps1|dll)$/i.test(originalName);
     if(blocked) throw new Error("هذا النوع من الملفات غير مسموح به لأسباب أمنية.");
+    const head=parsed.buffer.subarray(0,4);
+    const executableMagic =
+        (head[0]===0x4d&&head[1]===0x5a) || // PE/EXE/DLL
+        head.equals(Buffer.from([0x7f,0x45,0x4c,0x46])) || // ELF
+        head.equals(Buffer.from([0xfe,0xed,0xfa,0xce])) ||
+        head.equals(Buffer.from([0xfe,0xed,0xfa,0xcf])) ||
+        head.equals(Buffer.from([0xcf,0xfa,0xed,0xfe]));
+    if(executableMagic) throw new Error("هذا النوع من الملفات غير مسموح به لأسباب أمنية.");
 
-    await ensureCommunityFilesBucket();
+    const isPrivate=Boolean(options.private);
+    const bucket=isPrivate?PRIVATE_MESSAGE_BUCKET:COMMUNITY_FILES_BUCKET;
+    if(isPrivate) await ensurePrivateMessageBucket(); else await ensureCommunityFilesBucket();
     const ext=safeFileExtension(originalName,parsed.mimeType);
-    const objectPath=`files/${String(userId)}/${String(messageId)}.${ext}`;
+    const objectPath=isPrivate
+        ?`private/files/${String(userId)}/${String(messageId)}.${ext}`
+        :`files/${String(userId)}/${String(messageId)}.${ext}`;
 
     const {error:uploadError}=await supabase.storage
-        .from(COMMUNITY_FILES_BUCKET)
+        .from(bucket)
         .upload(objectPath,parsed.buffer,{
             contentType:parsed.mimeType,
             cacheControl:"31536000",
@@ -14312,17 +14409,33 @@ async function uploadCommunityFile(fileData,userId,messageId){
         });
     if(uploadError) throw uploadError;
 
-    const {data}=supabase.storage.from(COMMUNITY_FILES_BUCKET).getPublicUrl(objectPath);
-    if(!data?.publicUrl){
-        await supabase.storage.from(COMMUNITY_FILES_BUCKET).remove([objectPath]).catch(()=>{});
-        throw new Error("تعذر إنشاء رابط الملف.");
+    let fileUrl="";
+    if(isPrivate){
+        const {data:signed,error:signError}=await supabase.storage
+            .from(bucket).createSignedUrl(objectPath,3600);
+        if(signError||!signed?.signedUrl){
+            await supabase.storage.from(bucket).remove([objectPath]).catch(()=>{});
+            throw new Error("تعذر إنشاء رابط الملف.");
+        }
+        fileUrl=String(signed.signedUrl);
+    }else{
+        const {data}=supabase.storage.from(bucket).getPublicUrl(objectPath);
+        if(!data?.publicUrl){
+            await supabase.storage.from(bucket).remove([objectPath]).catch(()=>{});
+            throw new Error("تعذر إنشاء رابط الملف.");
+        }
+        fileUrl=String(data.publicUrl);
     }
-    return {fileUrl:String(data.publicUrl),filePath:objectPath,fileName:originalName,fileType:parsed.mimeType,fileSize:parsed.buffer.length,buffer:parsed.buffer};
+    return {fileUrl,storedFileUrl:isPrivate?null:fileUrl,filePath:objectPath,fileName:originalName,fileType:parsed.mimeType,fileSize:parsed.buffer.length,buffer:parsed.buffer};
 }
 
 async function deleteCommunityFile(filePath){
     if(!filePath) return;
-    try{ await supabase.storage.from(COMMUNITY_FILES_BUCKET).remove([filePath]); }
+    try{
+        const bucket=String(filePath).startsWith("private/")
+            ?PRIVATE_MESSAGE_BUCKET:COMMUNITY_FILES_BUCKET;
+        await supabase.storage.from(bucket).remove([filePath]);
+    }
     catch(error){ console.log("COMMUNITY FILE CLEANUP ERROR:",error?.message || error); }
 }
 
@@ -14506,6 +14619,30 @@ async function requirePrivateConversationMember(conversationId, userId){
     ) return false;
 
     return data;
+}
+
+async function signPrivateMessageMedia(rows){
+    const list=(rows||[]).filter(row=>
+        String(row.image_path||"").startsWith("private/")||
+        String(row.file_path||"").startsWith("private/"));
+    if(!list.length)return rows;
+    const paths=[...new Set(list.flatMap(row=>[row.image_path,row.file_path])
+        .filter(path=>String(path||"").startsWith("private/")))];
+    try{
+        const {data,error}=await supabase.storage
+            .from(PRIVATE_MESSAGE_BUCKET).createSignedUrls(paths,3600);
+        if(error)throw error;
+        const signedByPath=new Map((data||[])
+            .filter(item=>item?.path&&item?.signedUrl)
+            .map(item=>[String(item.path),String(item.signedUrl)]));
+        for(const row of list){
+            if(signedByPath.has(String(row.image_path)))row.image_url=signedByPath.get(String(row.image_path));
+            if(signedByPath.has(String(row.file_path)))row.file_url=signedByPath.get(String(row.file_path));
+        }
+    }catch(error){
+        console.log("PRIVATE MESSAGE SIGNED URL ERROR:",error?.message||error);
+    }
+    return rows;
 }
 
 function privateMessageResponse(row, sender){
@@ -14721,6 +14858,7 @@ app.get("/api/community/private/messages/:conversationId", async (req,res) => {
             .limit(limit);
 
         if(error) throw error;
+        await signPrivateMessageMedia(data || []);
 
         let profiles = new Map();
         try{
@@ -14794,8 +14932,8 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
         let fileMedia = null;
 
         try{
-            if(imageData){ media = await uploadCommunityImage(imageData,user.id,id); }
-            if(fileData){ fileMedia = await uploadCommunityFile(fileData,user.id,id); }
+            if(imageData){ media = await uploadCommunityImage(imageData,user.id,id,{private:true}); }
+            if(fileData){ fileMedia = await uploadCommunityFile(fileData,user.id,id,{private:true}); }
 
             const { error:insertError } = await supabase
                 .from("private_messages")
@@ -14804,9 +14942,9 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
                     conversation_id:conversationId,
                     sender_id:user.id,
                     content,
-                    image_url:media?.imageUrl || null,
+                    image_url:media?.storedImageUrl ?? media?.imageUrl ?? null,
                     image_path:media?.imagePath || null,
-                    file_url:fileMedia?.fileUrl || null,
+                    file_url:fileMedia?.storedFileUrl ?? fileMedia?.fileUrl ?? null,
                     file_path:fileMedia?.filePath || null,
                     file_name:fileMedia?.fileName || null,
                     file_type:fileMedia?.fileType || null,
@@ -14886,6 +15024,7 @@ app.get("/api/community/private/messages/by-id/:id", async (req,res) => {
         if(membership === null) return res.status(404).json({success:false,message:"المحادثة غير موجودة"});
         if(membership === false) return res.status(403).json({success:false,message:"غير مصرح"});
 
+        await signPrivateMessageMedia([data]);
         const profile = await getPrivateProfiles([data.sender_id])
             .then(map => map.get(String(data.sender_id)) || null)
             .catch(() => null);
@@ -15586,11 +15725,11 @@ async function generateContactSupportAssistantReply(userId,sourceMessageId){
         try{
           const response=await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/"+
-              encodeURIComponent(modelName)+":generateContent?key="+encodeURIComponent(GEMINI_API_KEY),
+              encodeURIComponent(modelName)+":generateContent",
             {
               method:"POST",timeout:18000,size:1024*1024,
               signal:AbortSignal.timeout(12000),
-              headers:{"Content-Type":"application/json","Accept":"application/json"},
+              headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_API_KEY,"Accept":"application/json"},
               body:JSON.stringify({
                 contents:[{parts:[{text:prompt},...visualParts]}],
                 generationConfig:{temperature:0.5,maxOutputTokens:650}
@@ -16187,10 +16326,10 @@ app.post("/api/admin/contact-support/:userId/ai-draft",async(req,res)=>{
       try{
         const response = await fetch(
           "https://generativelanguage.googleapis.com/v1beta/models/" +
-            encodeURIComponent(modelName) + ":generateContent?key=" + encodeURIComponent(GEMINI_API_KEY),
+            encodeURIComponent(modelName) + ":generateContent",
           {
             method:"POST",timeout:22000,size:1024*1024,
-            headers:{"Content-Type":"application/json","Accept":"application/json"},
+            headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_API_KEY,"Accept":"application/json"},
             body:JSON.stringify({
               contents:[{parts:[{text:prompt},...visualParts]}],
               generationConfig:{temperature:0.35,responseMimeType:"application/json",maxOutputTokens:850}
@@ -17551,6 +17690,24 @@ app.get("/api/user/monthly-book",async(req,res)=>{
 // ======================================
 // End Virtual Gallery / Monthly Book
 // ======================================
+
+app.use("/api",(req,res)=>{
+    return res.status(404).json({success:false,message:"المسار غير موجود."});
+});
+
+// Central error handler: never leak internal error details to clients.
+// eslint-disable-next-line no-unused-vars
+app.use((error,req,res,next)=>{
+    if(res.headersSent)return;
+    if(error?.type==="entity.too.large"){
+        return res.status(413).json({success:false,message:"حجم الطلب أكبر من الحد المسموح."});
+    }
+    if(error instanceof SyntaxError && "body" in error){
+        return res.status(400).json({success:false,message:"صيغة الطلب غير صالحة."});
+    }
+    console.error("UNHANDLED ERROR:",error?.message||error);
+    return res.status(500).json({success:false,message:"حدث خطأ غير متوقع. حاول مرة أخرى."});
+});
 
 // Start / Export Server
 // ======================================

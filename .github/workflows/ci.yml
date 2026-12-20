@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies from lockfile
+        run: npm ci --ignore-scripts
+      - name: Check backend syntax
+        run: npm run check
+      - name: Run unit tests
+        run: npm test
+      - name: Check browser module syntax
+        run: |
+          for file in community-appeal.js notice.js section-badges.js profile.js wallpaper.js publish.js; do
+            node --check --input-type=module < "$file"
+          done
