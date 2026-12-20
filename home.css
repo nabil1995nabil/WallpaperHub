@@ -1936,55 +1936,6 @@ body.dark .home-recommendation-note[data-state="ready"]{
 
 /* Official WallpaperHub picks — blue editorial identity. */
 
-/* WallpaperHub Picks — the horizontal scroller IS the full-bleed card.
-   No nested card wrappers: the rail itself owns the surface, overhang and swipe. */
-@media (max-width:767px){
-    .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid{
-        display:flex;
-        flex-flow:row nowrap;
-        align-items:stretch;
-        width:calc(100vw + 72px);
-        max-width:none;
-        min-width:0;
-        margin-inline:calc((100% - 100vw - 72px) / 2);
-        padding:14px 20px 16px;
-        box-sizing:border-box;
-        gap:10px;
-        border:1px solid rgba(53,105,174,.18);
-        border-radius:34px;
-        background:linear-gradient(145deg,#ffffff 0%,#f1f6ff 58%,#eaf2ff 100%);
-        box-shadow:0 18px 42px rgba(28,67,120,.14),inset 0 1px 0 rgba(255,255,255,.95);
-        overflow-x:auto;
-        overflow-y:hidden;
-        scroll-padding-inline:20px;
-        scroll-snap-type:x mandatory;
-        overscroll-behavior-x:contain;
-        -webkit-overflow-scrolling:touch;
-        scrollbar-width:none;
-        isolation:isolate;
-    }
-
-    .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid::-webkit-scrollbar{
-        display:none;
-    }
-
-    /* Preserve the existing two-column card scale while the rail itself bleeds. */
-    .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid > .wall-card{
-        flex:0 0 calc((100vw - 34px) / 2);
-        width:calc((100vw - 34px) / 2);
-        min-width:0;
-        max-width:none;
-        scroll-snap-align:start;
-    }
-}
-@media (max-width:767px){
-    body.dark .wallpaperhub-picks-section > #wallpaperHubPicks.wall-grid{
-        border-color:rgba(125,174,235,.2);
-        background:linear-gradient(145deg,#1b2a3d 0%,#121e2f 58%,#101927 100%);
-        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.05);
-    }
-}
-
 .wallpaperhub-picks-section[hidden]{display:none!important}
 .wallpaperhub-picks-section .title{align-items:center}
 .wallpaperhub-picks-title{
@@ -2239,3 +2190,42 @@ body.dark .wallpaperhub-pick-badge{
 .home-category-retry{border:0;background:transparent;color:#5865db;font:inherit;font-weight:800;cursor:pointer}
 @keyframes homeMiniSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.home-mini-spinner{animation:none}}
+
+/* Unified full-bleed wallpaper rails for the entire home page.
+   The scrolling grid itself is the card; no nested wrappers or per-section patches. */
+@media (max-width:767px){
+    .wall-section > .home-wallpaper-rail.wall-grid{
+        width:calc(100vw + 72px);
+        max-width:none;
+        min-width:0;
+        margin-inline:calc((100% - 100vw - 72px) / 2);
+        padding:14px 20px 16px;
+        box-sizing:border-box;
+        column-gap:10px;
+        border:1px solid rgba(53,105,174,.18);
+        border-radius:34px;
+        background:linear-gradient(145deg,#ffffff 0%,#f1f6ff 58%,#eaf2ff 100%);
+        box-shadow:0 18px 42px rgba(28,67,120,.14),inset 0 1px 0 rgba(255,255,255,.95);
+        overflow-x:auto;
+        overflow-y:hidden;
+        scroll-padding-inline:20px;
+        scroll-snap-type:x mandatory;
+        overscroll-behavior-x:contain;
+        -webkit-overflow-scrolling:touch;
+        scrollbar-width:none;
+        isolation:isolate;
+    }
+
+    .wall-section > .home-wallpaper-rail.wall-grid::-webkit-scrollbar{
+        display:none;
+    }
+}
+
+@media (max-width:767px){
+    body.dark .wall-section > .home-wallpaper-rail.wall-grid{
+        border-color:rgba(125,174,235,.2);
+        background:linear-gradient(145deg,#1b2a3d 0%,#121e2f 58%,#101927 100%);
+        box-shadow:0 18px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.05);
+    }
+}
+
