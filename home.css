@@ -11,13 +11,13 @@
     --primary-soft: #eef0ff;
     --accent: #7d5fff;
     --bg: #ffffff;
-    --surface: #f5f6fb;
+    --surface: #ffffff;
     --card: #ffffff;
     --text: #171821;
     --ink: #172033;
     --muted: #7c8191;
     --line: #eceef4;
-    --header-bg: rgba(255,255,255,.92);
+    --header-bg: #ffffff;
     --shadow: 0 10px 30px rgba(33,38,70,.08);
     --radius: 24px;
 
@@ -39,6 +39,36 @@ body.dark{
     --line: #262b3b;
     --header-bg: rgba(13,15,22,.9);
     --primary-soft: #1d2140;
+}
+
+/* ---------- الوضع النهاري: سطح أبيض موحّد للصفحة الرئيسية ---------- */
+/* هذه المتغيرات تخص الصفحة الرئيسية فقط؛ body.dark يحتفظ بلوحة ألوانه الأصلية. */
+body:not(.dark){
+    --wh-page: #ffffff;
+    --wh-surface: #ffffff;
+    --wh-surface-2: #ffffff;
+
+    --page: #ffffff;
+    --page-soft: #ffffff;
+    --bg: #ffffff;
+    --bg-2: #ffffff;
+    --background: #ffffff;
+
+    --surface: #ffffff;
+    --surface-2: #ffffff;
+    --surface-3: #ffffff;
+    --surface-soft: #ffffff;
+    --surface-muted: #ffffff;
+    --surface-strong: #ffffff;
+
+    --card: #ffffff;
+    --card-bg: #ffffff;
+    --panel: #ffffff;
+    --panel-bg: #ffffff;
+    --soft: #ffffff;
+
+    --header-bg: #ffffff;
+    --input-bg: #ffffff;
 }
 
 /* ---------- Reset ---------- */
@@ -2204,7 +2234,7 @@ body.dark .wallpaperhub-pick-badge{
         column-gap:10px;
         border:1px solid rgba(53,105,174,.18);
         border-radius:34px;
-        background:linear-gradient(145deg,#ffffff 0%,#f1f6ff 58%,#eaf2ff 100%);
+        background:#ffffff;
         box-shadow:0 18px 42px rgba(28,67,120,.14),inset 0 1px 0 rgba(255,255,255,.95);
         overflow-x:auto;
         overflow-y:hidden;
