@@ -1,6 +1,6 @@
 /* =========================================================
-   WallpaperHub — Daily Wallpaper + Original AI Orb
-   اختيار يومي مستقل تماماً عن الطقس أو الموقع الجغرافي
+   WallpaperHub — Automatic Daily Wallpaper Hero
+   اختيار يومي تلقائي مستقل عن الطقس أو الموقع الجغرافي
 ========================================================= */
 
 const TODAY_COMPONENT_VERSION = "20261220-today-hero-ai-wave-1";
