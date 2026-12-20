@@ -35,7 +35,7 @@ function optimizeGalleryThumbnailUrl(value, width = 460) {
     }
 }
 function getImageUrl(imagePath){
-    if(!imagePath) return "/assets/logo/no-image.png";
+    if(!imagePath) return "/assets/logo/wallpaperhub-w-logo.svg";
     const value=String(imagePath).trim();
     if(/^https?:\/\//i.test(value)) return optimizeGalleryThumbnailUrl(value);
     if(value.startsWith("/")) return value;
@@ -759,7 +759,7 @@ function createWallpaperCard(wallpaper,index){
     image.sizes="(max-width: 600px) 48vw, (max-width: 900px) 31vw, 22vw";
     if("fetchPriority" in image) image.fetchPriority=index===0?"high":(index<4?"auto":"low");
     image.addEventListener("error",()=>{
-        image.src="/assets/logo/no-image.png";
+        image.src="/assets/logo/wallpaperhub-w-logo.svg";
         image.classList.add("image-error");
     },{once:true});
 
