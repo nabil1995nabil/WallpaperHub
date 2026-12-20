@@ -18,7 +18,7 @@
 
     const NOTIFICATION_POLL_MS = 12000;
     const WALLPAPER_REFRESH_COOLDOWN_MS = 60000;
-    const FALLBACK_IMAGE = "/assets/logo/no-image.png";
+    const FALLBACK_IMAGE = "/assets/logo/wallpaperhub-w-logo.svg";
     const notificationSound = new Audio("/assets/sounds/notification.wav");
     notificationSound.preload = "auto";
     notificationSound.volume = 0.72;
