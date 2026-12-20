@@ -340,3 +340,9 @@ body.sx-editing .sx-toast{bottom:calc(var(--sx-sb) + 22px)}
 @media (max-width:359px){.sx-grid{grid-template-columns:1fr 1fr;gap:8px}.sx-brand-t small{display:none}.sx-seg button{padding:7px 9px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @media print{.sx-top,.sx-bottom,.sx-editor,.sx-modal{display:none!important}}
+
+.sx-colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sx-colors label{display:grid;gap:6px;font-size:.78rem;color:var(--sx-muted);text-align:center}
+.sx-colors input[type=color]{width:100%;height:42px;padding:2px;border:1px solid var(--sx-line);border-radius:12px;background:var(--sx-surface2);cursor:pointer}
+.sx-draft-dup{position:absolute;top:8px;inset-inline-end:44px;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;border:0;background:var(--sx-surface2);color:var(--sx-muted);z-index:2}
+.sx-draft-dup:hover{color:var(--sx-brand,#7c3aed)}
