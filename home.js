@@ -35,7 +35,7 @@ function optimizeHomeThumbnailUrl(value) {
     }
 }
 function getImageUrl(image) {
-    if(!image) return "/assets/logo/no-image.png";
+    if(!image) return "/assets/logo/wallpaperhub-w-logo.svg";
     const value=String(image).trim();
     if (/^https?:\/\//i.test(value)) {
         const optimized = optimizeHomeThumbnailUrl(value);
@@ -572,10 +572,10 @@ function createWallpaperCard(wall) {
     if(!wall) return "";
     const isVideo = isVideoMedia(wall);
     const videoEnabled = window.WallpaperHubSettings?.videosEnabled?.() !== false;
-    const imageSource = isVideo && !videoEnabled ? (wall.thumbnail || wall.preview || "/assets/logo/no-image.png") : (wall.thumbnail || wall.image || "");
+    const imageSource = isVideo && !videoEnabled ? (wall.thumbnail || wall.preview || "/assets/logo/wallpaperhub-w-logo.svg") : (wall.thumbnail || wall.image || "");
     const imageUrl = escapeHomeHtml(getImageUrl(imageSource));
     const alt = escapeHomeHtml(wall.title || "Wallpaper");
-    const fallback = "/assets/logo/no-image.png";
+    const fallback = "/assets/logo/wallpaperhub-w-logo.svg";
     let mediaHTML = "";
     if(isVideo && videoEnabled){
         mediaHTML = '<div class="video-preview"><img src="' + imageUrl + '" alt="' + alt + '" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=\'' + fallback + '\'"><span class="video-icon" aria-hidden="true">▶</span></div>';
