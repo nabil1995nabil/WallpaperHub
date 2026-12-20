@@ -29,7 +29,7 @@ function escHtml(value){
 
 function sliderImageUrl(value,width=1440){
     const image=String(value || "").trim();
-    if(!image) return "/assets/logo/no-image.png";
+    if(!image) return "/assets/logo/wallpaperhub-w-logo.svg";
 
     // Preserve local asset paths and non-HTTP browser URLs as before.
     if(/^(data:|blob:|\/\/)/i.test(image) || image.startsWith("/") || image.startsWith("assets/")) return image;
@@ -64,7 +64,7 @@ function sliderImageUrl(value,width=1440){
 
 function sliderOriginalImageUrl(value){
     const image=String(value || "").trim();
-    if(!image) return "/assets/logo/no-image.png";
+    if(!image) return "/assets/logo/wallpaperhub-w-logo.svg";
     if(
         image.startsWith("http:") ||
         image.startsWith("https:") ||
@@ -109,13 +109,14 @@ function initSlider(data){
         slide.className="slide";
 
         const image=document.createElement("img");
-        const primary=sliderOriginalImageUrl(wall.image || wall.thumbnail);
-        const thumbnail=sliderOriginalImageUrl(wall.thumbnail || "");
+        const primary=sliderImageUrl(wall.image || wall.thumbnail,1080);
+        const thumbnail=wall.thumbnail?sliderImageUrl(wall.thumbnail,640):"";
         image.dataset.src=primary;
         if(thumbnail && thumbnail!==primary) image.dataset.fallbackSrc=thumbnail;
         image.alt=String(wall.title || "Wallpaper");
         image.decoding="async";
         image.loading=index===0?"eager":"lazy";
+        if(index===0)image.fetchPriority="high";
         image.draggable=false;
         image.addEventListener("error",()=>{
             const fallback=image.dataset.fallbackSrc;
@@ -126,7 +127,7 @@ function initSlider(data){
                 return;
             }
             image.onerror=null;
-            image.src="/assets/logo/no-image.png";
+            image.src="/assets/logo/wallpaperhub-w-logo.svg";
         });
         slide.appendChild(image);
 
@@ -324,7 +325,7 @@ function createMiniCards(){
         image.loading="lazy";
         image.decoding="async";
         image.draggable=false;
-        image.onerror=()=>{image.onerror=null;image.src="/assets/logo/no-image.png";};
+        image.onerror=()=>{image.onerror=null;image.src="/assets/logo/wallpaperhub-w-logo.svg";};
         card.appendChild(image);
         card.dataset.title=wall.title || "";
         card.style.setProperty("--i",index);
