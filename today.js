@@ -11,7 +11,7 @@ let todayCurrentWallpaper = null;
 
 function todayGetImageUrl(image) {
     const raw = String(image || "").trim();
-    if (!raw) return "/assets/logo/no-image.png";
+    if (!raw) return "/assets/logo/wallpaperhub-w-logo.svg";
     if (/^(https?:|data:|blob:)/i.test(raw)) {
         return window.WallpaperHubSettings?.optimizeImageUrl?.(raw) || raw;
     }
@@ -105,7 +105,7 @@ function todayRenderWallpaper(wallpaper, index) {
             if (image.src !== new URL(fallback, window.location.href).href) {
                 image.src = fallback;
             } else {
-                image.src = "/assets/logo/no-image.png";
+                image.src = "/assets/logo/wallpaperhub-w-logo.svg";
             }
         };
         image.src = todayGetImageUrl(imageSource);

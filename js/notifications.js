@@ -99,7 +99,7 @@ w=>String(w.id)===String(id)
 
 
 if(!wall)
-return "assets/logo/no-image.png";
+return "assets/logo/wallpaperhub-w-logo.svg";
 
 
 
@@ -138,7 +138,7 @@ onclick="openWallpaper('${item.wallpaperId}')">
 
 src="${getWallpaperImage(item.wallpaperId)}"
 
-onerror="this.src='assets/logo/no-image.png'"
+onerror="this.src='assets/logo/wallpaperhub-w-logo.svg'"
 
 >
 

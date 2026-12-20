@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "start:bot": "node src/bot.js",
-    "sync:locales": "node scripts/sync-locales.js"
+    "sync:locales": "node scripts/sync-locales.js",
+    "check": "node --check server.js && node --check wallpaperhub-mcp.js && node --check src/bot.js",
+    "test": "node --test \"test/*.test.js\""
   },
   "keywords": [
     "wallpaper",
@@ -18,16 +20,19 @@
   "dependencies": {
     "cors": "^2.8.6",
     "express": "^5.2.1",
-    "multer": "^2.2.0",
     "node-fetch": "^2.7.0",
-    "firebase-admin": "^12.0.0",
-    "openai": "7.4.0",
-    "replicate": "^1.0.0",
     "exif-parser": "^0.1.12",
     "@supabase/supabase-js": "^2.45.0",
     "grammy": "^1.37.0",
     "web-push": "^3.6.7",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^3.25.76"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "ws": "^8.18.0"
   }
 }

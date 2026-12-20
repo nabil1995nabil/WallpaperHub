@@ -58,7 +58,7 @@
   }
   async function getManifest() {
     if (manifest) return manifest;
-    var response = await fetch("/locales/manifest.json?v=" + VERSION, { cache: "no-cache", credentials: "same-origin" });
+    var response = await fetch("/locales/manifest.json?v=" + VERSION, { credentials: "same-origin" });
     if (!response.ok) throw new Error("تعذر تحميل قائمة اللغات.");
     manifest = await response.json();
     if (!manifest || !Array.isArray(manifest.languages)) throw new Error("قائمة اللغات غير صالحة.");
@@ -67,7 +67,7 @@
   async function loadPack(code) {
     var saved = await getSavedPack(code);
     if (saved && saved.version === VERSION && saved.translations) return saved;
-    var response = await fetch("/locales/" + encodeURIComponent(code) + ".json?v=" + VERSION, { cache: "no-cache", credentials: "same-origin" });
+    var response = await fetch("/locales/" + encodeURIComponent(code) + ".json?v=" + VERSION, { credentials: "same-origin" });
     if (!response.ok) {
       if (saved && saved.translations) return saved;
       throw new Error("حزمة اللغة غير متوفرة حالياً.");

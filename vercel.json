@@ -1,7 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
-  "regions": ["dub1"],
+  "regions": [
+    "dub1"
+  ],
   "builds": [
     {
       "src": "server.js",
@@ -20,7 +22,9 @@
           "js/**",
           "assets/**",
           "knowledge/**",
-          "locales/**"
+          "locales/**",
+          "manifest.webmanifest",
+          "data/categories.json"
         ]
       }
     }
