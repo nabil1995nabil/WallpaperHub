@@ -908,3 +908,14 @@ html.dark body.social-page .community-link,
 body.social-page.dark .stories-panel,body.social-page.dark .post-card,
 body.social-page.dark .sidebar-feature,body.social-page.dark .sidebar-note,
 body.social-page.dark .community-link{background:#10141d!important;box-shadow:none!important}
+
+/* white borders: card edges and top bar blend into page */
+.social-topbar{border-bottom-color:#ffffff!important}
+.stories-panel,.post-card,.sidebar-feature,.sidebar-note,.community-link,.feed-toolbar{border-color:#ffffff!important}
+html.dark body.social-page .social-topbar,body.social-page.dark .social-topbar{border-bottom-color:#10141d!important}
+html.dark body.social-page .stories-panel,html.dark body.social-page .post-card,
+html.dark body.social-page .sidebar-feature,html.dark body.social-page .sidebar-note,
+html.dark body.social-page .community-link,
+body.social-page.dark .stories-panel,body.social-page.dark .post-card,
+body.social-page.dark .sidebar-feature,body.social-page.dark .sidebar-note,
+body.social-page.dark .community-link{border-color:#10141d!important}
