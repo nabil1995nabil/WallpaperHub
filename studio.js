@@ -40,7 +40,39 @@ const presetThumb = {
   dots: 'radial-gradient(rgba(255,255,255,.7) 1.6px,transparent 1.8px) 0 0/10px 10px',
   stripes: 'repeating-linear-gradient(115deg,rgba(255,255,255,.3) 0 5px,transparent 5px 16px)'
 };
-const appIcons = [['☎', 'phone', 'الهاتف'], ['▧', 'photos', 'الصور'], ['◉', 'camera', 'الكاميرا'], ['♫', 'music', 'الموسيقى'], ['✉', 'messages', 'الرسائل'], ['◎', 'browser', 'المتصفح'], ['⚙', 'settings', 'الإعدادات'], ['◈', 'files', 'الملفات'], ['✦', 'store', 'المتجر']];
+const APP_CATALOG = [
+  { key:'phone', symbol:'☎', label:'الهاتف', pkg:'com.google.android.dialer', color:'#22c55e' },
+  { key:'messages', symbol:'✉', label:'الرسائل', pkg:'com.google.android.apps.messaging', color:'#3b82f6' },
+  { key:'whatsapp', symbol:'✆', label:'واتساب', pkg:'com.whatsapp', color:'#25d366' },
+  { key:'telegram', symbol:'➤', label:'تيليغرام', pkg:'org.telegram.messenger', color:'#229ed9' },
+  { key:'instagram', symbol:'◎', label:'إنستغرام', pkg:'com.instagram.android', color:'#e1306c' },
+  { key:'facebook', symbol:'f', label:'فيسبوك', pkg:'com.facebook.katana', color:'#1877f2' },
+  { key:'youtube', symbol:'▶', label:'يوتيوب', pkg:'com.google.android.youtube', color:'#ff0000' },
+  { key:'tiktok', symbol:'♪', label:'تيك توك', pkg:'com.zhiliaoapp.musically', color:'#111111' },
+  { key:'x', symbol:'𝕏', label:'إكس', pkg:'com.twitter.android', color:'#000000' },
+  { key:'browser', symbol:'◉', label:'المتصفح', pkg:'com.android.chrome', color:'#f59e0b' },
+  { key:'camera', symbol:'◐', label:'الكاميرا', pkg:'com.android.camera2', color:'#64748b' },
+  { key:'photos', symbol:'▧', label:'الصور', pkg:'com.google.android.apps.photos', color:'#8b5cf6' },
+  { key:'music', symbol:'♫', label:'الموسيقى', pkg:'com.spotify.music', color:'#1db954' },
+  { key:'maps', symbol:'⌖', label:'الخرائط', pkg:'com.google.android.apps.maps', color:'#34a853' },
+  { key:'gmail', symbol:'✉', label:'البريد', pkg:'com.google.android.gm', color:'#ea4335' },
+  { key:'calendar', symbol:'▦', label:'التقويم', pkg:'com.google.android.calendar', color:'#4285f4' },
+  { key:'clock', symbol:'◷', label:'الساعة', pkg:'com.google.android.deskclock', color:'#6366f1' },
+  { key:'weather', symbol:'☀', label:'الطقس', pkg:'com.google.android.apps.weather', color:'#0ea5e9' },
+  { key:'files', symbol:'◈', label:'الملفات', pkg:'com.google.android.apps.nbu.files', color:'#f97316' },
+  { key:'settings', symbol:'⚙', label:'الإعدادات', pkg:'com.android.settings', color:'#475569' },
+  { key:'store', symbol:'✦', label:'المتجر', pkg:'com.android.vending', color:'#14b8a6' },
+  { key:'bank', symbol:'$', label:'البنك', pkg:'', color:'#0f766e' },
+  { key:'notes', symbol:'✎', label:'الملاحظات', pkg:'com.google.android.keep', color:'#eab308' },
+  { key:'calculator', symbol:'=', label:'الحاسبة', pkg:'com.google.android.calculator', color:'#334155' }
+];
+const appByKey = Object.fromEntries(APP_CATALOG.map(a => [a.key, a]));
+const DEFAULT_APPS = ['phone','photos','camera','music','messages','browser','settings','files','store'];
+const selectedApps = () => (Array.isArray(d.apps) && d.apps.length ? d.apps : DEFAULT_APPS).map(k => appByKey[k]).filter(Boolean);
+const DEFAULT_DOCK = ['phone', 'messages', 'browser', 'camera'];
+const dockApps = () => (Array.isArray(d.dockApps) ? d.dockApps : DEFAULT_DOCK).map(k => appByKey[k]).filter(Boolean).slice(0, 4);
+const appSpec = a => ({ key: a.key, label: a.label, package: a.pkg, color: a.color, symbol: a.symbol });
+const appIcons = DEFAULT_APPS.map(k => [appByKey[k].symbol, k, appByKey[k].label]);
 const widgetCatalog = [
   { id: 'chrome', name: 'بحث Google', hint: 'شريط بحث', wide: true, glyph: 'G' },
   { id: 'weather', name: 'الطقس', hint: 'الحرارة والجو' },
@@ -77,9 +109,9 @@ const looks = [
 const defaults = () => ({
   tool: 'theme', palette: 'violet', customPalette: null, preset: 'aurora', title: 'لمسة بنفسجية', subtitle: 'اصنع لحظتك الخاصة',
   glow: 65, dim: 0, bgBlur: 0, bgSaturation: 100, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
-  screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true,
+  screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true, apps: DEFAULT_APPS.slice(), dockApps: DEFAULT_DOCK.slice(),
   widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
-  clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1760
+  clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560
 });
 let d = defaults();
 const bg = { image: null, url: '', file: null, objectUrl: '' };
@@ -132,7 +164,7 @@ function clockBox(now = new Date()) {
   const tw = textW(timeText(now), `500 ${112 * s}px ${FONT}`);
   return { x: d.clockX - tw / 2 - 26, y: d.clockY - 112 * s * .92, w: tw + 52, h: 112 * s * .92 + (d.showDate ? 62 * s + 18 : 0) + 30 };
 }
-function iconGrid() { const sc = d.iconScale / 100, size = 176 * sc, gap = 42 * sc, cols = 3, rowStep = size + gap + 42 * sc; const w = cols * size + (cols - 1) * gap, h = 2 * rowStep + size + 40 * sc; return { sc, size, gap, cols, rowStep, w, h, x: d.appsX - w / 2, y: d.appsY }; }
+function iconGrid() { const sc = d.iconScale / 100, size = 176 * sc, gap = 42 * sc, cols = 3, rows = Math.max(1, Math.ceil(selectedApps().length / cols)), rowStep = size + gap + 42 * sc; const w = cols * size + (cols - 1) * gap, h = (rows - 1) * rowStep + size + 40 * sc; return { sc, size, gap, cols, rows, rowStep, w, h, x: d.appsX - w / 2, y: d.appsY }; }
 function appsBox() { const g = iconGrid(); return { x: g.x - 16, y: g.y - 16, w: g.w + 32, h: g.h + 32 }; }
 function subtitleBox() { const t = (d.subtitle || '').slice(0, 48), w = textW(t, `500 34px ${FONT}`); return { x: d.subtitleX - w / 2 - 24, y: d.subtitleY - 44, w: w + 48, h: 66 }; }
 function activeTargets(mode, now) {
@@ -180,13 +212,34 @@ function drawStatusBar(p, now) {
 }
 function drawIcons(p) {
   const g = iconGrid();
-  appIcons.forEach(([symbol, , label], i) => {
+  selectedApps().forEach((app, i) => {
     const x = g.x + (i % g.cols) * (g.size + g.gap), y = g.y + Math.floor(i / g.cols) * g.rowStep;
     const radius = d.iconShape === 'circle' ? g.size / 2 : d.iconShape === 'square' ? 18 * g.sc : 42 * g.sc;
-    box(x, y, g.size, g.size, radius, `rgba(255,255,255,${.15 + (i % 3) * .035})`, 'rgba(255,255,255,.38)', 2);
-    ctx.save(); ctx.shadowColor = p.c; ctx.shadowBlur = 22; ctx.fillStyle = p.light; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${78 * g.sc}px Arial`; ctx.fillText(symbol, x + g.size / 2, y + g.size / 2 + 3); ctx.restore();
-    if (d.showIconLabels) { ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${25 * g.sc}px ${FONT}`; ctx.fillText(label, x + g.size / 2, y + g.size + 32 * g.sc); }
+    const grad = ctx.createLinearGradient(x, y, x + g.size, y + g.size);
+    grad.addColorStop(0, app.color); grad.addColorStop(1, mix(app.color, p.c, .45));
+    box(x, y, g.size, g.size, radius, grad, 'rgba(255,255,255,.45)', 2);
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 16; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${78 * g.sc}px Arial`; ctx.fillText(app.symbol, x + g.size / 2, y + g.size / 2 + 3); ctx.restore();
+    if (d.showIconLabels) { ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${25 * g.sc}px ${FONT}`; ctx.fillText(app.label, x + g.size / 2, y + g.size + 32 * g.sc); }
   });
+}
+function dockBox() { return { x: 70, y: 1652, w: 940, h: 196 }; }
+function drawDock(p) {
+  const apps = dockApps(); if (!apps.length) return;
+  const b = dockBox();
+  box(b.x, b.y, b.w, b.h, 52, 'rgba(255,255,255,.16)', 'rgba(255,255,255,.38)', 2);
+  const size = 150, gap = (b.w - apps.length * size) / (apps.length + 1);
+  apps.forEach((app, i) => {
+    const x = b.x + gap + i * (size + gap), y = b.y + (b.h - size) / 2;
+    const radius = d.iconShape === 'circle' ? size / 2 : d.iconShape === 'square' ? 16 : 38;
+    const grad = ctx.createLinearGradient(x, y, x + size, y + size);
+    grad.addColorStop(0, app.color); grad.addColorStop(1, mix(app.color, p.c, .45));
+    box(x, y, size, size, radius, grad, 'rgba(255,255,255,.45)', 2);
+    ctx.save(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 66px Arial'; ctx.fillText(app.symbol, x + size / 2, y + size / 2 + 3); ctx.restore();
+  });
+  // phone navigation hint under the dock
+  ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.85)';
+  rr(ctx, 440, 1888, 200, 8, 4); ctx.fill(); ctx.restore();
 }
 function layoutWidgets() {
   const sc = d.widgetScale / 100, rects = [], gapY = 18; let y = 215, col = 0, pend = 0;
@@ -251,7 +304,7 @@ function render(opts = {}) {
   if (d.preset === 'geometry') geometry(p);
   if (d.preset === 'dots') dots(p);
   if (d.preset === 'stripes') stripes(p);
-  if (mode === 'home') { drawWidgets(p, now); drawIcons(p); } else S.widgetRects = [];
+  if (mode === 'home') { drawWidgets(p, now); drawIcons(p); drawDock(p); } else S.widgetRects = [];
   if (mode === 'lock' && d.clock) drawClock(p, now);
   if (mode !== 'wallpaper') drawStatusBar(p, now);
   if (mode !== 'wallpaper' && d.subtitle) { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `500 34px ${FONT}`; ctx.fillText(d.subtitle.slice(0, 48), d.subtitleX, d.subtitleY); ctx.restore(); }
@@ -289,7 +342,7 @@ function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION
 
 /* ---------- config ---------- */
 function designConfig() {
-  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
+  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(appSpec), dockApps: dockApps().map(appSpec), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
 }
 function sanitize(c, title) {
   c = c || {}; const o = {};
@@ -307,13 +360,16 @@ function sanitize(c, title) {
   o.showDate = c.showDate !== false; o.showStatusBar = c.showStatusBar !== false;
   o.screenMode = ['lock', 'home', 'wallpaper'].includes(c.screenMode) ? c.screenMode : (['icons', 'theme', 'widget'].includes(o.tool) ? 'home' : 'lock');
   o.iconShape = ['rounded', 'circle', 'square'].includes(c.iconShape) ? c.iconShape : 'rounded'; o.iconScale = clamp(Number(c.iconScale) || 100, 75, 125); o.showIconLabels = c.showIconLabels !== false;
+  o.apps = Array.isArray(c.apps) ? [...new Set(c.apps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 12) : DEFAULT_APPS.slice();
+  if (!o.apps.length) o.apps = DEFAULT_APPS.slice();
+  o.dockApps = Array.isArray(c.dockApps) ? [...new Set(c.dockApps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 4) : DEFAULT_DOCK.slice();
   o.widgets = Array.isArray(c.widgets) ? [...new Set(c.widgets.filter(id => widgetIds.has(id)))].slice(0, 6) : (o.tool === 'widget' ? ['chrome', 'weather', 'calendar'] : []);
   o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
   o.widgetCity = widgetCities[c.widgetCity] ? c.widgetCity : 'casablanca'; o.widgetNote = String(c.widgetNote || '').slice(0, 80);
   const num = (v, dflt) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : dflt);
-  o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 980); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1760);
+  o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 980); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1560);
   // Older designs kept the previous untouched defaults, which made the caption overlap the last icon row.
-  if (o.appsY === 1050) o.appsY = 980; if (o.subtitleY === 1740) o.subtitleY = 1760;
+  if (o.appsY === 1050) o.appsY = 980; if (o.subtitleY === 1740 || o.subtitleY === 1760) o.subtitleY = 1560;
   return o;
 }
 function dataForSave(visibility, imageUrl = null, themeUrl = null) { return { user_id: S.user.id, title: d.title || 'تصميم جديد', category: d.tool, visibility, config: { ...designConfig(), themeUrl: themeUrl || null }, image_url: imageUrl, updated_at: new Date().toISOString() }; }
@@ -335,7 +391,7 @@ function syncUI() {
   $$('#screenModeSwitch button').forEach(b => { const on = b.dataset.screenMode === d.screenMode; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   $$('#paletteRow button').forEach(b => { const on = b.dataset.palette === d.palette; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); if (b.dataset.palette === 'custom') { b.hidden = !d.customPalette; if (d.customPalette) b.style.setProperty('--g', `linear-gradient(135deg,${d.customPalette.a},${d.customPalette.b},${d.customPalette.c})`); } });
   $$('#presetGrid button').forEach(b => { const on = b.dataset.preset === d.preset; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
-  syncWidgetUI();
+  syncWidgetUI(); syncAppUI();
   const has = !!bg.image;
   const rm = $('#removeBackgroundImage'); if (rm) rm.hidden = !has; const ex = $('#extractPalette'); if (ex) ex.disabled = !has;
   const df = $('#dimField'); if (df) df.hidden = !has;
@@ -460,6 +516,7 @@ function onDown(e) {
   render();
 }
 function onMove(e) {
+  if (window.__draggingApp) return;
   const pt = cpoint(e), dr = ui.drag;
   if (!dr || !dr.id) { if (!dr) canvas.style.cursor = hitTarget(pt) ? 'grab' : 'default'; return; }
   if (!dr.moved && Math.hypot(pt.x - dr.start.x, pt.y - dr.start.y) < 8) return; dr.moved = true;
@@ -628,10 +685,10 @@ function zipStored(files) {
   const end = new Uint8Array(22), ev = new DataView(end.buffer); ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, totalCentral, true); ev.setUint32(16, offset, true);
   return new Blob([...locals, ...centrals, end], { type: 'application/zip' });
 }
-function makeIconBlob(symbol, p) {
+function makeIconBlob(symbol, p, appColor) {
   return new Promise((resolve, reject) => {
     const ic = document.createElement('canvas'); ic.width = ic.height = 512; const c = ic.getContext('2d');
-    const g = c.createLinearGradient(30, 30, 482, 482); g.addColorStop(0, p.a); g.addColorStop(.58, p.b); g.addColorStop(1, p.c); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+    const g = c.createLinearGradient(30, 30, 482, 482); g.addColorStop(0, appColor || p.a); g.addColorStop(.58, mix(appColor || p.b, p.b, .35)); g.addColorStop(1, p.c); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
     c.save(); c.fillStyle = 'rgba(255,255,255,.18)'; c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = 5;
     if (d.iconShape === 'circle') { c.beginPath(); c.arc(256, 256, 208, 0, Math.PI * 2); c.fill(); c.stroke(); } else if (d.iconShape === 'square') { c.fillRect(48, 48, 416, 416); c.strokeRect(48, 48, 416, 416); } else { rr(c, 48, 48, 416, 416, 104); c.fill(); c.stroke(); }
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 220px Arial'; c.shadowColor = 'rgba(0,0,0,.2)'; c.shadowBlur = 20; c.fillText(symbol, 256, 265); c.restore();
@@ -640,10 +697,12 @@ function makeIconBlob(symbol, p) {
 }
 async function buildThemePackBlob() {
   const wp = await canvasBlob('wallpaper'), files = [{ name: 'wallpaper.png', data: new Uint8Array(await wp.arrayBuffer()) }], p = pal();
-  for (const [symbol, key] of appIcons) files.push({ name: `icons/${key}.png`, data: await makeIconBlob(symbol, p) });
+  const apps = selectedApps(), dock = dockApps();
+  const allApps = [...new Map([...apps, ...dock].map(a => [a.key, a])).values()];
+  for (const app of allApps) files.push({ name: `icons/${app.key}.png`, data: await makeIconBlob(app.symbol, p, app.color) });
   const cfg = designConfig(), enc = s => new TextEncoder().encode(s);
   const pkg = { format: 'wallpaperhub-theme', version: 2, name: d.title, createdAt: new Date().toISOString(), config: cfg };
-  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, assets: { wallpaper: 'wallpaper.png', icons: appIcons.map(i => 'icons/' + i[1] + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
+  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, apps: apps.map(a => ({ ...appSpec(a), icon: 'icons/' + a.key + '.png' })), dockApps: dock.map(a => ({ ...appSpec(a), icon: 'icons/' + a.key + '.png' })), assets: { wallpaper: 'wallpaper.png', icons: allApps.map(a => 'icons/' + a.key + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
   files.push({ name: 'theme-config.json', data: enc(JSON.stringify(pkg, null, 2)) }, { name: 'manifest.json', data: enc(JSON.stringify(manifest, null, 2)) });
   files.push({ name: 'اقرأني.txt', data: enc('حزمة ثيم WallpaperHub\n\nالمحتويات:\n- wallpaper.png: خلفية الهاتف بدقة 1080 × 1920.\n- icons/: تسع صور أيقونات PNG منفصلة.\n- theme-config.json: جميع إعدادات المصمم، بما فيها الألوان والساعة والأيقونات والودجات المختارة وأحجامها وأشكالها ومدينة الطقس ومواضع العناصر ونوع الشاشة.\n- manifest.json: معلومات الحزمة والأصول.\n\nاستيراد الإعدادات إلى WallpaperHub: افتح استوديو التخصيص، اضغط استيراد ثيم، واختر ملف ZIP نفسه أو theme-config.json.\n\nتطبيق على الهاتف: احفظ wallpaper.png كخلفية، ثم استخدم Launcher يدعم الأيقونات المخصصة واختر صور icons واحدة تلو الأخرى.\n\nتنبيه: هذه حزمة إعدادات وصور وليست APK. تثبيت ودجات Android أصلية يحتاج تطبيقاً مرافقاً أو Launcher يدعمها؛ اختيارات الودجات تُحفظ مع الثيم وتظهر في معاينة WallpaperHub.') });
   return zipStored(files);
@@ -771,7 +830,7 @@ function wire() {
   $('#clockColorDots').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; d.clockColor = b.dataset.val; syncUI(); commit(); });
   $('#nudgeTarget').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; ui.nudge = b.dataset.val; ui.sel = ui.nudge; syncUI(); render(); });
   $('#nudgePad').addEventListener('click', e => { const b = e.target.closest('button[data-dx]'); if (b) nudge(Number(b.dataset.dx), Number(b.dataset.dy)); });
-  $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1760 }); commit(); toast('تمت إعادة المواضع'); });
+  $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560 }); commit(); toast('تمت إعادة المواضع'); });
   $('#paletteRow').addEventListener('click', e => { const b = e.target.closest('button[data-palette]'); if (!b || b.hidden) return; d.palette = b.dataset.palette; syncUI(); refreshPresetThumbs(); commit(); });
   $('#presetGrid').addEventListener('click', e => { const b = e.target.closest('button[data-preset]'); if (!b) return; d.preset = b.dataset.preset; syncUI(); commit(); });
   $('#looksGrid').addEventListener('click', e => { const b = e.target.closest('button[data-look]'); if (!b) return; const l = looks.find(x => x.id === b.dataset.look); if (l) applyLook(l); });
@@ -837,4 +896,208 @@ setInterval(() => { if (document.hidden) return; const n = new Date(), st = d.cl
 if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: true });
 window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render };
 initSupabase();
+})();
+
+/* ===== New studio tools 2026-12-21: wallpaper generator + palette extractor ===== */
+(function(){
+  const genCanvas = document.getElementById('genCanvas');
+  if(!genCanvas) return;
+  let genStyle = 'neon', genSeed = Math.random()*1e9;
+  function rng(seed){ let t = seed; return ()=>{ t += 0x6D2B79F5; let r = Math.imul(t ^ t>>>15, 1|t); r ^= r + Math.imul(r ^ r>>>7, 61|r); return ((r ^ r>>>14)>>>0)/4294967296; }; }
+  function drawGen(ctx,w,h,style,seed){
+    const R = rng(seed);
+    const hues = [265,190,320,150,20,220];
+    const baseHue = hues[Math.floor(R()*hues.length)];
+    const g = ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,`hsl(${baseHue},70%,7%)`); g.addColorStop(1,`hsl(${(baseHue+60)%360},75%,16%)`);
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    if(style==='neon'){
+      for(let i=0;i<7;i++){
+        const y = h*(.15+R()*.75), hue = (baseHue+R()*160)%360;
+        ctx.strokeStyle = `hsla(${hue},100%,68%,.9)`; ctx.lineWidth = 2+R()*3;
+        ctx.shadowColor = `hsl(${hue},100%,65%)`; ctx.shadowBlur = 22;
+        ctx.beginPath();
+        for(let x=0;x<=w;x+=8) ctx.lineTo(x, y + Math.sin(x/w*6+R()*6)*h*.05);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+    }else if(style==='aurora'){
+      for(let i=0;i<5;i++){
+        const hue = 130+R()*90, y0 = h*(.08+R()*.4);
+        const grad = ctx.createLinearGradient(0,y0,0,y0+h*.45);
+        grad.addColorStop(0,`hsla(${hue},95%,65%,.55)`); grad.addColorStop(1,'transparent');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(0,y0);
+        for(let x=0;x<=w;x+=10) ctx.lineTo(x, y0 + Math.sin(x/w*4+i)*h*.06);
+        ctx.lineTo(w,y0+h*.45); ctx.lineTo(0,y0+h*.45); ctx.closePath(); ctx.fill();
+      }
+      for(let i=0;i<160;i++){ ctx.fillStyle = `rgba(255,255,255,${.3+R()*.7})`; ctx.fillRect(R()*w,R()*h*.7,1.6,1.6); }
+    }else if(style==='waves'){
+      for(let i=0;i<9;i++){
+        const hue = (baseHue+i*14)%360;
+        ctx.fillStyle = `hsla(${hue},80%,${26+i*5}%,.75)`;
+        ctx.beginPath(); ctx.moveTo(0,h);
+        for(let x=0;x<=w;x+=8) ctx.lineTo(x, h*(.25+i*.085) + Math.sin(x/w*5+i*1.4)*h*.035);
+        ctx.lineTo(w,h); ctx.closePath(); ctx.fill();
+      }
+    }else{ // galaxy
+      for(let i=0;i<420;i++){ ctx.fillStyle = `rgba(255,255,255,${.25+R()*.75})`; const r=R()*1.9+.4; ctx.beginPath(); ctx.arc(R()*w,R()*h,r,0,7); ctx.fill(); }
+      for(let arm=0;arm<3;arm++) for(let i=0;i<130;i++){
+        const t=i/130, ang=arm*2.1+t*4.4, rad=t*w*.62;
+        const x=w/2+Math.cos(ang)*rad, y=h*.42+Math.sin(ang)*rad*.72;
+        ctx.fillStyle=`hsla(${(baseHue+t*120)%360},95%,${72-t*26}%,${.95-t*.6})`;
+        ctx.beginPath(); ctx.arc(x+(R()-.5)*22,y+(R()-.5)*22,2.4-t*1.5,0,7); ctx.fill();
+      }
+      const core=ctx.createRadialGradient(w/2,h*.42,0,w/2,h*.42,w*.3);
+      core.addColorStop(0,'rgba(255,255,255,.95)'); core.addColorStop(1,'transparent');
+      ctx.fillStyle=core; ctx.fillRect(0,0,w,h);
+    }
+  }
+  function renderGen(){ drawGen(genCanvas.getContext('2d'), genCanvas.width, genCanvas.height, genStyle, genSeed); }
+  document.querySelectorAll('#genStyles button').forEach(b=>b.addEventListener('click',()=>{
+    genStyle = b.dataset.gen;
+    document.querySelectorAll('#genStyles button').forEach(x=>x.classList.toggle('is-on',x===b));
+    renderGen();
+  }));
+  document.getElementById('genBtn')?.addEventListener('click',()=>{ genSeed = Math.random()*1e9; renderGen(); });
+  document.getElementById('genDownload')?.addEventListener('click',()=>{
+    const c = document.createElement('canvas'); c.width=1080; c.height=1920;
+    drawGen(c.getContext('2d'),1080,1920,genStyle,genSeed);
+    c.toBlob(blob=>{
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+      a.download='wallpaperhub-'+genStyle+'.jpg'; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    },'image/jpeg',.92);
+  });
+  renderGen();
+
+  const paletteInput = document.getElementById('paletteInput');
+  document.getElementById('paletteBtn')?.addEventListener('click',()=>paletteInput.click());
+  paletteInput?.addEventListener('change',()=>{
+    const file = paletteInput.files[0]; if(!file) return;
+    const img = new Image();
+    img.onload = ()=>{
+      const c=document.createElement('canvas'); const S=90;
+      c.width=S; c.height=Math.max(1,Math.round(S*img.naturalHeight/img.naturalWidth));
+      const cx=c.getContext('2d'); cx.drawImage(img,0,0,c.width,c.height);
+      const d=cx.getImageData(0,0,c.width,c.height).data;
+      const buckets=new Map();
+      for(let i=0;i<d.length;i+=16){
+        const r=Math.round(d[i]/32)*32, g=Math.round(d[i+1]/32)*32, b=Math.round(d[i+2]/32)*32;
+        const key=r+','+g+','+b;
+        const cur=buckets.get(key)||{r:0,g:0,b:0,n:0};
+        cur.r+=d[i]; cur.g+=d[i+1]; cur.b+=d[i+2]; cur.n++;
+        buckets.set(key,cur);
+      }
+      const colors=[...buckets.values()].sort((a,b)=>b.n-a.n).slice(0,6).map(v=>{
+        const hex='#'+[v.r/v.n,v.g/v.n,v.b/v.n].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+        return hex.toUpperCase();
+      });
+      const box=document.getElementById('swatches');
+      box.innerHTML='';
+      colors.forEach(hex=>{
+        const el=document.createElement('div'); el.className='sx-swatch';
+        el.innerHTML=`<i style="background:${hex}" title="انسخ ${hex}"></i><small>${hex}</small>`;
+        el.querySelector('i').addEventListener('click',async()=>{
+          try{ await navigator.clipboard.writeText(hex); }catch(e){}
+          const t=document.getElementById('studioToast');
+          if(t){ t.textContent='تم نسخ '+hex; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+        });
+        box.appendChild(el);
+      });
+      URL.revokeObjectURL(img.src);
+    };
+    img.src=URL.createObjectURL(file);
+  });
+})();
+
+/* ===== Real app picker 2026-12-21 ===== */
+function syncAppUI(){
+  const grid = document.getElementById('appCatalog');
+  if(!grid) return;
+  if(!grid.children.length){
+    APP_CATALOG.forEach(app=>{
+      const b = document.createElement('button');
+      b.type='button'; b.className='sx-appchip'; b.dataset.app=app.key;
+      b.innerHTML = `<i style="background:linear-gradient(140deg,${app.color},${app.color}bb)">${app.symbol}</i><span>${app.label}</span>`;
+      b.addEventListener('click',()=>{
+        const dock = window.__appTarget === 'dock';
+        const cur = dock ? (Array.isArray(d.dockApps) ? d.dockApps.slice() : DEFAULT_DOCK.slice())
+                         : (Array.isArray(d.apps) ? d.apps.slice() : DEFAULT_APPS.slice());
+        const idx = cur.indexOf(app.key), max = dock ? 4 : 12;
+        if(idx>=0){ if(!dock && cur.length<=1){ toast('خلي تطبيقاً واحداً على الأقل'); return; } cur.splice(idx,1); }
+        else { if(cur.length>=max){ toast(dock ? 'الدوك فيه 4 تطبيقات كحد أقصى' : 'الحد الأقصى 12 تطبيقاً'); return; } cur.push(app.key); }
+        if(dock) d.dockApps = cur; else d.apps = cur;
+        if(d.screenMode!=='home') d.screenMode='home';
+        syncAppUI(); syncUI(); commit();
+      });
+      grid.appendChild(b);
+    });
+    document.getElementById('appsReset')?.addEventListener('click',()=>{ if(window.__appTarget==='dock') d.dockApps=DEFAULT_DOCK.slice(); else d.apps=DEFAULT_APPS.slice(); syncAppUI(); commit(); });
+    document.getElementById('appsClear')?.addEventListener('click',()=>{ if(window.__appTarget==='dock'){ d.dockApps=[]; } else { d.apps=['phone']; toast('بقى الهاتف فقط، اختر تطبيقاتك'); } syncAppUI(); commit(); });
+  }
+  const dockMode = window.__appTarget === 'dock';
+  const selected = dockMode ? (Array.isArray(d.dockApps) ? d.dockApps : DEFAULT_DOCK)
+                            : (Array.isArray(d.apps) ? d.apps : DEFAULT_APPS);
+  grid.querySelectorAll('.sx-appchip').forEach(b=>{
+    const on = selected.includes(b.dataset.app);
+    b.classList.toggle('is-on',on);
+    b.setAttribute('aria-pressed',String(on));
+  });
+  const count = document.getElementById('appCount');
+  if(count) count.textContent = selected.length + ' / ' + (dockMode ? 4 : 12);
+}
+syncAppUI();
+
+/* ===== App target switch + per-app drag swap + tap grid to pick ===== */
+(function(){
+  window.__appTarget = 'screen';
+  document.querySelectorAll('#appTargetSeg button').forEach(b=>b.addEventListener('click',()=>{
+    window.__appTarget = b.dataset.appTarget;
+    document.querySelectorAll('#appTargetSeg button').forEach(x=>x.classList.toggle('is-on',x===b));
+    syncAppUI();
+  }));
+
+  function appCellAt(pt){
+    if(d.screenMode!=='home') return null;
+    const g = iconGrid(), apps = selectedApps();
+    for(let i=0;i<apps.length;i++){
+      const x=g.x+(i%g.cols)*(g.size+g.gap), y=g.y+Math.floor(i/g.cols)*g.rowStep;
+      if(pt.x>=x&&pt.x<=x+g.size&&pt.y>=y&&pt.y<=y+g.size) return {zone:'screen',index:i};
+    }
+    const dock = dockApps(), b = dockBox(), size=150;
+    const gap=(b.w-dock.length*size)/(dock.length+1);
+    for(let i=0;i<dock.length;i++){
+      const x=b.x+gap+i*(size+gap), y=b.y+(b.h-size)/2;
+      if(pt.x>=x&&pt.x<=x+size&&pt.y>=y&&pt.y<=y+size) return {zone:'dock',index:i};
+    }
+    return null;
+  }
+  let dragApp = null;
+  canvas.addEventListener('pointerdown',e=>{
+    const cell = appCellAt(cpoint(e));
+    if(cell){ dragApp = { ...cell, start:cpoint(e), moved:false }; window.__draggingApp = true; }
+  }, true);
+  canvas.addEventListener('pointermove',e=>{
+    if(!dragApp) return;
+    const pt=cpoint(e);
+    if(Math.hypot(pt.x-dragApp.start.x,pt.y-dragApp.start.y)>14) dragApp.moved=true;
+  }, true);
+  canvas.addEventListener('pointerup',e=>{
+    if(!dragApp) return;
+    const from=dragApp; dragApp=null; window.__draggingApp = false;
+    const to=appCellAt(cpoint(e));
+    if(from.moved && to && to.zone===from.zone && to.index!==from.index){
+      const list = from.zone==='dock' ? (d.dockApps=dockApps().map(a=>a.key)) : (d.apps=selectedApps().map(a=>a.key));
+      [list[from.index],list[to.index]]=[list[to.index],list[from.index]];
+      syncAppUI(); commit();
+      toast('تم تبديل مكان التطبيق');
+      e.stopImmediatePropagation();
+    } else if(!from.moved){
+      // tap on the grid/dock opens the app picker for that zone
+      window.__appTarget = from.zone;
+      document.querySelectorAll('#appTargetSeg button').forEach(x=>x.classList.toggle('is-on',x.dataset.appTarget===from.zone));
+      setTab('icons',{keepMode:true});
+      syncAppUI();
+    }
+  }, true);
 })();
