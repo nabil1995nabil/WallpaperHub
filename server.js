@@ -7809,9 +7809,9 @@ app.get("/api/museum-thumb", async (req,res)=>{
         // Rescued wallpapers are re-hosted in this repo; serve the
         // local thumbnail file directly (path is fixed-shape, no
         // user input reaches the filesystem).
-        const localMatch=String(data.thumbnail||"").match(/\/assets\/rescued\/thumbs\/(\d+)\.jpg$/);
+        const localMatch=String(data.thumbnail||"").match(/\/assets\/(rescued|neon)\/thumbs\/(\d+)\.jpg$/);
         if(localMatch){
-            const filePath=path.join(__dirname,"assets","rescued","thumbs",localMatch[1]+".jpg");
+            const filePath=path.join(__dirname,"assets",localMatch[1],"thumbs",localMatch[2]+".jpg");
             res.set("Content-Type","image/jpeg");
             res.set("Cache-Control","public, max-age=86400, s-maxage=604800, immutable");
             return res.sendFile(filePath,err=>{ if(err&&!res.headersSent) res.status(404).end(); });
