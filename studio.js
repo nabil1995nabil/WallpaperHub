@@ -838,3 +838,115 @@ if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: t
 window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render };
 initSupabase();
 })();
+
+/* ===== New studio tools 2026-12-21: wallpaper generator + palette extractor ===== */
+(function(){
+  const genCanvas = document.getElementById('genCanvas');
+  if(!genCanvas) return;
+  let genStyle = 'neon', genSeed = Math.random()*1e9;
+  function rng(seed){ let t = seed; return ()=>{ t += 0x6D2B79F5; let r = Math.imul(t ^ t>>>15, 1|t); r ^= r + Math.imul(r ^ r>>>7, 61|r); return ((r ^ r>>>14)>>>0)/4294967296; }; }
+  function drawGen(ctx,w,h,style,seed){
+    const R = rng(seed);
+    const hues = [265,190,320,150,20,220];
+    const baseHue = hues[Math.floor(R()*hues.length)];
+    const g = ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,`hsl(${baseHue},70%,7%)`); g.addColorStop(1,`hsl(${(baseHue+60)%360},75%,16%)`);
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    if(style==='neon'){
+      for(let i=0;i<7;i++){
+        const y = h*(.15+R()*.75), hue = (baseHue+R()*160)%360;
+        ctx.strokeStyle = `hsla(${hue},100%,68%,.9)`; ctx.lineWidth = 2+R()*3;
+        ctx.shadowColor = `hsl(${hue},100%,65%)`; ctx.shadowBlur = 22;
+        ctx.beginPath();
+        for(let x=0;x<=w;x+=8) ctx.lineTo(x, y + Math.sin(x/w*6+R()*6)*h*.05);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+    }else if(style==='aurora'){
+      for(let i=0;i<5;i++){
+        const hue = 130+R()*90, y0 = h*(.08+R()*.4);
+        const grad = ctx.createLinearGradient(0,y0,0,y0+h*.45);
+        grad.addColorStop(0,`hsla(${hue},95%,65%,.55)`); grad.addColorStop(1,'transparent');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(0,y0);
+        for(let x=0;x<=w;x+=10) ctx.lineTo(x, y0 + Math.sin(x/w*4+i)*h*.06);
+        ctx.lineTo(w,y0+h*.45); ctx.lineTo(0,y0+h*.45); ctx.closePath(); ctx.fill();
+      }
+      for(let i=0;i<160;i++){ ctx.fillStyle = `rgba(255,255,255,${.3+R()*.7})`; ctx.fillRect(R()*w,R()*h*.7,1.6,1.6); }
+    }else if(style==='waves'){
+      for(let i=0;i<9;i++){
+        const hue = (baseHue+i*14)%360;
+        ctx.fillStyle = `hsla(${hue},80%,${26+i*5}%,.75)`;
+        ctx.beginPath(); ctx.moveTo(0,h);
+        for(let x=0;x<=w;x+=8) ctx.lineTo(x, h*(.25+i*.085) + Math.sin(x/w*5+i*1.4)*h*.035);
+        ctx.lineTo(w,h); ctx.closePath(); ctx.fill();
+      }
+    }else{ // galaxy
+      for(let i=0;i<420;i++){ ctx.fillStyle = `rgba(255,255,255,${.25+R()*.75})`; const r=R()*1.9+.4; ctx.beginPath(); ctx.arc(R()*w,R()*h,r,0,7); ctx.fill(); }
+      for(let arm=0;arm<3;arm++) for(let i=0;i<130;i++){
+        const t=i/130, ang=arm*2.1+t*4.4, rad=t*w*.62;
+        const x=w/2+Math.cos(ang)*rad, y=h*.42+Math.sin(ang)*rad*.72;
+        ctx.fillStyle=`hsla(${(baseHue+t*120)%360},95%,${72-t*26}%,${.95-t*.6})`;
+        ctx.beginPath(); ctx.arc(x+(R()-.5)*22,y+(R()-.5)*22,2.4-t*1.5,0,7); ctx.fill();
+      }
+      const core=ctx.createRadialGradient(w/2,h*.42,0,w/2,h*.42,w*.3);
+      core.addColorStop(0,'rgba(255,255,255,.95)'); core.addColorStop(1,'transparent');
+      ctx.fillStyle=core; ctx.fillRect(0,0,w,h);
+    }
+  }
+  function renderGen(){ drawGen(genCanvas.getContext('2d'), genCanvas.width, genCanvas.height, genStyle, genSeed); }
+  document.querySelectorAll('#genStyles button').forEach(b=>b.addEventListener('click',()=>{
+    genStyle = b.dataset.gen;
+    document.querySelectorAll('#genStyles button').forEach(x=>x.classList.toggle('is-on',x===b));
+    renderGen();
+  }));
+  document.getElementById('genBtn')?.addEventListener('click',()=>{ genSeed = Math.random()*1e9; renderGen(); });
+  document.getElementById('genDownload')?.addEventListener('click',()=>{
+    const c = document.createElement('canvas'); c.width=1080; c.height=1920;
+    drawGen(c.getContext('2d'),1080,1920,genStyle,genSeed);
+    c.toBlob(blob=>{
+      const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+      a.download='wallpaperhub-'+genStyle+'.jpg'; a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    },'image/jpeg',.92);
+  });
+  renderGen();
+
+  const paletteInput = document.getElementById('paletteInput');
+  document.getElementById('paletteBtn')?.addEventListener('click',()=>paletteInput.click());
+  paletteInput?.addEventListener('change',()=>{
+    const file = paletteInput.files[0]; if(!file) return;
+    const img = new Image();
+    img.onload = ()=>{
+      const c=document.createElement('canvas'); const S=90;
+      c.width=S; c.height=Math.max(1,Math.round(S*img.naturalHeight/img.naturalWidth));
+      const cx=c.getContext('2d'); cx.drawImage(img,0,0,c.width,c.height);
+      const d=cx.getImageData(0,0,c.width,c.height).data;
+      const buckets=new Map();
+      for(let i=0;i<d.length;i+=16){
+        const r=Math.round(d[i]/32)*32, g=Math.round(d[i+1]/32)*32, b=Math.round(d[i+2]/32)*32;
+        const key=r+','+g+','+b;
+        const cur=buckets.get(key)||{r:0,g:0,b:0,n:0};
+        cur.r+=d[i]; cur.g+=d[i+1]; cur.b+=d[i+2]; cur.n++;
+        buckets.set(key,cur);
+      }
+      const colors=[...buckets.values()].sort((a,b)=>b.n-a.n).slice(0,6).map(v=>{
+        const hex='#'+[v.r/v.n,v.g/v.n,v.b/v.n].map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+        return hex.toUpperCase();
+      });
+      const box=document.getElementById('swatches');
+      box.innerHTML='';
+      colors.forEach(hex=>{
+        const el=document.createElement('div'); el.className='sx-swatch';
+        el.innerHTML=`<i style="background:${hex}" title="انسخ ${hex}"></i><small>${hex}</small>`;
+        el.querySelector('i').addEventListener('click',async()=>{
+          try{ await navigator.clipboard.writeText(hex); }catch(e){}
+          const t=document.getElementById('studioToast');
+          if(t){ t.textContent='تم نسخ '+hex; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),1800); }
+        });
+        box.appendChild(el);
+      });
+      URL.revokeObjectURL(img.src);
+    };
+    img.src=URL.createObjectURL(file);
+  });
+})();

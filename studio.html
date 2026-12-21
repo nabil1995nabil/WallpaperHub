@@ -15,7 +15,7 @@ gtag('config', 'G-YE6V0P7R13');
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261217-canvas"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261221-redesign-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 
 <script defer src="/theme.js?v=20261122-page-palettes" data-wh-global-theme-script="1"></script>
@@ -114,6 +114,49 @@ gtag('config', 'G-YE6V0P7R13');
     <button class="sx-starter sx-s-theme" id="startDesign2" type="button"><span class="sx-st-ico"><svg><use href="#i-phone"/></svg></span><span class="sx-st-copy"><small>PHONE CUSTOMIZER</small><b>تخصيص شاشة الهاتف</b><span>خلفية وساعة وأيقونات وودجات بمعاينة حيّة.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></button>
   </div>
   <ol class="sx-steps"><li><div><b>صمّم</b><span>اضبط الألوان والخلفية والساعة.</span></div></li><li><div><b>شارك</b><span>انشر الثيم برابط وحزمة كاملة.</span></div></li><li><div><b>استورد وطبّق</b><span>خذ نسخة من أي ثيم وعدّلها باسمك.</span></div></li></ol>
+</section>
+
+
+<section class="sx-section" id="newTools" aria-labelledby="newToolsTitle">
+  <div class="sx-sec-head"><div><span class="sx-kicker">أدوات جديدة</span><h2 id="newToolsTitle">اصنع أكثر</h2><p class="sx-sub">أدوات حقيقية تعمل مباشرة في متصفحك، بلا تسجيل دخول.</p></div></div>
+  <div class="sx-newtools">
+    <article class="sx-tool-card">
+      <h3>مولّد الخلفيات</h3>
+      <p>ولّد خلفية أصلية بأسلوب نيون أو شفق أو موجات، وحمّلها بدقة 1080×1920.</p>
+      <div class="sx-gen-wrap">
+        <canvas id="genCanvas" width="270" height="480"></canvas>
+        <div>
+          <div class="sx-chip-row" id="genStyles">
+            <button type="button" data-gen="neon" class="is-on">نيون</button>
+            <button type="button" data-gen="aurora">شفق</button>
+            <button type="button" data-gen="waves">موجات</button>
+            <button type="button" data-gen="galaxy">مجرة</button>
+          </div>
+          <div class="sx-chip-row">
+            <button type="button" id="genBtn">ولّد من جديد 🎲</button>
+            <button type="button" id="genDownload">تحميل 1080×1920 ↓</button>
+          </div>
+        </div>
+      </div>
+    </article>
+    <article class="sx-tool-card">
+      <h3>لوحة ألوان من صورة</h3>
+      <p>اختر أي صورة واستخرج ألوانها الأساسية. اضغط على أي لون لنسخ رمزه.</p>
+      <input id="paletteInput" type="file" accept="image/*" hidden>
+      <div class="sx-chip-row"><button type="button" id="paletteBtn">اختيار صورة</button></div>
+      <div class="sx-swatches" id="swatches"><span style="color:var(--sx-muted);font-size:13px">لم تختر صورة بعد.</span></div>
+    </article>
+    <a class="sx-tool-card" href="artguru.html" style="text-decoration:none;color:inherit">
+      <h3>ترميم وتحسين بالذكاء الاصطناعي ✦</h3>
+      <p>رمّم الصور القديمة، استعد الألوان، طبّق فلاتر وصدّر بجودة عالية في استوديو الصور الذكي.</p>
+      <span class="sx-chip-row"><button type="button" class="is-on">افتح استوديو AI</button></span>
+    </a>
+    <a class="sx-tool-card" href="explore.html" style="text-decoration:none;color:inherit">
+      <h3>متحف الخلفيات ثلاثي الأبعاد 🏛</h3>
+      <p>تجوّل داخل قاعة عرض حقيقية الأبعاد واكتشف أجمل الخلفيات معلّقة على الجدران.</p>
+      <span class="sx-chip-row"><button type="button" class="is-on">ادخل المتحف</button></span>
+    </a>
+  </div>
 </section>
 
 <section class="sx-section" id="drafts" aria-labelledby="draftTitle">
@@ -269,7 +312,7 @@ gtag('config', 'G-YE6V0P7R13');
 <div class="sx-toast" id="studioToast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px;text-align:center">يحتاج الاستوديو إلى تفعيل JavaScript.</p></noscript>
 
-<script src="studio.js?v=20261217-canvas"></script>
+<script src="studio.js?v=20261221-redesign-1"></script>
 <script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script type="module" src="/points-activity.js?v=20261120-rewards" data-wh-points-activity="1"></script>
 <script defer src="/settings-runtime.js?v=20261122-functional-v1" data-wh-settings-runtime="1"></script>
