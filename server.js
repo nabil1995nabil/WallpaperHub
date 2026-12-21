@@ -913,7 +913,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         html=replaceHeadTag(html,"link","canonical",'<link rel="canonical" href="'+canonicalUrl+'">');
         html=replaceHeadTag(html,"meta","og:url",'<meta property="og:url" content="'+canonicalUrl+'">');
     }
-    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","community","artguru.html","artguru"]);
+    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","community","artguru.html","artguru","photo-editor.html","photo-editor"]);
     const isWallpaperEditor = (requestedPage === "photo-editor.html" || requestedPage === "photo-editor") && requestedMode === "wallpaper";
     if(!isAdminPath && !isWallpaperEditor && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
@@ -7818,9 +7818,9 @@ app.get("/api/museum-thumb", async (req,res)=>{
         // Rescued wallpapers are re-hosted in this repo; serve the
         // local thumbnail file directly (path is fixed-shape, no
         // user input reaches the filesystem).
-        const localMatch=String(data.thumbnail||"").match(/\/assets\/(rescued|neon)\/thumbs\/(\d+)\.jpg$/);
+        const localMatch=String(data.thumbnail||"").match(/\/assets\/(rescued|neon|categories\/[a-z-]+)\/thumbs\/(\d+)\.jpg$/);
         if(localMatch){
-            const filePath=path.join(__dirname,"assets",localMatch[1],"thumbs",localMatch[2]+".jpg");
+            const filePath=path.join(__dirname,"assets",...localMatch[1].split("/"),"thumbs",localMatch[2]+".jpg");
             res.set("Content-Type","image/jpeg");
             res.set("Cache-Control","public, max-age=86400, s-maxage=604800, immutable");
             return res.sendFile(filePath,err=>{ if(err&&!res.headersSent) res.status(404).end(); });
