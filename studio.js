@@ -95,14 +95,20 @@ const widgetCities = { casablanca: { name: 'الدار البيضاء', lat: 33.
 const TABS = { look: { tool: 'theme', mode: 'home' }, bg: { tool: 'wallpaper', mode: 'wallpaper' }, screen: { tool: 'lock', mode: 'lock' }, icons: { tool: 'icons', mode: 'home' }, widgets: { tool: 'widget', mode: 'home' }, export: { tool: null, mode: null } };
 const TOOL_TAB = { theme: 'look', wallpaper: 'bg', lock: 'screen', icons: 'icons', widget: 'widgets' };
 const looks = [
-  { id: 'neon', name: 'ليل نيون', sub: 'بنفسجي · هندسي', palette: 'violet', preset: 'geometry', glow: 88, clockStyle: 'digital', clockColor: 'white', iconShape: 'rounded', widgets: ['clock', 'weather', 'music'], widgetShape: 'glass', subtitle: 'الليل لنا' },
-  { id: 'sunrise', name: 'شروق', sub: 'غروب · شفق', palette: 'sunset', preset: 'aurora', glow: 72, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['weather', 'calendar', 'notes'], widgetShape: 'rounded', subtitle: 'يوم جديد يبدأ' },
-  { id: 'minimal', name: 'مينيمال', sub: 'رمادي · هادئ', palette: 'mono', preset: 'minimal', glow: 38, clockStyle: 'analog', clockColor: 'white', iconShape: 'square', widgets: ['clock', 'calendar'], widgetShape: 'square', subtitle: 'بساطة' },
-  { id: 'forest', name: 'هدوء الغابة', sub: 'غابة · جبال', palette: 'forest', preset: 'mountain', glow: 56, clockStyle: 'digital', clockColor: 'auto', iconShape: 'rounded', widgets: ['weather', 'maps', 'battery'], widgetShape: 'rounded', subtitle: 'تنفّس بعمق' },
-  { id: 'deep', name: 'أعماق', sub: 'محيط · أمواج', palette: 'ocean', preset: 'waves', glow: 60, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['chrome', 'weather', 'music'], widgetShape: 'glass', subtitle: 'أعمق من السطح' },
-  { id: 'blush', name: 'وردة', sub: 'وردي · نقاط', palette: 'rose', preset: 'dots', glow: 62, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['photos', 'calendar', 'notes'], widgetShape: 'rounded', subtitle: 'لحظات جميلة' },
-  { id: 'gold', name: 'لمسة ذهب', sub: 'عنبر · خطوط', palette: 'amber', preset: 'stripes', glow: 76, clockStyle: 'digital', clockColor: 'gold', iconShape: 'rounded', widgets: ['clock', 'gmail', 'calendar'], widgetShape: 'glass', subtitle: 'فخامة هادئة' },
-  { id: 'frost', name: 'صقيع', sub: 'جليد · هندسي', palette: 'ice', preset: 'geometry', glow: 50, clockStyle: 'analog', clockColor: 'white', iconShape: 'square', widgets: ['weather', 'clock', 'battery'], widgetShape: 'glass', subtitle: 'برد منعش' }
+  { id: 'lock-moon', mode: 'lock', name: 'قمر هادئ', sub: 'قفل · ساعة عقارب ذهبية', palette: 'mono', preset: 'dots', glow: 42, clockStyle: 'analog', clockColor: 'gold', clockSize: 125, iconShape: 'rounded', widgets: [], widgetShape: 'glass', subtitle: 'ليلة هادئة' },
+  { id: 'lock-dawn', mode: 'lock', name: 'فجر القفل', sub: 'قفل · ساعة كبيرة', palette: 'sunset', preset: 'aurora', glow: 80, clockStyle: 'digital', clockColor: 'white', clockSize: 140, iconShape: 'circle', widgets: [], widgetShape: 'rounded', subtitle: 'صباح الخير' },
+  { id: 'lock-emerald', mode: 'lock', name: 'زمرد ليلي', sub: 'قفل · جبال', palette: 'emerald', preset: 'mountain', glow: 55, clockStyle: 'digital', clockColor: 'white', clockSize: 115, iconShape: 'rounded', widgets: [], widgetShape: 'glass', subtitle: 'تنفّس' },
+  { id: 'home-social', mode: 'home', name: 'اجتماعي', sub: 'رئيسية · تواصل وودجات', palette: 'violet', preset: 'aurora', glow: 85, clockStyle: 'digital', clockColor: 'white', iconShape: 'rounded', widgets: ['chrome','weather','music'], widgetShape: 'glass', widgetStyle: 'neon', subtitle: 'تواصل دائماً', apps: ['whatsapp','instagram','telegram','youtube','tiktok','facebook','x','camera','photos'], dockApps: ['phone','whatsapp','browser','camera'] },
+  { id: 'home-work', mode: 'home', name: 'إنتاجية', sub: 'رئيسية · عمل وتنظيم', palette: 'ice', preset: 'minimal', glow: 40, clockStyle: 'digital', clockColor: 'white', iconShape: 'square', widgets: ['calendar','weather','notes','battery'], widgetShape: 'rounded', widgetStyle: 'dark', subtitle: 'ركّز وأنجز', apps: ['gmail','calendar','notes','files','clock','maps','bank','calculator','settings'], dockApps: ['phone','gmail','browser','camera'] },
+  { id: 'home-fun', mode: 'home', name: 'ترفيه', sub: 'رئيسية · موسيقى وفيديو', palette: 'rose', preset: 'waves', glow: 78, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['music','photos','weather'], widgetShape: 'glass', widgetStyle: 'color', subtitle: 'استمتع بوقتك', apps: ['youtube','music','tiktok','instagram','photos','camera','store','browser','messages'], dockApps: ['phone','music','youtube','camera'] },
+  { id: 'neon', mode: 'home', name: 'ليل نيون', sub: 'بنفسجي · هندسي', palette: 'violet', preset: 'geometry', glow: 88, clockStyle: 'digital', clockColor: 'white', iconShape: 'rounded', widgets: ['clock', 'weather', 'music'], widgetShape: 'glass', subtitle: 'الليل لنا' },
+  { id: 'sunrise', mode: 'lock', name: 'شروق', sub: 'غروب · شفق', palette: 'sunset', preset: 'aurora', glow: 72, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['weather', 'calendar', 'notes'], widgetShape: 'rounded', subtitle: 'يوم جديد يبدأ' },
+  { id: 'minimal', mode: 'lock', name: 'مينيمال', sub: 'رمادي · هادئ', palette: 'mono', preset: 'minimal', glow: 38, clockStyle: 'analog', clockColor: 'white', iconShape: 'square', widgets: ['clock', 'calendar'], widgetShape: 'square', subtitle: 'بساطة' },
+  { id: 'forest', mode: 'home', name: 'هدوء الغابة', sub: 'غابة · جبال', palette: 'forest', preset: 'mountain', glow: 56, clockStyle: 'digital', clockColor: 'auto', iconShape: 'rounded', widgets: ['weather', 'maps', 'battery'], widgetShape: 'rounded', subtitle: 'تنفّس بعمق' },
+  { id: 'deep', mode: 'home', name: 'أعماق', sub: 'محيط · أمواج', palette: 'ocean', preset: 'waves', glow: 60, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['chrome', 'weather', 'music'], widgetShape: 'glass', subtitle: 'أعمق من السطح' },
+  { id: 'blush', mode: 'home', name: 'وردة', sub: 'وردي · نقاط', palette: 'rose', preset: 'dots', glow: 62, clockStyle: 'digital', clockColor: 'white', iconShape: 'circle', widgets: ['photos', 'calendar', 'notes'], widgetShape: 'rounded', subtitle: 'لحظات جميلة' },
+  { id: 'gold', mode: 'lock', name: 'لمسة ذهب', sub: 'عنبر · خطوط', palette: 'amber', preset: 'stripes', glow: 76, clockStyle: 'digital', clockColor: 'gold', iconShape: 'rounded', widgets: ['clock', 'gmail', 'calendar'], widgetShape: 'glass', subtitle: 'فخامة هادئة' },
+  { id: 'frost', mode: 'lock', name: 'صقيع', sub: 'جليد · هندسي', palette: 'ice', preset: 'geometry', glow: 50, clockStyle: 'analog', clockColor: 'white', iconShape: 'square', widgets: ['weather', 'clock', 'battery'], widgetShape: 'glass', subtitle: 'برد منعش' }
 ];
 
 /* ---------- state ---------- */
@@ -110,7 +116,7 @@ const defaults = () => ({
   tool: 'theme', palette: 'violet', customPalette: null, preset: 'aurora', title: 'لمسة بنفسجية', subtitle: 'اصنع لحظتك الخاصة',
   glow: 65, dim: 0, bgBlur: 0, bgSaturation: 100, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
   screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true, apps: DEFAULT_APPS.slice(), dockApps: DEFAULT_DOCK.slice(),
-  widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
+  widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetStyle: 'glass', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
   clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560
 });
 let d = defaults();
@@ -267,10 +273,15 @@ function drawWidgets(p, now) {
   const sc = d.widgetScale / 100; S.widgetRects = layoutWidgets();
   for (const r of S.widgetRects) {
     const radius = d.widgetShape === 'square' ? 10 : d.widgetShape === 'glass' ? Math.min(60, r.h * .34) : 34;
-    if (d.widgetShape === 'glass') { const g = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h); g.addColorStop(0, 'rgba(255,255,255,.36)'); g.addColorStop(1, 'rgba(255,255,255,.08)'); box(r.x, r.y, r.w, r.h, radius, g, 'rgba(255,255,255,.6)', 2.5); ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(r.x + radius, r.y + 7); ctx.lineTo(r.x + r.w - radius, r.y + 7); ctx.stroke(); ctx.restore(); }
+    const ws = d.widgetStyle || 'glass';
+    if (ws === 'dark') box(r.x, r.y, r.w, r.h, radius, 'rgba(10,10,24,.72)', 'rgba(255,255,255,.22)', 2);
+    else if (ws === 'light') box(r.x, r.y, r.w, r.h, radius, 'rgba(255,255,255,.92)', 'rgba(255,255,255,.9)', 2);
+    else if (ws === 'neon') { ctx.save(); ctx.shadowColor = p.c; ctx.shadowBlur = 34; box(r.x, r.y, r.w, r.h, radius, 'rgba(12,8,32,.66)', p.c, 3.5); ctx.restore(); }
+    else if (ws === 'color') { const g2 = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h); g2.addColorStop(0, p.b + 'dd'); g2.addColorStop(1, p.c + 'dd'); box(r.x, r.y, r.w, r.h, radius, g2, 'rgba(255,255,255,.5)', 2); }
+    else if (d.widgetShape === 'glass') { const g = ctx.createLinearGradient(r.x, r.y, r.x, r.y + r.h); g.addColorStop(0, 'rgba(255,255,255,.36)'); g.addColorStop(1, 'rgba(255,255,255,.08)'); box(r.x, r.y, r.w, r.h, radius, g, 'rgba(255,255,255,.6)', 2.5); ctx.save(); ctx.globalAlpha = .5; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(r.x + radius, r.y + 7); ctx.lineTo(r.x + r.w - radius, r.y + 7); ctx.stroke(); ctx.restore(); }
     else box(r.x, r.y, r.w, r.h, radius, 'rgba(255,255,255,.18)', 'rgba(255,255,255,.34)', 2);
     const v = widgetValue(r.id, now), rx = r.x + r.w - 28, wide = !!widgetById[r.id].wide;
-    ctx.save(); ctx.fillStyle = p.light; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    ctx.save(); ctx.fillStyle = (d.widgetStyle === 'light') ? '#1b1740' : p.light; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = .82; ctx.font = `700 ${25 * sc}px ${FONT}`; ctx.fillText(widgetById[r.id].name, rx, r.y + 40 * sc);
     ctx.globalAlpha = 1; ctx.font = `700 ${(v.small ? 38 : wide ? 46 : 58) * sc}px ${FONT}`; ctx.fillText(v.text, rx, r.y + r.h - (v.sub ? 56 : 34) * sc);
     if (v.sub) { ctx.globalAlpha = .78; ctx.font = `600 ${23 * sc}px ${FONT}`; ctx.fillText(v.sub, rx, r.y + r.h - 24 * sc); }
@@ -342,7 +353,7 @@ function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION
 
 /* ---------- config ---------- */
 function designConfig() {
-  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(appSpec), dockApps: dockApps().map(appSpec), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
+  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(appSpec), dockApps: dockApps().map(appSpec), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetStyle: d.widgetStyle || 'glass', widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
 }
 function sanitize(c, title) {
   c = c || {}; const o = {};
@@ -364,7 +375,7 @@ function sanitize(c, title) {
   if (!o.apps.length) o.apps = DEFAULT_APPS.slice();
   o.dockApps = Array.isArray(c.dockApps) ? [...new Set(c.dockApps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 4) : DEFAULT_DOCK.slice();
   o.widgets = Array.isArray(c.widgets) ? [...new Set(c.widgets.filter(id => widgetIds.has(id)))].slice(0, 6) : (o.tool === 'widget' ? ['chrome', 'weather', 'calendar'] : []);
-  o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
+  o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetStyle = ['glass','dark','light','neon','color'].includes(c.widgetStyle) ? c.widgetStyle : 'glass'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
   o.widgetCity = widgetCities[c.widgetCity] ? c.widgetCity : 'casablanca'; o.widgetNote = String(c.widgetNote || '').slice(0, 80);
   const num = (v, dflt) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : dflt);
   o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 980); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1560);
@@ -410,10 +421,16 @@ function buildLists() {
   [...Object.keys(palettes), 'custom'].forEach(k => { const b = el('button'); b.type = 'button'; b.dataset.palette = k; b.title = paletteLabels[k]; b.setAttribute('aria-label', 'لوحة ' + paletteLabels[k]); const p = palettes[k] || { a: '#222', b: '#555', c: '#999' }; b.style.setProperty('--g', `linear-gradient(135deg,${p.a},${p.b},${p.c})`); if (k === 'custom') b.hidden = true; row.appendChild(b); });
   const pg = $('#presetGrid'); pg.replaceChildren();
   presets.forEach(k => { const b = el('button', 'sx-preset'); b.type = 'button'; b.dataset.preset = k; const p = pal(); b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`); b.style.setProperty('--p', presetThumb[k]); b.appendChild(el('span', '', presetLabels[k])); pg.appendChild(b); });
-  const lg = $('#looksGrid'); lg.replaceChildren();
-  looks.forEach(l => { const p = palettes[l.palette], b = el('button', 'sx-look'); b.type = 'button'; b.dataset.look = l.id; b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b} 55%,${p.c})`); b.append(el('b', '', l.name), el('small', '', l.sub)); lg.appendChild(b); });
+  buildLooks();
   const wc = $('#widgetCatalog'); wc.replaceChildren();
   widgetCatalog.forEach(w => { const b = el('button', 'sx-wchip'); b.type = 'button'; b.dataset.widget = w.id; const t = el('span'); t.append(el('b', '', w.name), el('small', '', w.hint)); b.append(t, ico('plus')); wc.appendChild(b); });
+}
+function buildLooks() {
+  const lg = $('#looksGrid'); if (!lg) return; lg.replaceChildren();
+  const mode = d.screenMode === 'lock' ? 'lock' : 'home';
+  const title = $('#looksTitle');
+  if (title) title.textContent = mode === 'lock' ? 'قوالب شاشة القفل' : 'قوالب الشاشة الرئيسية';
+  looks.filter(l => (l.mode || 'home') === mode).forEach(l => { const p = palettes[l.palette], b = el('button', 'sx-look'); b.type = 'button'; b.dataset.look = l.id; b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b} 55%,${p.c})`); b.append(el('b', '', l.name), el('small', '', l.sub)); lg.appendChild(b); });
 }
 function refreshPresetThumbs() { const p = pal(); $$('#presetGrid .sx-preset').forEach(b => b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`)); }
 
@@ -422,7 +439,7 @@ function setTab(tab, o = {}) {
   if (!TABS[tab]) tab = 'look'; ui.tab = tab;
   $$('#toolRail button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   $$('#toolPanel .sx-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-  const m = TABS[tab]; if (m.tool) d.tool = m.tool; if (m.mode && !o.keepMode) d.screenMode = m.mode;
+  const m = TABS[tab]; if (m.tool) d.tool = m.tool; if (m.mode && !o.keepMode) d.screenMode = m.mode; if (tab === 'look') buildLooks();
   $('#edBody').classList.remove('is-collapsed'); $('#toolPanel').scrollTop = 0;
   const cur = $('#toolRail .is-on'); if (cur && !editor.hidden && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_e) { /* ignore */ } }
   syncUI(); render(); saveSession();
@@ -440,7 +457,7 @@ function closeEditor(fromPop) {
   if (ui.pushed && !fromPop) { ui.pushed = false; history.back(); } else { ui.pushed = false; if (!fromPop && /#(design|studioEditor)/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); }
   render();
 }
-function setMode(mode) { d.screenMode = mode; ui.sel = null; syncUI(); render(); saveSession(); }
+function setMode(mode) { d.screenMode = mode; ui.sel = null; buildLooks(); syncUI(); render(); saveSession(); }
 
 /* ---------- background image ---------- */
 function loadImage(src, cors) { return new Promise((res, rej) => { const im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error('تعذر تحميل الصورة')); im.src = src; }); }
@@ -476,7 +493,10 @@ function paletteFromImage(img) {
 
 /* ---------- looks / surprise ---------- */
 function applyLook(l) {
-  Object.assign(d, { palette: l.palette, preset: l.preset, glow: l.glow, clockStyle: l.clockStyle, clockColor: l.clockColor, iconShape: l.iconShape, widgets: l.widgets.slice(), widgetShape: l.widgetShape, subtitle: l.subtitle, clock: true });
+  Object.assign(d, { palette: l.palette, preset: l.preset, glow: l.glow, clockStyle: l.clockStyle, clockColor: l.clockColor, clockSize: l.clockSize || 100, iconShape: l.iconShape, widgets: l.widgets.slice(), widgetShape: l.widgetShape, widgetStyle: l.widgetStyle || 'glass', subtitle: l.subtitle, clock: true, screenMode: l.mode || d.screenMode });
+  if (l.apps) d.apps = l.apps.slice();
+  if (l.dockApps) d.dockApps = l.dockApps.slice();
+  syncAppUI(); buildLooks();
   syncUI(); refreshPresetThumbs(); commit(); toast('تم تطبيق قالب «' + l.name + '»'); if (d.widgets.includes('weather')) refreshWeather(true);
 }
 function surprise() {
@@ -1080,7 +1100,7 @@ syncAppUI();
   canvas.addEventListener('pointermove',e=>{
     if(!dragApp) return;
     const pt=cpoint(e);
-    if(Math.hypot(pt.x-dragApp.start.x,pt.y-dragApp.start.y)>14) dragApp.moved=true;
+    if(Math.hypot(pt.x-dragApp.start.x,pt.y-dragApp.start.y)>70) dragApp.moved=true;
   }, true);
   canvas.addEventListener('pointerup',e=>{
     if(!dragApp) return;
@@ -1092,7 +1112,7 @@ syncAppUI();
       syncAppUI(); commit();
       toast('تم تبديل مكان التطبيق');
       e.stopImmediatePropagation();
-    } else if(!from.moved){
+    } else if(!from.moved || (to && to.zone===from.zone && to.index===from.index)){
       // tap on the grid/dock opens the app picker for that zone
       window.__appTarget = from.zone;
       document.querySelectorAll('#appTargetSeg button').forEach(x=>x.classList.toggle('is-on',x.dataset.appTarget===from.zone));
@@ -1100,4 +1120,21 @@ syncAppUI();
       syncAppUI();
     }
   }, true);
+})();
+
+/* ===== Widget style picker ===== */
+(function(){
+  const seg = document.getElementById('widgetStyleSeg');
+  if(!seg) return;
+  function syncWidgetStyle(){
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('is-on', b.dataset.widgetStyle === (d.widgetStyle||'glass')));
+  }
+  seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{
+    d.widgetStyle = b.dataset.widgetStyle;
+    if(d.screenMode!=='home') d.screenMode='home';
+    syncWidgetStyle(); commit();
+  }));
+  const origSync = syncUI;
+  syncUI = function(){ origSync(); syncWidgetStyle(); };
+  syncWidgetStyle();
 })();
