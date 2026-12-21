@@ -7806,6 +7806,16 @@ app.get("/api/museum-thumb", async (req,res)=>{
         const {data,error}=await supabase.from("wallpapers")
             .select("thumbnail,image").eq("id",id).maybeSingle();
         if(error||!data) return res.status(404).end();
+        // Rescued wallpapers are re-hosted in this repo; serve the
+        // local thumbnail file directly (path is fixed-shape, no
+        // user input reaches the filesystem).
+        const localMatch=String(data.thumbnail||"").match(/\/assets\/rescued\/thumbs\/(\d+)\.jpg$/);
+        if(localMatch){
+            const filePath=path.join(__dirname,"assets","rescued","thumbs",localMatch[1]+".jpg");
+            res.set("Content-Type","image/jpeg");
+            res.set("Cache-Control","public, max-age=86400, s-maxage=604800, immutable");
+            return res.sendFile(filePath,err=>{ if(err&&!res.headersSent) res.status(404).end(); });
+        }
         const thumb=smallThumbUrl(data.thumbnail||data.image||"",512);
         if(!thumb) return res.status(404).end();
         const upstream=await fetch(thumb,{signal:AbortSignal.timeout(10000)});
