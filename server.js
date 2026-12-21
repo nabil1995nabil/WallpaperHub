@@ -6,6 +6,7 @@
 const exifParser = require("exif-parser");
 const registerWallpaperHubMcp = require("./wallpaperhub-mcp");
 const {validatePushSubscription} = require("./src/push-validation");
+const {extractColorsForUrl} = require("./src/wallpaper-colors");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -7786,6 +7787,40 @@ app.get(
     }
 );
 
+
+
+// Color search: compute + persist dominant colors for wallpapers that
+// don't have them yet. IDs come from the client, image URLs only from
+// our own DB rows, fetches restricted to known image CDNs.
+app.post("/api/wallpaper-colors", async (req,res)=>{
+    try{
+        const ids=[...new Set((Array.isArray(req.body?.ids)?req.body.ids:[])
+            .map(Number).filter(id=>Number.isInteger(id)&&id>0))].slice(0,60);
+        if(!ids.length) return res.json({colors:{}});
+        const {data,error}=await supabase.from("wallpapers")
+            .select("id,thumbnail,image,colors").in("id",ids);
+        if(error) throw error;
+        const result={};
+        const rows=Array.isArray(data)?data:[];
+        await Promise.all(rows.map(async row=>{
+            if(Array.isArray(row.colors)&&row.colors.length){
+                result[row.id]=row.colors; return;
+            }
+            try{
+                const colors=await extractColorsForUrl(row.thumbnail||row.image||"");
+                if(colors.length){
+                    result[row.id]=colors;
+                    await supabase.from("wallpapers").update({colors}).eq("id",row.id);
+                }
+            }catch(_e){ /* leave uncolored; client retries later */ }
+        }));
+        res.set("Cache-Control","no-store");
+        return res.json({colors:result});
+    }catch(error){
+        console.error("WALLPAPER COLORS ERROR:",error?.message||error);
+        return res.status(500).json({colors:{}});
+    }
+});
 
 // ======================================
 // Wallpapers API
