@@ -4,7 +4,7 @@
 
 const API_URL = "/api/wallpapers";
 
-function optimizeGalleryThumbnailUrl(value, width = 460) {
+function optimizeGalleryThumbnailUrl(value, width = 360) {
     const original = String(value || "").trim();
     if (!original) return original;
     try {
@@ -17,7 +17,7 @@ function optimizeGalleryThumbnailUrl(value, width = 460) {
             if (url.searchParams.has("tr") || url.pathname.includes("/tr:")) return original;
             const parts = url.pathname.split("/").filter(Boolean);
             if (parts.length < 2) return original;
-            parts.splice(1, 0, "tr:w-460,q-78,f-auto");
+            parts.splice(1, 0, "tr:w-360,q-75,f-auto");
             url.pathname = "/" + parts.join("/");
             return url.href;
         }
@@ -25,7 +25,7 @@ function optimizeGalleryThumbnailUrl(value, width = 460) {
         if (host === "cdn.dbbyte.com") {
             url.searchParams.set("w", String(width));
             url.searchParams.set("f", "webp");
-            url.searchParams.set("q", "78");
+            url.searchParams.set("q", "75");
             return url.href;
         }
 
@@ -530,6 +530,87 @@ async function filterByCurrentWeather(){
     }finally{if(button) button.disabled=false;}
 }
 
+
+// ============================
+// البحث بالألوان
+// ============================
+let currentColor = "all";
+const COLOR_LABELS = {red:"أحمر",orange:"برتقالي",yellow:"أصفر",green:"أخضر",teal:"سماوي",blue:"أزرق",purple:"بنفسجي",pink:"وردي",brown:"بني",black:"أسود",white:"أبيض",gray:"رمادي"};
+
+function colorBucket(hex){
+    const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||"").trim());
+    if(!m) return null;
+    const n=parseInt(m[1],16);
+    const r=(n>>16)/255, g=((n>>8)&255)/255, b=(n&255)/255;
+    const max=Math.max(r,g,b), min=Math.min(r,g,b), l=(max+min)/2;
+    if(l<=0.07) return "black";
+    if(l>=0.93) return "white";
+    const d=max-min;
+    const sat=d===0?0:d/(1-Math.abs(2*l-1));
+    if(sat<0.12) return l<0.18?"black":(l>0.85?"white":"gray");
+    let h;
+    if(max===r) h=((g-b)/d)%6;
+    else if(max===g) h=(b-r)/d+2;
+    else h=(r-g)/d+4;
+    h*=60; if(h<0) h+=360;
+    if(h<15||h>=345) return (l<0.32&&sat<0.55)?"brown":"red";
+    if(h<45) return (l<0.35&&sat<0.6)?"brown":"orange";
+    if(h<70) return "yellow";
+    if(h<160) return "green";
+    if(h<195) return "teal";
+    if(h<255) return "blue";
+    if(h<290) return "purple";
+    return "pink";
+}
+function wallpaperMatchesColor(wallpaper,color){
+    const colors=Array.isArray(wallpaper?.colors)?wallpaper.colors:[];
+    return colors.slice(0,4).some(hex=>colorBucket(hex)===color);
+}
+async function ensureWallpaperColors(onProgress){
+    const missing=allWallpapers.filter(w=>!(Array.isArray(w.colors)&&w.colors.length));
+    for(let i=0;i<missing.length;i+=60){
+        const batch=missing.slice(i,i+60);
+        try{
+            const response=await fetch("/api/wallpaper-colors",{
+                method:"POST",
+                headers:{"Content-Type":"application/json",Accept:"application/json"},
+                body:JSON.stringify({ids:batch.map(w=>w.id)})
+            });
+            if(response.ok){
+                const data=await response.json();
+                const map=data?.colors||{};
+                batch.forEach(w=>{ if(Array.isArray(map[w.id])) w.colors=map[w.id]; });
+            }
+        }catch(_e){ /* keep going; uncolored items just won't match */ }
+        onProgress?.(Math.min(i+60,missing.length),missing.length);
+    }
+}
+async function selectColor(color){
+    currentColor=color;
+    document.querySelectorAll(".color-dot").forEach(btn=>
+        btn.classList.toggle("active",btn.dataset.color===color));
+    const status=document.getElementById("colorStatus");
+    if(color==="all"){
+        if(status) status.textContent="";
+        applyFilters();
+        return;
+    }
+    if(status) status.textContent="كنجهزو الألوان…";
+    try{
+        if(wallpaperHasMore){ await ensureAllWallpapersLoaded(); preparePage(); }
+        await ensureWallpaperColors((done,total)=>{
+            if(status&&total) status.textContent=`كنحللو ألوان الخلفيات… ${done}/${total}`;
+        });
+    }catch(error){
+        console.warn("COLOR SEARCH ERROR:",error?.message||error);
+    }
+    if(status) status.textContent="";
+    pageTitle.textContent=`خلفيات باللون ${COLOR_LABELS[color]||""}`;
+    applyFilters();
+}
+document.querySelectorAll(".color-dot").forEach(btn=>
+    btn.addEventListener("click",()=>void selectColor(btn.dataset.color||"all")));
+
 function buildFilteredWallpaperList(source=pageWallpapers){
     let results=[...source];
     const search=normalizeText(searchInput?.value||"");
@@ -576,6 +657,9 @@ function buildFilteredWallpaperList(source=pageWallpapers){
         results=results.filter(wallpaper=>wallpaperMatchesWeather(wallpaper,weatherType));
     }else if(currentFilter!=="all"){
         results=results.filter(wallpaper=>categoryMatches(wallpaper,currentFilter));
+    }
+    if(currentColor!=="all"){
+        results=results.filter(wallpaper=>wallpaperMatchesColor(wallpaper,currentColor));
     }
     applySort(results);
     return results;

@@ -540,3 +540,34 @@ button:focus-visible,input:focus-visible,select:focus-visible{
 .load-more-spinner[hidden]{display:none!important}
 .load-more-sentinel[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.load-more-spinner{animation:none}}
+
+/* ===== Color search palette ===== */
+.colors-wrap{margin:4px 12px 10px;padding:12px;border:1px solid #e5e8f2;border-radius:19px;background:#fff}
+.colors-head{display:flex;align-items:center;gap:7px;margin-bottom:10px;color:#2a3350}
+.colors-head .material-icons{color:#7c3aed;font-size:20px}
+.colors-head strong{font-size:13px}
+.color-status{margin-inline-start:auto;font-size:11px;color:#78849a}
+.colors-row{display:flex;gap:9px;overflow-x:auto;padding:3px 1px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.colors-row::-webkit-scrollbar{display:none}
+.color-dot{flex:0 0 auto;width:36px;height:36px;border-radius:50%;cursor:pointer;
+    background:var(--dot,#f1f3f8);border:2px solid #e3e7f0;
+    display:flex;align-items:center;justify-content:center;color:#78849a;
+    transition:transform .15s ease,border-color .15s ease}
+.color-dot .material-icons{font-size:18px}
+.color-dot:active{transform:scale(.92)}
+.color-dot.active{border-color:#5a63f2;box-shadow:0 0 0 3px rgba(90,99,242,.22);transform:scale(1.08)}
+
+/* ===== Scroll performance (2026-12-21) =====
+   Kill per-card blur/shadow/layers: hundreds of cards each with
+   backdrop-filter + shadow + will-change was the main jank source. */
+.header{backdrop-filter:none;-webkit-backdrop-filter:none;background:#fff}
+.wallpaper-card{
+    box-shadow:none;
+    content-visibility:auto;
+    contain-intrinsic-size:auto 180px;
+}
+.wallpaper-card:hover{box-shadow:none}
+.quality-badge,.card-favorite{backdrop-filter:none;-webkit-backdrop-filter:none}
+html{scroll-behavior:auto}
+body{overscroll-behavior-y:auto}
+.wallpapers-grid{-webkit-overflow-scrolling:touch}

@@ -11,9 +11,8 @@
 <meta property="og:description" content="استكشف مكتبة خلفيات الهاتف على WallpaperHub وابحث حسب الفئة والنمط والجودة.">
 <meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/all-wallpapers.html">
 <title>الخلفيات | WallpaperHub</title>
-<link rel="stylesheet" href="all-wallpapers.css?v=20261213-progressive-scroll-1">
+<link rel="stylesheet" href="all-wallpapers.css?v=20261221-color-perf-1">
 <link rel="stylesheet" href="bottom-nav.css?v=20261214-responsive-system-1">
-<link rel="stylesheet" href="effects.css">
 <link rel="stylesheet" href="css/theme.css">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="/assets/logo/wallpaperhub-w-logo.svg">
@@ -85,6 +84,30 @@
         <button class="filter-btn" data-filter="other" type="button">✨ قسم أخرى</button>
         <button class="filter-btn" data-filter="downloads" type="button">📥 الأكثر تحميلاً</button>
         <button class="filter-btn" data-filter="rating" type="button">⭐ الأعلى تقييماً</button>
+    </div>
+</section>
+
+
+<section class="colors-wrap" aria-label="البحث بالألوان">
+    <div class="colors-head">
+        <span class="material-icons">palette</span>
+        <strong>ابحث باللون</strong>
+        <span id="colorStatus" class="color-status" aria-live="polite"></span>
+    </div>
+    <div class="colors-row" id="colorsRow">
+        <button class="color-dot active" type="button" data-color="all" aria-label="كل الألوان" title="الكل"><span class="material-icons">close</span></button>
+        <button class="color-dot" type="button" data-color="red" style="--dot:#e53935" aria-label="أحمر" title="أحمر"></button>
+        <button class="color-dot" type="button" data-color="orange" style="--dot:#fb8c00" aria-label="برتقالي" title="برتقالي"></button>
+        <button class="color-dot" type="button" data-color="yellow" style="--dot:#fdd835" aria-label="أصفر" title="أصفر"></button>
+        <button class="color-dot" type="button" data-color="green" style="--dot:#43a047" aria-label="أخضر" title="أخضر"></button>
+        <button class="color-dot" type="button" data-color="teal" style="--dot:#00acc1" aria-label="سماوي مخضر" title="سماوي"></button>
+        <button class="color-dot" type="button" data-color="blue" style="--dot:#1e88e5" aria-label="أزرق" title="أزرق"></button>
+        <button class="color-dot" type="button" data-color="purple" style="--dot:#8e24aa" aria-label="بنفسجي" title="بنفسجي"></button>
+        <button class="color-dot" type="button" data-color="pink" style="--dot:#ec407a" aria-label="وردي" title="وردي"></button>
+        <button class="color-dot" type="button" data-color="brown" style="--dot:#795548" aria-label="بني" title="بني"></button>
+        <button class="color-dot" type="button" data-color="black" style="--dot:#111318" aria-label="أسود" title="أسود"></button>
+        <button class="color-dot" type="button" data-color="white" style="--dot:#ffffff" aria-label="أبيض" title="أبيض"></button>
+        <button class="color-dot" type="button" data-color="gray" style="--dot:#9e9e9e" aria-label="رمادي" title="رمادي"></button>
     </div>
 </section>
 
@@ -197,7 +220,7 @@
 
 <div id="bottomNav"></div>
 
-<script src="all-wallpapers.js?v=20261213-progressive-scroll-1"></script>
+<script src="all-wallpapers.js?v=20261221-color-perf-1"></script>
 <script src="effects.js"></script>
 <script src="js/performance-engine.js"></script>
 <script src="theme.js"></script>
