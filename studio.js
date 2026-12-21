@@ -1138,3 +1138,29 @@ syncAppUI();
   syncUI = function(){ origSync(); syncWidgetStyle(); };
   syncWidgetStyle();
 })();
+
+/* ===== Reliable app-picker opening: buttons + whole-box tap ===== */
+(function(){
+  function openPicker(zone){
+    window.__appTarget = zone;
+    document.querySelectorAll('#appTargetSeg button').forEach(x=>x.classList.toggle('is-on',x.dataset.appTarget===zone));
+    if(d.screenMode!=='home') d.screenMode='home';
+    setTab('icons',{keepMode:true});
+    syncAppUI();
+    toast(zone==='dock' ? 'اختر تطبيقات الدوك السفلي' : 'اختر تطبيقات الشاشة');
+  }
+  document.getElementById('pickAppsBtn')?.addEventListener('click',()=>openPicker('screen'));
+  document.getElementById('pickDockBtn')?.addEventListener('click',()=>openPicker('dock'));
+  let downAt=null;
+  canvas.addEventListener('pointerdown',e=>{ downAt={x:e.clientX,y:e.clientY}; });
+  canvas.addEventListener('click',e=>{
+    if(d.screenMode!=='home') return;
+    if(downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>24) return; // was a drag
+    const pt=cpoint(e), g=iconGrid();
+    const inGrid = pt.x>=g.x-30 && pt.x<=g.x+g.w+30 && pt.y>=g.y-30 && pt.y<=g.y+g.h+30;
+    const b=dockBox();
+    const inDock = pt.x>=b.x && pt.x<=b.x+b.w && pt.y>=b.y && pt.y<=b.y+b.h;
+    if(inDock) openPicker('dock');
+    else if(inGrid) openPicker('screen');
+  });
+})();
