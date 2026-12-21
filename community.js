@@ -1661,7 +1661,7 @@ function updateProfileCard(){
 
 function updateMessageCount(){
   const count = feed.querySelectorAll('.message-row').length;
-  $('#statMessages').textContent = String(count);
+  const statNode=$('#statMessages'); if(statNode) statNode.textContent=String(count);
 }
 
 function createFollowButton(member, extraClass=''){
@@ -1814,7 +1814,7 @@ async function loadMembers(){
     membersCache = Array.isArray(result.members) ? result.members : [];
     memberFollowState.clear();
 
-    $('#statMembers').textContent = String(membersCache.length);
+    const statMembersNode=$('#statMembers'); if(statMembersNode) statMembersNode.textContent=String(membersCache.length);
 
     preview.innerHTML = '';
     membersCache.slice(0,5).forEach(member => {
