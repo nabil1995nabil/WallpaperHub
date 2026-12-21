@@ -334,7 +334,7 @@ supabase.auth.onAuthStateChange((_event, session)=>{
 
 async function loadDashboard(){
   try{
-    const response = await fetch("/api/wallpapers", { cache:"no-store" });
+    const response = await fetch("/api/wallpapers?includeBroken=1", { cache:"no-store" });
     if(!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     wallpapers = Array.isArray(data) ? data : [];

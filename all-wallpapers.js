@@ -843,8 +843,9 @@ function createWallpaperCard(wallpaper,index){
     image.sizes="(max-width: 600px) 48vw, (max-width: 900px) 31vw, 22vw";
     if("fetchPriority" in image) image.fetchPriority=index===0?"high":(index<4?"auto":"low");
     image.addEventListener("error",()=>{
-        image.src="/assets/logo/wallpaperhub-w-logo.svg";
-        image.classList.add("image-error");
+        // A wallpaper whose file is gone should disappear, not sit
+        // in the grid as a broken/logo card.
+        card.remove();
     },{once:true});
 
     const qualityBadge=document.createElement("span");

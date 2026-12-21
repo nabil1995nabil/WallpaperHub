@@ -74,7 +74,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 18000);
     try {
-      const response = await fetch(API + "?limit=" + PAGE_SIZE + "&offset=" + offset, {
+      const response = await fetch(API + "?limit=" + PAGE_SIZE + "&offset=" + offset + "&includeBroken=1", {
         cache:"no-store",
         signal:controller.signal
       });

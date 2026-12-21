@@ -281,17 +281,40 @@ function hangPainting(item, side, index, spacing, W) {
 
 /* ---------- load artworks ---------- */
 async function fetchArtworks() {
-  const res = await fetch("/api/wallpapers?limit=28&offset=0&sort=downloads",
+  // Ask for extra candidates so a wallpaper whose file disappeared
+  // can be skipped instead of hanging as a blank painting.
+  const res = await fetch("/api/wallpapers?limit=60&offset=0&sort=downloads",
     { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error("api " + res.status);
   const data = await res.json();
   return Array.isArray(data) ? data.filter(w => w && w.id) : [];
 }
 
+function thumbLoads(item) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = `/api/museum-thumb?id=${encodeURIComponent(item.id)}`;
+  });
+}
+
+async function pickWorkingArtworks(candidates, wanted = 28) {
+  const picked = [];
+  for (let i = 0; i < candidates.length && picked.length < wanted; i += 7) {
+    const batch = candidates.slice(i, i + 7);
+    const ok = await Promise.all(batch.map(thumbLoads));
+    batch.forEach((item, j) => {
+      if (ok[j] && picked.length < wanted) picked.push(item);
+    });
+  }
+  return picked;
+}
+
 async function init() {
   let items = [];
   try {
-    items = await fetchArtworks();
+    items = await pickWorkingArtworks(await fetchArtworks());
   } catch (e) {
     loadingText.textContent = "تعذر تحميل اللوحات. تحقق من الاتصال وأعد التحميل.";
     return;

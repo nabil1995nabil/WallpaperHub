@@ -7,6 +7,7 @@ const exifParser = require("exif-parser");
 const registerWallpaperHubMcp = require("./wallpaperhub-mcp");
 const {validatePushSubscription} = require("./src/push-validation");
 const {extractColorsForUrl, smallThumbUrl} = require("./src/wallpaper-colors");
+const {isBrokenWallpaperId} = require("./src/broken-wallpapers");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -5512,14 +5513,20 @@ function wallpaperToDb(w){
     };
 }
 
-async function getWallpapersFromSupabase(){
+async function getWallpapersFromSupabase(includeBroken = false){
     const { data, error } = await supabase
         .from("wallpapers")
         .select("*")
         .order("id", { ascending: true });
 
     if(error) throw error;
-    return (data || []).map(wallpaperFromDb);
+    const wallpapers = (data || []).map(wallpaperFromDb);
+    // Hide wallpapers whose image file is gone from its CDN (see
+    // src/broken-wallpapers.js). Rows stay in the database; admin
+    // screens can pass includeBroken to manage or restore them.
+    return includeBroken
+        ? wallpapers
+        : wallpapers.filter(w => !isBrokenWallpaperId(w.id));
 }
 
 async function getWallpaperFromSupabase(id){
@@ -7862,8 +7869,10 @@ app.get(
                 Object.prototype.hasOwnProperty.call(req.query, "limit") ||
                 Object.prototype.hasOwnProperty.call(req.query, "offset");
 
+            const includeBroken = String(req.query.includeBroken || "") === "1";
+
             if(!hasPagination){
-                const wallpapers = await getWallpapersFromSupabase();
+                const wallpapers = await getWallpapersFromSupabase(includeBroken);
                 // The public wallpaper feed changes frequently; keep CDN cache short.
                 res.set("Cache-Control","public, max-age=0, s-maxage=15, stale-while-revalidate=45");
                 return res.json(wallpapers);
@@ -7883,43 +7892,39 @@ app.get(
             // the gallery and homepage to request ranked lists without loading
             // the entire wallpaper table into the browser.
             const sortKey = String(req.query.sort || "latest").trim().toLowerCase();
-            const sortColumns = {
+            const sortFields = {
                 latest: "id",
                 downloads: "downloads",
                 likes: "likes",
                 rating: "rating"
             };
-            const sortColumn = sortColumns[sortKey] || "id";
+            const sortField = sortFields[sortKey] || "id";
             const filterKey = String(req.query.filter || "").trim().toLowerCase();
 
-            let wallpaperQuery = supabase
-                .from("wallpapers")
-                .select("*")
-                .order(sortColumn, { ascending: false });
-
-            if (sortColumn !== "id") {
-                wallpaperQuery = wallpaperQuery.order("id", { ascending: false });
-            }
+            // Filter/sort in memory so broken wallpapers (missing CDN
+            // files) can be excluded without breaking pagination.
+            // The catalog is small (~1k rows) and this response is
+            // CDN-cached briefly, like the unpaginated feed above.
+            let rows = await getWallpapersFromSupabase(includeBroken);
 
             if (filterKey === "popular") {
-                wallpaperQuery = wallpaperQuery.eq("popular", true);
+                rows = rows.filter(w => w.popular);
             } else if (filterKey === "downloaded") {
-                wallpaperQuery = wallpaperQuery.gt("downloads", 0);
+                rows = rows.filter(w => w.downloads > 0);
             } else if (filterKey === "liked") {
-                wallpaperQuery = wallpaperQuery.gt("likes", 0);
+                rows = rows.filter(w => w.likes > 0);
             } else if (filterKey === "picks") {
-                wallpaperQuery = wallpaperQuery.eq("wallpaperhub_pick", true);
+                rows = rows.filter(w => w.isWallpaperHubPick);
             }
 
-            // Fetch one extra record to determine whether another page exists.
-            const { data, error } = await wallpaperQuery.range(offset, offset + limit);
+            rows.sort((a, b) =>
+                (Number(b[sortField] || 0) - Number(a[sortField] || 0)) ||
+                (Number(b.id || 0) - Number(a.id || 0))
+            );
 
-            if(error) throw error;
-
-            const rows = Array.isArray(data) ? data : [];
-            const hasMore = rows.length > limit;
-            const pageRows = hasMore ? rows.slice(0, limit) : rows;
-            const wallpapers = pageRows.map(wallpaperFromDb);
+            const pageRows = rows.slice(offset, offset + limit);
+            const hasMore = offset + pageRows.length < rows.length;
+            const wallpapers = pageRows;
 
             res.set("X-Has-More", hasMore ? "1" : "0");
             res.set("X-Next-Offset", String(offset + pageRows.length));
@@ -8378,53 +8383,29 @@ const HOME_CATEGORY_KEYS = [
 
 app.get("/api/categories", async (req, res) => {
     try {
-        // نستخدم count=exact مع limit=1 لكل قسم حتى نحصل على العدد
-        // الحقيقي بدون تحميل جميع الخلفيات إلى المتصفح.
-        const categoryResults = await Promise.all(
-            HOME_CATEGORY_KEYS.map(async (category) => {
-                const { data, count, error } = await supabase
-                    .from("wallpapers")
-                    .select("id,thumbnail,image", { count: "exact" })
-                    .eq("category", category)
-                    .order("id", { ascending: false })
-                    .limit(1);
+        // Counts and previews come from the visible catalog only, so
+        // broken wallpapers (missing CDN files) are not counted and
+        // never used as a category preview.
+        const wallpapers = await getWallpapersFromSupabase();
+        const previewOf = (list) => {
+            const latest = list.reduce(
+                (best, w) => (!best || Number(w.id) > Number(best.id) ? w : best),
+                null
+            );
+            return latest
+                ? { id: Number(latest.id), thumbnail: latest.thumbnail || "", image: latest.image || "" }
+                : null;
+        };
 
-                if (error) throw error;
-
-                const preview = Array.isArray(data) && data[0]
-                    ? {
-                        id: Number(data[0].id),
-                        thumbnail: data[0].thumbnail || "",
-                        image: data[0].image || ""
-                    }
-                    : null;
-
-                return {
-                    key: category,
-                    count: Number(count || 0),
-                    preview
-                };
-            })
-        );
-
-        const allResult = await supabase
-            .from("wallpapers")
-            .select("id,thumbnail,image", { count: "exact" })
-            .order("id", { ascending: false })
-            .limit(1);
-
-        if (allResult.error) throw allResult.error;
+        const categoryResults = HOME_CATEGORY_KEYS.map((category) => {
+            const list = wallpapers.filter(w => w.category === category);
+            return { key: category, count: list.length, preview: previewOf(list) };
+        });
 
         const allCategory = {
             key: "all",
-            count: Number(allResult.count || 0),
-            preview: Array.isArray(allResult.data) && allResult.data[0]
-                ? {
-                    id: Number(allResult.data[0].id),
-                    thumbnail: allResult.data[0].thumbnail || "",
-                    image: allResult.data[0].image || ""
-                }
-                : null
+            count: wallpapers.length,
+            preview: previewOf(wallpapers)
         };
 
         return res.json({
@@ -17473,12 +17454,11 @@ app.get("/api/virtual-gallery", async(req,res)=>{
     try{
         const limit=Math.min(Math.max(Number.parseInt(req.query.limit,10)||9,1),24);
         const offset=Math.max(Number.parseInt(req.query.offset,10)||0,0);
-        const {data,error}=await supabase.from("wallpapers")
-            .select("id,title,category,thumbnail,image,resolution,author,type,animated,is_360")
-            .order("id",{ascending:false})
-            .range(offset,offset+limit-1);
-        if(error) throw error;
-        const items=(data||[]).map(row=>{
+        // Visible catalog only (broken CDN files excluded), newest first.
+        const catalog=(await getWallpapersFromSupabase())
+            .sort((a,b)=>Number(b.id||0)-Number(a.id||0));
+        const data=catalog.slice(offset,offset+limit);
+        const items=data.map(row=>{
             const image=whSafePublicImageUrl(row.thumbnail)||whSafePublicImageUrl(row.image);
             return image ? {
                 id:Number(row.id),
@@ -17488,11 +17468,11 @@ app.get("/api/virtual-gallery", async(req,res)=>{
                 resolution:String(row.resolution||"").slice(0,40),
                 author:String(row.author||"WallpaperHub").slice(0,100),
                 animated:Boolean(row.animated),
-                is360:Boolean(row.is_360)
+                is360:Boolean(row.is360)
             } : null;
         }).filter(Boolean);
         res.set("Cache-Control","public, max-age=0, s-maxage=60, stale-while-revalidate=180");
-        return res.json({success:true,items,hasMore:(data||[]).length===limit,nextOffset:offset+(data||[]).length});
+        return res.json({success:true,items,hasMore:offset+data.length<catalog.length,nextOffset:offset+data.length});
     }catch(error){
         console.error("VIRTUAL GALLERY API ERROR:",error?.message||error);
         return res.status(500).json({success:false,message:"تعذر تحميل المعرض الافتراضي.",items:[]});
