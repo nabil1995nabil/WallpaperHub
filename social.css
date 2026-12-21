@@ -890,3 +890,25 @@ html.dark body.social-page .post-action.active[data-act="like"],
 body.social-page.dark .post-action.active[data-act="like"]{color:#f08b9a!important}
 html.dark body.social-page .post-action.active[data-act="save"],
 body.social-page.dark .post-action.active[data-act="save"]{color:#b2bcff!important}
+
+/* feed upgrades 2026-12-21 */
+.feed-tools{position:sticky;top:64px;z-index:20;background:var(--surface,#fff);border:1px solid #e6eaf2;border-radius:18px;padding:12px;margin-bottom:14px;box-shadow:0 10px 30px rgba(15,23,42,.06)}
+.feed-search{display:flex;align-items:center;gap:8px;background:#f1f4f9;border-radius:999px;padding:10px 16px;color:#64748b}
+.feed-search input{flex:1;border:0;background:none;outline:0;font:inherit;color:#0f172a}
+.feed-filters{display:flex;gap:7px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.feed-filters::-webkit-scrollbar{display:none}
+.feed-filters button{flex:none;padding:8px 18px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;font-weight:800;font-size:13px;color:#475569;cursor:pointer}
+.feed-filters button.active{background:linear-gradient(135deg,#6db81f,#3f8f5f);color:#fff;border-color:transparent}
+.feed-trends{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12.5px;color:#64748b}
+.feed-trends button{border:0;background:#eef6e6;color:#3f7a1e;border-radius:999px;padding:5px 12px;font-weight:800;cursor:pointer}
+.post-card{border-radius:20px!important;box-shadow:0 8px 28px rgba(15,23,42,.06)}
+.post-media{border-radius:14px}
+.heart-burst{position:absolute;inset:0;display:grid;place-items:center;font-size:96px;pointer-events:none;animation:heartPop .8s ease forwards;z-index:5}
+@keyframes heartPop{0%{transform:scale(.3);opacity:0}35%{transform:scale(1.15);opacity:1}100%{transform:scale(1) translateY(-30px);opacity:0}}
+.back-to-top{position:fixed;bottom:92px;inset-inline-end:16px;width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#6db81f,#3f8f5f);color:#fff;display:grid;place-items:center;box-shadow:0 12px 28px rgba(63,143,95,.4);opacity:0;pointer-events:none;transition:.25s;z-index:60;cursor:pointer}
+.back-to-top.show{opacity:1;pointer-events:auto}
+@media(prefers-color-scheme:dark){
+ .feed-tools{background:#161a22;border-color:#262c3a}
+ .feed-search{background:#1f2531}.feed-search input{color:#f1f5f9}
+ .feed-filters button{background:#1f2531;border-color:#2c3444;color:#cbd5e1}
+}

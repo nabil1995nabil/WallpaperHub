@@ -1923,6 +1923,89 @@
     }
   }
 
+
+  /* ===== Feed upgrades 2026-12-21: search, filters, share, double-tap like, trends ===== */
+  (function feedUpgrades(){
+    const feedEl=document.getElementById('feed'); if(!feedEl) return;
+    const bar=document.createElement('div'); bar.className='feed-tools';
+    bar.innerHTML='<label class="feed-search"><span class="material-icons-round">search</span><input id="feedSearch" type="search" placeholder="ابحث في المنشورات أو الأعضاء أو #وسم"></label>'+
+      '<div class="feed-filters" role="group" aria-label="تصفية المنشورات">'+
+      [['all','الكل'],['media','بالصور'],['poll','تصويت'],['saved','المحفوظة']].map(([k,l],i)=>'<button type="button" data-feed-filter="'+k+'" class="'+(i===0?'active':'')+'">'+l+'</button>').join('')+'</div>'+
+      '<div class="feed-trends" id="feedTrends" hidden></div>';
+    feedEl.parentNode.insertBefore(bar,feedEl);
+    let filter='all',query='';
+    function apply(){
+      let visible=0;
+      feedEl.querySelectorAll('.post-card').forEach(card=>{
+        const text=card.textContent.toLowerCase();
+        const isPoll=card.classList.contains('is-poll-post');
+        const hasMedia=!!card.querySelector('.post-media');
+        const isSaved=!!card.querySelector('[data-act="save"].active');
+        let show=true;
+        if(filter==='media')show=hasMedia;
+        if(filter==='poll')show=isPoll;
+        if(filter==='saved')show=isSaved;
+        if(query&&!text.includes(query))show=false;
+        card.style.display=show?'':'none'; if(show)visible++;
+      });
+      let empty=feedEl.querySelector('.feed-filter-empty');
+      if(!visible&&feedEl.querySelector('.post-card')){
+        if(!empty){empty=document.createElement('div');empty.className='feed-state feed-filter-empty';empty.textContent='لا توجد منشورات مطابقة لبحثك';feedEl.appendChild(empty)}
+        empty.style.display='';
+      }else if(empty)empty.style.display='none';
+      // trending hashtags
+      const tags={};
+      feedEl.querySelectorAll('.post-text').forEach(t=>{(t.textContent.match(/#[\p{L}\p{N}_]+/gu)||[]).forEach(h=>tags[h]=(tags[h]||0)+1)});
+      const top=Object.entries(tags).sort((a,b)=>b[1]-a[1]).slice(0,8);
+      const trends=document.getElementById('feedTrends');
+      if(top.length){trends.hidden=false;trends.innerHTML='<b>رائج:</b> '+top.map(([h])=>'<button type="button" data-tag="'+h+'">'+h+'</button>').join(' ');
+        trends.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{document.getElementById('feedSearch').value=b.dataset.tag;query=b.dataset.tag.toLowerCase();apply()});
+      }else trends.hidden=true;
+      // share buttons
+      feedEl.querySelectorAll('.post-card').forEach(card=>{
+        const actions=card.querySelector('.post-actions');
+        if(actions&&!actions.querySelector('[data-share-post]')){
+          const b=document.createElement('button');b.type='button';b.className='post-action';b.dataset.sharePost=card.dataset.id||'';
+          b.innerHTML='<span class="material-icons-round">share</span><span>مشاركة</span>';
+          b.onclick=async()=>{
+            const url=location.origin+'/social.html?post='+encodeURIComponent(card.dataset.id||'');
+            try{ if(navigator.share) await navigator.share({title:'منشور WallpaperHub',url});
+                 else { await navigator.clipboard.writeText(url); toast('تم نسخ رابط المنشور'); } }
+            catch(e){ if(e&&e.name!=='AbortError') toast('تعذرت المشاركة'); }
+          };
+          actions.appendChild(b);
+        }
+      });
+    }
+    bar.querySelector('#feedSearch').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();apply()});
+    bar.querySelectorAll('[data-feed-filter]').forEach(b=>b.onclick=()=>{
+      filter=b.dataset.feedFilter;
+      bar.querySelectorAll('[data-feed-filter]').forEach(x=>x.classList.toggle('active',x===b));
+      apply();
+    });
+    new MutationObserver(()=>apply()).observe(feedEl,{childList:true});
+    // double-tap media to like with heart burst
+    let lastTap=0,lastCard=null;
+    feedEl.addEventListener('pointerup',e=>{
+      const media=e.target.closest('.post-media-image'); if(!media)return;
+      const card=media.closest('.post-card'); const now=Date.now();
+      if(card===lastCard&&now-lastTap<350){
+        const heart=document.createElement('div');heart.className='heart-burst';heart.textContent='❤️';
+        media.parentNode.style.position='relative';media.parentNode.appendChild(heart);
+        setTimeout(()=>heart.remove(),800);
+        const like=card.querySelector('[data-act="like"]');
+        if(like&&!like.classList.contains('active'))like.click();
+        lastTap=0;
+      }else{lastTap=now;lastCard=card}
+    });
+    // back to top
+    const top=document.createElement('button');top.type='button';top.className='back-to-top';top.setAttribute('aria-label','العودة للأعلى');
+    top.innerHTML='<span class="material-icons-round">arrow_upward</span>';
+    top.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+    document.body.appendChild(top);
+    window.addEventListener('scroll',()=>top.classList.toggle('show',window.scrollY>700),{passive:true});
+  })();
+
   setupEvents();
   initialize();
 })();
