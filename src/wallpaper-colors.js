@@ -9,13 +9,13 @@ const ALLOWED_HOSTS = new Set([
     "res.cloudinary.com"
 ]);
 
-function smallThumbUrl(value) {
+function smallThumbUrl(value, width = 56) {
     try {
         const url = new URL(String(value || ""));
         if (url.protocol !== "https:" || !ALLOWED_HOSTS.has(url.hostname.toLowerCase())) return null;
         const host = url.hostname.toLowerCase();
         if (host === "cdn.dbbyte.com") {
-            url.searchParams.set("w", "56");
+            url.searchParams.set("w", String(width));
             url.searchParams.set("f", "jpg");
             url.searchParams.set("q", "60");
             return url.href;
@@ -23,13 +23,13 @@ function smallThumbUrl(value) {
         if (host === "ik.imagekit.io") {
             const parts = url.pathname.split("/").filter(Boolean);
             if (parts.length < 2) return null;
-            if (!parts[1].startsWith("tr:")) parts.splice(1, 0, "tr:w-56,q-60,f-jpg");
+            if (!parts[1].startsWith("tr:")) parts.splice(1, 0, `tr:w-${width},q-72,f-jpg`);
             url.pathname = "/" + parts.join("/");
             return url.href;
         }
         // Cloudinary: insert a small jpg transform after /upload/
         if (url.pathname.includes("/upload/")) {
-            url.pathname = url.pathname.replace("/upload/", "/upload/w_56,q_60,f_jpg/");
+            url.pathname = url.pathname.replace("/upload/", `/upload/w_${width},q_72,f_jpg/`);
             return url.href;
         }
         return null;

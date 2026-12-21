@@ -6,7 +6,7 @@
 const exifParser = require("exif-parser");
 const registerWallpaperHubMcp = require("./wallpaperhub-mcp");
 const {validatePushSubscription} = require("./src/push-validation");
-const {extractColorsForUrl} = require("./src/wallpaper-colors");
+const {extractColorsForUrl, smallThumbUrl} = require("./src/wallpaper-colors");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -7788,6 +7788,30 @@ app.get(
 );
 
 
+
+
+// Same-origin thumbnail proxy for the 3D museum (WebGL textures need
+// CORS; our image CDN does not send it). URL comes only from our DB.
+app.get("/api/museum-thumb", async (req,res)=>{
+    try{
+        const id=Number(req.query.id);
+        if(!Number.isInteger(id)||id<=0) return res.status(400).end();
+        const {data,error}=await supabase.from("wallpapers")
+            .select("thumbnail,image").eq("id",id).maybeSingle();
+        if(error||!data) return res.status(404).end();
+        const thumb=smallThumbUrl(data.thumbnail||data.image||"",512);
+        if(!thumb) return res.status(404).end();
+        const upstream=await fetch(thumb,{signal:AbortSignal.timeout(10000)});
+        if(!upstream.ok) return res.status(502).end();
+        const buffer=Buffer.from(await upstream.arrayBuffer());
+        res.set("Content-Type","image/jpeg");
+        res.set("Cache-Control","public, max-age=86400, s-maxage=604800, immutable");
+        return res.send(buffer);
+    }catch(error){
+        console.error("MUSEUM THUMB ERROR:",error?.message||error);
+        return res.status(500).end();
+    }
+});
 
 // Color search: compute + persist dominant colors for wallpapers that
 // don't have them yet. IDs come from the client, image URLs only from
