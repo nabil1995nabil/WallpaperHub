@@ -1,0 +1,7 @@
+/* Old design kept as-is. Only change: no shadows on wallpaper cards in sections. */
+.wall-card,
+.wall-card:hover,
+.home-wallpaper-rail .wall-card,
+.home-wallpaper-rail .wall-card:hover{
+    box-shadow:none !important;
+}
