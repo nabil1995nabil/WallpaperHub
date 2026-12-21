@@ -6,7 +6,7 @@
     const raw = String(value ?? "").trim().split(/[?#]/)[0];
     if (!raw) return "";
     const parts = raw.split("/").filter(Boolean);
-    return (parts.pop() || "").toLowerCase();
+    return (parts.pop() || "").toLowerCase().replace(/\.html$/, "");
   }
 
   function initializeBottomNavigation(root = document) {
@@ -19,7 +19,7 @@
     document.body?.classList.add("has-bottom-nav");
 
     // An empty data-pages attribute must not be interpreted as home.html.
-    const current = pageName(window.location.pathname) || "home.html";
+    const current = pageName(window.location.pathname) || "home";
     const items = Array.from(nav.querySelectorAll(".nav-item"));
 
     const directMatch = items.find(item => {
