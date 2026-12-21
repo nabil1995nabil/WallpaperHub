@@ -51,21 +51,11 @@ img,video{max-width:100%}
 
 .topbar{
   position:sticky;top:0;z-index:40;display:flex;align-items:center;
-  justify-content:space-between;gap:14px;min-height:62px;
+  justify-content:space-between;gap:12px;min-height:58px;
   background:color-mix(in srgb,var(--page) 88%,transparent);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-bottom:1px solid var(--line);padding:0 18px;
 }
-.topbar-brand,.top-actions{display:flex;align-items:center;gap:10px}
-.mobile-brand{display:inline-flex;align-items:center;gap:10px}
-.brand-mark{
-  display:grid;place-items:center;width:36px;height:36px;border-radius:11px;
-  background:var(--grad);color:#fff;box-shadow:0 4px 12px rgba(76,138,20,.28);
-}
-.brand-wordmark{display:flex;flex-direction:column;line-height:1.15}
-.brand-wordmark strong{font-size:17px;font-weight:800}
-.brand-wordmark strong span{color:var(--brand)}
-.brand-wordmark small{color:var(--muted);font-size:11px;font-weight:700}
 .profile-button{
   position:relative;width:37px;height:37px;border-radius:50%;padding:0;
   border:2px solid var(--line-2);overflow:visible;background:var(--surface-2);
@@ -116,7 +106,7 @@ img,video{max-width:100%}
 
 /* ---------- layout ---------- */
 .content-layout{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:0;align-items:start;padding:0 18px}
-.right-column{display:flex;flex-direction:column;gap:0;position:sticky;top:62px;height:calc(100dvh - 62px);overflow-y:auto;background:var(--surface-2);border-inline-start:1px solid var(--line)}
+.right-column{display:flex;flex-direction:column;gap:0;position:sticky;top:58px;height:calc(100dvh - 58px);overflow-y:auto;background:var(--surface-2);border-inline-start:1px solid var(--line)}
 .side-card,.chat-card,.secondary-panel{background:var(--surface)}
 .side-card{padding:16px;border-bottom:1px solid var(--line);background:transparent}
 .chat-card{border-inline-end:0}
@@ -129,13 +119,12 @@ img,video{max-width:100%}
 
 /* ---------- chat ---------- */
 .chat-card{display:flex;flex-direction:column;overflow:hidden}
-.chat-head{
-  display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:14px 16px;border-bottom:1px solid var(--line);
+.section-head{
+  display:flex;align-items:center;gap:14px;min-width:0;flex:1;
 }
 .chat-title{display:flex;align-items:center;gap:11px;min-width:0}
-.chat-title b{display:block;font-size:15.5px}
-.chat-title small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:700}
+.chat-title b{display:block;font-size:15.5px;white-space:nowrap}
+.chat-title small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 .chat-title small i{width:7px;height:7px;border-radius:50%;background:#27bf8b}
 .room-status-icon{
   display:grid;place-items:center;width:38px;height:38px;border-radius:12px;
@@ -172,7 +161,7 @@ img,video{max-width:100%}
 
 .feed{
   display:flex;flex-direction:column;gap:16px;
-  height:calc(100dvh - 208px);min-height:360px;overflow-y:auto;
+  height:calc(100dvh - 148px);min-height:360px;overflow-y:auto;
   padding:16px 14px;overscroll-behavior:contain;
   background-image:radial-gradient(var(--line) 1px,transparent 1.4px);background-size:26px 26px;
 }
@@ -390,6 +379,18 @@ img,video{max-width:100%}
 }
 .member-follow-button{background:var(--brand-soft);color:var(--brand-strong);border-color:transparent}
 .member-follow-button.is-following{background:var(--surface-2);color:var(--muted)}
+
+
+.online-members-block{
+  margin-bottom:20px;padding:15px;border-radius:16px;
+  background:var(--grad-soft);border:1px solid var(--line);
+}
+.online-members-block .side-card-head{margin-bottom:9px}
+.online-members-block .members-list{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;
+}
+.online-members-block .member-item{background:var(--surface);border:1px solid var(--line)}
+.members-section-title{margin:0 0 11px;font-size:15px}
 
 /* ---------- secondary panels ---------- */
 .secondary-panel{padding:20px;margin:14px 18px}
@@ -1095,7 +1096,7 @@ body.video-call-open,body.voice-room-open{overflow:hidden}
 @media (min-width:961px){
   .main{padding-inline-start:240px}
   .room-tabs{
-    position:fixed;inset-inline-start:0;top:62px;bottom:0;z-index:38;
+    position:fixed;inset-inline-start:0;top:58px;bottom:0;z-index:38;
     width:240px;flex-direction:column;align-items:stretch;gap:4px;
     margin:0;padding:16px 12px;overflow-y:auto;border:0;border-radius:0;
     background:#10160f;color:#d7e2d5;
@@ -1115,16 +1116,25 @@ body.video-call-open,body.voice-room-open{overflow:hidden}
 }
 @media (max-width:640px){
   .room-tabs{
-    position:fixed;inset-inline:0;bottom:0;top:auto;z-index:60;
-    margin:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom));
-    border:0;border-top:1px solid var(--line);border-radius:0;
-    background:color-mix(in srgb,var(--surface) 94%,transparent);
-    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    position:fixed;inset-inline:18px;bottom:calc(8px + env(safe-area-inset-bottom));
+    top:auto;z-index:60;margin:0;padding:3px;
+    border:1px solid var(--line);border-radius:18px;
+    background:color-mix(in srgb,var(--surface) 92%,transparent);
+    backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);
+    box-shadow:0 12px 32px rgba(10,25,14,.16);
   }
-  .room-tab{flex:1;flex-direction:column;gap:3px;padding:7px 2px;text-align:center;align-items:center}
-  .room-tab b{font-size:10.5px}
-  .room-tab .tab-icon{width:32px;height:32px}
-  .main{padding-bottom:92px}
+  .room-tab{
+    flex:1;flex-direction:column;gap:1px;padding:3px 2px 2px;
+    text-align:center;align-items:center;border-radius:14px;
+    transition:background .18s,transform .15s;
+  }
+  .room-tab:active{transform:scale(.93)}
+  .room-tab b{font-size:8.5px;font-weight:800;line-height:1.15}
+  .room-tab .tab-icon{width:25px;height:25px;border-radius:8px;background:transparent}
+  .room-tab .tab-icon .material-icons-round{font-size:17px}
+  .room-tab.active{background:var(--grad-soft)}
+  .room-tab.active b{color:var(--brand-strong)}
+  .main{padding-bottom:76px}
   .content-layout{padding:0 10px}
   .secondary-panel,.voice-workspace,.video-call-screen{margin-inline:10px}
   .chat-head-action span:last-child{display:none}

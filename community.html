@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261221-redesign-8">
+  <link rel="stylesheet" href="community.css?v=20261221-redesign-13">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -23,13 +23,26 @@
 
     <main class="main">
       <header class="topbar">
-        <div class="topbar-brand">
-          <a class="mobile-brand" href="/home.html" aria-label="العودة إلى WallpaperHub">
-            <span class="brand-mark"><span class="material-icons-round">wallpaper</span></span>
-            <span class="brand-wordmark"><strong>Wallpaper<span>Hub</span></strong><small>المجتمع</small></span>
-          </a>
-          
-        </div>
+        <div class="section-head">
+            <div class="chat-title">
+              <span class="room-status-icon"><span class="material-icons-round">public</span></span>
+              <div>
+                <b id="sectionTitle">الغرفة العامة</b>
+                <small id="sectionSubtitle"><i></i><span id="onlineCount">متصلون الآن</span></small>
+              </div>
+            </div>
+
+            <div class="chat-tools">
+              <button class="chat-head-action chat-head-action-primary" id="voiceRoomShortcut" type="button">
+            <span class="material-icons-round">graphic_eq</span><span>الغرفة الصوتية</span>
+          </button>
+              <button class="chat-head-action" id="voiceShortcut" type="button">
+            <span class="material-icons-round">videocam</span><span>لقاء فيديو</span>
+          </button>
+              <button class="small-icon" id="pinChatTool" type="button" aria-label="تثبيت"><span class="material-icons-round">push_pin</span></button>
+<button class="small-icon" id="moreChatTools" type="button" aria-label="خيارات المحادثة"><span class="material-icons-round">more_vert</span></button>
+            </div>
+          </div>
         <div class="top-actions">
           
           <button class="profile-button" id="profileButton" type="button" aria-label="الملف الشخصي">
@@ -141,26 +154,6 @@
 
       <section class="content-layout">
         <section class="chat-card" id="generalPanel">
-          <div class="chat-head">
-            <div class="chat-title">
-              <span class="room-status-icon"><span class="material-icons-round">public</span></span>
-              <div>
-                <b>الغرفة العامة</b>
-                <small><i></i><span id="onlineCount">متصلون الآن</span></small>
-              </div>
-            </div>
-
-            <div class="chat-tools">
-              <button class="chat-head-action chat-head-action-primary" id="voiceRoomShortcut" type="button">
-            <span class="material-icons-round">graphic_eq</span><span>الغرفة الصوتية</span>
-          </button>
-              <button class="chat-head-action" id="voiceShortcut" type="button">
-            <span class="material-icons-round">videocam</span><span>لقاء فيديو</span>
-          </button>
-              <button class="small-icon" type="button" aria-label="تثبيت"><span class="material-icons-round">push_pin</span></button>
-<button class="small-icon" id="moreChatTools" type="button" aria-label="خيارات المحادثة"><span class="material-icons-round">more_vert</span></button>
-            </div>
-          </div>
 
 
 
@@ -237,15 +230,6 @@
         </section>
 
         <aside class="right-column">
-          <section class="side-card">
-            <div class="side-card-head">
-              <h3><i class="green"></i> الأعضاء المتصلون</h3>
-              <button id="viewMembers" type="button">عرض الكل</button>
-            </div>
-            <div class="members-list" id="membersPreview">
-              <div class="mini-loading">جاري تحميل الأعضاء...</div>
-            </div>
-          </section>
 
 
       <section class="community-trends-inline" aria-label="مواضيع رائجة">
@@ -265,9 +249,17 @@
             <button class="private-inbox-button" id="privateInboxButton" type="button">
               <span class="material-icons-round">chat</span> محادثاتي الخاصة
             </button>
-            <button class="panel-back" data-back-general type="button"><span class="material-icons-round">arrow_back</span> الغرفة العامة</button>
           </div>
         </div>
+          <section class="online-members-block">
+            <div class="side-card-head">
+              <h3><i class="green"></i> المتصلون الآن</h3>
+            </div>
+            <div class="members-list" id="membersPreview">
+              <div class="mini-loading">جاري تحميل الأعضاء...</div>
+            </div>
+          </section>
+        <h3 class="members-section-title">جميع الأعضاء</h3>
         <div class="all-members" id="allMembers"></div>
         <div class="private-conversations hidden" id="privateConversations"></div>
       </section>
@@ -629,7 +621,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261221-redesign-8"></script>
+  <script src="community.js?v=20261221-redesign-13"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>

@@ -3382,6 +3382,13 @@ function showTab(tab){
   // Online members + trending topics belong to the general room only;
   // hide the whole rail on other tabs (forums, members, files, topics).
   $('.content-layout')?.classList.toggle('hidden',tab !== 'general');
+  const sectionTitles={general:'الغرفة العامة',members:'الأعضاء',files:'الملفات',topics:'المواضيع',rooms:'منتدياتي'};
+  const titleNode=$('#sectionTitle'); if(titleNode) titleNode.textContent=sectionTitles[tab]||'المجتمع';
+  $('#sectionSubtitle')?.classList.toggle('hidden',tab !== 'general');
+  $('#pinChatTool')?.classList.toggle('hidden',tab !== 'general');
+  $('#moreChatTools')?.classList.toggle('hidden',tab !== 'general');
+  $('#voiceRoomShortcut')?.classList.toggle('hidden',tab !== 'general');
+  $('#voiceShortcut')?.classList.toggle('hidden',tab !== 'general');
   $('#membersPanel').classList.toggle('hidden',tab !== 'members');
   $('#filesPanel').classList.toggle('hidden',tab !== 'files');
   $('#topicsPanel').classList.toggle('hidden',tab !== 'topics');
@@ -3409,7 +3416,7 @@ $$('[data-back-general]').forEach(button => {
   button.addEventListener('click',() => showTab('general'));
 });
 
-$('#viewMembers').addEventListener('click',() => showTab('members'));
+$('#viewMembers')?.addEventListener('click',() => showTab('members'));
 $('#clearTopicFilter')?.addEventListener('click',()=>{
   activeCommunityTopic=null;
   renderGeneralCommunityFeed(false);
