@@ -210,3 +210,23 @@ html,body{overflow-x:hidden!important;background:#000!important}
  .workspace-bottom-dock{gap:9px;padding:5px 10px}
  .history-row span{display:none}
 }
+
+/* truly fixed layout: preview flexes, tools never move */
+.hidden{display:none!important}
+.editor-main{min-height:0;overflow:hidden}
+.workspace-layout{height:100%;grid-template-rows:minmax(0,1fr) auto auto}
+.editor-center{min-height:0;overflow:hidden}
+.media-area{position:relative;min-height:0;overflow:hidden}
+.stage{position:absolute;inset:8px;display:grid;place-items:center}
+.stage canvas{width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain}
+.inspector-column{flex:none}
+.control-panel{height:168px;max-height:168px;overflow-y:auto}
+.tool-sidebar{flex:none}
+.editor-toolbar{height:76px;align-items:center}
+.workspace-bottom-dock{flex:none;height:44px}
+.video-deck{flex:none}
+@media(min-width:900px){
+ .workspace-layout{grid-template-rows:minmax(0,1fr)}
+ .control-panel{height:100%;max-height:none}
+ .editor-toolbar{height:auto}
+}
