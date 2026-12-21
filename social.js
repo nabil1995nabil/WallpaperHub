@@ -360,8 +360,14 @@
       button.classList.toggle("active", active);
       button.setAttribute("aria-pressed", active ? "true" : "false");
     });
-    const hint = $("#postVisibilityHint");
-    if (hint) hint.textContent = modes[mode];
+    const labels = { public: ["public", "العامة"], followers: ["groups", "المتابعون"], private: ["lock", "أنا فقط"] };
+    const pillIcon = $("#visibilityPillIcon"), pillLabel = $("#visibilityPillLabel");
+    if (pillIcon) pillIcon.textContent = labels[mode][0];
+    if (pillLabel) pillLabel.textContent = labels[mode][1];
+    const menu = $("#visibilityMenu");
+    if (menu) menu.classList.add("hidden");
+    const pill = $("#visibilityPill");
+    if (pill) pill.setAttribute("aria-expanded", "false");
   }
 
   function updatePublishState() {
@@ -1764,6 +1770,20 @@
     if (pollEndInput) pollEndInput.addEventListener("input", updatePublishState);
     $$(".composer-kind-button").forEach(button => button.addEventListener("click", () => setComposerKind(button.dataset.kind)));
     $$(".visibility-option").forEach(button => button.addEventListener("click", () => setPostVisibility(button.dataset.visibility)));
+    const visibilityPill = $("#visibilityPill");
+    if (visibilityPill) visibilityPill.addEventListener("click", event => {
+      event.stopPropagation();
+      const menu = $("#visibilityMenu");
+      const open = menu.classList.toggle("hidden") === false;
+      visibilityPill.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.addEventListener("click", event => {
+      const menu = $("#visibilityMenu");
+      if (menu && !menu.classList.contains("hidden") && !event.target.closest("#visibilityDropdown")) {
+        menu.classList.add("hidden");
+        if (visibilityPill) visibilityPill.setAttribute("aria-expanded", "false");
+      }
+    });
     $("#chooseImage").addEventListener("click", () => {
       postMediaInput.accept = "image/jpeg,image/png,image/webp,image/avif";
       postMediaInput.click();

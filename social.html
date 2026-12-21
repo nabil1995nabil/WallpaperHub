@@ -16,7 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-  <link rel="stylesheet" href="/social.css?v=20261221-nav-hide-1">
+  <link rel="stylesheet" href="/social.css?v=20261221-composer-1">
   <link rel="stylesheet" href="/bottom-nav.css?v=20261221-slim-1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <title>المنشورات | WallpaperHub</title>
@@ -110,30 +110,35 @@
       </header>
       <div class="composer-author">
         <div class="avatar" id="modalAvatar">ع</div>
-        <div><b id="modalName">عضو WallpaperHub</b><small><span class="material-icons-round">public</span> منشور عام</small></div>
+        <div class="composer-author-meta"><b id="modalName">عضو WallpaperHub</b>
+          <div class="visibility-dropdown" id="visibilityDropdown">
+            <button type="button" class="visibility-pill" id="visibilityPill" aria-haspopup="menu" aria-expanded="false">
+              <span class="material-icons-round" id="visibilityPillIcon">public</span>
+              <span id="visibilityPillLabel">العامة</span>
+              <span class="material-icons-round visibility-caret">arrow_drop_down</span>
+            </button>
+            <div class="visibility-menu hidden" id="visibilityMenu" role="menu" aria-label="من يمكنه مشاهدة المنشور؟">
+              <p class="visibility-menu-title">من يمكنه مشاهدة المنشور؟</p>
+              <button type="button" class="visibility-option active" data-visibility="public" aria-pressed="true" role="menuitem">
+                <span class="material-icons-round">public</span><span><b>العامة</b><small>يمكن لأي زائر مشاهدته</small></span>
+                <span class="material-icons-round visibility-check">check</span>
+              </button>
+              <button type="button" class="visibility-option" data-visibility="followers" aria-pressed="false" role="menuitem">
+                <span class="material-icons-round">groups</span><span><b>المتابعون</b><small>من يتابع حسابك فقط</small></span>
+                <span class="material-icons-round visibility-check">check</span>
+              </button>
+              <button type="button" class="visibility-option" data-visibility="private" aria-pressed="false" role="menuitem">
+                <span class="material-icons-round">lock</span><span><b>أنا فقط</b><small>خاص بك، لا يراه أحد</small></span>
+                <span class="material-icons-round visibility-check">check</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="composer-kind-switch" id="composerKindSwitch" role="group" aria-label="نوع المشاركة">
         <button type="button" class="composer-kind-button active" data-kind="post" aria-pressed="true"><span class="material-icons-round">post_add</span> منشور عادي</button>
         <button type="button" class="composer-kind-button" data-kind="poll" aria-pressed="false"><span class="material-icons-round">how_to_vote</span> تصويت</button>
       </div>
-      <section class="post-visibility-box" id="postVisibilityBox" aria-label="خصوصية المنشور">
-        <div class="post-visibility-heading">
-          <span class="material-icons-round">visibility</span>
-          <div><b>من يمكنه مشاهدة المنشور؟</b><small>اختر الجمهور الذي تريد مشاركة المحتوى معه</small></div>
-        </div>
-        <div class="post-visibility-options" role="group" aria-label="اختيار جمهور المنشور">
-          <button type="button" class="visibility-option active" data-visibility="public" aria-pressed="true">
-            <span class="material-icons-round">public</span><span><b>العامة</b><small>الجميع</small></span>
-          </button>
-          <button type="button" class="visibility-option" data-visibility="followers" aria-pressed="false">
-            <span class="material-icons-round">groups</span><span><b>المتابعون</b><small>من يتابعك</small></span>
-          </button>
-          <button type="button" class="visibility-option" data-visibility="private" aria-pressed="false">
-            <span class="material-icons-round">lock</span><span><b>أنا فقط</b><small>خاص بك</small></span>
-          </button>
-        </div>
-        <p class="post-visibility-hint" id="postVisibilityHint">يمكن لأي زائر مشاهدة هذا المنشور.</p>
-      </section>
       <div class="poll-question-field hidden" id="pollQuestionBox">
         <label for="pollQuestion">سؤال التصويت</label>
         <input id="pollQuestion" type="text" maxlength="180" placeholder="مثلاً: أي نمط من الخلفيات تفضّل؟" autocomplete="off">
@@ -254,7 +259,7 @@
 
   <div class="social-toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="/social.js?v=20261221-moderation-1"></script>
+  <script src="/social.js?v=20261221-composer-1"></script>
   <script src="/js/components.js"></script>
   <script src="/bottom-nav-20d.js?v=20261221-slim-1"></script>
 </body>
