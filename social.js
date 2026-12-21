@@ -1600,14 +1600,15 @@
       });
       if (upload.error) throw upload.error;
       const publicUrl = S.db.storage.from("social-posts").getPublicUrl(path).data.publicUrl;
-      const result = await S.db.from("social_stories").insert({
-        user_id: S.user.id,
-        author_name: S.profile.name,
-        author_avatar: S.profile.avatar || null,
-        media_url: publicUrl,
-        media_type: file.type
+      const session = await S.db.auth.getSession();
+      const token = session && session.data && session.data.session ? session.data.session.access_token : "";
+      const response = await fetch("/api/social/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ mediaUrl: publicUrl, mediaType: file.type })
       });
-      if (result.error) throw result.error;
+      const result = await response.json().catch(function () { return {}; });
+      if (!response.ok || !result.success) throw new Error(result.message || "تعذر نشر القصة");
       closeStoryComposer();
       toast("تم نشر القصة، وستختفي بعد 24 ساعة");
       await loadStories();
