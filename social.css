@@ -890,3 +890,32 @@ html.dark body.social-page .post-action.active[data-act="like"],
 body.social-page.dark .post-action.active[data-act="like"]{color:#f08b9a!important}
 html.dark body.social-page .post-action.active[data-act="save"],
 body.social-page.dark .post-action.active[data-act="save"]{color:#b2bcff!important}
+
+/* flat unified page: no card shadows/edges, one color, simple border */
+:root{--social-bg:#ffffff;--social-surface:#ffffff;--social-soft:#ffffff;--social-shadow:none;--social-shadow-hover:none;--social-radius:12px}
+body.social-page{background:#ffffff!important}
+.social-topbar{background:#ffffff!important;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.stories-panel,.post-card,.sidebar-feature,.sidebar-note,.community-link,.feed-toolbar{
+  background:#ffffff!important;box-shadow:none!important;
+  border:1px solid var(--social-line)!important;border-radius:12px!important}
+.post-card:hover{box-shadow:none!important;border-color:var(--social-line)!important}
+.create-post-button,.profile-button,.brand-mark{box-shadow:none!important}
+html.dark body.social-page,body.social-page.dark{background:#10141d!important}
+html.dark body.social-page .social-topbar,body.social-page.dark .social-topbar,
+html.dark body.social-page .stories-panel,html.dark body.social-page .post-card,
+html.dark body.social-page .sidebar-feature,html.dark body.social-page .sidebar-note,
+html.dark body.social-page .community-link,
+body.social-page.dark .stories-panel,body.social-page.dark .post-card,
+body.social-page.dark .sidebar-feature,body.social-page.dark .sidebar-note,
+body.social-page.dark .community-link{background:#10141d!important;box-shadow:none!important}
+
+/* white borders: card edges and top bar blend into page */
+.social-topbar{border-bottom-color:#ffffff!important}
+.stories-panel,.post-card,.sidebar-feature,.sidebar-note,.community-link,.feed-toolbar{border-color:#ffffff!important}
+html.dark body.social-page .social-topbar,body.social-page.dark .social-topbar{border-bottom-color:#10141d!important}
+html.dark body.social-page .stories-panel,html.dark body.social-page .post-card,
+html.dark body.social-page .sidebar-feature,html.dark body.social-page .sidebar-note,
+html.dark body.social-page .community-link,
+body.social-page.dark .stories-panel,body.social-page.dark .post-card,
+body.social-page.dark .sidebar-feature,body.social-page.dark .sidebar-note,
+body.social-page.dark .community-link{border-color:#10141d!important}

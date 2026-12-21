@@ -21,8 +21,9 @@ const CATEGORY_LABELS = {
   cyberpunk:"سايبربانك",aurora:"الشفق القطبي",snow:"الثلج والشتاء"
 };
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const isSmallScreen = Math.min(window.innerWidth, window.innerHeight) < 820;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isSmallScreen, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSmallScreen ? 1.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
@@ -51,7 +52,7 @@ function canvasTexture(w, h, draw) {
   draw(c.getContext("2d"), w, h);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 2;
   return tex;
 }
 const floorTex = canvasTexture(512, 512, (g, w, h) => {
@@ -214,14 +215,12 @@ function buildHall(count) {
   }
 
   // lights
-  scene.add(new THREE.AmbientLight(0xbfc8e8, 0.55));
-  const hemi = new THREE.HemisphereLight(0xfff4e0, 0x1a1c26, 0.5);
+  scene.add(new THREE.AmbientLight(0xbfc8e8, 0.95));
+  const hemi = new THREE.HemisphereLight(0xfff4e0, 0x1a1c26, 0.85);
   scene.add(hemi);
-  for (let z = 0; z > -L + 8; z -= spacing * 2) {
-    const p = new THREE.PointLight(0xffe8c4, 26, 17, 1.9);
-    p.position.set(0, H - 0.7, z);
-    scene.add(p);
-  }
+  // No per-painting spot/point lights: dozens of dynamic lights make
+  // phone GPUs stutter. Ambient + hemisphere + emissive-looking basic
+  // materials (light bars, strips, paintings) keep the same mood.
   return { perSide, spacing, W, H, L };
 }
 
@@ -270,11 +269,6 @@ function hangPainting(item, side, index, spacing, W) {
   group.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
   scene.add(group);
 
-  // spotlight washing the painting
-  const spot = new THREE.SpotLight(0xffe2b0, 30, 9, 0.62, 0.65, 1.6);
-  spot.position.set(side * (W / 2 - 2.4), 5.6, z);
-  spot.target.position.set(side * (W / 2 - 0.12), 2.4, z);
-  scene.add(spot, spot.target);
 
   return artMat;
 }
@@ -332,7 +326,7 @@ async function init() {
     const artMat = hangPainting(item, side, index, spacing, W);
     loader.load(`/api/museum-thumb?id=${encodeURIComponent(item.id)}`, tex => {
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = 2;
       artMat.map = tex;
       artMat.color.set(0xffffff);
       artMat.needsUpdate = true;
@@ -347,7 +341,7 @@ async function init() {
 }
 
 /* ---------- controls: look + walk ---------- */
-let yaw = 0, pitch = 0;
+let yaw = 0, pitch = 0, targetYaw = 0, targetPitch = 0, smoothSpeed = 0;
 let walkDir = 0; // -1 back, 1 forward (buttons/keys)
 let touring = false;
 const keys = new Set();
@@ -362,8 +356,8 @@ canvas.addEventListener("pointermove", e => {
   const dx = e.clientX - lastX, dy = e.clientY - lastY;
   lastX = e.clientX; lastY = e.clientY;
   dragMoved += Math.abs(dx) + Math.abs(dy);
-  yaw -= dx * 0.0042;
-  pitch = Math.max(-1.1, Math.min(1.1, pitch - dy * 0.0038));
+  targetYaw -= dx * 0.0042;
+  targetPitch = Math.max(-1.1, Math.min(1.1, targetPitch - dy * 0.0038));
 });
 canvas.addEventListener("pointerup", e => {
   dragging = false;
@@ -436,18 +430,23 @@ function animate() {
   if (walkDir) speed = walkDir * 3.4;
   if (keys.has("w") || keys.has("arrowup")) speed = 3.4;
   if (keys.has("s") || keys.has("arrowdown")) speed = -3.4;
-  if (keys.has("a") || keys.has("arrowleft")) yaw += dt * 1.5;
-  if (keys.has("d") || keys.has("arrowright")) yaw -= dt * 1.5;
+  if (keys.has("a") || keys.has("arrowleft")) targetYaw += dt * 1.5;
+  if (keys.has("d") || keys.has("arrowright")) targetYaw -= dt * 1.5;
   if (touring) {
     speed = 1.5;
-    yaw += Math.sin(clock.elapsedTime * 0.35) * dt * 0.55; // look side to side
+    targetYaw += Math.sin(clock.elapsedTime * 0.35) * dt * 0.55; // look side to side
     if (camera.position.z <= -hallLength + 11) { touring = false; syncTourBtn(); }
   }
-  if (speed) {
-    moveForward(speed * dt);
-    bobPhase += dt * Math.abs(speed) * 2.1;
+  // damped velocity + look for buttery movement
+  smoothSpeed += (speed - smoothSpeed) * Math.min(1, dt * 7);
+  if (Math.abs(smoothSpeed) > 0.01) {
+    moveForward(smoothSpeed * dt);
+    bobPhase += dt * Math.abs(smoothSpeed) * 2.1;
   }
-  camera.position.y = EYE + (speed ? Math.sin(bobPhase) * 0.035 : 0);
+  const lookBlend = Math.min(1, dt * 14);
+  yaw += (targetYaw - yaw) * lookBlend;
+  pitch += (targetPitch - pitch) * lookBlend;
+  camera.position.y = EYE + (Math.abs(smoothSpeed) > 0.05 ? Math.sin(bobPhase) * 0.03 : 0);
   camera.rotation.order = "YXZ";
   camera.rotation.y = yaw;
   camera.rotation.x = pitch;
