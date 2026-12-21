@@ -151,7 +151,7 @@ function inlineRender(name){
      inlineState.key=b.dataset.inlineValue;options.querySelectorAll(".inline-option").forEach(x=>x.classList.toggle("active",x===b));
      let a=inlineLabels[inlineState.key];setSlider(inlineState.key,a[1],a[2],a[3]);
    });
-   let a=inlineLabels[inlineState.key];setSlider(inlineState.key,a[1],a[2],a[3]);return;
+   if(!inlineLabels[inlineState.key])inlineState.key="brightness";let a=inlineLabels[inlineState.key];setSlider(inlineState.key,a[1],a[2],a[3]);return;
  }
  if(name==="filters"){
    kicker.textContent="الفلاتر";title.textContent="اختَر مظهرًا";value.textContent="";root.classList.add("is-simple");
