@@ -40,7 +40,36 @@ const presetThumb = {
   dots: 'radial-gradient(rgba(255,255,255,.7) 1.6px,transparent 1.8px) 0 0/10px 10px',
   stripes: 'repeating-linear-gradient(115deg,rgba(255,255,255,.3) 0 5px,transparent 5px 16px)'
 };
-const appIcons = [['☎', 'phone', 'الهاتف'], ['▧', 'photos', 'الصور'], ['◉', 'camera', 'الكاميرا'], ['♫', 'music', 'الموسيقى'], ['✉', 'messages', 'الرسائل'], ['◎', 'browser', 'المتصفح'], ['⚙', 'settings', 'الإعدادات'], ['◈', 'files', 'الملفات'], ['✦', 'store', 'المتجر']];
+const APP_CATALOG = [
+  { key:'phone', symbol:'☎', label:'الهاتف', pkg:'com.google.android.dialer', color:'#22c55e' },
+  { key:'messages', symbol:'✉', label:'الرسائل', pkg:'com.google.android.apps.messaging', color:'#3b82f6' },
+  { key:'whatsapp', symbol:'✆', label:'واتساب', pkg:'com.whatsapp', color:'#25d366' },
+  { key:'telegram', symbol:'➤', label:'تيليغرام', pkg:'org.telegram.messenger', color:'#229ed9' },
+  { key:'instagram', symbol:'◎', label:'إنستغرام', pkg:'com.instagram.android', color:'#e1306c' },
+  { key:'facebook', symbol:'f', label:'فيسبوك', pkg:'com.facebook.katana', color:'#1877f2' },
+  { key:'youtube', symbol:'▶', label:'يوتيوب', pkg:'com.google.android.youtube', color:'#ff0000' },
+  { key:'tiktok', symbol:'♪', label:'تيك توك', pkg:'com.zhiliaoapp.musically', color:'#111111' },
+  { key:'x', symbol:'𝕏', label:'إكس', pkg:'com.twitter.android', color:'#000000' },
+  { key:'browser', symbol:'◉', label:'المتصفح', pkg:'com.android.chrome', color:'#f59e0b' },
+  { key:'camera', symbol:'◐', label:'الكاميرا', pkg:'com.android.camera2', color:'#64748b' },
+  { key:'photos', symbol:'▧', label:'الصور', pkg:'com.google.android.apps.photos', color:'#8b5cf6' },
+  { key:'music', symbol:'♫', label:'الموسيقى', pkg:'com.spotify.music', color:'#1db954' },
+  { key:'maps', symbol:'⌖', label:'الخرائط', pkg:'com.google.android.apps.maps', color:'#34a853' },
+  { key:'gmail', symbol:'✉', label:'البريد', pkg:'com.google.android.gm', color:'#ea4335' },
+  { key:'calendar', symbol:'▦', label:'التقويم', pkg:'com.google.android.calendar', color:'#4285f4' },
+  { key:'clock', symbol:'◷', label:'الساعة', pkg:'com.google.android.deskclock', color:'#6366f1' },
+  { key:'weather', symbol:'☀', label:'الطقس', pkg:'com.google.android.apps.weather', color:'#0ea5e9' },
+  { key:'files', symbol:'◈', label:'الملفات', pkg:'com.google.android.apps.nbu.files', color:'#f97316' },
+  { key:'settings', symbol:'⚙', label:'الإعدادات', pkg:'com.android.settings', color:'#475569' },
+  { key:'store', symbol:'✦', label:'المتجر', pkg:'com.android.vending', color:'#14b8a6' },
+  { key:'bank', symbol:'$', label:'البنك', pkg:'', color:'#0f766e' },
+  { key:'notes', symbol:'✎', label:'الملاحظات', pkg:'com.google.android.keep', color:'#eab308' },
+  { key:'calculator', symbol:'=', label:'الحاسبة', pkg:'com.google.android.calculator', color:'#334155' }
+];
+const appByKey = Object.fromEntries(APP_CATALOG.map(a => [a.key, a]));
+const DEFAULT_APPS = ['phone','photos','camera','music','messages','browser','settings','files','store'];
+const selectedApps = () => (Array.isArray(d.apps) && d.apps.length ? d.apps : DEFAULT_APPS).map(k => appByKey[k]).filter(Boolean);
+const appIcons = DEFAULT_APPS.map(k => [appByKey[k].symbol, k, appByKey[k].label]);
 const widgetCatalog = [
   { id: 'chrome', name: 'بحث Google', hint: 'شريط بحث', wide: true, glyph: 'G' },
   { id: 'weather', name: 'الطقس', hint: 'الحرارة والجو' },
@@ -77,7 +106,7 @@ const looks = [
 const defaults = () => ({
   tool: 'theme', palette: 'violet', customPalette: null, preset: 'aurora', title: 'لمسة بنفسجية', subtitle: 'اصنع لحظتك الخاصة',
   glow: 65, dim: 0, bgBlur: 0, bgSaturation: 100, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
-  screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true,
+  screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true, apps: DEFAULT_APPS.slice(),
   widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
   clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1760
 });
@@ -132,7 +161,7 @@ function clockBox(now = new Date()) {
   const tw = textW(timeText(now), `500 ${112 * s}px ${FONT}`);
   return { x: d.clockX - tw / 2 - 26, y: d.clockY - 112 * s * .92, w: tw + 52, h: 112 * s * .92 + (d.showDate ? 62 * s + 18 : 0) + 30 };
 }
-function iconGrid() { const sc = d.iconScale / 100, size = 176 * sc, gap = 42 * sc, cols = 3, rowStep = size + gap + 42 * sc; const w = cols * size + (cols - 1) * gap, h = 2 * rowStep + size + 40 * sc; return { sc, size, gap, cols, rowStep, w, h, x: d.appsX - w / 2, y: d.appsY }; }
+function iconGrid() { const sc = d.iconScale / 100, size = 176 * sc, gap = 42 * sc, cols = 3, rows = Math.max(1, Math.ceil(selectedApps().length / cols)), rowStep = size + gap + 42 * sc; const w = cols * size + (cols - 1) * gap, h = (rows - 1) * rowStep + size + 40 * sc; return { sc, size, gap, cols, rows, rowStep, w, h, x: d.appsX - w / 2, y: d.appsY }; }
 function appsBox() { const g = iconGrid(); return { x: g.x - 16, y: g.y - 16, w: g.w + 32, h: g.h + 32 }; }
 function subtitleBox() { const t = (d.subtitle || '').slice(0, 48), w = textW(t, `500 34px ${FONT}`); return { x: d.subtitleX - w / 2 - 24, y: d.subtitleY - 44, w: w + 48, h: 66 }; }
 function activeTargets(mode, now) {
@@ -180,12 +209,14 @@ function drawStatusBar(p, now) {
 }
 function drawIcons(p) {
   const g = iconGrid();
-  appIcons.forEach(([symbol, , label], i) => {
+  selectedApps().forEach((app, i) => {
     const x = g.x + (i % g.cols) * (g.size + g.gap), y = g.y + Math.floor(i / g.cols) * g.rowStep;
     const radius = d.iconShape === 'circle' ? g.size / 2 : d.iconShape === 'square' ? 18 * g.sc : 42 * g.sc;
-    box(x, y, g.size, g.size, radius, `rgba(255,255,255,${.15 + (i % 3) * .035})`, 'rgba(255,255,255,.38)', 2);
-    ctx.save(); ctx.shadowColor = p.c; ctx.shadowBlur = 22; ctx.fillStyle = p.light; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${78 * g.sc}px Arial`; ctx.fillText(symbol, x + g.size / 2, y + g.size / 2 + 3); ctx.restore();
-    if (d.showIconLabels) { ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${25 * g.sc}px ${FONT}`; ctx.fillText(label, x + g.size / 2, y + g.size + 32 * g.sc); }
+    const grad = ctx.createLinearGradient(x, y, x + g.size, y + g.size);
+    grad.addColorStop(0, app.color); grad.addColorStop(1, mix(app.color, p.c, .45));
+    box(x, y, g.size, g.size, radius, grad, 'rgba(255,255,255,.45)', 2);
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 16; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `bold ${78 * g.sc}px Arial`; ctx.fillText(app.symbol, x + g.size / 2, y + g.size / 2 + 3); ctx.restore();
+    if (d.showIconLabels) { ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `600 ${25 * g.sc}px ${FONT}`; ctx.fillText(app.label, x + g.size / 2, y + g.size + 32 * g.sc); }
   });
 }
 function layoutWidgets() {
@@ -289,7 +320,7 @@ function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION
 
 /* ---------- config ---------- */
 function designConfig() {
-  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
+  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(a => ({ key: a.key, label: a.label, package: a.pkg, color: a.color, symbol: a.symbol })), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
 }
 function sanitize(c, title) {
   c = c || {}; const o = {};
@@ -307,6 +338,8 @@ function sanitize(c, title) {
   o.showDate = c.showDate !== false; o.showStatusBar = c.showStatusBar !== false;
   o.screenMode = ['lock', 'home', 'wallpaper'].includes(c.screenMode) ? c.screenMode : (['icons', 'theme', 'widget'].includes(o.tool) ? 'home' : 'lock');
   o.iconShape = ['rounded', 'circle', 'square'].includes(c.iconShape) ? c.iconShape : 'rounded'; o.iconScale = clamp(Number(c.iconScale) || 100, 75, 125); o.showIconLabels = c.showIconLabels !== false;
+  o.apps = Array.isArray(c.apps) ? [...new Set(c.apps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 12) : DEFAULT_APPS.slice();
+  if (!o.apps.length) o.apps = DEFAULT_APPS.slice();
   o.widgets = Array.isArray(c.widgets) ? [...new Set(c.widgets.filter(id => widgetIds.has(id)))].slice(0, 6) : (o.tool === 'widget' ? ['chrome', 'weather', 'calendar'] : []);
   o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
   o.widgetCity = widgetCities[c.widgetCity] ? c.widgetCity : 'casablanca'; o.widgetNote = String(c.widgetNote || '').slice(0, 80);
@@ -335,7 +368,7 @@ function syncUI() {
   $$('#screenModeSwitch button').forEach(b => { const on = b.dataset.screenMode === d.screenMode; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
   $$('#paletteRow button').forEach(b => { const on = b.dataset.palette === d.palette; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); if (b.dataset.palette === 'custom') { b.hidden = !d.customPalette; if (d.customPalette) b.style.setProperty('--g', `linear-gradient(135deg,${d.customPalette.a},${d.customPalette.b},${d.customPalette.c})`); } });
   $$('#presetGrid button').forEach(b => { const on = b.dataset.preset === d.preset; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
-  syncWidgetUI();
+  syncWidgetUI(); syncAppUI();
   const has = !!bg.image;
   const rm = $('#removeBackgroundImage'); if (rm) rm.hidden = !has; const ex = $('#extractPalette'); if (ex) ex.disabled = !has;
   const df = $('#dimField'); if (df) df.hidden = !has;
@@ -628,10 +661,10 @@ function zipStored(files) {
   const end = new Uint8Array(22), ev = new DataView(end.buffer); ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, totalCentral, true); ev.setUint32(16, offset, true);
   return new Blob([...locals, ...centrals, end], { type: 'application/zip' });
 }
-function makeIconBlob(symbol, p) {
+function makeIconBlob(symbol, p, appColor) {
   return new Promise((resolve, reject) => {
     const ic = document.createElement('canvas'); ic.width = ic.height = 512; const c = ic.getContext('2d');
-    const g = c.createLinearGradient(30, 30, 482, 482); g.addColorStop(0, p.a); g.addColorStop(.58, p.b); g.addColorStop(1, p.c); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
+    const g = c.createLinearGradient(30, 30, 482, 482); g.addColorStop(0, appColor || p.a); g.addColorStop(.58, mix(appColor || p.b, p.b, .35)); g.addColorStop(1, p.c); c.fillStyle = g; c.fillRect(0, 0, 512, 512);
     c.save(); c.fillStyle = 'rgba(255,255,255,.18)'; c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = 5;
     if (d.iconShape === 'circle') { c.beginPath(); c.arc(256, 256, 208, 0, Math.PI * 2); c.fill(); c.stroke(); } else if (d.iconShape === 'square') { c.fillRect(48, 48, 416, 416); c.strokeRect(48, 48, 416, 416); } else { rr(c, 48, 48, 416, 416, 104); c.fill(); c.stroke(); }
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 220px Arial'; c.shadowColor = 'rgba(0,0,0,.2)'; c.shadowBlur = 20; c.fillText(symbol, 256, 265); c.restore();
@@ -640,10 +673,11 @@ function makeIconBlob(symbol, p) {
 }
 async function buildThemePackBlob() {
   const wp = await canvasBlob('wallpaper'), files = [{ name: 'wallpaper.png', data: new Uint8Array(await wp.arrayBuffer()) }], p = pal();
-  for (const [symbol, key] of appIcons) files.push({ name: `icons/${key}.png`, data: await makeIconBlob(symbol, p) });
+  const apps = selectedApps();
+  for (const app of apps) files.push({ name: `icons/${app.key}.png`, data: await makeIconBlob(app.symbol, p, app.color) });
   const cfg = designConfig(), enc = s => new TextEncoder().encode(s);
   const pkg = { format: 'wallpaperhub-theme', version: 2, name: d.title, createdAt: new Date().toISOString(), config: cfg };
-  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, assets: { wallpaper: 'wallpaper.png', icons: appIcons.map(i => 'icons/' + i[1] + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
+  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, apps: apps.map(a => ({ key: a.key, label: a.label, package: a.pkg, color: a.color, symbol: a.symbol, icon: 'icons/' + a.key + '.png' })), assets: { wallpaper: 'wallpaper.png', icons: apps.map(a => 'icons/' + a.key + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
   files.push({ name: 'theme-config.json', data: enc(JSON.stringify(pkg, null, 2)) }, { name: 'manifest.json', data: enc(JSON.stringify(manifest, null, 2)) });
   files.push({ name: 'اقرأني.txt', data: enc('حزمة ثيم WallpaperHub\n\nالمحتويات:\n- wallpaper.png: خلفية الهاتف بدقة 1080 × 1920.\n- icons/: تسع صور أيقونات PNG منفصلة.\n- theme-config.json: جميع إعدادات المصمم، بما فيها الألوان والساعة والأيقونات والودجات المختارة وأحجامها وأشكالها ومدينة الطقس ومواضع العناصر ونوع الشاشة.\n- manifest.json: معلومات الحزمة والأصول.\n\nاستيراد الإعدادات إلى WallpaperHub: افتح استوديو التخصيص، اضغط استيراد ثيم، واختر ملف ZIP نفسه أو theme-config.json.\n\nتطبيق على الهاتف: احفظ wallpaper.png كخلفية، ثم استخدم Launcher يدعم الأيقونات المخصصة واختر صور icons واحدة تلو الأخرى.\n\nتنبيه: هذه حزمة إعدادات وصور وليست APK. تثبيت ودجات Android أصلية يحتاج تطبيقاً مرافقاً أو Launcher يدعمها؛ اختيارات الودجات تُحفظ مع الثيم وتظهر في معاينة WallpaperHub.') });
   return zipStored(files);
@@ -950,3 +984,37 @@ initSupabase();
     img.src=URL.createObjectURL(file);
   });
 })();
+
+/* ===== Real app picker 2026-12-21 ===== */
+function syncAppUI(){
+  const grid = document.getElementById('appCatalog');
+  if(!grid) return;
+  if(!grid.children.length){
+    APP_CATALOG.forEach(app=>{
+      const b = document.createElement('button');
+      b.type='button'; b.className='sx-appchip'; b.dataset.app=app.key;
+      b.innerHTML = `<i style="background:linear-gradient(140deg,${app.color},${app.color}bb)">${app.symbol}</i><span>${app.label}</span>`;
+      b.addEventListener('click',()=>{
+        const cur = Array.isArray(d.apps) ? d.apps.slice() : DEFAULT_APPS.slice();
+        const idx = cur.indexOf(app.key);
+        if(idx>=0){ if(cur.length<=1){ toast('خلي تطبيقاً واحداً على الأقل'); return; } cur.splice(idx,1); }
+        else { if(cur.length>=12){ toast('الحد الأقصى 12 تطبيقاً'); return; } cur.push(app.key); }
+        d.apps = cur;
+        if(d.screenMode!=='home') d.screenMode='home';
+        syncAppUI(); syncUI(); commit();
+      });
+      grid.appendChild(b);
+    });
+    document.getElementById('appsReset')?.addEventListener('click',()=>{ d.apps=DEFAULT_APPS.slice(); syncAppUI(); commit(); });
+    document.getElementById('appsClear')?.addEventListener('click',()=>{ d.apps=['phone']; syncAppUI(); commit(); toast('بقى الهاتف فقط، اختر تطبيقاتك'); });
+  }
+  const selected = Array.isArray(d.apps) ? d.apps : DEFAULT_APPS;
+  grid.querySelectorAll('.sx-appchip').forEach(b=>{
+    const on = selected.includes(b.dataset.app);
+    b.classList.toggle('is-on',on);
+    b.setAttribute('aria-pressed',String(on));
+  });
+  const count = document.getElementById('appCount');
+  if(count) count.textContent = selected.length + ' / 12';
+}
+syncAppUI();
