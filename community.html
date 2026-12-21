@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261210-instant-message-send-1">
+  <link rel="stylesheet" href="community.css?v=20261221-redesign-7">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -26,12 +26,12 @@
         <div class="topbar-brand">
           <a class="mobile-brand" href="/home.html" aria-label="العودة إلى WallpaperHub">
             <span class="brand-mark"><span class="material-icons-round">wallpaper</span></span>
-            <span class="brand-wordmark"><strong>Wallpaper<span>Hub</span></strong><small>THE CREATIVE COMMUNITY</small></span>
+            <span class="brand-wordmark"><strong>Wallpaper<span>Hub</span></strong><small>المجتمع</small></span>
           </a>
-          <span class="topbar-context"><i></i> مساحة المبدعين</span>
+          
         </div>
         <div class="top-actions">
-          <span class="topbar-label">COMMUNITY / 01</span>
+          
           <button class="profile-button" id="profileButton" type="button" aria-label="الملف الشخصي">
             <span class="avatar-fallback">U</span><span class="online-dot"></span>
           </button>
@@ -61,50 +61,6 @@
           <div class="voice-participants-heading"><b>الأعضاء المشاركون</b></div>
           <div class="voice-people" id="voicePeople" aria-live="polite"><div class="voice-empty">لا يوجد مشاركون الآن. انضم إلى المكالمة لتبدأ.</div></div>
         </section>
-      </section>
-
-      <section class="community-hero community-hero-switch" id="communityHero" aria-label="مجتمع WallpaperHub">
-        <div class="hero-mode hero-normal" id="normalHero">
-          <div class="hero-copy">
-            <div class="hero-kicker"><i></i><span>WALLPAPERHUB · COMMUNITY SPACE</span></div>
-            <h1>هنا لا تكتفي بمشاهدة الإبداع.<br><em>كن جزءاً منه.</em></h1>
-            <p>تعرّف على أشخاص يشاركونك الشغف، افتح نقاشاً، وادخل لقاءً صوتياً أو مرئياً في مساحة صُممت لتجمع المبدعين.</p>
-            <div class="hero-actions">
-              <button class="hero-action hero-action-primary" id="voiceRoomShortcut" type="button" aria-label="فتح الغرفة الصوتية">
-                <span class="hero-action-icon"><span class="material-icons-round">graphic_eq</span></span>
-                <span class="hero-action-copy"><b>ادخل الغرفة الصوتية</b><small>تحدث مباشرة مع المجتمع</small></span>
-                <span class="material-icons-round hero-action-arrow">arrow_back</span>
-              </button>
-              <button class="hero-action hero-action-secondary" id="voiceShortcut" type="button" aria-label="بدء مكالمة فيديو">
-                <span class="material-icons-round">videocam</span><span>ابدأ لقاء فيديو</span>
-              </button>
-            </div>
-            <div class="hero-footnote"><span>01</span><i></i> من فكرة بسيطة تبدأ المحادثة.</div>
-          </div>
-          <div class="hero-visual" aria-hidden="true">
-            <div class="hero-visual-grid"></div>
-            <div class="hero-orbit hero-orbit-one"></div><div class="hero-orbit hero-orbit-two"></div>
-            <div class="hero-orbit-dot hero-orbit-dot-one"></div><div class="hero-orbit-dot hero-orbit-dot-two"></div>
-            <div class="hero-core">
-              <span class="hero-core-icon"><span class="material-icons-round">forum</span></span>
-              <b>WH</b><small>TOGETHER</small>
-            </div>
-            <div class="hero-float-card hero-chat-float">
-              <span class="hero-float-icon"><span class="material-icons-round">forum</span></span>
-              <span><b>نقاشات مفتوحة</b><small>كل فكرة لها مساحة</small></span>
-            </div>
-            <div class="hero-float-card hero-audio-float">
-              <span class="hero-float-icon audio"><span class="material-icons-round">graphic_eq</span></span>
-              <span><b>جلسات صوتية</b><small>اسمع، شارك، وتواصل</small></span>
-              <span class="hero-waveform"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            </div>
-            <div class="hero-visual-caption">CONNECT / CREATE / SHARE</div>
-          </div>
-        </div>
-        <div class="hero-bottomline">
-          <span><b>مساحتك تبدأ هنا</b><small>دردشة · أعضاء · منتديات · لقاءات مباشرة</small></span>
-          <a href="#generalPanel">اكتشف المحادثة <span class="material-icons-round">arrow_back</span></a>
-        </div>
       </section>
 <section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true" dir="rtl">
   <header class="video-call-topline">
@@ -161,7 +117,6 @@
 </section>
 
 <section class="room-tabs" role="tablist" aria-label="أقسام المجتمع">
-        <div class="room-tabs-intro"><span>YOUR SPACES</span><b>استكشف المجتمع</b></div>
         <button class="room-tab active" data-tab="general" role="tab" aria-selected="true">
           <span class="tab-icon"><span class="material-icons-round">forum</span></span>
           <span><b>الغرفة العامة</b><small>النقاشات المباشرة</small></span>
@@ -196,10 +151,25 @@
             </div>
 
             <div class="chat-tools">
+              <button class="chat-head-action chat-head-action-primary" id="voiceRoomShortcut" type="button">
+            <span class="material-icons-round">graphic_eq</span><span>الغرفة الصوتية</span>
+          </button>
+              <button class="chat-head-action" id="voiceShortcut" type="button">
+            <span class="material-icons-round">videocam</span><span>لقاء فيديو</span>
+          </button>
               <button class="small-icon" type="button" aria-label="تثبيت"><span class="material-icons-round">push_pin</span></button>
 <button class="small-icon" id="moreChatTools" type="button" aria-label="خيارات المحادثة"><span class="material-icons-round">more_vert</span></button>
             </div>
           </div>
+
+
+
+          <div class="community-moderation-notice hidden" id="communityModerationNotice" role="status" aria-live="polite">
+  <span class="material-icons-round">lock</span>
+  <div>
+    <b id="communityModerationTitle">تم تقييد بعض صلاحيات المجتمع</b>
+    <small id="communityModerationText"></small>
+  </div>
 
           <button class="pinned-message-banner hidden" id="pinnedMessageBanner" type="button" aria-label="الانتقال إلى الرسالة المثبتة">
             <span class="material-icons-round" aria-hidden="true">push_pin</span>
@@ -236,15 +206,7 @@
             <button class="reply-composer-cancel" id="replyComposerCancel" type="button" aria-label="إلغاء الرد">
               <span class="material-icons-round">close</span>
             </button>
-          </div>
-
-          <div class="community-moderation-notice hidden" id="communityModerationNotice" role="status" aria-live="polite">
-  <span class="material-icons-round">lock</span>
-  <div>
-    <b id="communityModerationTitle">تم تقييد بعض صلاحيات المجتمع</b>
-    <small id="communityModerationText"></small>
-  </div>
-</div>
+          </div></div>
 
 <form class="composer" id="composer">
             <button type="button" class="attach" id="attachButton" title="إرفاق ملف أو صورة" aria-label="إرفاق ملف أو صورة">
@@ -274,20 +236,6 @@
         </section>
 
         <aside class="right-column">
-          <section class="side-card profile-card">
-            <div class="profile-cover"></div>
-            <div class="profile-content">
-              <div class="big-avatar" id="profileAvatar">U</div>
-              <h3 id="profileName">عضو في المجتمع</h3>
-              <p id="profileSubtitle">شارك أفكارك مع WallpaperHub</p>
-              <div class="profile-stats">
-                <span><b id="statMessages">0</b><small>مشاركة</small></span>
-                <span><b id="statMembers">0</b><small>أعضاء</small></span>
-                <span><b>24</b><small>شارة</small></span>
-              </div>
-            </div>
-          </section>
-
           <section class="side-card">
             <div class="side-card-head">
               <h3><i class="green"></i> الأعضاء المتصلون</h3>
@@ -297,12 +245,12 @@
               <div class="mini-loading">جاري تحميل الأعضاء...</div>
             </div>
           </section>
-<section class="side-card quote-card">
-            <span class="material-icons-round">landscape</span>
-            <b>خلفيات رائعة<br>تجمعنا دائمًا</b>
-            <span>♥</span>
-            <small>GOOD PEOPLE · BETTER WALLPAPERS</small>
-          </section>
+
+
+      <section class="community-trends-inline" aria-label="مواضيع رائجة">
+        <div class="trending-inline-heading"><span class="material-icons-round" aria-hidden="true">local_fire_department</span><b>مواضيع رائجة</b></div>
+        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite"><div class="trending-empty">يتم تحليل نقاشات المجتمع…</div></div>
+      </section>
         </aside>
       </section>
 
@@ -365,11 +313,6 @@
             <button class="forum-primary-button" id="createRoomOpen" type="button"><span class="material-icons-round">add</span> إنشاء منتدى</button>
           </div>
         </div>
-        <div class="forum-feature-strip">
-          <div><span class="material-icons-round">lock</span><span><b>خصوصية حقيقية</b><small>الأعضاء فقط يرون محتوى المنتدى الخاص</small></span></div>
-          <div><span class="material-icons-round">admin_panel_settings</span><span><b>إدارة كاملة</b><small>رتب، دعوات، وإزالة الأعضاء</small></span></div>
-          <div><span class="material-icons-round">forum</span><span><b>دردشة مباشرة</b><small>الرسائل تتحدث فور وصولها</small></span></div>
-        </div>
         <div class="forum-list-heading"><div><h3>المنتديات المتاحة لك</h3><small id="roomListSubtitle">منتدياتك والمنتديات العامة</small></div><button class="forum-refresh" id="refreshRooms" type="button" aria-label="تحديث المنتديات"><span class="material-icons-round">refresh</span></button></div>
         <div class="forum-room-grid" id="roomList" aria-live="polite"><div class="forum-empty-state">جاري تحميل المنتديات...</div></div>
       </section>
@@ -395,12 +338,6 @@
           </aside>
         </div>
       </section>
-
-      <section class="community-trends-inline" aria-label="مواضيع رائجة">
-        <div class="trending-inline-heading"><span class="material-icons-round" aria-hidden="true">local_fire_department</span><b>مواضيع رائجة</b></div>
-        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite"><div class="trending-empty">يتم تحليل نقاشات المجتمع…</div></div>
-      </section>
-
       <section class="forum-modal hidden" id="roomCreateModal" aria-hidden="true">
         <div class="forum-modal-card" role="dialog" aria-modal="true" aria-labelledby="roomCreateTitle">
           <div class="forum-modal-head"><div><span class="forum-modal-icon"><span class="material-icons-round">add_comment</span></span><div><h3 id="roomCreateTitle">إنشاء منتدى جديد</h3><p>أنت ستكون مالك المنتدى وصاحب صلاحيات الإدارة الكاملة.</p></div></div><button type="button" class="forum-modal-close" data-close-forum-modal="roomCreateModal" aria-label="إغلاق"><span class="material-icons-round">close</span></button></div>
@@ -691,7 +628,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261210-instant-message-send-1"></script>
+  <script src="community.js?v=20261221-redesign-7"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>
