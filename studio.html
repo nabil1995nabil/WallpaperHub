@@ -15,7 +15,7 @@ gtag('config', 'G-YE6V0P7R13');
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261221-redesign-3"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261221-redesign-6"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 
 <script defer src="/theme.js?v=20261122-page-palettes" data-wh-global-theme-script="1"></script>
@@ -206,7 +206,7 @@ gtag('config', 'G-YE6V0P7R13');
         <button class="sx-ib sx-ib-s" id="frameBtn" type="button" aria-label="تغيير شكل إطار الهاتف"><svg><use href="#i-frame"/></svg></button>
       </div>
       <div class="sx-phone-wrap"><div class="sx-phone" id="phoneFrame" data-frame="notch"><canvas id="designCanvas" width="1080" height="1920" tabindex="0" aria-label="معاينة تفاعلية للهاتف. اسحب الساعة أو الأيقونات أو العبارة لتغيير مكانها"></canvas></div></div>
-      <div class="sx-stage-bot"><span class="sx-hint" id="stageHint">اسحب الساعة أو الأيقونات أو العبارة لتغيير مكانها</span></div>
+      <div class="sx-stage-bot"><span class="sx-hint" id="stageHint">اضغط على التطبيقات لاختيارها، واسحب تطبيقاً لتبديل مكانه</span><div style="display:flex;gap:8px;justify-content:center;margin-top:8px"><button type="button" class="sx-btn sx-btn-brand" id="pickAppsBtn">اختر تطبيقات الشاشة</button><button type="button" class="sx-btn sx-btn-soft" id="pickDockBtn">اختر تطبيقات الدوك</button></div></div>
     </section>
     <nav class="sx-rail" id="toolRail" role="tablist" aria-label="أدوات التصميم">
       <button type="button" role="tab" data-tab="look"><svg><use href="#i-sparkle"/></svg><span>القوالب</span></button>
@@ -221,7 +221,7 @@ gtag('config', 'G-YE6V0P7R13');
 
       <div class="sx-pane" data-pane="look" role="tabpanel">
         <button class="sx-bigbtn" id="surpriseBtn" type="button"><svg><use href="#i-dice"/></svg><span><b>فاجئني</b><small>مزيج عشوائي من الألوان والأنماط والودجات</small></span></button>
-        <div class="sx-field"><div class="sx-lab">قوالب جاهزة <small>اضغط لتطبيق الشكل كاملاً</small></div><div class="sx-looks" id="looksGrid"></div></div>
+        <div class="sx-field"><div class="sx-lab"><span id="looksTitle">قوالب الشاشة الرئيسية</span> <small>تتبدّل حسب نوع الشاشة المختارة فوق</small></div><div class="sx-looks" id="looksGrid"></div></div>
       </div>
 
       <div class="sx-pane" data-pane="bg" role="tabpanel" hidden>
@@ -276,6 +276,7 @@ gtag('config', 'G-YE6V0P7R13');
 
       <div class="sx-pane" data-pane="widgets" role="tabpanel" hidden>
         <div class="sx-field"><div class="sx-lab">اختر ودجات الشاشة الرئيسية <span class="sx-count" id="widgetCount">3 / 6</span></div><div class="sx-wgrid" id="widgetCatalog"></div></div>
+        <div class="sx-field"><div class="sx-lab">تصميم الودجات</div><div class="sx-seg sx-fill" id="widgetStyleSeg" role="group" aria-label="تصميم الودجات"><button type="button" data-widget-style="glass">زجاجي</button><button type="button" data-widget-style="dark">داكن</button><button type="button" data-widget-style="light">فاتح</button><button type="button" data-widget-style="neon">نيون</button><button type="button" data-widget-style="color">ملوّن</button></div></div>
         <div class="sx-field"><div class="sx-lab">شكل الودجات</div><div class="sx-seg sx-fill" data-seg="widgetShape"><button type="button" data-val="rounded">مستدير</button><button type="button" data-val="square">مربع</button><button type="button" data-val="glass">زجاجي</button></div></div>
         <div class="sx-field"><label class="sx-lab" for="widgetScale">حجم الودجات <output id="widgetScaleValue">100%</output></label><input class="sx-range" id="widgetScale" type="range" min="80" max="120" value="100"></div>
         <div class="sx-field"><label class="sx-lab" for="widgetCity">مدينة الطقس</label>
@@ -317,7 +318,7 @@ gtag('config', 'G-YE6V0P7R13');
 <div class="sx-toast" id="studioToast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px;text-align:center">يحتاج الاستوديو إلى تفعيل JavaScript.</p></noscript>
 
-<script src="studio.js?v=20261221-redesign-3"></script>
+<script src="studio.js?v=20261221-redesign-6"></script>
 <script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script type="module" src="/points-activity.js?v=20261120-rewards" data-wh-points-activity="1"></script>
 <script defer src="/settings-runtime.js?v=20261122-functional-v1" data-wh-settings-runtime="1"></script>
