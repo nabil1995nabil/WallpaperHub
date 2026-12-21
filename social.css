@@ -979,7 +979,8 @@ body.dialog-open .bottom-nav{
 .composer-dialog #uploadStatus{margin:8px 16px}
 
 /* Composer polish: default font, lighter weights */
-.composer-dialog,.composer-dialog *{font-family:inherit}
+.composer-dialog{font-family:inherit}
+.composer-dialog .material-icons-round{font-family:'Material Icons Round'}
 .composer-dialog .dialog-header h2{font-weight:700;font-size:17px}
 .composer-author-meta b{font-weight:600}
 .visibility-pill{font-weight:500}
@@ -995,3 +996,63 @@ body.dialog-open .bottom-nav{
 .composer-author{padding-top:16px}
 .composer-kind-switch{margin-top:14px}
 .composer-attachments{margin-bottom:10px}
+
+/* ===== Composer radical redesign v3 ===== */
+.composer-dialog{
+  border:0!important;border-radius:26px 26px 0 0!important;
+  background:linear-gradient(180deg,#fdfcff,#f7f5ff)!important;
+  box-shadow:0 -18px 54px rgba(88,28,180,.22)!important;
+  overflow:visible;max-height:92dvh;
+}
+@media(min-width:700px){.composer-dialog{border-radius:26px!important}}
+.composer-dialog .dialog-header{
+  border:0!important;background:transparent!important;backdrop-filter:none!important;
+  padding:16px 18px 6px;border-radius:26px 26px 0 0;
+}
+.composer-dialog .dialog-header h2{font-size:18px;font-weight:700;color:#241b3a}
+.composer-dialog .icon-button{
+  width:36px;height:36px;border-radius:50%;background:#efe9fd;color:#5b21b6;
+  display:grid;place-items:center;border:0;cursor:pointer;
+}
+.composer-dialog .dialog-submit{
+  background:linear-gradient(135deg,#8b5cf6,#d946ef);color:#fff;border:0;
+  border-radius:99px;padding:9px 26px;font-weight:600;font-size:14px;
+  box-shadow:0 8px 20px rgba(168,85,247,.4);cursor:pointer;
+}
+.composer-dialog .dialog-submit:disabled{background:#e6e2f2;color:#a79fc0;box-shadow:none}
+.composer-author{padding:10px 18px 2px;gap:12px}
+.composer-author .avatar{
+  width:48px;height:48px;border-radius:50%;
+  box-shadow:0 0 0 2px #fff,0 0 0 4px #c4b5fd;
+}
+.composer-author-meta b{font-size:15px;font-weight:600;color:#241b3a}
+.visibility-pill{
+  background:#efe9fd;color:#5b21b6;border-radius:99px;padding:4px 10px 4px 6px;
+  font-size:12.5px;font-weight:600;
+}
+.visibility-menu{border:1px solid #e9e2fb;border-radius:18px;box-shadow:0 20px 48px rgba(88,28,180,.2)}
+.visibility-menu .visibility-option>.material-icons-round:first-child{background:#efe9fd;color:#7c3aed}
+.visibility-menu .visibility-option.active{background:#f5f0ff}
+.visibility-menu .visibility-check{color:#7c3aed}
+.composer-kind-switch{
+  margin:14px 18px 0;background:#efeafd;border-radius:99px;padding:4px;
+}
+.composer-kind-button{color:#7a6ea3;font-weight:600;padding:10px}
+.composer-kind-button.active{
+  background:linear-gradient(135deg,#8b5cf6,#d946ef);color:#fff;
+  box-shadow:0 6px 16px rgba(168,85,247,.38);
+}
+.composer-dialog #postText{
+  margin:8px 6px 0;width:calc(100% - 12px);min-height:120px;
+  font-size:16px;font-weight:400;color:#241b3a;
+}
+.composer-dialog #postText::placeholder{color:#a79fc0}
+.composer-attachments{
+  margin:8px 18px 8px;border:1.5px solid #e9e2fb;border-radius:18px;
+  background:#fff;padding:12px 16px;
+}
+.composer-attachments>span{font-weight:600;color:#241b3a;font-size:14px}
+.composer-attachments button{font-weight:600;color:#5b21b6;border-radius:12px;padding:9px 12px}
+.composer-attachments button:hover{background:#f5f0ff}
+.composer-dialog .dialog-footnote{padding:2px 18px 18px;color:#a79fc0}
+.composer-dialog .media-preview{margin:4px 18px;border-radius:18px}
