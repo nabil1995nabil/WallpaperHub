@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6224,
+  "count": 6226,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -3467,6 +3467,7 @@
     "جارٍ حفظ الفعالية…",
     "جارٍ حفظ الفكرة...",
     "جارٍ حفظ الملف…",
+    "جارٍ رفع الصورة إلى مخزن الموقع…",
     "جارٍ رفع الصورة إلى DBByte:",
     "جارٍ رفع الصورة إلى ImageKit…",
     "جارٍ رفع الصورة وحفظ الفكرة...",
@@ -4672,6 +4673,7 @@
     "فشل تحديث التصنيف",
     "فشل رفع الصورة إلى DBByte (",
     "فشل رفع الصورة إلى ImageKit",
+    "فشل رفع الصورة. تحقق من الإنترنت ثم أعد المحاولة.",
     "فشلت معالجة Artguru للصورة.",
     "فضلا",
     "فضي",
