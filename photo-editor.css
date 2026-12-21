@@ -218,7 +218,7 @@ html,body{overflow-x:hidden!important;background:#000!important}
 .editor-center{min-height:0;overflow:hidden}
 .media-area{position:relative;min-height:0;overflow:hidden}
 .stage{position:absolute;inset:8px;display:grid;place-items:center}
-.stage canvas{width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain}
+.stage canvas{max-width:100%;max-height:100%}
 .inspector-column{flex:none}
 .control-panel{height:168px;max-height:168px;overflow-y:auto}
 .tool-sidebar{flex:none}
@@ -230,3 +230,4 @@ html,body{overflow-x:hidden!important;background:#000!important}
  .control-panel{height:100%;max-height:none}
  .editor-toolbar{height:auto}
 }
+.stage canvas{width:auto;height:auto;max-width:100%;max-height:100%}
