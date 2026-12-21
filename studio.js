@@ -907,16 +907,6 @@ function wire() {
   if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => { es.forEach(en => { if (en.isIntersecting) { $$('[data-nav]').forEach(a => a.classList.toggle('is-active', a.dataset.nav === en.target.id)); } }); }, { rootMargin: '-35% 0px -55% 0px' }); ids.forEach(id => { const s = document.getElementById(id); if (s) io.observe(s); }); }
 }
 
-/* ---------- boot ---------- */
-wire(); syncUI(); render(); pushHist(true); initBattery();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleRender()).catch(() => {});
-if (d.widgets.includes('weather')) refreshWeather(true);
-let lastStamp = '';
-setInterval(() => { if (document.hidden) return; const n = new Date(), st = d.clockStyle === 'analog' ? n.getSeconds() + ':' + n.getMinutes() : n.getMinutes() + ':' + n.getHours(); const full = st + d.clockStyle; if (full !== lastStamp) { lastStamp = full; scheduleRender(); } }, 1000);
-if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: true });
-window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render };
-initSupabase();
-})();
 
 /* ===== New studio tools 2026-12-21: wallpaper generator + palette extractor ===== */
 (function(){
@@ -1163,4 +1153,16 @@ syncAppUI();
     if(inDock) openPicker('dock');
     else if(inGrid) openPicker('screen');
   });
+})();
+
+
+/* ---------- boot ---------- */
+wire(); syncUI(); render(); pushHist(true); initBattery();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => scheduleRender()).catch(() => {});
+if (d.widgets.includes('weather')) refreshWeather(true);
+let lastStamp = '';
+setInterval(() => { if (document.hidden) return; const n = new Date(), st = d.clockStyle === 'analog' ? n.getSeconds() + ':' + n.getMinutes() : n.getMinutes() + ':' + n.getHours(); const full = st + d.clockStyle; if (full !== lastStamp) { lastStamp = full; scheduleRender(); } }, 1000);
+if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: true });
+window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render };
+initSupabase();
 })();
