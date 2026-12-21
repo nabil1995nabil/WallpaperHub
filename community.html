@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261221-redesign-2">
+  <link rel="stylesheet" href="community.css?v=20261221-redesign-3">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -67,16 +67,7 @@
         <div class="hero-copy" id="normalHero">
           <h1>المجتمع</h1>
           <p>دردش مع المبدعين، شارك خلفياتك، وادخل لقاءً صوتياً أو مرئياً.</p>
-        </div>
-        <div class="hero-actions">
-          <button class="hero-action hero-action-primary" id="voiceRoomShortcut" type="button">
-            <span class="material-icons-round">graphic_eq</span><span>الغرفة الصوتية</span>
-          </button>
-          <button class="hero-action hero-action-secondary" id="voiceShortcut" type="button">
-            <span class="material-icons-round">videocam</span><span>لقاء فيديو</span>
-          </button>
-        </div>
-      </section>
+        </div>      </section>
 <section class="video-call-screen hidden" id="videoCallScreen" aria-label="مكالمة فيديو جماعية" aria-hidden="true" dir="rtl">
   <header class="video-call-topline">
     <div class="video-call-brand">
@@ -166,10 +157,25 @@
             </div>
 
             <div class="chat-tools">
+              <button class="chat-head-action chat-head-action-primary" id="voiceRoomShortcut" type="button">
+            <span class="material-icons-round">graphic_eq</span><span>الغرفة الصوتية</span>
+          </button>
+              <button class="chat-head-action" id="voiceShortcut" type="button">
+            <span class="material-icons-round">videocam</span><span>لقاء فيديو</span>
+          </button>
               <button class="small-icon" type="button" aria-label="تثبيت"><span class="material-icons-round">push_pin</span></button>
 <button class="small-icon" id="moreChatTools" type="button" aria-label="خيارات المحادثة"><span class="material-icons-round">more_vert</span></button>
             </div>
           </div>
+
+
+
+          <div class="community-moderation-notice hidden" id="communityModerationNotice" role="status" aria-live="polite">
+  <span class="material-icons-round">lock</span>
+  <div>
+    <b id="communityModerationTitle">تم تقييد بعض صلاحيات المجتمع</b>
+    <small id="communityModerationText"></small>
+  </div>
 
           <button class="pinned-message-banner hidden" id="pinnedMessageBanner" type="button" aria-label="الانتقال إلى الرسالة المثبتة">
             <span class="material-icons-round" aria-hidden="true">push_pin</span>
@@ -206,15 +212,7 @@
             <button class="reply-composer-cancel" id="replyComposerCancel" type="button" aria-label="إلغاء الرد">
               <span class="material-icons-round">close</span>
             </button>
-          </div>
-
-          <div class="community-moderation-notice hidden" id="communityModerationNotice" role="status" aria-live="polite">
-  <span class="material-icons-round">lock</span>
-  <div>
-    <b id="communityModerationTitle">تم تقييد بعض صلاحيات المجتمع</b>
-    <small id="communityModerationText"></small>
-  </div>
-</div>
+          </div></div>
 
 <form class="composer" id="composer">
             <button type="button" class="attach" id="attachButton" title="إرفاق ملف أو صورة" aria-label="إرفاق ملف أو صورة">
@@ -244,6 +242,22 @@
         </section>
 
         <aside class="right-column">
+          <section class="side-card">
+            <div class="side-card-head">
+              <h3><i class="green"></i> الأعضاء المتصلون</h3>
+              <button id="viewMembers" type="button">عرض الكل</button>
+            </div>
+            <div class="members-list" id="membersPreview">
+              <div class="mini-loading">جاري تحميل الأعضاء...</div>
+            </div>
+          </section>
+
+
+      <section class="community-trends-inline" aria-label="مواضيع رائجة">
+        <div class="trending-inline-heading"><span class="material-icons-round" aria-hidden="true">local_fire_department</span><b>مواضيع رائجة</b></div>
+        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite"><div class="trending-empty">يتم تحليل نقاشات المجتمع…</div></div>
+      </section>
+
           <section class="side-card profile-card">
             
             <div class="profile-content">
@@ -257,17 +271,7 @@
               </div>
             </div>
           </section>
-
-          <section class="side-card">
-            <div class="side-card-head">
-              <h3><i class="green"></i> الأعضاء المتصلون</h3>
-              <button id="viewMembers" type="button">عرض الكل</button>
-            </div>
-            <div class="members-list" id="membersPreview">
-              <div class="mini-loading">جاري تحميل الأعضاء...</div>
-            </div>
-          </section>
-</aside>
+        </aside>
       </section>
 
       <section class="secondary-panel hidden" id="membersPanel">
@@ -359,12 +363,6 @@
           </aside>
         </div>
       </section>
-
-      <section class="community-trends-inline" aria-label="مواضيع رائجة">
-        <div class="trending-inline-heading"><span class="material-icons-round" aria-hidden="true">local_fire_department</span><b>مواضيع رائجة</b></div>
-        <div class="trending-topic-list" id="trendingTopicsList" aria-live="polite"><div class="trending-empty">يتم تحليل نقاشات المجتمع…</div></div>
-      </section>
-
       <section class="forum-modal hidden" id="roomCreateModal" aria-hidden="true">
         <div class="forum-modal-card" role="dialog" aria-modal="true" aria-labelledby="roomCreateTitle">
           <div class="forum-modal-head"><div><span class="forum-modal-icon"><span class="material-icons-round">add_comment</span></span><div><h3 id="roomCreateTitle">إنشاء منتدى جديد</h3><p>أنت ستكون مالك المنتدى وصاحب صلاحيات الإدارة الكاملة.</p></div></div><button type="button" class="forum-modal-close" data-close-forum-modal="roomCreateModal" aria-label="إغلاق"><span class="material-icons-round">close</span></button></div>
