@@ -3379,6 +3379,9 @@ function showTab(tab){
   });
 
   $('#generalPanel').classList.toggle('hidden',tab !== 'general');
+  // Online members + trending topics belong to the general room only;
+  // hide the whole rail on other tabs (forums, members, files, topics).
+  $('.content-layout')?.classList.toggle('hidden',tab !== 'general');
   $('#membersPanel').classList.toggle('hidden',tab !== 'members');
   $('#filesPanel').classList.toggle('hidden',tab !== 'files');
   $('#topicsPanel').classList.toggle('hidden',tab !== 'topics');
