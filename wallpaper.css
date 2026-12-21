@@ -144,3 +144,37 @@ img{max-width:100%}
 .download-options-modal.is-open,.phone-preview-modal.active{display:grid}
 .fullscreen-viewer.active{display:grid}
 body.download-options-open{overflow:hidden}
+
+/* slim refined pass */
+.wallpaper-page-shell{width:min(1040px,100% - 24px);margin-top:8px}
+.page-intro{display:none}
+.detail-hero-layout{gap:20px;grid-template-columns:minmax(0,.92fr) minmax(300px,1.08fr)}
+.wallpaper-preview-wrapper{width:min(100%,400px);aspect-ratio:9/12.6;border-radius:20px;max-height:70vh}
+.preview-meta-row{font-size:10px;gap:12px;margin-top:8px}
+.wallpaper-sidebar{gap:11px}
+.wallpaper-page-title{font-size:21px;margin:2px 0 7px}
+.description-box{padding:9px 12px;border-radius:13px}
+.description-box p{font-size:12px;line-height:1.65}
+.wallpaper-publisher-card{margin-top:10px;gap:9px}
+.wallpaper-publisher-avatar{width:38px;height:38px}
+.wallpaper-quick-stats{gap:6px}
+.quick-stat{padding:7px 4px;border-radius:11px}
+.quick-stat-icon{font-size:16px}.quick-stat-text b{font-size:12.5px}.quick-stat-text small{font-size:9px}
+.download-primary{padding:10px 13px;border-radius:15px;gap:10px}
+.download-primary-icon{width:34px;height:34px;border-radius:10px}
+.download-primary-copy b{font-size:14px}.download-primary-copy small{font-size:10px}
+.detail-action-caption{font-size:10px}
+.tags>*{padding:4px 10px;font-size:11px}
+.icon-btn{width:34px;height:34px}.icon-btn .material-icons{font-size:18px}
+.top-bar-inner{height:52px}
+.more-options-btn,.image-action-btn{width:33px;height:33px}
+.wallpaper-nav-btn{width:31px;height:31px}
+.wallpaper-tabs-section{margin-top:22px}
+.wallpaper-tabs{padding:4px;margin-bottom:14px}
+.wallpaper-tab{padding:7px;font-size:12px}
+.tabs-heading,.section-title{font-size:15.5px;margin-bottom:10px}
+.similar-grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
+.similar-grid>*{border-radius:13px}
+.comment{padding:10px 0}.user-avatar{width:33px;height:33px}
+.send-comment-btn{padding:9px 15px;border-radius:12px;font-size:13px}
+@media(max-width:860px){.detail-hero-layout{grid-template-columns:1fr;gap:14px}.wallpaper-preview-wrapper{width:min(100%,360px);max-height:62vh}}
