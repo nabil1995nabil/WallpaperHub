@@ -1,88 +1,112 @@
 /* =====================================================
-   WallpaperHub Home — Redesign v2 "Clean"
-   Simple, calm, no glows. Layered on home.css/slider.css.
-   Remove this file + home-redesign.js links to revert.
+   WallpaperHub Home — Redesign v3 "Editorial Gallery"
+   Dark, typography-led, masonry feed. Layered layer;
+   remove home-redesign.css/js links + hero to revert.
 ===================================================== */
 :root{
-    --cl-ink:#14161f;
-    --cl-muted:#6b7280;
-    --cl-line:rgba(20,22,31,.09);
-    --cl-accent:#6d28d9;
-    --cl-surface:#ffffff;
+    --ed-bg:#0b0b10; --ed-surface:#14141c; --ed-ink:#f5f3ee; --ed-muted:#a7a5b5;
+    --ed-line:rgba(245,243,238,.10); --ed-accent:#ffb36b; --ed-violet:#8b5cf6;
 }
-@media (prefers-color-scheme: dark){
-    :root{--cl-ink:#f3f4f6;--cl-muted:#9ca3af;--cl-line:rgba(255,255,255,.10);--cl-surface:#171923}
-}
-
-/* Calm header: flat, hairline divider */
+body{background:var(--ed-bg) !important; color:var(--ed-ink)}
 .header{
-    background:var(--cl-surface) !important;
-    border-bottom:1px solid var(--cl-line);
-    box-shadow:none !important;
+    background:rgba(11,11,16,.82) !important; color:var(--ed-ink);
+    -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+    border-bottom:1px solid var(--ed-line); box-shadow:none !important;
 }
-.header .logo h2 span{color:var(--cl-accent)}
+.header .logo h2{color:var(--ed-ink)}
+.header .logo h2 span{color:var(--ed-accent)}
 
-/* Hero: clean frame, generous radius, soft neutral shadow */
-.home-hero-slider{padding:20px 16px 8px}
-#sliderContent{
-    height:clamp(460px,74vh,660px);
-    border-radius:28px;
-    box-shadow:0 20px 48px rgba(15,17,28,.16);
+/* Editorial hero */
+.rd-hero{padding:56px 20px 30px; max-width:1100px; margin:0 auto; text-align:center}
+.rd-hero-kicker{
+    margin:0 0 18px; font-size:12px; font-weight:800; letter-spacing:.34em; color:var(--ed-accent);
 }
-.slider-info h2{
-    font-size:clamp(30px,5vw,52px) !important;
-    line-height:1.12; font-weight:800; letter-spacing:-.01em;
+.rd-hero-title{
+    margin:0; font-size:clamp(44px,9vw,96px); line-height:1.04; font-weight:900; letter-spacing:-.02em;
 }
-.slider-category{
-    padding:6px 12px; border-radius:999px;
-    background:rgba(255,255,255,.16);
-    border:1px solid rgba(255,255,255,.32);
-    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+.rd-hero-title em{
+    font-style:normal;
+    background:linear-gradient(100deg,var(--ed-accent),#ff6a3d 55%,var(--ed-violet));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
 }
-.slider-view-button{
-    background:#fff !important; color:var(--cl-ink) !important; border:0 !important;
-    box-shadow:0 8px 22px rgba(0,0,0,.22);
-    transition:transform .2s ease;
+.rd-hero-sub{margin:22px auto 0; max-width:560px; color:var(--ed-muted); font-size:clamp(15px,2.4vw,18px); line-height:1.8}
+.rd-hero-search{
+    margin:32px auto 0; max-width:620px; display:flex; gap:8px; padding:8px;
+    background:var(--ed-surface); border:1px solid var(--ed-line); border-radius:999px;
 }
-.slider-view-button:hover{transform:translateY(-1px)}
-.slider-arrow{
-    background:rgba(255,255,255,.92) !important; color:var(--cl-ink) !important;
-    border:1px solid var(--cl-line) !important; box-shadow:0 6px 18px rgba(15,17,28,.14);
+.rd-hero-search input{
+    flex:1; min-width:0; border:0; background:transparent; color:var(--ed-ink);
+    padding:10px 18px; font:inherit; outline:none;
+}
+.rd-hero-search input::placeholder{color:var(--ed-muted)}
+.rd-hero-search button{
+    border:0; border-radius:999px; padding:12px 30px; font:inherit; font-weight:800; cursor:pointer;
+    background:var(--ed-accent); color:#1a1206; transition:transform .2s ease, background .2s ease;
+}
+.rd-hero-search button:hover{transform:scale(1.04); background:#ffc38a}
+.rd-hero-chips{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:22px}
+.rd-hero-chips a{
+    padding:9px 18px; border-radius:999px; border:1px solid var(--ed-line);
+    color:var(--ed-ink); text-decoration:none; font-weight:700; font-size:14px;
+    transition:border-color .2s ease, background .2s ease, transform .2s ease;
+}
+.rd-hero-chips a:hover{border-color:var(--ed-accent); background:rgba(255,179,107,.10); transform:translateY(-2px)}
+
+/* Categories sticky pill bar */
+.home-categories-block{
+    position:sticky; top:calc(var(--header-h,64px) + 8px); z-index:60;
+    margin:6px 12px 0; padding:10px 12px; border-radius:20px;
+    background:rgba(20,20,28,.78); border:1px solid var(--ed-line);
+    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
 }
 
-/* Section titles: quiet, with small accent dot */
+/* Section titles: big editorial with index */
+body{counter-reset:ed-sec}
+.wall-section{counter-increment:ed-sec; margin-top:52px}
 .wall-section .title h3, .wall-section h3{
-    display:flex; align-items:center; gap:10px;
-    font-weight:800; letter-spacing:-.01em;
+    font-size:clamp(26px,4.6vw,40px) !important; font-weight:900; letter-spacing:-.01em; color:var(--ed-ink);
 }
 .wall-section .title h3::before, .wall-section h3::before{
-    content:""; width:8px; height:8px; border-radius:50%;
-    background:var(--cl-accent); flex:0 0 auto;
+    content:counter(ed-sec,decimal-leading-zero);
+    display:block; font-size:12px; font-weight:800; letter-spacing:.3em; color:var(--ed-accent);
+    margin-bottom:6px;
+}
+.section-kicker{color:var(--ed-muted) !important}
+
+/* Masonry feed instead of rails */
+.home-wallpaper-rail{
+    display:block !important; columns:2; column-gap:14px;
+    overflow:visible !important; padding-inline:16px;
+}
+@media (min-width:760px){.home-wallpaper-rail{columns:3}}
+@media (min-width:1180px){.home-wallpaper-rail{columns:4}}
+.home-wallpaper-rail .wall-card{
+    break-inside:avoid; margin:0 0 14px; width:100% !important; height:auto !important;
+    border-radius:22px !important; overflow:hidden; position:relative;
+    border:1px solid var(--ed-line); background:var(--ed-surface);
+    transition:transform .3s ease, border-color .3s ease;
+}
+.home-wallpaper-rail .wall-card img,
+.home-wallpaper-rail .wall-card video{
+    width:100%; height:auto !important; display:block; aspect-ratio:auto;
+    transition:transform .5s ease;
+}
+.home-wallpaper-rail .wall-card:hover{transform:translateY(-5px); border-color:rgba(255,179,107,.6)}
+.home-wallpaper-rail .wall-card:hover img{transform:scale(1.05)}
+
+/* Featured slider becomes a wide cinematic strip */
+.home-hero-slider{padding:10px 16px}
+#sliderContent{height:clamp(380px,56vh,540px); border-radius:30px; border:1px solid var(--ed-line)}
+.slider-view-button{background:var(--ed-accent) !important; color:#1a1206 !important; border:0 !important}
+.slider-category{
+    padding:6px 12px; border-radius:999px; background:rgba(11,11,16,.45);
+    border:1px solid rgba(255,255,255,.28);
 }
 
-/* Cards: flat, hairline border, gentle lift only */
-.wall-card{
-    border-radius:20px !important; overflow:hidden;
-    border:1px solid var(--cl-line);
-    box-shadow:0 2px 10px rgba(15,17,28,.05);
-    transition:transform .28s ease, box-shadow .28s ease;
-}
-.wall-card:hover{
-    transform:translateY(-4px);
-    box-shadow:0 16px 34px rgba(15,17,28,.14);
-}
-.wall-card img,.wall-card video{transition:transform .45s ease}
-.wall-card:hover img,.wall-card:hover video{transform:scale(1.04)}
-
-/* More breathing room between sections */
-.wall-section{margin-top:34px}
-.home-categories-block{margin-top:14px}
-
-/* Reveal on scroll: subtle fade only */
-.rd-reveal{opacity:0; transition:opacity .55s ease}
-.rd-reveal.rd-in{opacity:1}
-
+/* Reveal */
+.rd-reveal{opacity:0; transform:translateY(26px); transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.25,1)}
+.rd-reveal.rd-in{opacity:1; transform:none}
 @media (prefers-reduced-motion: reduce){
-    .rd-reveal{opacity:1;transition:none}
-    .wall-card,.wall-card img{transition:none}
+    .rd-reveal{opacity:1;transform:none;transition:none}
+    .home-wallpaper-rail .wall-card,.home-wallpaper-rail .wall-card img{transition:none}
 }
