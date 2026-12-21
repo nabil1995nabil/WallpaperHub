@@ -926,3 +926,54 @@ body.dialog-open .bottom-nav{
   transform:translate(-50%,160%)!important;
   opacity:0;pointer-events:none;
 }
+
+/* ===== Composer redesign (Facebook-style) ===== */
+.composer-dialog{border-radius:22px!important;overflow:visible}
+.dialog-backdrop:has(.composer-dialog){align-items:flex-end}
+@media(min-width:700px){.dialog-backdrop:has(.composer-dialog){align-items:center}}
+.composer-dialog .dialog-header{border-radius:22px 22px 0 0;padding:14px 16px}
+.composer-dialog .dialog-header h2{font-size:19px;text-align:center}
+.composer-dialog .eyebrow{display:none}
+.composer-author{display:flex;align-items:center;gap:11px;padding:14px 16px 4px}
+.composer-author .avatar{width:46px;height:46px;font-size:19px}
+.composer-author-meta{display:grid;gap:3px;justify-items:start}
+.composer-author-meta b{font-size:15.5px}
+.visibility-dropdown{position:relative}
+.visibility-pill{display:inline-flex;align-items:center;gap:5px;border:0;cursor:pointer;
+  background:#eef1f8;color:#3d4a63;border-radius:8px;padding:3px 8px 3px 4px;
+  font:700 12.5px inherit}
+.visibility-pill .material-icons-round{font-size:16px}
+.visibility-pill .visibility-caret{font-size:18px;margin-inline-start:-3px}
+.visibility-menu{position:absolute;top:calc(100% + 8px);inset-inline-start:0;z-index:30;
+  width:min(300px,86vw);background:#fff;border:1px solid #e4e9f4;border-radius:16px;
+  box-shadow:0 18px 44px rgba(15,25,45,.2);padding:8px;animation:dialog-in .16s ease}
+.visibility-menu-title{margin:6px 10px 8px;font-weight:800;font-size:13.5px;color:#22304a}
+.visibility-menu .visibility-option{display:flex;align-items:center;gap:11px;width:100%;
+  border:0;background:transparent;border-radius:12px;padding:10px;cursor:pointer;text-align:start;font:inherit}
+.visibility-menu .visibility-option:hover{background:#f2f5fc}
+.visibility-menu .visibility-option>.material-icons-round:first-child{
+  width:40px;height:40px;display:grid;place-items:center;border-radius:50%;
+  background:#e8edf7;color:#3d4a63;font-size:21px;flex:0 0 40px}
+.visibility-menu .visibility-option b{display:block;font-size:14.5px;color:#1c2942}
+.visibility-menu .visibility-option small{color:#7a8699;font-size:12px}
+.visibility-menu .visibility-check{margin-inline-start:auto;color:#6d28d9;opacity:0;font-size:20px}
+.visibility-menu .visibility-option.active .visibility-check{opacity:1}
+.visibility-menu .visibility-option.active{background:#f3efff}
+.composer-kind-switch{margin:12px 16px 0;background:#f1f3f9;border-radius:99px;padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.composer-kind-button{border:0;background:transparent;border-radius:99px;padding:9px;font:800 13.5px inherit;color:#68758c;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.composer-kind-button.active{background:#fff;color:#6d28d9;box-shadow:0 2px 10px rgba(20,30,60,.12)}
+.composer-dialog #postText{border:0!important;outline:0;resize:none;width:100%;
+  padding:14px 16px;font-size:17px;line-height:1.7;background:transparent;min-height:110px}
+.composer-dialog .media-preview{margin:0 16px;border-radius:16px;overflow:hidden}
+.composer-attachments{margin:10px 16px 6px;border:1px solid #e4e9f4;border-radius:14px;
+  padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.composer-attachments>span{font-weight:800;font-size:13.5px;color:#22304a}
+.composer-attachments>div{display:flex;gap:6px}
+.composer-attachments button{border:0;background:transparent;cursor:pointer;font:800 13px inherit;
+  color:#3d4a63;display:flex;align-items:center;gap:5px;padding:8px 10px;border-radius:10px}
+.composer-attachments button:hover{background:#f2f5fc}
+.composer-attachments .image-icon{color:#22c55e}
+.composer-attachments .wallpaper-icon{color:#a855f7}
+.composer-dialog .dialog-footnote{padding:0 16px 16px;margin:0;color:#8a95a9;font-size:12px}
+.composer-dialog .poll-question-field,.composer-dialog .poll-schedule-fields{margin:12px 16px 0}
+.composer-dialog #uploadStatus{margin:8px 16px}
