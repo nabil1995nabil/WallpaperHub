@@ -1,0 +1,125 @@
+/* =====================================================
+   WallpaperHub Home — Redesign 2026.12 "Aurora"
+   Layered on top of home.css/slider.css. Remove this
+   file + home-redesign.js links to revert instantly.
+===================================================== */
+:root{
+    --rd-violet:#7c3aed; --rd-fuchsia:#d946ef; --rd-cyan:#22d3ee; --rd-amber:#f59e0b;
+    --rd-grad:linear-gradient(120deg,var(--rd-violet),var(--rd-fuchsia) 48%,var(--rd-amber));
+    --rd-glass:rgba(16,14,34,.55);
+    --rd-line:rgba(167,139,250,.22);
+}
+
+/* Ambient aurora backdrop */
+body{position:relative}
+body::before{
+    content:""; position:fixed; inset:-20% -10% auto; height:70vh; z-index:-1; pointer-events:none;
+    background:
+        radial-gradient(42% 55% at 18% 8%, rgba(124,58,237,.34), transparent 70%),
+        radial-gradient(38% 50% at 85% 4%, rgba(34,211,238,.22), transparent 70%),
+        radial-gradient(30% 42% at 55% 0%, rgba(217,70,239,.20), transparent 70%);
+    filter:blur(28px);
+    animation:rdAurora 16s ease-in-out infinite alternate;
+}
+@keyframes rdAurora{from{transform:translate3d(-2%,0,0) scale(1)}to{transform:translate3d(2%,3%,0) scale(1.08)}}
+
+/* Floating glass header */
+.header{
+    margin:10px 12px 0; width:calc(100% - 24px); border-radius:22px;
+    background:var(--rd-glass) !important;
+    -webkit-backdrop-filter:blur(18px) saturate(1.5); backdrop-filter:blur(18px) saturate(1.5);
+    border:1px solid var(--rd-line);
+    box-shadow:0 18px 44px rgba(5,2,24,.38), inset 0 1px 0 rgba(255,255,255,.10);
+}
+.header .logo h2 span{
+    background:var(--rd-grad); -webkit-background-clip:text; background-clip:text; color:transparent;
+}
+
+/* Hero: taller, glowing frame */
+.home-hero-slider{padding:16px 12px 6px}
+#sliderContent{
+    height:clamp(500px,82vh,760px); border-radius:34px;
+    box-shadow:0 34px 90px rgba(10,4,40,.55), 0 0 0 1px var(--rd-line), 0 0 90px rgba(124,58,237,.28);
+}
+.slider-info h2{
+    font-size:clamp(34px,6vw,64px) !important; line-height:1.08; letter-spacing:-.01em;
+    text-shadow:0 6px 34px rgba(0,0,0,.55);
+}
+.slider-category{
+    padding:7px 14px; border-radius:999px; background:rgba(255,255,255,.14);
+    border:1px solid rgba(255,255,255,.28);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+}
+.slider-view-button{
+    background:var(--rd-grad) !important; border:0 !important; color:#fff !important;
+    box-shadow:0 14px 34px rgba(217,70,239,.42);
+    transition:transform .25s ease, box-shadow .25s ease;
+}
+.slider-view-button:hover{transform:translateY(-2px) scale(1.03); box-shadow:0 20px 44px rgba(217,70,239,.55)}
+.slider-arrow{
+    background:rgba(14,12,32,.45) !important; border:1px solid rgba(255,255,255,.24) !important;
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); color:#fff !important;
+}
+
+/* Ticker */
+.rd-ticker{
+    overflow:hidden; margin:18px 12px 4px; border-radius:999px;
+    border:1px solid var(--rd-line); background:rgba(20,16,46,.42);
+    -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
+            mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
+}
+.rd-ticker-track{
+    display:flex; gap:44px; width:max-content; padding:11px 22px;
+    font-weight:800; font-size:13px; letter-spacing:.06em; white-space:nowrap;
+    animation:rdTicker 30s linear infinite;
+}
+.rd-ticker:hover .rd-ticker-track{animation-play-state:paused}
+.rd-ticker-track span{background:var(--rd-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes rdTicker{from{transform:translateX(0)}to{transform:translateX(50%)}}
+
+/* Section titles */
+.wall-section .title h3, .wall-section h3{
+    position:relative; padding-inline-start:18px;
+}
+.wall-section .title h3::before, .wall-section h3::before{
+    content:""; position:absolute; inset-inline-start:0; top:12%; height:76%; width:5px;
+    border-radius:99px; background:var(--rd-grad);
+    box-shadow:0 0 18px rgba(217,70,239,.65);
+}
+
+/* Cards: lift + shine */
+.wall-card{
+    border-radius:24px !important; overflow:hidden; position:relative;
+    border:1px solid rgba(167,139,250,.16);
+    transition:transform .38s cubic-bezier(.2,.8,.25,1), box-shadow .38s ease, border-color .38s ease;
+}
+.wall-card::after{
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:3;
+    background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.34) 48%,transparent 62%);
+    transform:translateX(130%); transition:transform .8s ease;
+}
+.wall-card:hover{
+    transform:translateY(-8px) scale(1.015);
+    border-color:rgba(217,70,239,.55);
+    box-shadow:0 26px 54px rgba(8,3,32,.5), 0 0 34px rgba(124,58,237,.34);
+}
+.wall-card:hover::after{transform:translateX(-130%)}
+.wall-card img,.wall-card video{transition:transform .6s cubic-bezier(.2,.8,.25,1)}
+.wall-card:hover img,.wall-card:hover video{transform:scale(1.07)}
+
+/* Reveal on scroll (JS adds .rd-in) */
+.rd-reveal{opacity:0; transform:translateY(34px); transition:opacity .7s ease, transform .7s cubic-bezier(.2,.8,.25,1)}
+.rd-reveal.rd-in{opacity:1; transform:none}
+
+/* Category chips glow */
+.home-categories-block a, .home-categories-block button{transition:transform .25s ease, box-shadow .25s ease}
+.home-categories-block a:hover, .home-categories-block button:hover{
+    transform:translateY(-3px); box-shadow:0 14px 30px rgba(124,58,237,.38);
+}
+
+@media (prefers-reduced-motion: reduce){
+    body::before,.rd-ticker-track{animation:none}
+    .rd-reveal{opacity:1;transform:none;transition:none}
+    .wall-card,.wall-card::after{transition:none}
+}
