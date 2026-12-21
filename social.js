@@ -510,6 +510,21 @@
       xhr.send(form);
     });
   }
+  async function uploadPostMediaFallback(file) {
+    const uploadFile = await normalizeSocialImageForModeration(file);
+    const mimeType = String(uploadFile && uploadFile.type || "").toLowerCase();
+    const extension = ({"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif"})[mimeType] || "jpg";
+    const safeUserId = String(S.user.id).replace(/[^a-zA-Z0-9_-]/g, "");
+    const path = safeUserId + "/posts/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + extension;
+    const status = $("#uploadStatusText") || $("#uploadStatus");
+    if (status) status.textContent = "جارٍ رفع الصورة إلى مخزن الموقع…";
+    const upload = await S.db.storage.from("social-posts").upload(path, uploadFile, {
+      cacheControl: "3600", upsert: false, contentType: mimeType
+    });
+    if (upload.error) throw new Error("فشل رفع الصورة. تحقق من الإنترنت ثم أعد المحاولة.");
+    const publicUrl = S.db.storage.from("social-posts").getPublicUrl(path).data.publicUrl;
+    return { url: publicUrl, mimeType };
+  }
   async function publishPost() {
     if (!S.user) {
       toast("سجّل الدخول أولاً");
@@ -545,7 +560,12 @@
       let mediaUrl = null;
       let mediaType = null;
       if (file) {
-        const uploadedMedia = await uploadPostMedia(file);
+        let uploadedMedia;
+        try {
+          uploadedMedia = await uploadPostMedia(file);
+        } catch (uploadError) {
+          uploadedMedia = await uploadPostMediaFallback(file);
+        }
         mediaUrl = uploadedMedia.url;
         mediaType = uploadedMedia.mimeType;
       }
