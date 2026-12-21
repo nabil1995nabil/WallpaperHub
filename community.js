@@ -311,6 +311,11 @@ async function initSupabase(){
     loadCommunityModeration({silent:true}).catch(()=>{});
     loadMembers().then(updateProfileCard).catch(()=>{});
     if(currentUser) loadPrivateConversations().then(()=>openPrivateConversationFromUrl()).catch(()=>{});
+    if(currentUser && !window.__whUnreadPoll){
+      window.__whUnreadPoll = setInterval(() => {
+        if(document.visibilityState === 'visible') loadPrivateConversations().catch(()=>{});
+      },25000);
+    }
     if(currentUser) processCommunityRoomInviteFromUrl().catch(()=>{});
     else { clearRoomMessagesRealtime(); activeCommunityRoom=null; activeCommunityRoomRole='member'; }
   });
@@ -1805,6 +1810,58 @@ async function refreshMemberFollowStates(){
   finally{memberFollowRefreshPromise=null;}
 }
 
+function unreadCountFor(memberId){
+  const conversation = privateConversationsCache.find(item =>
+    String(item.otherUser?.id || '') === String(memberId));
+  return Number(conversation?.unreadCount || 0);
+}
+
+function renderOnlineMembers(){
+  const preview = $('#membersPreview');
+  if(!preview) return;
+  preview.innerHTML = '';
+  const online = membersCache.filter(member =>
+    !currentUser || String(member.id) !== String(currentUser.id)).slice(0,14);
+  if(!online.length){
+    preview.innerHTML = '<div class="mini-loading">لا يوجد أعضاء لعرضهم بعد.</div>';
+    return;
+  }
+  online.forEach(member => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'online-member';
+    item.setAttribute('aria-label','مراسلة ' + (member.name || 'عضو'));
+    const avatar = document.createElement('span');
+    avatar.className = 'online-avatar';
+    const avatarUrl = String(member.avatarUrl || '').trim();
+    if(avatarUrl){
+      const image = document.createElement('img');
+      image.src = avatarUrl; image.alt = ''; image.loading = 'lazy';
+      image.referrerPolicy = 'no-referrer';
+      image.addEventListener('error',() => {
+        avatar.querySelector('img')?.remove();
+        avatar.prepend(document.createTextNode(initials(member.name)));
+      },{once:true});
+      avatar.appendChild(image);
+    }else avatar.appendChild(document.createTextNode(initials(member.name)));
+    const dot = document.createElement('i');
+    dot.className = 'online-presence-dot';
+    avatar.appendChild(dot);
+    const unread = unreadCountFor(member.id);
+    if(unread > 0){
+      const badge = document.createElement('b');
+      badge.className = 'online-unread-badge';
+      badge.textContent = unread > 99 ? '99+' : String(unread);
+      avatar.appendChild(badge);
+    }
+    const name = document.createElement('small');
+    name.textContent = (member.name || 'عضو').split(' ')[0];
+    item.append(avatar,name);
+    item.addEventListener('click',() => openPrivateChat(member));
+    preview.appendChild(item);
+  });
+}
+
 async function loadMembers(){
   const preview = $('#membersPreview');
   preview.innerHTML = '<div class="mini-loading">جاري تحميل الأعضاء...</div>';
@@ -1816,10 +1873,7 @@ async function loadMembers(){
 
     const statMembersNode=$('#statMembers'); if(statMembersNode) statMembersNode.textContent=String(membersCache.length);
 
-    preview.innerHTML = '';
-    membersCache.slice(0,5).forEach(member => {
-      preview.appendChild(memberElement(member));
-    });
+    renderOnlineMembers();
 
     if(!membersCache.length){
       preview.innerHTML = '<div class="mini-loading">لا يوجد أعضاء لعرضهم بعد.</div>';
@@ -2690,6 +2744,7 @@ async function loadPrivateConversations(){
       ? result.conversations
       : [];
     renderPrivateConversations();
+    renderOnlineMembers();
   }catch(error){
     showToast(error.message);
   }

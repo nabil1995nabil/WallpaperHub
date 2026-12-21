@@ -14659,7 +14659,7 @@ function privateFallbackUser(user){
 async function getPrivateConversation(conversationId){
     const { data, error } = await supabase
         .from("private_conversations")
-        .select("id,user_one_id,user_two_id,created_at,updated_at")
+        .select("id,user_one_id,user_two_id,created_at,updated_at,user_one_last_read_at,user_two_last_read_at")
         .eq("id", conversationId)
         .maybeSingle();
 
@@ -14815,8 +14815,26 @@ app.get("/api/community/private/conversations", async (req,res) => {
                 console.log("PRIVATE LAST MESSAGE ERROR:",lastError?.message || lastError);
             }
 
+            let unreadCount = 0;
+            try{
+                const myLastRead = String(row.user_one_id) === uid
+                    ? row.user_one_last_read_at : row.user_two_last_read_at;
+                let unreadQuery = supabase
+                    .from("private_messages")
+                    .select("id",{count:"exact",head:true})
+                    .eq("conversation_id",row.id)
+                    .eq("sender_id",otherId)
+                    .is("deleted_at",null);
+                if(myLastRead) unreadQuery = unreadQuery.gt("created_at",myLastRead);
+                const {count:unread,error:unreadError} = await unreadQuery;
+                if(!unreadError) unreadCount = Number(unread || 0);
+            }catch(unreadError){
+                console.log("PRIVATE UNREAD COUNT ERROR:",unreadError?.message || unreadError);
+            }
+
             conversations.push({
                 id:String(row.id),
+                unreadCount,
                 createdAt:row.created_at,
                 updatedAt:row.updated_at,
                 otherUser:
@@ -14917,6 +14935,12 @@ app.get("/api/community/private/messages/:conversationId", async (req,res) => {
             .limit(limit);
 
         if(error) throw error;
+        // Opening the conversation marks it read (drives unread badges).
+        const readColumn = String(membership.user_one_id) === String(user.id)
+            ? "user_one_last_read_at" : "user_two_last_read_at";
+        await supabase.from("private_conversations")
+            .update({[readColumn]:new Date().toISOString()})
+            .eq("id",conversationId);
         await signPrivateMessageMedia(data || []);
 
         let profiles = new Map();

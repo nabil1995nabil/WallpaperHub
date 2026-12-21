@@ -387,9 +387,36 @@ img,video{max-width:100%}
 }
 .online-members-block .side-card-head{margin-bottom:9px}
 .online-members-block .members-list{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;
+  display:flex;gap:14px;overflow-x:auto;padding:4px 2px 2px;scrollbar-width:none;
 }
-.online-members-block .member-item{background:var(--surface);border:1px solid var(--line)}
+.online-members-block .members-list::-webkit-scrollbar{display:none}
+.online-member{
+  display:flex;flex-direction:column;align-items:center;gap:6px;flex:0 0 auto;
+  padding:2px;color:var(--ink);transition:transform .15s;
+}
+.online-member:hover{transform:translateY(-2px)}
+.online-member:active{transform:scale(.94)}
+.online-member small{
+  max-width:64px;font-size:11px;font-weight:800;color:var(--ink-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.online-avatar{
+  position:relative;display:grid;place-items:center;width:58px;height:58px;
+  border-radius:50%;background:var(--surface-3);color:var(--ink-2);
+  font-weight:800;font-size:17px;
+  box-shadow:0 0 0 2.5px var(--surface),0 0 0 4.5px var(--brand);
+}
+.online-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.online-presence-dot{
+  position:absolute;top:1px;inset-inline-end:1px;width:15px;height:15px;
+  border-radius:50%;background:#22c55e;border:2.5px solid var(--surface);z-index:2;
+}
+.online-unread-badge{
+  position:absolute;bottom:-3px;inset-inline-end:-5px;z-index:3;
+  min-width:22px;height:22px;padding:0 6px;border-radius:999px;
+  display:grid;place-items:center;background:#e0245e;color:#fff;
+  font-size:11px;font-weight:900;border:2px solid var(--surface);
+}
 .members-section-title{margin:0 0 11px;font-size:15px}
 
 /* ---------- secondary panels ---------- */
