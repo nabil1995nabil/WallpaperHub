@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261221-redesign-11">
+  <link rel="stylesheet" href="community.css?v=20261221-redesign-12">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -230,15 +230,6 @@
         </section>
 
         <aside class="right-column">
-          <section class="side-card">
-            <div class="side-card-head">
-              <h3><i class="green"></i> الأعضاء المتصلون</h3>
-              <button id="viewMembers" type="button">عرض الكل</button>
-            </div>
-            <div class="members-list" id="membersPreview">
-              <div class="mini-loading">جاري تحميل الأعضاء...</div>
-            </div>
-          </section>
 
 
       <section class="community-trends-inline" aria-label="مواضيع رائجة">
@@ -258,9 +249,17 @@
             <button class="private-inbox-button" id="privateInboxButton" type="button">
               <span class="material-icons-round">chat</span> محادثاتي الخاصة
             </button>
-            <button class="panel-back" data-back-general type="button"><span class="material-icons-round">arrow_back</span> الغرفة العامة</button>
           </div>
         </div>
+          <section class="online-members-block">
+            <div class="side-card-head">
+              <h3><i class="green"></i> المتصلون الآن</h3>
+            </div>
+            <div class="members-list" id="membersPreview">
+              <div class="mini-loading">جاري تحميل الأعضاء...</div>
+            </div>
+          </section>
+        <h3 class="members-section-title">جميع الأعضاء</h3>
         <div class="all-members" id="allMembers"></div>
         <div class="private-conversations hidden" id="privateConversations"></div>
       </section>
@@ -622,7 +621,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261221-redesign-11"></script>
+  <script src="community.js?v=20261221-redesign-12"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>

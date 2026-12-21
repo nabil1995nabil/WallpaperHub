@@ -3414,7 +3414,7 @@ $$('[data-back-general]').forEach(button => {
   button.addEventListener('click',() => showTab('general'));
 });
 
-$('#viewMembers').addEventListener('click',() => showTab('members'));
+$('#viewMembers')?.addEventListener('click',() => showTab('members'));
 $('#clearTopicFilter')?.addEventListener('click',()=>{
   activeCommunityTopic=null;
   renderGeneralCommunityFeed(false);

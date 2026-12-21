@@ -123,8 +123,8 @@ img,video{max-width:100%}
   display:flex;align-items:center;gap:14px;min-width:0;flex:1;
 }
 .chat-title{display:flex;align-items:center;gap:11px;min-width:0}
-.chat-title b{display:block;font-size:15.5px}
-.chat-title small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;font-weight:700}
+.chat-title b{display:block;font-size:15.5px;white-space:nowrap}
+.chat-title small{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11.5px;font-weight:700;white-space:nowrap}
 .chat-title small i{width:7px;height:7px;border-radius:50%;background:#27bf8b}
 .room-status-icon{
   display:grid;place-items:center;width:38px;height:38px;border-radius:12px;
@@ -379,6 +379,18 @@ img,video{max-width:100%}
 }
 .member-follow-button{background:var(--brand-soft);color:var(--brand-strong);border-color:transparent}
 .member-follow-button.is-following{background:var(--surface-2);color:var(--muted)}
+
+
+.online-members-block{
+  margin-bottom:20px;padding:15px;border-radius:16px;
+  background:var(--grad-soft);border:1px solid var(--line);
+}
+.online-members-block .side-card-head{margin-bottom:9px}
+.online-members-block .members-list{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:7px;
+}
+.online-members-block .member-item{background:var(--surface);border:1px solid var(--line)}
+.members-section-title{margin:0 0 11px;font-size:15px}
 
 /* ---------- secondary panels ---------- */
 .secondary-panel{padding:20px;margin:14px 18px}
