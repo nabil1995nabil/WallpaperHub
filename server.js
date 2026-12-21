@@ -6008,14 +6008,15 @@ async function runGeminiContentModeration({text="",imageUrl="",imageBuffer=null,
             "Flag explicit sexual content in text as well as images. Also flag explicit nudity and partial nudity in images, including exposed breasts, genitals, or buttocks.",
             "Flag sexualized or explicit sexual imagery even when it does not show complete nudity.",
             "Flag profanity, targeted insults, harassment, threats, or hate directed at another person or group.",
+            "Flag spam_or_scam=true for unsolicited advertising, repeated promotional text, phishing or scam links, fake giveaways, crypto/investment scams, or requests to move to external contact for selling. A single normal link or mentioning a product is not spam.",
             "A normal disagreement, criticism of an idea, educational discussion, news, or harmless slang is not automatically harassment.",
             "For text, set sexual_text=true when a message is sexually explicit or pornographic; do not flag neutral health, educational, or non-explicit discussion.",
             "Also identify any real photographic personal portrait or selfie: a real person is the main subject, shown as a face or upper-body portrait, selfie, close-up, or clear full-body portrait. This is prohibited even when fully clothed.",
             "Do NOT flag anime, cartoons, drawings, paintings, statues, game characters, mannequins, distant crowd scenes, or people too small to identify as a portrait.",
             "Do not identify the person, infer their identity, or infer sensitive traits. Only classify whether a real-person portrait is present.",
             "Return ONLY JSON with this exact shape:",
-            '{"sexual_nudity":false,"explicit_sexual_content":false,"sexual_text":false,"profanity":false,"targeted_insult":false,"harassment":false,"hate_or_threat":false,"real_person_photo":false,"face_visible":false,"full_body_person":false,"confidence":0.0,"reason_code":"none"}',
-            "All category fields must be booleans. confidence must be 0..1. reason_code must be one of none, sexual_content, abusive_language, personal_photo.",
+            '{"sexual_nudity":false,"explicit_sexual_content":false,"sexual_text":false,"profanity":false,"targeted_insult":false,"harassment":false,"hate_or_threat":false,"spam_or_scam":false,"real_person_photo":false,"face_visible":false,"full_body_person":false,"confidence":0.0,"reason_code":"none"}',
+            "All category fields must be booleans. confidence must be 0..1. reason_code must be one of none, sexual_content, abusive_language, personal_photo, spam.",
             "User text to classify:",
             cleanText || "(no text)"
         ].join("\n")
@@ -6075,6 +6076,7 @@ async function runGeminiContentModeration({text="",imageUrl="",imageBuffer=null,
                 targeted_insult:bool("targeted_insult"),
                 harassment:bool("harassment"),
                 hate_or_threat:bool("hate_or_threat"),
+                spam_or_scam:bool("spam_or_scam"),
                 real_person_photo:bool("real_person_photo"),
                 face_visible:bool("face_visible"),
                 full_body_person:bool("full_body_person"),
@@ -6096,12 +6098,14 @@ function contentModerationViolation(flags,settings,contentType=""){
     if(flags.sexual_nudity||flags.explicit_sexual_content||flags.sexual_text)return "sexual_content";
     if(contentType!=="private_message" && settings.block_personal_photos && flags.real_person_photo && (flags.face_visible||flags.full_body_person))return "personal_photo";
     if(flags.profanity||flags.targeted_insult||flags.harassment||flags.hate_or_threat)return "abusive_language";
+    if(flags.spam_or_scam)return "spam";
     return "";
 }
 
 function contentModerationReasonLabel(code){
     if(code==="personal_photo")return "يحتوي على معلومات أو صورة شخصية";
     if(code==="sexual_content")return "يحتوي على عري أو محتوى جنسي مخالف";
+    if(code==="spam")return "يحتوي على إعلانات مزعجة أو روابط احتيالية";
     return "يحتوي على ألفاظ مسيئة أو شتائم";
 }
 
@@ -6222,14 +6226,15 @@ async function moderateUserContent({
         text:scanText,imageUrl:scanImage,imageBuffer:scanBuffer,imageMimeType
     });
 
+    const confidence=Number(flags.confidence||0);
     let hardReasonCode="";
-    if(flags.sexual_nudity||flags.explicit_sexual_content||flags.sexual_text){
+    if((flags.sexual_nudity||flags.explicit_sexual_content||flags.sexual_text)&&confidence>=0.5){
         hardReasonCode="sexual_content";
-    }else if(contentType!=="private_message"&&flags.real_person_photo){
+    }else if(contentType!=="private_message"&&settings.block_personal_photos&&flags.real_person_photo&&(flags.face_visible||flags.full_body_person)&&confidence>=0.6){
         hardReasonCode="personal_photo";
     }
     if(hardReasonCode){
-        const hardSettings={...settings,block_personal_photos:true};
+        const hardSettings=settings;
         const action=await recordContentModerationViolation({
             user,contentType,reasonCode:hardReasonCode,flags,settings:hardSettings
         });
@@ -6246,10 +6251,11 @@ async function moderateUserContent({
         real_person_photo:false,
         face_visible:false,
         full_body_person:false,
-        profanity:settings.text_enabled&&flags.profanity,
-        targeted_insult:settings.text_enabled&&flags.targeted_insult,
-        harassment:settings.text_enabled&&flags.harassment,
-        hate_or_threat:settings.text_enabled&&flags.hate_or_threat
+        profanity:settings.text_enabled&&flags.profanity&&confidence>=0.65,
+        targeted_insult:settings.text_enabled&&flags.targeted_insult&&confidence>=0.65,
+        harassment:settings.text_enabled&&flags.harassment&&confidence>=0.65,
+        hate_or_threat:settings.text_enabled&&flags.hate_or_threat&&confidence>=0.6,
+        spam_or_scam:settings.text_enabled&&flags.spam_or_scam&&confidence>=0.7
     };
     const reasonCode=contentModerationViolation(optionalFlags,settings,contentType);
     if(!reasonCode)return {blocked:false,settings,flags};
@@ -6513,6 +6519,44 @@ app.post("/api/social/media-urls",async(req,res)=>{
     }
 });
 
+
+app.post("/api/social/stories",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        if(!await enforceApiRateLimit(req,res,{scope:"social-story-create",ipPerMinute:12,ipPerDay:80,userId:user.id,userPerMinute:8,userPerDay:40}))return;
+        const control=await getUserAdminControl(user.id);
+        if(String(control.status||"active").toLowerCase()!=="active"||String(user.app_metadata?.account_status||"active").toLowerCase()!=="active"){
+            return res.status(403).json({success:false,code:"ACCOUNT_RESTRICTED",message:"حسابك موقوف حالياً ولا يمكنك النشر"});
+        }
+        const mediaUrl=String(req.body?.mediaUrl||"").trim();
+        const mediaType=String(req.body?.mediaType||"").trim().toLowerCase();
+        if(!mediaUrl||mediaUrl.length>2048)return res.status(400).json({success:false,message:"رابط الوسائط غير صالح"});
+        const isImage=["image/jpeg","image/png","image/webp","image/avif"].includes(mediaType);
+        const isVideo=["video/mp4","video/webm","video/quicktime"].includes(mediaType);
+        if(!isImage&&!isVideo)return res.status(400).json({success:false,message:"صيغة الوسائط غير مدعومة"});
+        if(isImage){
+            const moderation=await moderateUserContent({user,contentType:"social_story",text:"",imageUrl:mediaUrl});
+            if(moderation.blocked)return contentModerationBlockedResponse(res,moderation);
+        }
+        const profileResult=await supabase.from("profiles").select("full_name,username,avatar_url").eq("id",String(user.id)).maybeSingle();
+        const profile=profileResult.data||{},metadata=user.user_metadata||{};
+        const authorName=String(profile.full_name||metadata.full_name||metadata.name||"عضو WallpaperHub").trim().slice(0,80);
+        const authorAvatar=String(profile.avatar_url||metadata.avatar_url||metadata.picture||"").trim()||null;
+        const {data:story,error}=await supabase.from("social_stories").insert({
+            user_id:String(user.id),author_name:authorName,author_avatar:authorAvatar,
+            media_url:mediaUrl,media_type:mediaType
+        }).select("id,user_id,author_name,author_avatar,media_url,media_type,created_at").single();
+        if(error)throw error;
+        return res.status(201).json({success:true,story});
+    }catch(error){
+        if(String(error?.message||"").startsWith("AI_MODERATION_")){
+            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص القصة آلياً؛ لم يتم نشرها."});
+        }
+        console.error("SOCIAL STORY CREATE:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر نشر القصة"});
+    }
+});
 
 app.post("/api/social/posts",async(req,res)=>{
     try{
