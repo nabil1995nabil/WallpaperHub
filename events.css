@@ -541,3 +541,52 @@ body.wh-events-page .material-icons{
 @media(prefers-reduced-motion:reduce){
   .event-globe-status,.event-globe-controls button{transition:none!important}
 }
+
+/* Events — light vibrant redesign */
+body.wh-events-page{background:#fbfaff!important;color:#241b4d}
+.events-topbar{background:rgba(255,255,255,.9)!important;backdrop-filter:blur(16px);border-bottom:1px solid #f1ebfd!important}
+.events-brand-mark{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;color:#fff!important;border-radius:12px}
+.atlas-cover{background:radial-gradient(560px 300px at 88% -50px,rgba(217,70,239,.18),transparent 65%),
+  radial-gradient(500px 280px at 4% 110%,rgba(124,58,237,.16),transparent 65%),#fff!important;
+  border:1px solid #eee6fd!important;border-radius:30px!important;box-shadow:0 24px 56px rgba(90,50,180,.12)}
+.atlas-cover h1{color:#241b4d!important;font-size:clamp(34px,8vw,56px)!important;line-height:1.2!important}
+.atlas-cover h1 em{background:linear-gradient(90deg,#7c3aed,#d946ef);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-style:normal}
+.atlas-cover p{color:#6f6890!important}
+.atlas-cover-topline,.atlas-map-heading,.atlas-map-footer,.atlas-cover-bottom{color:#8b7fc7!important;border-color:#f1ebfd!important}
+.atlas-edition-label{color:#a21caf!important}
+.atlas-primary-link{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;color:#fff!important;border:0!important;border-radius:99px!important;padding:12px 22px!important;font-weight:900;box-shadow:0 12px 26px rgba(200,60,230,.32)}
+.atlas-cover-stamp{border-color:#e9c8f7!important;color:#a21caf!important;background:#fdf4ff}
+.atlas-world-map{border-radius:22px!important;border:1px solid #eee6fd!important;overflow:hidden}
+.overview-note{background:#fff!important;border:1px solid #eee6fd!important;border-radius:20px!important;box-shadow:0 10px 26px rgba(90,50,180,.07)}
+.overview-note b{color:#4c1d95!important;font-size:26px}
+.overview-note small,.overview-number{color:#8b7fc7!important}
+.overview-quote{color:#6f6890!important}
+.events-section-heading h2,.howto-lead h2{color:#241b4d!important}
+.events-section-heading h2 em,.howto-lead h2 em{background:linear-gradient(90deg,#7c3aed,#d946ef);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-style:normal}
+.events-section-heading p,.howto-lead p{color:#6f6890!important}
+.events-kicker{color:#a21caf!important}
+.events-refresh{background:#fff!important;color:#6d28d9!important;border:1px solid #e6dbfc!important;border-radius:99px!important;font-weight:800}
+.events-search{background:#fff!important;border:1px solid #e6dbfc!important;border-radius:99px!important}
+.events-search input{background:none!important;border:0!important;outline:0;color:#241b4d}
+.events-filters button{background:#fff!important;color:#6f6890!important;border:1px solid #e6dbfc!important;border-radius:99px!important;padding:8px 16px;font-weight:800}
+.events-filters button.is-active{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;color:#fff!important;border-color:transparent!important}
+.events-results-meta{color:#8b7fc7!important}
+.events-grid{gap:16px!important}
+.event-card{background:#fff!important;border:1px solid #eee6fd!important;border-radius:22px!important;overflow:hidden;transition:transform .2s,box-shadow .2s}
+.event-card:hover{transform:translateY(-4px);box-shadow:0 20px 42px rgba(90,50,180,.16)}
+.event-card-art{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;min-height:130px}
+.event-card-body{padding:16px!important}
+.event-card-meta{color:#a21caf!important;font-weight:900;font-size:11px;letter-spacing:1px}
+.event-card-details,.event-detail-line{color:#6f6890!important}
+.event-card-footer{border-top:1px solid #f1ebfd;padding-top:12px}
+.event-card-open{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;color:#fff!important;border:0!important;border-radius:99px!important;padding:9px 18px!important;font-weight:900}
+.event-card-availability{color:#059669!important;font-weight:800}
+.events-empty,.events-loading{background:#fff!important;border:1px dashed #e0d2fb!important;border-radius:20px!important;color:#6f6890!important}
+.howto-steps article{background:#fff!important;border:1px solid #eee6fd!important;border-radius:20px!important;box-shadow:0 10px 26px rgba(90,50,180,.06)}
+.howto-steps article span{color:#a21caf!important;font-weight:900}
+.howto-steps article p{color:#6f6890!important}
+.events-footer{color:#8b7fc7!important;border-color:#f1ebfd!important}
+.events-footer a{color:#a21caf!important}
+.event-detail-dialog{background:#fff!important;border:1px solid #eee6fd;border-radius:26px!important}
+.event-register{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;color:#fff!important;border:0!important;border-radius:99px!important;padding:12px 22px!important;font-weight:900}
+.events-topbar{display:none!important}
