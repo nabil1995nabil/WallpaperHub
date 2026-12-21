@@ -4584,6 +4584,13 @@ app.get("/sitemap.xml", async (req, res) => {
         }
     }
 
+    // Category landing pages: one indexable URL per category.
+    ["nature","cars","anime","space","minimal","games","ai","city","amoled","animals",
+     "dark","4k","sports","snow","aurora","cyberpunk","gradients","religious","neon",
+     "abstract","colors","deep-space","architecture"].forEach(function (cat) {
+        addUrl("/all-wallpapers.html?category=" + cat);
+    });
+
     const studioPagePath = path.join(STATIC_ROOT, "studio.html");
     const studioServerPath = path.join(STATIC_DIR, "studio.html");
     if ((fs.existsSync(studioPagePath) && fs.statSync(studioPagePath).isFile()) ||
@@ -4612,6 +4619,7 @@ app.get("/sitemap.xml", async (req, res) => {
             for (const row of rows) {
                 const id = String(row && row.id != null ? row.id : "").trim();
                 if (!/^\d+$/.test(id)) continue;
+                if (isBrokenWallpaperId(id)) continue;
 
                 const isVideo = /video/i.test(String(row.type || "")) ||
                     /\.(mp4|webm|mov|m4v)(?:[?#].*)?$/i.test(String(row.image || ""));
