@@ -1,208 +1,159 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0b0d14">
-    <title>WallpaperHub AI — تحسين الصور</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="artguru.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d14">
+<title>WallpaperHub AI — استوديو الصور</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="artguru.css?v=20261221-studio-1">
 </head>
-
 <body>
-    <div class="app-shell">
-        <div class="ambient ambient-one"></div>
-        <div class="ambient ambient-two"></div>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="WallpaperHub">
+    <span class="brand-mark">W</span>
+    <span class="brand-copy"><strong>WallpaperHub</strong><small>AI Studio</small></span>
+  </a>
+  <div class="topbar-actions">
+    <span class="status-pill" id="statusPill"><i></i><span id="statusText">جاري التحقق...</span></span>
+    <button class="icon-btn" id="undoBtn" type="button" title="تراجع" aria-label="تراجع" disabled>↩</button>
+    <button class="icon-btn" id="resetBtn" type="button" title="إعادة تعيين" aria-label="إعادة تعيين" disabled>↻</button>
+    <button class="download-top" id="downloadTopBtn" type="button" disabled>تحميل</button>
+  </div>
+</header>
 
-        <header class="topbar">
-            <a class="brand" href="/" aria-label="WallpaperHub">
-                <span class="brand-mark">W</span>
-                <span>
-                    <strong>WallpaperHub</strong>
-                    <small>AI Studio</small>
-                </span>
-            </a>
-
-            <div class="topbar-actions">
-                <span class="status-pill" id="statusPill"><i></i> <span id="statusText">جاري التحقق...</span></span>
-                <button class="icon-btn" id="clearBtn" type="button" title="بدء صورة جديدة" aria-label="بدء صورة جديدة">↻</button>
-            </div>
-        </header>
-
-        <main class="page">
-            <section class="hero">
-                <div class="eyebrow"><span>✦</span> استوديو الذكاء الاصطناعي</div>
-                <h1>حوّل صورتك إلى <em>نسخة خارقة</em></h1>
-                <p>ارفع صورة واحدة ودع المعالجة الذكية تستعيد التفاصيل والوضوح بأقل مجهود.</p>
-
-                <div class="feature-row">
-                    <span>✓ تفاصيل أوضح</span>
-                    <span>✓ تحسين تلقائي</span>
-                    <span>✓ تنزيل بجودة عالية</span>
-                </div>
-            </section>
-
-            <section class="workspace">
-                <div class="workspace-head">
-                    <div>
-                        <span class="section-kicker">01 / المصدر</span>
-                        <h2>اختر الصورة</h2>
-                    </div>
-                    <span class="format-note">JPG · PNG · WEBP</span>
-                </div>
-
-                <div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-label="اختيار صورة">
-                    <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" hidden>
-
-                    <div class="upload-empty" id="uploadEmpty">
-                        <div class="upload-icon"><span>↑</span></div>
-                        <h3>اسحب الصورة هنا</h3>
-                        <p>أو اضغط لاختيارها من هاتفك</p>
-                        <button class="browse-btn" id="browseBtn" type="button">اختيار صورة</button>
-                        <div class="upload-trust">
-                            <span>⚡ معالجة ذكية</span>
-                            <span>•</span>
-                            <span>أقصى دقة ممكنة</span>
-                        </div>
-                    </div>
-
-                    <div class="source-preview" id="sourcePreview" hidden>
-                        <img id="previewImage" alt="معاينة الصورة الأصلية">
-                        <div class="preview-shade"></div>
-                        <div class="preview-meta">
-                            <div>
-                                <span>الصورة الأصلية</span>
-                                <strong id="fileName">image.jpg</strong>
-                            </div>
-                            <div class="preview-actions">
-                                <span class="image-stats" id="imageStats">—</span>
-                                <button class="change-btn" id="changeBtn" type="button">تغيير</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="control-grid">
-                    <div class="control-card">
-                        <span class="control-icon">✦</span>
-                        <div>
-                            <strong>تحسين التفاصيل</strong>
-                            <small>معالجة ذكية تلقائية</small>
-                        </div>
-                        <span class="enabled">مفعّل</span>
-                    </div>
-
-                    <div class="control-card">
-                        <span class="control-icon">◈</span>
-                        <div>
-                            <strong>الحفاظ على الصورة</strong>
-                            <small>بدون تغيير الشكل الأصلي</small>
-                        </div>
-                        <span class="enabled">مفعّل</span>
-                    </div>
-                </div>
-
-                <button id="enhanceBtn" class="enhance-btn" type="button" disabled>
-                    <span class="btn-icon">✦</span>
-                    <span class="btn-label">ابدأ التحسين بالذكاء الاصطناعي</span>
-                    <span class="btn-progress" aria-hidden="true"></span>
-                </button>
-
-                <div class="studio-notes">
-                    <span>⚡ تحسين تلقائي</span>
-                    <span>🖼️ يحافظ على الشكل الأصلي</span>
-                    <span>🔒 المفتاح محفوظ على الخادم</span>
-                </div>
-                <p class="privacy-note">🔒 لا يتم إرسال مفتاح Artguru إلى المتصفح.</p>
-            </section>
-
-            <section class="result-section" id="resultSection" hidden>
-                <div class="workspace-head">
-                    <div>
-                        <span class="section-kicker">02 / النتيجة</span>
-                        <h2>قبل وبعد</h2>
-                    </div>
-                    <span class="result-badge">AI Enhanced</span>
-                </div>
-
-                <div class="compare-card">
-                    <div class="compare-stage" id="compareStage">
-                        <img id="originalResultImage" class="compare-image" alt="الصورة الأصلية">
-                        <div class="after-layer" id="afterLayer">
-                            <img id="resultImage" class="compare-image" alt="الصورة المحسنة">
-                        </div>
-                        <div class="compare-label before-label">قبل</div>
-                        <div class="compare-label after-label">بعد</div>
-                        <div class="compare-divider" id="compareDivider">
-                            <span>↔</span>
-                        </div>
-                    </div>
-
-                    <div class="compare-control">
-                        <span>الأصل</span>
-                        <input id="compareRange" type="range" min="5" max="95" value="50" aria-label="مقارنة قبل وبعد">
-                        <span>محسّن</span>
-                    </div>
-                </div>
-
-                <div class="result-actions">
-                    <button id="downloadBtn" class="download-btn" type="button">
-                        <span>↓</span> تحميل الصورة المحسنة
-                    </button>
-                    <button id="newImageBtn" class="secondary-btn" type="button">صورة جديدة</button>
-                </div>
-
-                <div class="result-info">
-                    <div><span>الحالة</span><strong id="resultStatus">تم التحسين بنجاح</strong></div>
-                    <div><span>المعالجة</span><strong>Artguru AI</strong></div>
-                    <div><span>الدقة</span><strong id="resultResolution">—</strong></div>
-                </div>
-            </section>
-
-            <section class="tools-section">
-                <div class="tools-title">
-                    <div>
-                        <span class="section-kicker">03 / أدوات الاستوديو</span>
-                        <h2>المزيد قادم</h2>
-                    </div>
-                    <span>قريباً</span>
-                </div>
-
-                <div class="tools-grid">
-                    <article class="tool-card active-tool">
-                        <span>✦</span>
-                        <div><strong>AI Enhance</strong><small>تحسين الصورة</small></div>
-                        <b>متاح</b>
-                    </article>
-                    <article class="tool-card">
-                        <span>⌁</span>
-                        <div><strong>AI Upscale</strong><small>تكبير إلى 4K</small></div>
-                        <b>قريباً</b>
-                    </article>
-                    <article class="tool-card">
-                        <span>◌</span>
-                        <div><strong>Photo Restore</strong><small>ترميم الصور القديمة</small></div>
-                        <b>قريباً</b>
-                    </article>
-                    <article class="tool-card">
-                        <span>◐</span>
-                        <div><strong>Smart Color</strong><small>استعادة الألوان</small></div>
-                        <b>قريباً</b>
-                    </article>
-                </div>
-            </section>
-        </main>
-
-        <footer class="footer">
-            <span>WallpaperHub</span>
-            <span>AI Studio · إصدار جديد</span>
-        </footer>
+<main class="studio">
+  <section class="stage-wrap">
+    <div class="stage" id="stage">
+      <div class="upload-empty" id="uploadEmpty">
+        <div class="upload-glow"></div>
+        <h1>استوديو الصور الذكي</h1>
+        <p>حسّن، رمّم الصور القديمة، استعد الألوان، وحرّر صورتك بأدوات احترافية في مكان واحد.</p>
+        <button class="browse-btn" id="browseBtn" type="button">اختيار صورة</button>
+        <small>أو اسحبها هنا · JPG · PNG · WEBP</small>
+        <div class="feature-chips">
+          <span>✦ تحسين AI</span><span>◌ ترميم قديم</span><span>◐ ألوان</span><span>🎞 فلاتر</span><span>✂ قص</span>
+        </div>
+      </div>
+      <div class="canvas-holder" id="canvasHolder" hidden>
+        <canvas id="canvas"></canvas>
+        <img id="compareImg" alt="" hidden>
+        <div class="compare-divider" id="compareDivider" hidden><span>↔</span></div>
+        <div class="stage-meta"><span id="fileName">image.jpg</span><b id="imageStats">—</b></div>
+        <button class="change-btn" id="changeBtn" type="button">تغيير الصورة</button>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spinner"></div><b id="busyText">جاري المعالجة...</b><div class="busy-bar"><i id="busyBar"></i></div></div>
     </div>
+    <div class="compare-row" id="compareRow" hidden>
+      <span>قبل</span>
+      <input id="compareRange" type="range" min="0" max="100" value="100" aria-label="مقارنة قبل وبعد">
+      <span>بعد</span>
+    </div>
+    <input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp" hidden>
+  </section>
 
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="artguru.js"></script>
+  <aside class="panel">
+    <nav class="tool-rail" id="toolRail" aria-label="أدوات الاستوديو">
+      <button type="button" data-tool="ai" class="active"><span>✦</span>تحسين AI</button>
+      <button type="button" data-tool="restore"><span>◌</span>ترميم</button>
+      <button type="button" data-tool="color"><span>◐</span>ألوان</button>
+      <button type="button" data-tool="filters"><span>🎞</span>فلاتر</button>
+      <button type="button" data-tool="adjust"><span>🎚</span>تعديل</button>
+      <button type="button" data-tool="crop"><span>✂</span>قص</button>
+      <button type="button" data-tool="export"><span>↓</span>تصدير</button>
+    </nav>
+
+    <section class="tool-panel" data-panel="ai">
+      <h2>تحسين بالذكاء الاصطناعي</h2>
+      <p>يستعيد التفاصيل والوضوح تلقائياً عبر Artguru AI. يتطلب تسجيل الدخول.</p>
+      <button class="primary-btn" id="enhanceBtn" type="button" disabled>ابدأ التحسين ✦</button>
+      <div class="note-grid">
+        <span>تفاصيل أوضح</span><span>يحافظ على الشكل</span><span>جودة عالية</span><span>مفتاح آمن على الخادم</span>
+      </div>
+    </section>
+
+    <section class="tool-panel" data-panel="restore" hidden>
+      <h2>ترميم صورة قديمة</h2>
+      <p>يصحح اصفرار الزمن، يعيد التباين الباهت، ينعّم الحبيبات ويبرز التفاصيل.</p>
+      <label class="slider-row"><span>قوة الترميم</span><input id="restoreStrength" type="range" min="20" max="100" value="70"><b id="restoreStrengthVal">70%</b></label>
+      <div class="preset-grid">
+        <button type="button" data-restore="gentle">ترميم خفيف</button>
+        <button type="button" data-restore="strong">ترميم قوي</button>
+        <button type="button" data-restore="bw">أبيض وأسود نظيف</button>
+        <button type="button" data-restore="sepia">سيبيا دافئة</button>
+      </div>
+      <button class="primary-btn" id="restoreBtn" type="button">رمّم الصورة ◌</button>
+    </section>
+
+    <section class="tool-panel" data-panel="color" hidden>
+      <h2>استعادة الألوان</h2>
+      <p>أحيِ الألوان الباهتة أو امنح صورتك تدرّجاً لونياً فنياً.</p>
+      <label class="slider-row"><span>حيوية الألوان</span><input id="vibrance" type="range" min="-50" max="100" value="0"><b id="vibranceVal">0</b></label>
+      <label class="slider-row"><span>حرارة اللون</span><input id="temperature" type="range" min="-50" max="50" value="0"><b id="temperatureVal">0</b></label>
+      <div class="preset-grid">
+        <button type="button" data-tint="none">بدون تدرّج</button>
+        <button type="button" data-tint="golden">ذهبي</button>
+        <button type="button" data-tint="teal">سماوي</button>
+        <button type="button" data-tint="rose">وردي</button>
+        <button type="button" data-tint="violet">بنفسجي</button>
+        <button type="button" data-tint="mono">أحادي</button>
+      </div>
+    </section>
+
+    <section class="tool-panel" data-panel="filters" hidden>
+      <h2>فلاتر</h2>
+      <div class="preset-grid filters-grid" id="filtersGrid"></div>
+    </section>
+
+    <section class="tool-panel" data-panel="adjust" hidden>
+      <h2>تعديلات دقيقة</h2>
+      <label class="slider-row"><span>السطوع</span><input id="adjBrightness" type="range" min="-60" max="60" value="0"><b>0</b></label>
+      <label class="slider-row"><span>التباين</span><input id="adjContrast" type="range" min="-60" max="60" value="0"><b>0</b></label>
+      <label class="slider-row"><span>التشبع</span><input id="adjSaturation" type="range" min="-100" max="100" value="0"><b>0</b></label>
+      <label class="slider-row"><span>الحدة</span><input id="adjSharpness" type="range" min="0" max="100" value="0"><b>0</b></label>
+      <label class="slider-row"><span>التنعيم</span><input id="adjBlur" type="range" min="0" max="6" step="0.5" value="0"><b>0</b></label>
+      <button class="ghost-btn" id="applyAdjustBtn" type="button">تثبيت التعديلات في الصورة</button>
+    </section>
+
+    <section class="tool-panel" data-panel="crop" hidden>
+      <h2>قص وتدوير</h2>
+      <div class="preset-grid">
+        <button type="button" data-crop="free">الأصلية</button>
+        <button type="button" data-crop="1:1">مربع 1:1</button>
+        <button type="button" data-crop="9:16">هاتف 9:16</button>
+        <button type="button" data-crop="16:9">عريضة 16:9</button>
+        <button type="button" data-crop="4:5">عمودية 4:5</button>
+        <button type="button" data-crop="3:2">كلاسيكية 3:2</button>
+      </div>
+      <div class="preset-grid">
+        <button type="button" id="rotateBtn">تدوير 90°</button>
+        <button type="button" id="flipHBtn">قلب أفقي</button>
+        <button type="button" id="flipVBtn">قلب عمودي</button>
+      </div>
+    </section>
+
+    <section class="tool-panel" data-panel="export" hidden>
+      <h2>تصدير</h2>
+      <label class="slider-row"><span>الجودة</span><input id="exportQuality" type="range" min="50" max="100" value="92"><b id="exportQualityVal">92%</b></label>
+      <div class="preset-grid">
+        <button type="button" data-format="image/jpeg" class="selected">JPG</button>
+        <button type="button" data-format="image/png">PNG</button>
+        <button type="button" data-format="image/webp">WEBP</button>
+      </div>
+      <div class="preset-grid">
+        <button type="button" data-scale="1" class="selected">الحجم الأصلي</button>
+        <button type="button" data-scale="2">تكبير ×2</button>
+      </div>
+      <button class="primary-btn" id="downloadBtn" type="button">تحميل الصورة ↓</button>
+      <p class="privacy-note">🔒 كل الأدوات المحلية تعمل في متصفحك، صورتك لا تغادر جهازك إلا في تحسين AI.</p>
+    </section>
+  </aside>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="artguru.js?v=20261221-studio-1"></script>
 <script src="js/performance-engine.js"></script>
 </body>
 </html>

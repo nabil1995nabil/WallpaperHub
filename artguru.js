@@ -1,613 +1,420 @@
-// =========================================================
-// WallpaperHub AI Studio
-// Preserves the existing /api/artguru/enhance endpoint.
-// =========================================================
-
-const imageInput = document.getElementById("imageInput");
-const uploadZone = document.getElementById("uploadZone");
-const uploadEmpty = document.getElementById("uploadEmpty");
-const sourcePreview = document.getElementById("sourcePreview");
-const previewImage = document.getElementById("previewImage");
-const fileName = document.getElementById("fileName");
-
-const enhanceBtn = document.getElementById("enhanceBtn");
-const btnLabel = enhanceBtn?.querySelector(".btn-label");
-
-const resultSection = document.getElementById("resultSection");
-const originalResultImage = document.getElementById("originalResultImage");
-const resultImage = document.getElementById("resultImage");
-const compareRange = document.getElementById("compareRange");
-const afterLayer = document.getElementById("afterLayer");
-const compareDivider = document.getElementById("compareDivider");
-
-const downloadBtn = document.getElementById("downloadBtn");
-const clearBtn = document.getElementById("clearBtn");
-const newImageBtn = document.getElementById("newImageBtn");
-const browseBtn = document.getElementById("browseBtn");
-const changeBtn = document.getElementById("changeBtn");
-const toast = document.getElementById("toast");
-const statusPill = document.getElementById("statusPill");
-const statusText = document.getElementById("statusText");
-const imageStats = document.getElementById("imageStats");
-const resultResolution = document.getElementById("resultResolution");
-const resultStatus = document.getElementById("resultStatus");
-
-function getSupabaseAccessToken(){
-    try{
-        for(let index=0;index<localStorage.length;index++){
-            const key=localStorage.key(index);
-            if(!key || !key.includes("auth-token")) continue;
-            const value=JSON.parse(localStorage.getItem(key) || "{}");
-            if(value?.access_token) return String(value.access_token);
-        }
-    }catch(error){
-        console.warn("Artguru session lookup failed:",error);
-    }
-    return "";
-}
-
-let selectedImageBase64 = "";
-let selectedFile = null;
-let sourceDimensions = { width:0, height:0 };
-let resultUrl = "";
-let progressTimer = null;
+// WallpaperHub AI Studio — enhance, restore, color, filters, adjust, crop, export.
+// AI enhance preserves the existing /api/artguru/enhance endpoint; other tools run locally.
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const canvas = $('#canvas'), ctx = canvas.getContext('2d');
+const toast = $('#toast');
 let toastTimer = null;
+function showToast(msg){ toast.textContent = msg; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>toast.classList.remove('show'),2800); }
+
+let originalDataUrl = '';
+let baseCanvas = null;           // committed image
+let history = [];                // dataURLs of previous bases
+let fileBaseName = 'wallpaperhub';
 let apiReady = false;
-let isEnhancing = false;
-let enhancementController = null;
-let enhancementRunId = 0;
-let selectionRunId = 0;
+let exportFormat = 'image/jpeg', exportScale = 1;
+const adj = { brightness:0, contrast:0, saturation:0, sharpness:0, blur:0, vibrance:0, temperature:0, filter:'none', tint:'none' };
+const FILTERS = {
+  none:{label:'الأصلي',css:''},
+  vivid:{label:'حيوي',css:'saturate(1.45) contrast(1.12)'},
+  warm:{label:'دافئ',css:'sepia(.32) saturate(1.25) brightness(1.05)'},
+  cold:{label:'بارد',css:'saturate(1.1) hue-rotate(12deg) brightness(1.03) contrast(1.05)'},
+  vintage:{label:'كلاسيكي',css:'sepia(.55) contrast(.92) brightness(1.06) saturate(.8)'},
+  cinema:{label:'سينمائي',css:'contrast(1.22) saturate(.82) brightness(.96)'},
+  fade:{label:'باهت',css:'contrast(.82) brightness(1.14) saturate(.75)'},
+  bw:{label:'أبيض وأسود',css:'grayscale(1) contrast(1.12)'},
+  noir:{label:'نوار',css:'grayscale(1) contrast(1.45) brightness(.94)'},
+};
+const TINTS = { none:null, golden:'rgba(245,158,11,.20)', teal:'rgba(13,148,136,.20)', rose:'rgba(236,72,153,.18)', violet:'rgba(139,92,246,.20)', mono:'rgba(100,116,139,.25)' };
 
-const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-// ---------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------
-
-function showToast(message) {
-    if (!toast) return;
-    toast.textContent = message;
-    toast.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
-}
-
-function setProgress(value, text) {
-    const safe = Math.max(0, Math.min(100, value));
-    enhanceBtn?.style.setProperty("--progress", `${safe}%`);
-    if (btnLabel) btnLabel.textContent = text;
-}
-
-function resetProgress() {
-    enhanceBtn?.style.setProperty("--progress", "0%");
-}
-
-function updateEnhanceButton() {
-    if (!enhanceBtn) return;
-    enhanceBtn.disabled = !selectedImageBase64 || !apiReady || isEnhancing;
-}
-
-function cancelEnhancement() {
-    enhancementRunId += 1;
-    if (enhancementController) {
-        enhancementController.abort();
-        enhancementController = null;
+function getToken(){
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k = localStorage.key(i);
+      if(!k || !k.includes('auth-token')) continue;
+      const v = JSON.parse(localStorage.getItem(k)||'{}');
+      if(v?.access_token) return String(v.access_token);
     }
-    isEnhancing = false;
-    clearInterval(progressTimer);
-    progressTimer = null;
+  }catch(e){}
+  return '';
 }
 
-function formatFileName(name) {
-    if (!name) return "image";
-    return name.length > 30 ? `${name.slice(0, 27)}...` : name;
+function loadImage(src){
+  return new Promise((resolve,reject)=>{
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = ()=>resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+function toCanvas(img, maxSide=2048){
+  const scale = Math.min(1, maxSide/Math.max(img.naturalWidth||img.width, img.naturalHeight||img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round((img.naturalWidth||img.width)*scale);
+  c.height = Math.round((img.naturalHeight||img.height)*scale);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  return c;
+}
+function cloneCanvas(src){
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src,0,0); return c;
+}
+function pushHistory(){
+  if(!baseCanvas) return;
+  history.push(baseCanvas.toDataURL('image/jpeg',.92));
+  if(history.length>12) history.shift();
+  $('#undoBtn').disabled = false;
+}
+function resetAdj(){
+  Object.assign(adj,{brightness:0,contrast:0,saturation:0,sharpness:0,blur:0,vibrance:0,temperature:0,filter:'none',tint:'none'});
+  ['adjBrightness','adjContrast','adjSaturation','adjSharpness','adjBlur','vibrance','temperature'].forEach(id=>{
+    const el = document.getElementById(id); if(el){ el.value = 0; el.closest('.slider-row')?.querySelector('b') && (el.closest('.slider-row').querySelector('b').textContent = '0'); }
+  });
+  $$('#filtersGrid button').forEach(b=>b.classList.toggle('selected',b.dataset.filter==='none'));
+  $$('[data-tint]').forEach(b=>b.classList.toggle('selected',b.dataset.tint==='none'));
 }
 
-function formatBytes(bytes) {
-    if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
-    const units = ["B", "KB", "MB", "GB"];
-    const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-    const value = bytes / Math.pow(1024, index);
-    return `${value >= 10 || index === 0 ? Math.round(value) : value.toFixed(1)} ${units[index]}`;
-}
-
-function isImageFile(file) {
-    return file && file.type && file.type.startsWith("image/");
-}
-
-// ---------------------------------------------------------
-// Image selection
-// ---------------------------------------------------------
-
-function loadImage(file) {
-    const mimeType = String(file?.type || "").toLowerCase();
-    if (!file || !ALLOWED_IMAGE_TYPES.has(mimeType)) {
-        showToast("الصيغ المدعومة هي JPG وPNG وWEBP فقط.");
-        return;
+function sharpen(source, amount){
+  if(amount<=0) return source;
+  const w = source.width, h = source.height;
+  const src = source.getContext('2d').getImageData(0,0,w,h);
+  const out = new ImageData(w,h);
+  const k = amount/100*0.9, d = src.data, o = out.data;
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i = (y*w+x)*4;
+    if(x===0||y===0||x===w-1||y===h-1){ o[i]=d[i];o[i+1]=d[i+1];o[i+2]=d[i+2];o[i+3]=d[i+3]; continue; }
+    for(let ch=0;ch<3;ch++){
+      const v = d[i+ch]*(1+4*k) - k*(d[i-4+ch]+d[i+4+ch]+d[i-w*4+ch]+d[i+w*4+ch]);
+      o[i+ch] = Math.max(0,Math.min(255,v));
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-        showToast("حجم الصورة يتجاوز الحد الأقصى (12MB).");
-        return;
-    }
-
-    cancelEnhancement();
-    const selectionId = ++selectionRunId;
-
-    selectedImageBase64 = "";
-    selectedFile = file;
-    resultUrl = "";
-    sourceDimensions = { width:0, height:0 };
-
-    uploadEmpty?.removeAttribute("hidden");
-    sourcePreview?.setAttribute("hidden", "");
-    resultSection?.setAttribute("hidden", "");
-    resultImage?.removeAttribute("src");
-    originalResultImage?.removeAttribute("src");
-    if (imageStats) imageStats.textContent = "—";
-    if (resultResolution) resultResolution.textContent = "—";
-    updateEnhanceButton();
-
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-        if (selectionId !== selectionRunId) return;
-        const imageData = typeof event.target?.result === "string" ? event.target.result : "";
-        if (!imageData) {
-            showToast("تعذر قراءة الصورة.");
-            return;
-        }
-
-        const tempImage = new Image();
-        tempImage.onload = () => {
-            if (selectionId !== selectionRunId) return;
-
-            selectedImageBase64 = imageData;
-            sourceDimensions = {
-                width: tempImage.naturalWidth,
-                height: tempImage.naturalHeight
-            };
-
-            if (previewImage) previewImage.src = imageData;
-            if (originalResultImage) originalResultImage.src = imageData;
-            if (fileName) fileName.textContent = formatFileName(file.name);
-            if (imageStats) {
-                imageStats.textContent =
-                    `${tempImage.naturalWidth}×${tempImage.naturalHeight} · ${formatBytes(file.size)}`;
-            }
-
-            uploadEmpty?.setAttribute("hidden", "");
-            sourcePreview?.removeAttribute("hidden");
-
-            if (compareRange) compareRange.value = "50";
-            setComparePosition(50);
-            updateEnhanceButton();
-            showToast(apiReady
-                ? "تم اختيار الصورة. جاهز للتحسين ✦"
-                : "تم اختيار الصورة، لكن خدمة التحسين غير متاحة حالياً.");
-        };
-
-        tempImage.onerror = () => {
-            if (selectionId !== selectionRunId) return;
-            selectedImageBase64 = "";
-            selectedFile = null;
-            updateEnhanceButton();
-            showToast("تعذر فتح الصورة. جرّب ملف JPG أو PNG أو WEBP صالحاً.");
-        };
-
-        tempImage.src = imageData;
-    };
-
-    reader.onerror = () => {
-        if (selectionId !== selectionRunId) return;
-        selectedImageBase64 = "";
-        selectedFile = null;
-        updateEnhanceButton();
-        showToast("تعذر قراءة الصورة.");
-    };
-
-    reader.readAsDataURL(file);
+    o[i+3] = d[i+3];
+  }
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  c.getContext('2d').putImageData(out,0,0); return c;
 }
 
-imageInput?.addEventListener("change", (event) => {
-    const file = event.target.files?.[0];
-    if (file) loadImage(file);
-    // Allows selecting the same file again after a failed attempt or reset.
-    event.target.value = "";
+function render(targetCtx, targetCanvas, scale=1){
+  if(!baseCanvas) return;
+  targetCanvas.width = baseCanvas.width*scale;
+  targetCanvas.height = baseCanvas.height*scale;
+  const parts = [];
+  if(FILTERS[adj.filter]?.css) parts.push(FILTERS[adj.filter].css);
+  parts.push(`brightness(${1+adj.brightness/100})`);
+  parts.push(`contrast(${1+adj.contrast/100})`);
+  parts.push(`saturate(${Math.max(0,1+(adj.saturation+adj.vibrance)/100)})`);
+  if(adj.blur>0) parts.push(`blur(${adj.blur}px)`);
+  targetCtx.filter = parts.join(' ');
+  targetCtx.drawImage(baseCanvas,0,0,targetCanvas.width,targetCanvas.height);
+  targetCtx.filter = 'none';
+  if(adj.temperature!==0){
+    targetCtx.globalCompositeOperation = 'overlay';
+    targetCtx.fillStyle = adj.temperature>0
+      ? `rgba(255,140,40,${adj.temperature/160})`
+      : `rgba(60,120,255,${-adj.temperature/160})`;
+    targetCtx.fillRect(0,0,targetCanvas.width,targetCanvas.height);
+    targetCtx.globalCompositeOperation = 'source-over';
+  }
+  if(TINTS[adj.tint]){
+    targetCtx.globalCompositeOperation = 'soft-light';
+    targetCtx.fillStyle = TINTS[adj.tint];
+    targetCtx.fillRect(0,0,targetCanvas.width,targetCanvas.height);
+    targetCtx.globalCompositeOperation = 'source-over';
+  }
+  if(adj.sharpness>0 && scale===1){
+    const sharp = sharpen(targetCanvas, adj.sharpness);
+    targetCtx.drawImage(sharp,0,0);
+  }
+  $('#imageStats').textContent = `${baseCanvas.width}×${baseCanvas.height}`;
+}
+function renderMain(){ render(ctx, canvas); }
+
+async function setBaseFromDataUrl(dataUrl, keepOriginal=false){
+  const img = await loadImage(dataUrl);
+  baseCanvas = toCanvas(img);
+  if(keepOriginal) originalDataUrl = dataUrl;
+  $('#uploadEmpty').hidden = true;
+  $('#canvasHolder').hidden = false;
+  $('#compareRow').hidden = false;
+  $('#compareImg').src = originalDataUrl;
+  $('#compareRange').value = 100;
+  updateCompare(100);
+  ['downloadTopBtn','resetBtn'].forEach(id=>document.getElementById(id).disabled=false);
+  $('#enhanceBtn').disabled = !apiReady;
+  renderMain();
+}
+
+async function handleFile(file){
+  if(!file || !file.type.startsWith('image/')){ showToast('اختر ملف صورة صالحاً'); return; }
+  if(file.size > 12*1024*1024){ showToast('الصورة أكبر من 12MB'); return; }
+  fileBaseName = (file.name||'wallpaperhub').replace(/\.[^.]+$/,'');
+  $('#fileName').textContent = file.name || 'image';
+  const dataUrl = await new Promise((res,rej)=>{
+    const r = new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsDataURL(file);
+  });
+  history = []; $('#undoBtn').disabled = true;
+  resetAdj();
+  await setBaseFromDataUrl(dataUrl, true);
+  showToast('تم تحميل الصورة، اختر أداة من اللوحة ✦');
+}
+
+$('#browseBtn').addEventListener('click',()=>$('#imageInput').click());
+$('#changeBtn').addEventListener('click',()=>$('#imageInput').click());
+$('#imageInput').addEventListener('change',e=>handleFile(e.target.files[0]));
+const stage = $('#stage');
+['dragover','dragenter'].forEach(ev=>stage.addEventListener(ev,e=>{e.preventDefault();stage.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>stage.addEventListener(ev,e=>{e.preventDefault();stage.classList.remove('drag');}));
+stage.addEventListener('drop',e=>handleFile(e.dataTransfer.files[0]));
+document.addEventListener('paste',e=>{
+  const f = [...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));
+  if(f) handleFile(f);
 });
 
-// Upload zone opens file picker, except when clicking inner buttons.
-uploadZone?.addEventListener("click", (event) => {
-    if (
-        event.target === browseBtn ||
-        event.target === changeBtn ||
-        event.target.closest("button")
-    ) return;
+// tools
+$$('#toolRail button').forEach(btn=>btn.addEventListener('click',()=>{
+  $$('#toolRail button').forEach(b=>b.classList.toggle('active',b===btn));
+  $$('.tool-panel').forEach(p=>p.hidden = p.dataset.panel !== btn.dataset.tool);
+}));
 
-    imageInput?.click();
+// compare
+function updateCompare(v){
+  const img = $('#compareImg'), div = $('#compareDivider');
+  if(v>=100){ img.hidden = true; div.hidden = true; return; }
+  img.hidden = false; div.hidden = false;
+  const holder = $('#canvasHolder').getBoundingClientRect();
+  const rect = canvas.getBoundingClientRect();
+  img.style.width = rect.width+'px'; img.style.height = rect.height+'px';
+  img.style.left = (rect.left-holder.left)+'px'; img.style.top = (rect.top-holder.top)+'px';
+  img.style.clipPath = `inset(0 ${100-v}% 0 0)`;
+  div.style.left = (rect.left-holder.left + rect.width*v/100)+'px';
+  div.style.top = (rect.top-holder.top)+'px'; div.style.height = rect.height+'px'; div.style.bottom = 'auto';
+}
+$('#compareRange').addEventListener('input',e=>updateCompare(Number(e.target.value)));
+window.addEventListener('resize',()=>updateCompare(Number($('#compareRange').value)));
+
+// undo / reset
+$('#undoBtn').addEventListener('click',async()=>{
+  const prev = history.pop();
+  if(!prev) return;
+  $('#undoBtn').disabled = !history.length;
+  await setBaseFromDataUrl(prev);
+  showToast('تم التراجع');
+});
+$('#resetBtn').addEventListener('click',async()=>{
+  if(!originalDataUrl) return;
+  pushHistory(); resetAdj();
+  await setBaseFromDataUrl(originalDataUrl);
+  showToast('رجعنا للصورة الأصلية');
 });
 
-browseBtn?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    imageInput?.click();
-});
+// busy
+let busyTimer = null;
+function setBusy(on, text='', progress=null){
+  $('#busy').hidden = !on;
+  if(text) $('#busyText').textContent = text;
+  $('#busyBar').style.width = progress===null ? '70%' : progress+'%';
+}
 
-changeBtn?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    imageInput?.click();
-});
-
-uploadZone?.addEventListener("keydown", (event) => {
-    // Only handle keyboard activation on the upload surface itself, not its child buttons.
-    if (event.target !== uploadZone) return;
-    if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        imageInput?.click();
-    }
-});
-
-// Drag & drop
-["dragenter", "dragover"].forEach((eventName) => {
-    uploadZone?.addEventListener(eventName, (event) => {
-        event.preventDefault();
-        uploadZone.classList.add("drag-active");
+// AI enhance
+$('#enhanceBtn').addEventListener('click',async()=>{
+  if(!baseCanvas) return;
+  const token = getToken();
+  if(!token){ showToast('سجّل الدخول إلى حسابك أولاً لاستخدام تحسين AI'); return; }
+  setBusy(true,'جاري التحسين بالذكاء الاصطناعي...',10);
+  let p = 10;
+  busyTimer = setInterval(()=>{ p = Math.min(88,p+4); $('#busyBar').style.width = p+'%'; },350);
+  try{
+    const res = await fetch('/api/artguru/enhance',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body:JSON.stringify({image:baseCanvas.toDataURL('image/jpeg',.92)})
     });
+    const result = await res.json().catch(()=>({}));
+    if(!res.ok || result.success===false) throw new Error(result.message||'تعذر تحسين الصورة');
+    const url = result.image || result.url || result.data?.image || result.result?.image || '';
+    if(!url) throw new Error('تمت المعالجة لكن لم نجد الصورة الناتجة');
+    pushHistory();
+    await setBaseFromDataUrl(url);
+    showToast('تم التحسين بنجاح ✦');
+  }catch(e){ showToast(e.message); }
+  finally{ clearInterval(busyTimer); setBusy(false); }
 });
 
-["dragleave", "drop"].forEach((eventName) => {
-    uploadZone?.addEventListener(eventName, (event) => {
-        event.preventDefault();
-        uploadZone.classList.remove("drag-active");
-    });
-});
-
-uploadZone?.addEventListener("drop", (event) => {
-    const file = event.dataTransfer?.files?.[0];
-    if (file) loadImage(file);
-});
-
-// ---------------------------------------------------------
-// API response parsing
-// ---------------------------------------------------------
-
-function findImageUrl(data) {
-    if (!data) return null;
-
-    if (typeof data === "string") {
-        if (data.startsWith("http") || data.startsWith("data:image")) {
-            return data;
-        }
-        return null;
-    }
-
-    if (Array.isArray(data)) {
-        for (const item of data) {
-            const found = findImageUrl(item);
-            if (found) return found;
-        }
-        return null;
-    }
-
-    if (typeof data === "object") {
-        const priorityKeys = [
-            "url",
-            "image",
-            "image_url",
-            "result_url",
-            "output",
-            "download_url"
-        ];
-
-        for (const key of priorityKeys) {
-            if (data[key]) {
-                const found = findImageUrl(data[key]);
-                if (found) return found;
-            }
-        }
-
-        for (const key in data) {
-            const found = findImageUrl(data[key]);
-            if (found) return found;
-        }
-    }
-
-    return null;
+// restore pipeline
+function restoreCanvas(source, strength, mode){
+  const s = strength/100;
+  const c = cloneCanvas(source), cx = c.getContext('2d');
+  const img = cx.getImageData(0,0,c.width,c.height), d = img.data;
+  // channel means for white balance (de-yellow)
+  let mr=0,mg=0,mb=0; const n = d.length/4;
+  for(let i=0;i<d.length;i+=4){ mr+=d[i]; mg+=d[i+1]; mb+=d[i+2]; }
+  mr/=n; mg/=n; mb/=n;
+  const gray = (mr+mg+mb)/3;
+  const gr = 1+(gray/Math.max(mr,1)-1)*s, gg = 1+(gray/Math.max(mg,1)-1)*s, gb = 1+(gray/Math.max(mb,1)-1)*s;
+  // percentile stretch for faded photos
+  const hist = new Uint32Array(256);
+  for(let i=0;i<d.length;i+=4) hist[Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2])]++;
+  let lo=0, hi=255, acc=0;
+  for(let i=0;i<256;i++){ acc+=hist[i]; if(acc>n*.01){ lo=i; break; } }
+  acc=0;
+  for(let i=255;i>=0;i--){ acc+=hist[i]; if(acc>n*.01){ hi=i; break; } }
+  const range = Math.max(hi-lo,40);
+  const satBoost = 1+.45*s;
+  for(let i=0;i<d.length;i+=4){
+    let r=d[i]*gr, g=d[i+1]*gg, b=d[i+2]*gb;
+    r = (r-lo)/range*255; g = (g-lo)/range*255; b = (b-lo)/range*255;
+    const lum = .299*r+.587*g+.114*b;
+    r = lum+(r-lum)*satBoost; g = lum+(g-lum)*satBoost; b = lum+(b-lum)*satBoost;
+    if(mode==='bw'){ const v = lum*1.05; r=g=b=v; }
+    if(mode==='sepia'){ const v=lum; r=v*1.07; g=v*.92; b=v*.72; }
+    d[i]=Math.max(0,Math.min(255,r)); d[i+1]=Math.max(0,Math.min(255,g)); d[i+2]=Math.max(0,Math.min(255,b));
+  }
+  cx.putImageData(img,0,0);
+  // gentle grain smoothing: blend blurred copy, then sharpen
+  const blurred = cloneCanvas(c), bx = blurred.getContext('2d');
+  bx.filter = 'blur(1.2px)'; bx.drawImage(c,0,0); bx.filter='none';
+  cx.globalAlpha = .28*s; cx.drawImage(blurred,0,0); cx.globalAlpha = 1;
+  return sharpen(c, 45*s);
 }
-
-// ---------------------------------------------------------
-// AI enhancement
-// ---------------------------------------------------------
-
-enhanceBtn?.addEventListener("click", async () => {
-    if (!selectedImageBase64) {
-        showToast("اختر صورة أولاً.");
-        return;
-    }
-    if (!apiReady) {
-        showToast("خدمة تحسين الصور غير متاحة حالياً.");
-        return;
-    }
-    if (isEnhancing) return;
-    const accessToken=getSupabaseAccessToken();
-    if(!accessToken){
-        showToast("سجّل الدخول إلى حسابك أولاً لاستخدام خدمة تحسين الصور.");
-        return;
-    }
-
-    const runId = ++enhancementRunId;
-    const sourceImage = selectedImageBase64;
-    const controller = new AbortController();
-    enhancementController = controller;
-    isEnhancing = true;
-    updateEnhanceButton();
-
-    clearInterval(progressTimer);
-    let progress = 0;
-    setProgress(0, "جاري تجهيز الصورة...");
-
-    progressTimer = setInterval(() => {
-        if (runId !== enhancementRunId) return;
-        if (progress < 88) {
-            progress += progress < 50 ? 5 : 2;
-            setProgress(progress, `جاري التحسين... ${progress}%`);
-        }
-    }, 300);
-
-    try {
-        const response = await fetch("/api/artguru/enhance", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + accessToken
-            },
-            body: JSON.stringify({ image: sourceImage }),
-            signal: controller.signal
-        });
-
-        const result = await response.json().catch(() => ({}));
-        if (runId !== enhancementRunId) return;
-
-        if (!response.ok || result.success === false) {
-            throw new Error(result.message || "تعذر تحسين الصورة.");
-        }
-
-        const imageUrl = findImageUrl(result);
-        if (!imageUrl) {
-            throw new Error("تمت المعالجة لكن لم يتم العثور على الصورة الناتجة.");
-        }
-
-        resultUrl = imageUrl;
-        if (resultImage) {
-            resultImage.onload = () => {
-                if (runId !== enhancementRunId) return;
-                if (resultResolution) {
-                    resultResolution.textContent =
-                        `${resultImage.naturalWidth}×${resultImage.naturalHeight}`;
-                }
-            };
-            resultImage.onerror = () => {
-                if (runId !== enhancementRunId) return;
-                showToast("اكتمل التحسين، لكن تعذر تحميل الصورة الناتجة.");
-            };
-            resultImage.src = imageUrl;
-        }
-
-        if (originalResultImage) originalResultImage.src = sourceImage;
-        if (resultStatus) resultStatus.textContent = "تم التحسين بنجاح";
-        resultSection?.removeAttribute("hidden");
-        setComparePosition(50);
-
-        progress = 100;
-        setProgress(100, "اكتمل التحسين ✓");
-
-        setTimeout(() => {
-            if (runId !== enhancementRunId) return;
-            resultSection?.scrollIntoView({
-                behavior: "smooth",
-                block: "start"
-            });
-        }, 250);
-
-        showToast("تم تحسين الصورة بنجاح ✦");
-    } catch (error) {
-        if (error?.name === "AbortError" || runId !== enhancementRunId) return;
-        console.error("Artguru error:", error);
-        showToast(error.message || "حدث خطأ أثناء التحسين.");
-        setProgress(0, "حاول مرة أخرى");
-    } finally {
-        if (runId !== enhancementRunId) return;
-
-        clearInterval(progressTimer);
-        progressTimer = null;
-        enhancementController = null;
-        isEnhancing = false;
-        updateEnhanceButton();
-
-        setTimeout(() => {
-            if (runId !== enhancementRunId) return;
-            setProgress(0, apiReady
-                ? "ابدأ التحسين بالذكاء الاصطناعي"
-                : "الخدمة غير متاحة");
-        }, 1000);
-    }
+let restoreMode = 'normal';
+$$('[data-restore]').forEach(b=>b.addEventListener('click',()=>{
+  $$('[data-restore]').forEach(x=>x.classList.toggle('selected',x===b));
+  restoreMode = b.dataset.restore;
+  if(restoreMode==='gentle') $('#restoreStrength').value = 40;
+  if(restoreMode==='strong') $('#restoreStrength').value = 95;
+  $('#restoreStrengthVal').textContent = $('#restoreStrength').value+'%';
+}));
+$('#restoreStrength').addEventListener('input',e=>$('#restoreStrengthVal').textContent = e.target.value+'%');
+$('#restoreBtn').addEventListener('click',async()=>{
+  if(!baseCanvas){ showToast('اختر صورة أولاً'); return; }
+  setBusy(true,'جاري ترميم الصورة...',60);
+  await new Promise(r=>setTimeout(r,30));
+  pushHistory();
+  const mode = restoreMode==='bw' ? 'bw' : restoreMode==='sepia' ? 'sepia' : 'normal';
+  baseCanvas = restoreCanvas(baseCanvas, Number($('#restoreStrength').value), mode);
+  renderMain(); setBusy(false);
+  showToast('تم ترميم الصورة ◌ قارن قبل/بعد من الشريط تحتها');
 });
 
-// ---------------------------------------------------------
-// Before / after comparison
-// ---------------------------------------------------------
-
-function setComparePosition(value) {
-    const position = Math.max(5, Math.min(95, Number(value) || 50));
-
-    if (afterLayer) {
-        // Clip the full-size enhanced image; never resize it with the slider.
-        afterLayer.style.clipPath = `inset(0 ${100 - position}% 0 0)`;
-    }
-
-    if (compareDivider) {
-        compareDivider.style.left = `${position}%`;
-    }
+// color
+function bindSlider(id, key, valId){
+  const el = document.getElementById(id);
+  el.addEventListener('input',()=>{
+    adj[key] = Number(el.value);
+    const b = valId ? document.getElementById(valId) : el.closest('.slider-row')?.querySelector('b');
+    if(b) b.textContent = el.value;
+    renderMain();
+  });
 }
+bindSlider('vibrance','vibrance','vibranceVal');
+bindSlider('temperature','temperature','temperatureVal');
+$$('[data-tint]').forEach(b=>b.addEventListener('click',()=>{
+  adj.tint = b.dataset.tint;
+  $$('[data-tint]').forEach(x=>x.classList.toggle('selected',x===b));
+  renderMain();
+}));
 
-compareRange?.addEventListener("input", (event) => {
-    setComparePosition(event.target.value);
+// filters
+const filtersGrid = $('#filtersGrid');
+Object.entries(FILTERS).forEach(([key,f])=>{
+  const b = document.createElement('button');
+  b.type='button'; b.dataset.filter=key; b.textContent=f.label;
+  if(key==='none') b.classList.add('selected');
+  b.addEventListener('click',()=>{
+    adj.filter = key;
+    $$('#filtersGrid button').forEach(x=>x.classList.toggle('selected',x===b));
+    renderMain();
+  });
+  filtersGrid.appendChild(b);
 });
 
-// ---------------------------------------------------------
-// Download
-// ---------------------------------------------------------
-
-downloadBtn?.addEventListener("click", async () => {
-    if (!resultUrl) {
-        showToast("لا توجد صورة محسنة بعد.");
-        return;
-    }
-
-    try {
-        const response = await fetch(resultUrl, { cache: "no-store" });
-        if (!response.ok) {
-            throw new Error(`تعذر تنزيل الصورة (HTTP ${response.status}).`);
-        }
-
-        const blob = await response.blob();
-        if (!blob.size) throw new Error("الصورة الناتجة فارغة.");
-
-        const extensionByMime = {
-            "image/jpeg":"jpg",
-            "image/png":"png",
-            "image/webp":"webp",
-            "image/avif":"avif"
-        };
-        const extension = extensionByMime[String(blob.type || "").toLowerCase()] || "jpg";
-        const objectUrl = URL.createObjectURL(blob);
-
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = `wallpaperhub-ai-enhanced.${extension}`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        // Keep the Blob URL alive long enough for mobile browsers to start the download.
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
-        showToast("بدأ تحميل الصورة ✓");
-    } catch (error) {
-        console.warn("Image download failed:", error);
-        // A cross-origin result may disallow fetch() through CORS; open its source instead.
-        const link = document.createElement("a");
-        link.href = resultUrl;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.download = "wallpaperhub-ai-enhanced";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        showToast("تعذر التنزيل المباشر؛ تم فتح الصورة في تبويب جديد.");
-    }
+// adjust
+bindSlider('adjBrightness','brightness');
+bindSlider('adjContrast','contrast');
+bindSlider('adjSaturation','saturation');
+bindSlider('adjSharpness','sharpness');
+bindSlider('adjBlur','blur');
+$('#applyAdjustBtn').addEventListener('click',()=>{
+  if(!baseCanvas) return;
+  pushHistory();
+  const c = document.createElement('canvas');
+  render(c.getContext('2d'), c);
+  baseCanvas = c;
+  resetAdj(); renderMain();
+  showToast('تم تثبيت التعديلات');
 });
 
-// ---------------------------------------------------------
-// Reset / new image
-// ---------------------------------------------------------
-
-function resetStudio() {
-    cancelEnhancement();
-    selectionRunId += 1;
-
-    selectedImageBase64 = "";
-    selectedFile = null;
-    resultUrl = "";
-
-    if (imageInput) imageInput.value = "";
-    if (previewImage) previewImage.removeAttribute("src");
-    if (imageStats) imageStats.textContent = "—";
-    if (resultResolution) resultResolution.textContent = "—";
-    sourceDimensions = { width:0, height:0 };
-    if (resultImage) resultImage.removeAttribute("src");
-    if (originalResultImage) originalResultImage.removeAttribute("src");
-
-    sourcePreview?.setAttribute("hidden", "");
-    uploadEmpty?.removeAttribute("hidden");
-    resultSection?.setAttribute("hidden", "");
-
-    if (enhanceBtn) {
-        enhanceBtn.disabled = true;
-        setProgress(0, apiReady
-            ? "ابدأ التحسين بالذكاء الاصطناعي"
-            : "الخدمة غير متاحة");
-    }
-
-    if (compareRange) compareRange.value = "50";
-    setComparePosition(50);
+// crop / transform
+function transformBase(fn){
+  if(!baseCanvas){ showToast('اختر صورة أولاً'); return; }
+  pushHistory();
+  baseCanvas = fn(baseCanvas);
+  renderMain();
 }
+$$('[data-crop]').forEach(b=>b.addEventListener('click',()=>{
+  const ratio = b.dataset.crop;
+  if(ratio==='free'){ showToast('الصورة بالأبعاد الحالية'); return; }
+  const [rw,rh] = ratio.split(':').map(Number);
+  transformBase(src=>{
+    const target = rw/rh, current = src.width/src.height;
+    let w=src.width, h=src.height;
+    if(current>target) w = Math.round(src.height*target); else h = Math.round(src.width/target);
+    const c = document.createElement('canvas'); c.width=w; c.height=h;
+    c.getContext('2d').drawImage(src,(src.width-w)/2,(src.height-h)/2,w,h,0,0,w,h);
+    return c;
+  });
+  showToast('تم القص '+ratio);
+}));
+$('#rotateBtn').addEventListener('click',()=>transformBase(src=>{
+  const c=document.createElement('canvas'); c.width=src.height; c.height=src.width;
+  const cx=c.getContext('2d'); cx.translate(c.width/2,c.height/2); cx.rotate(Math.PI/2);
+  cx.drawImage(src,-src.width/2,-src.height/2); return c;
+}));
+$('#flipHBtn').addEventListener('click',()=>transformBase(src=>{
+  const c=cloneCanvas(src), cx=c.getContext('2d');
+  cx.translate(c.width,0); cx.scale(-1,1); cx.drawImage(src,0,0); return c;
+}));
+$('#flipVBtn').addEventListener('click',()=>transformBase(src=>{
+  const c=cloneCanvas(src), cx=c.getContext('2d');
+  cx.translate(0,c.height); cx.scale(1,-1); cx.drawImage(src,0,0); return c;
+}));
 
-clearBtn?.addEventListener("click", () => {
-    resetStudio();
-    showToast("تم بدء مشروع جديد.");
-});
-
-newImageBtn?.addEventListener("click", () => {
-    resetStudio();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    setTimeout(() => imageInput?.click(), 350);
-});
-
-// ---------------------------------------------------------
-// API status
-// ---------------------------------------------------------
-
-async function checkApiStatus() {
-    try {
-        const response = await fetch("/api/artguru/status", { cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
-        const state = String(data.status || (response.ok ? "unknown" : "unreachable"));
-
-        const signedIn=Boolean(getSupabaseAccessToken());
-        apiReady = response.ok && state === "ready" && signedIn;
-
-        if (statusPill) {
-            statusPill.classList.remove("status-ready", "status-error", "status-loading");
-            statusPill.classList.add(apiReady ? "status-ready" : "status-error");
-        }
-
-        const statusMessages = {
-            ready: "AI متصل",
-            not_configured: "AI غير مهيأ",
-            invalid_key: "مفتاح AI غير صالح",
-            rate_limited: "ضغط على خدمة AI",
-            unreachable: "خدمة AI غير متاحة"
-        };
-        if (statusText) {
-            statusText.textContent = !signedIn
-                ? "سجّل الدخول أولاً"
-                : (statusMessages[state] || "تعذر الاتصال");
-        }
-
-        updateEnhanceButton();
-        if (apiReady) {
-            if (!isEnhancing) setProgress(0, "ابدأ التحسين بالذكاء الاصطناعي");
-        } else {
-            setProgress(0, state === "not_configured" || state === "invalid_key"
-                ? "الخدمة غير متاحة"
-                : "تعذر الاتصال بالخدمة");
-            if (state === "not_configured" || state === "invalid_key") {
-                showToast("خدمة Artguru تحتاج إعداد المفتاح أو صلاحياته على الخادم.");
-            }
-        }
-    } catch (error) {
-        console.warn("Artguru status check failed:", error);
-        apiReady = false;
-        if (statusPill) {
-            statusPill.classList.remove("status-ready", "status-loading");
-            statusPill.classList.add("status-error");
-        }
-        if (statusText) statusText.textContent = "تعذر الاتصال";
-        updateEnhanceButton();
-        setProgress(0, "تعذر الاتصال بالخدمة");
-    }
+// export
+$$('[data-format]').forEach(b=>b.addEventListener('click',()=>{
+  exportFormat = b.dataset.format;
+  $$('[data-format]').forEach(x=>x.classList.toggle('selected',x===b));
+}));
+$$('[data-scale]').forEach(b=>b.addEventListener('click',()=>{
+  exportScale = Number(b.dataset.scale);
+  $$('[data-scale]').forEach(x=>x.classList.toggle('selected',x===b));
+}));
+$('#exportQuality').addEventListener('input',e=>$('#exportQualityVal').textContent = e.target.value+'%');
+function download(){
+  if(!baseCanvas){ showToast('اختر صورة أولاً'); return; }
+  const c = document.createElement('canvas');
+  render(c.getContext('2d'), c, exportScale);
+  const ext = exportFormat.split('/')[1].replace('jpeg','jpg');
+  c.toBlob(blob=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${fileBaseName}-wallpaperhub.${ext}`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    showToast('تم تحميل الصورة ↓');
+  }, exportFormat, Number($('#exportQuality').value)/100);
 }
+$('#downloadBtn').addEventListener('click',download);
+$('#downloadTopBtn').addEventListener('click',download);
 
-document.addEventListener("DOMContentLoaded", () => {
-    setComparePosition(50);
-    checkApiStatus();
-});
+// status
+(async()=>{
+  try{
+    const res = await fetch('/api/artguru/status',{cache:'no-store'});
+    const data = await res.json().catch(()=>({}));
+    apiReady = res.ok && data.success!==false && data.configured!==false;
+  }catch(e){ apiReady = false; }
+  const pill = $('#statusPill');
+  pill.classList.add(apiReady?'ready':'error');
+  $('#statusText').textContent = apiReady ? 'AI جاهز' : 'AI غير متاح';
+  $('#enhanceBtn').disabled = !apiReady || !baseCanvas;
+})();
