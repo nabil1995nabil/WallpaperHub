@@ -913,7 +913,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         html=replaceHeadTag(html,"link","canonical",'<link rel="canonical" href="'+canonicalUrl+'">');
         html=replaceHeadTag(html,"meta","og:url",'<meta property="og:url" content="'+canonicalUrl+'">');
     }
-    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","community","artguru.html","artguru"]);
+    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","community","artguru.html","artguru","photo-editor.html","photo-editor"]);
     const isWallpaperEditor = (requestedPage === "photo-editor.html" || requestedPage === "photo-editor") && requestedMode === "wallpaper";
     if(!isAdminPath && !isWallpaperEditor && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
