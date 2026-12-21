@@ -5514,13 +5514,22 @@ function wallpaperToDb(w){
 }
 
 async function getWallpapersFromSupabase(includeBroken = false){
-    const { data, error } = await supabase
-        .from("wallpapers")
-        .select("*")
-        .order("id", { ascending: true });
-
-    if(error) throw error;
-    const wallpapers = (data || []).map(wallpaperFromDb);
+    // Page through the table: PostgREST caps a single response at
+    // 1000 rows, which silently dropped the newest wallpapers once
+    // the catalog grew past that.
+    const rows = [];
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+            .from("wallpapers")
+            .select("*")
+            .order("id", { ascending: true })
+            .range(from, from + PAGE - 1);
+        if(error) throw error;
+        rows.push(...(data || []));
+        if(!data || data.length < PAGE) break;
+    }
+    const wallpapers = rows.map(wallpaperFromDb);
     // Hide wallpapers whose image file is gone from its CDN (see
     // src/broken-wallpapers.js). Rows stay in the database; admin
     // screens can pass includeBroken to manage or restore them.
