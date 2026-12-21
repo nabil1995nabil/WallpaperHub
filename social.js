@@ -794,8 +794,10 @@
     schedulePollBoundaryRefresh();
   }
 
+  let feedResetQueued = false;
   async function loadFeed(reset) {
-    if (!S.db || S.loading) return;
+    if (!S.db) return;
+    if (S.loading) { if (reset) feedResetQueued = true; return; }
     const shouldReset = Boolean(reset);
     if (shouldReset) {
       sharedPostLoaded = false;
@@ -834,7 +836,7 @@
           }
         });
       } else {
-        S.posts = S.posts.concat(rows);
+        S.posts = S.posts.concat(rows.filter(row => !S.posts.some(item => String(item.id) === String(row.id))));
       }
       S.offset += rows.length;
       S.more = rows.length === S.limit;
@@ -883,6 +885,7 @@
     } finally {
       S.loading = false;
       $("#loadMore").classList.toggle("hidden", !S.more);
+      if (feedResetQueued) { feedResetQueued = false; loadFeed(true); }
     }
   }
 
@@ -1901,7 +1904,11 @@
       await loadSocialModerationPermission(activeSession?.access_token || "");
       await Promise.all([loadFeed(true), loadStories()]);
 
+      let lastAuthUserId = S.user ? S.user.id : null;
       S.db.auth.onAuthStateChange((_event, newSession) => {
+        const nextUserId = newSession && newSession.user ? newSession.user.id : null;
+        if (nextUserId === lastAuthUserId) return;
+        lastAuthUserId = nextUserId;
         S.user = newSession ? newSession.user : null;
         S.canModerateSocialPosts = false;
         S.likes.clear();
