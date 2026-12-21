@@ -919,3 +919,10 @@ html.dark body.social-page .community-link,
 body.social-page.dark .stories-panel,body.social-page.dark .post-card,
 body.social-page.dark .sidebar-feature,body.social-page.dark .sidebar-note,
 body.social-page.dark .community-link{border-color:#10141d!important}
+
+/* Hide bottom nav while any dialog (composer/story) is open */
+.bottom-nav{transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .22s ease}
+body.dialog-open .bottom-nav{
+  transform:translate(-50%,160%)!important;
+  opacity:0;pointer-events:none;
+}
