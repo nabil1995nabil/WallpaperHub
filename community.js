@@ -3387,6 +3387,8 @@ function showTab(tab){
   $('#sectionSubtitle')?.classList.toggle('hidden',tab !== 'general');
   $('#pinChatTool')?.classList.toggle('hidden',tab !== 'general');
   $('#moreChatTools')?.classList.toggle('hidden',tab !== 'general');
+  $('#voiceRoomShortcut')?.classList.toggle('hidden',tab !== 'general');
+  $('#voiceShortcut')?.classList.toggle('hidden',tab !== 'general');
   $('#membersPanel').classList.toggle('hidden',tab !== 'members');
   $('#filesPanel').classList.toggle('hidden',tab !== 'files');
   $('#topicsPanel').classList.toggle('hidden',tab !== 'topics');
