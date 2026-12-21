@@ -589,3 +589,4 @@ body.wh-events-page{background:#fbfaff!important;color:#241b4d}
 .events-footer a{color:#a21caf!important}
 .event-detail-dialog{background:#fff!important;border:1px solid #eee6fd;border-radius:26px!important}
 .event-register{background:linear-gradient(135deg,#7c3aed,#d946ef)!important;color:#fff!important;border:0!important;border-radius:99px!important;padding:12px 22px!important;font-weight:900}
+.events-topbar{display:none!important}
