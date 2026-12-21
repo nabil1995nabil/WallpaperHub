@@ -1,112 +1,88 @@
 /* =====================================================
-   WallpaperHub Home — Redesign v3 "Editorial Gallery"
-   Dark, typography-led, masonry feed. Layered layer;
-   remove home-redesign.css/js links + hero to revert.
+   WallpaperHub Home — Redesign v4 "Curated"
+   Backdrops-inspired: Wall of the Day hero, bento
+   shortcuts, clean two-column grid, calm surfaces.
+   Uses existing --wh-* theme variables (light/dark).
 ===================================================== */
-:root{
-    --ed-bg:#0b0b10; --ed-surface:#14141c; --ed-ink:#f5f3ee; --ed-muted:#a7a5b5;
-    --ed-line:rgba(245,243,238,.10); --ed-accent:#ffb36b; --ed-violet:#8b5cf6;
-}
-body{background:var(--ed-bg) !important; color:var(--ed-ink)}
-.header{
-    background:rgba(11,11,16,.82) !important; color:var(--ed-ink);
-    -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
-    border-bottom:1px solid var(--ed-line); box-shadow:none !important;
-}
-.header .logo h2{color:var(--ed-ink)}
-.header .logo h2 span{color:var(--ed-accent)}
 
-/* Editorial hero */
-.rd-hero{padding:56px 20px 30px; max-width:1100px; margin:0 auto; text-align:center}
-.rd-hero-kicker{
-    margin:0 0 18px; font-size:12px; font-weight:800; letter-spacing:.34em; color:var(--ed-accent);
-}
-.rd-hero-title{
-    margin:0; font-size:clamp(44px,9vw,96px); line-height:1.04; font-weight:900; letter-spacing:-.02em;
-}
-.rd-hero-title em{
-    font-style:normal;
-    background:linear-gradient(100deg,var(--ed-accent),#ff6a3d 55%,var(--ed-violet));
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-}
-.rd-hero-sub{margin:22px auto 0; max-width:560px; color:var(--ed-muted); font-size:clamp(15px,2.4vw,18px); line-height:1.8}
-.rd-hero-search{
-    margin:32px auto 0; max-width:620px; display:flex; gap:8px; padding:8px;
-    background:var(--ed-surface); border:1px solid var(--ed-line); border-radius:999px;
-}
-.rd-hero-search input{
-    flex:1; min-width:0; border:0; background:transparent; color:var(--ed-ink);
-    padding:10px 18px; font:inherit; outline:none;
-}
-.rd-hero-search input::placeholder{color:var(--ed-muted)}
-.rd-hero-search button{
-    border:0; border-radius:999px; padding:12px 30px; font:inherit; font-weight:800; cursor:pointer;
-    background:var(--ed-accent); color:#1a1206; transition:transform .2s ease, background .2s ease;
-}
-.rd-hero-search button:hover{transform:scale(1.04); background:#ffc38a}
-.rd-hero-chips{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:22px}
-.rd-hero-chips a{
-    padding:9px 18px; border-radius:999px; border:1px solid var(--ed-line);
-    color:var(--ed-ink); text-decoration:none; font-weight:700; font-size:14px;
-    transition:border-color .2s ease, background .2s ease, transform .2s ease;
-}
-.rd-hero-chips a:hover{border-color:var(--ed-accent); background:rgba(255,179,107,.10); transform:translateY(-2px)}
+/* Wall of the Day as the hero */
+.home-today-slot{padding:18px 16px 4px; max-width:1180px; margin:0 auto}
+.today-card{border-radius:30px !important; overflow:hidden;
+    box-shadow:0 24px 56px rgba(15,17,28,.18)}
+.today-image-wrapper{height:clamp(420px,68vh,620px) !important}
+.today-content h2{font-size:clamp(28px,5vw,46px) !important; line-height:1.15}
 
-/* Categories sticky pill bar */
-.home-categories-block{
-    position:sticky; top:calc(var(--header-h,64px) + 8px); z-index:60;
-    margin:6px 12px 0; padding:10px 12px; border-radius:20px;
-    background:rgba(20,20,28,.78); border:1px solid var(--ed-line);
-    -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+/* Bento shortcuts */
+.bd-bento{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px;
+    padding:16px; max-width:1180px; margin:0 auto;
+}
+.bd-tile{
+    display:flex; flex-direction:column; gap:6px; padding:20px;
+    border-radius:24px; text-decoration:none;
+    background:var(--wh-surface,#fff); color:var(--wh-text,#172033);
+    border:1px solid var(--wh-border,#e4e9f1);
+    transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.bd-tile:hover{transform:translateY(-3px); box-shadow:0 16px 36px rgba(15,17,28,.13); border-color:#c4b5fd}
+.bd-tile-ico{font-size:26px; line-height:1}
+.bd-tile b{font-size:17px}
+.bd-tile small{color:var(--wh-muted,#6d778b); line-height:1.6}
+.bd-tile-big{
+    grid-row:span 2; justify-content:flex-end; min-height:220px; color:#fff; border:0;
+    background:linear-gradient(150deg,#4c1d95,#7c3aed 55%,#db2777);
+}
+.bd-tile-big small{color:rgba(255,255,255,.82)}
+.bd-tile-big b{font-size:24px}
+.bd-tile-go{margin-top:10px; font-weight:800; background:rgba(255,255,255,.18);
+    align-self:flex-start; padding:8px 16px; border-radius:999px}
+@media (min-width:860px){
+    .bd-bento{grid-template-columns:2fr 1fr 1fr}
+    .bd-tile-big{grid-row:span 2}
 }
 
-/* Section titles: big editorial with index */
-body{counter-reset:ed-sec}
-.wall-section{counter-increment:ed-sec; margin-top:52px}
-.wall-section .title h3, .wall-section h3{
-    font-size:clamp(26px,4.6vw,40px) !important; font-weight:900; letter-spacing:-.01em; color:var(--ed-ink);
-}
-.wall-section .title h3::before, .wall-section h3::before{
-    content:counter(ed-sec,decimal-leading-zero);
-    display:block; font-size:12px; font-weight:800; letter-spacing:.3em; color:var(--ed-accent);
-    margin-bottom:6px;
-}
-.section-kicker{color:var(--ed-muted) !important}
+/* Featured slider: calmer, below bento */
+.home-hero-slider{padding:8px 16px}
+#sliderContent{height:clamp(360px,52vh,500px); border-radius:28px;
+    box-shadow:0 18px 44px rgba(15,17,28,.16)}
+.slider-view-button{background:#fff !important; color:#14161f !important; border:0 !important}
 
-/* Masonry feed instead of rails */
+/* Clean two-column grid (not rails) */
 .home-wallpaper-rail{
-    display:block !important; columns:2; column-gap:14px;
+    display:grid !important; grid-template-columns:repeat(2,1fr); gap:14px;
     overflow:visible !important; padding-inline:16px;
 }
-@media (min-width:760px){.home-wallpaper-rail{columns:3}}
-@media (min-width:1180px){.home-wallpaper-rail{columns:4}}
+@media (min-width:760px){.home-wallpaper-rail{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:1180px){.home-wallpaper-rail{grid-template-columns:repeat(4,1fr)}}
 .home-wallpaper-rail .wall-card{
-    break-inside:avoid; margin:0 0 14px; width:100% !important; height:auto !important;
-    border-radius:22px !important; overflow:hidden; position:relative;
-    border:1px solid var(--ed-line); background:var(--ed-surface);
-    transition:transform .3s ease, border-color .3s ease;
+    width:100% !important; border-radius:22px !important; overflow:hidden;
+    border:1px solid var(--wh-border,#e4e9f1);
+    box-shadow:0 2px 10px rgba(15,17,28,.05);
+    transition:transform .28s ease, box-shadow .28s ease;
 }
-.home-wallpaper-rail .wall-card img,
-.home-wallpaper-rail .wall-card video{
-    width:100%; height:auto !important; display:block; aspect-ratio:auto;
-    transition:transform .5s ease;
-}
-.home-wallpaper-rail .wall-card:hover{transform:translateY(-5px); border-color:rgba(255,179,107,.6)}
-.home-wallpaper-rail .wall-card:hover img{transform:scale(1.05)}
+.home-wallpaper-rail .wall-card:hover{transform:translateY(-4px); box-shadow:0 16px 34px rgba(15,17,28,.14)}
+.home-wallpaper-rail .wall-card img{transition:transform .45s ease}
+.home-wallpaper-rail .wall-card:hover img{transform:scale(1.04)}
 
-/* Featured slider becomes a wide cinematic strip */
-.home-hero-slider{padding:10px 16px}
-#sliderContent{height:clamp(380px,56vh,540px); border-radius:30px; border:1px solid var(--ed-line)}
-.slider-view-button{background:var(--ed-accent) !important; color:#1a1206 !important; border:0 !important}
-.slider-category{
-    padding:6px 12px; border-radius:999px; background:rgba(11,11,16,.45);
-    border:1px solid rgba(255,255,255,.28);
+/* Quiet section titles, big and clear */
+.wall-section{margin-top:44px}
+.wall-section .title h3, .wall-section h3{
+    font-size:clamp(24px,4vw,34px) !important; font-weight:900; letter-spacing:-.01em;
+    display:flex; align-items:center; gap:10px;
+}
+.wall-section .title h3::before, .wall-section h3::before{
+    content:""; width:9px; height:9px; border-radius:50%; background:#7c3aed; flex:0 0 auto;
 }
 
-/* Reveal */
-.rd-reveal{opacity:0; transform:translateY(26px); transition:opacity .65s ease, transform .65s cubic-bezier(.2,.8,.25,1)}
+/* Header: flat and calm */
+.header{background:var(--wh-surface,#fff) !important; border-bottom:1px solid var(--wh-border,#e4e9f1);
+    box-shadow:none !important}
+.header .logo h2 span{color:#7c3aed}
+
+/* Subtle reveal */
+.rd-reveal{opacity:0; transform:translateY(20px); transition:opacity .6s ease, transform .6s ease}
 .rd-reveal.rd-in{opacity:1; transform:none}
 @media (prefers-reduced-motion: reduce){
     .rd-reveal{opacity:1;transform:none;transition:none}
-    .home-wallpaper-rail .wall-card,.home-wallpaper-rail .wall-card img{transition:none}
+    .bd-tile,.home-wallpaper-rail .wall-card{transition:none}
 }
