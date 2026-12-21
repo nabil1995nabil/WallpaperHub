@@ -28,7 +28,7 @@ let imageLoadToken=0;
 const isImageFile=f=>Boolean(f&&((/^image\//i.test(f.type||"")&&!/svg/i.test(f.type||""))||/\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(f.name||"")));
 const isVideoFile=f=>Boolean(f&&((/^video\//i.test(f.type||""))||/\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(f.name||"")));
 const isAudioFile=f=>Boolean(f&&((/^audio\//i.test(f.type||""))||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name||"")));
-const activePointers=new Map(); let pinchStartDistance=0, pinchStartZoom=1, pinchActive=false;
+const activePointers=new Map(); let pinchStartDistance=0, pinchStartZoom=1, pinchActive=false, pinchStartSize=0;
 let state={brightness:0,contrast:0,saturation:0,temperature:0,tint:0,fade:0,sharpness:0,opacity:100,vignette:0,glow:0,grain:0,blur:0,edge:0,filter:"none",rot:0,fh:1,fv:1,draw:[],texts:[],stickers:[],frame:"none",frameSize:0,background:"none"};
 
 const defaults=()=>({brightness:0,contrast:0,saturation:0,temperature:0,tint:0,fade:0,sharpness:0,opacity:100,vignette:0,glow:0,grain:0,blur:0,edge:0,filter:"none",rot:0,fh:1,fv:1,draw:[],texts:[],stickers:[],frame:"none",frameSize:0,background:"none"});
@@ -120,7 +120,7 @@ $("#pickTop")?.addEventListener("click",openEditorFilePicker);
 $("#pickEmpty")?.addEventListener("keydown",event=>{
   if(event.key==="Enter"||event.key===" "){event.preventDefault();openEditorFilePicker();}
 });
-const toolNames={adjust:"الضبط",filters:"الفلاتر",transform:"القص والتحويل",text:"النصوص والعناوين",stickers:"الملصقات والإيموجي",draw:"الرسم",effects:"التأثيرات",light:"الإضاءة واللون",blur:"التمويه والتركيز",frame:"الإطار",background:"الخلفية",resize:"المقاس والتصدير"};
+const toolNames={adjust:"الضبط",filters:"الفلاتر",transform:"القص والتحويل",text:"النصوص والعناوين",stickers:"الملصقات والإيموجي",draw:"الرسم",effects:"التأثيرات",light:"الإضاءة واللون",blur:"التمويه والتركيز",frame:"الإطار",background:"الخلفية",resize:"المقاس والتصدير",restore:"ترميم وتحسين"};
 const inlineState={tool:"adjust",key:"brightness"};
 
 const inlineLabels={
@@ -190,7 +190,7 @@ function inlineRender(name){
  }
  if(name==="stickers"){
    kicker.textContent="الملصقات";title.textContent=selectedElement?"حجم العنصر المحدد":"أضف ملصقًا";value.textContent="";root.classList.add("is-simple");
-   const categories=[ ["emoji","وجوه"],["nature","طبيعة"],["love","حب"],["objects","أشياء"],["food","طعام"],["symbols","رموز"],["shapes","أشكال"],["badges","شعارات"] ];
+   const categories=[ ["emoji","وجوه"],["hands","أيدي"],["nature","طبيعة"],["love","حب"],["objects","أشياء"],["food","طعام"],["sport","رياضة"],["symbols","رموز"],["shapes","أشكال"],["badges","شعارات"] ];
    const stickerSets={
     emoji:"😀 😃 😄 😁 😆 😅 😂 🤣 🥲 🥹 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 🤨 🧐 🤓 😎 🥸 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🫣 🤭 🫢 🫡 🤫 🫠 🤥 😶 😐 😑 😬 🫨 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 💀 ☠️ 👻 👽 👾 🤖 💩 🤡 👺" ,
     nature:"🌈 ☀️ 🌤️ ⛅ 🌥️ ☁️ 🌦️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌬️ 💨 🌪️ 🌫️ 🌙 🌛 🌜 🌝 🌞 ⭐ 🌟 ✨ ⚡ 🔥 💧 💦 ☔ 🌊 🌍 🌎 🌏 🌕 🌖 🌗 🌘 🌑 🌒 🌓 🌔 🌱 🌿 ☘️ 🍀 🍃 🍂 🍁 🌵 🌴 🌳 🌲 🪴 🌷 🌹 🥀 🌺 🌸 🌼 🌻 💐 🪻 🦋 🐝 🐞 🐢 🐬 🐳 🐠 🐙 🦜 🦚 🦄 🐈 🐕 🐼 🦊 🐸 🐯 🦁 🐻 🐨 🐰 🦉 🦋",
@@ -199,6 +199,8 @@ function inlineRender(name){
     food:"🍎 🍏 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🫒 🥑 🍆 🥔 🥕 🌽 🌶️ 🫑 🥒 🥬 🥦 🧄 🧅 🍄 🥜 🌰 🍞 🥐 🥨 🧀 🥚 🍳 🧇 🥞 🧈 🍗 🍖 🌭 🍔 🍟 🍕 🫓 🥪 🥙 🌮 🌯 🫔 🥗 🥘 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍥 🥠 🥮 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🥛 ☕ 🧋 🧃 🥤 🍵 🍶 🍺",
     symbols:"✨ 💫 ⭐ 🌟 ⚡ 🔥 💥 💯 ✅ ✔️ ☑️ ❌ ❎ ➕ ➖ ➗ ✖️ ♾️ 💲 💱 ™️ ©️ ®️ ⚠️ 🚫 ⛔ 🔞 🔰 ♻️ 🔱 ⚜️ 🔆 🔅 🔝 🔛 🔜 🔚 🔙 ⬆️ ⬇️ ⬅️ ➡️ ↗️ ↘️ ↙️ ↖️ 🔄 🔃 🔁 🔂 ▶️ ⏸️ ⏹️ ⏺️ ⏭️ ⏮️ 🔀 🔔 🔕 💤 🆕 🆒 🆓 🆙 🆗 🆘 🆔 🅰️ 🅱️ 🅾️ 🆎 🅿️ 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟤 🔺 🔻 🔸 🔹 🔶 🔷",
     shapes:"◆ ◇ ● ○ ■ □ ▲ △ ▼ ▽ ★ ☆ ✦ ✧ ✚ ✕ ♡ ♥ ☾ ☀ ☁ ☂ ✓ ➜ ➤ ∞ @ # ❖ ❂ ❉ ❋ ❇ ❈ ✳ ✴ ✵ ✶ ✷ ✸ ✹ ✺ ✻ ✼ ✽ ✾ ✿ ❀ ❁ ❃ ❄ ❅ ❆ ⌁ ⌘ ⌖ ⌗ ⊕ ⊗ ⊙ ⊛ ⊞ ⊟ ⊠ ⊡ ◈ ◉ ◎ ◌ ◍ ◐ ◑ ◒ ◓ ◔ ◕",
+    hands:"👍 👎 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤲 👐 🙌 👏 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦿 🦵 🦶 👂 🦻 👃 🧠 🫀 🫁 🦷 🦴 👀 👁️ 👅 👄 🫦",
+    sport:"⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🥏 🎱 🪀 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🎽 🛹 🛼 🛷 ⛸️ 🥌 🎿 ⛷️ 🏂 🪂 🏋️ 🤼 🤸 🤺 🤾 🏌️ 🏇 🧘 🏄 🏊 🚣 🧗 🚵 🚴 🏆 🥇 🥈 🥉 🏅 🎖️ 🏵️ 🎗️ 🎫 🎟️ 🎪 🤹 🎭 🩰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🪗 🎸 🪕 🎻 🎲 ♟️ 🎯 🎳 🎮 🎰 🧩",
     badges:"SALE NEW HOT VIP LIVE PRO 2026 WOW LIMITED FREE TOP EDIT MOOD LOVE URBAN DREAM FOLLOW LIKE SHARE SUBSCRIBE OFFICIAL PREMIUM EXCLUSIVE TRENDING BEST PICK SPECIAL SALE 50% 70% OMG COOL NICE FRESH VIBE STYLE ART DESIGN DROP NOW ON AIR MADE WITH LOVE"
    };
    const chosen=activeStickerTab in stickerSets?activeStickerTab:"emoji";
@@ -247,6 +249,31 @@ function inlineRender(name){
     actions.innerHTML=`<label class="size-field">العرض<input id="inlineWidth" type="number" min="1" max="12000" value="${c.width||1080}"></label><label class="size-field">الارتفاع<input id="inlineHeight" type="number" min="1" max="12000" value="${c.height||1920}"></label><button type="button" class="inline-action primary" id="inlineResize">تطبيق المقاس</button><button type="button" class="inline-action" id="inlineReset">إعادة الضبط</button>`;
     $("#inlineResize").onclick=()=>{if(!hasImage())return;const w=+$("#inlineWidth").value,h=+$("#inlineHeight").value;if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>12000||h>12000)return note("أدخل أبعادًا بين 1 و12000 بكسل");$("#width").value=w;$("#height").value=h;$("#resize").click()};
     $("#inlineReset").onclick=()=>{if(!hasImage())return;state=defaults();state.exposure=state.highlights=state.shadows=state.clarity=0;render();save();sync();inlineRender("adjust");note("تمت إعادة ضبط التعديلات")};return;
+  }
+  if(name==="restore"){
+    kicker.textContent="ترميم وتحسين";title.textContent="أدوات الصورة الذكية";value.textContent="";root.classList.add("is-simple");
+    const modes=[["restore","ترميم صورة قديمة","🕰"],["color","استعادة الألوان","🎨"],["enhance","تحسين شامل","✨"],["bw","أبيض وأسود نظيف","◐"],["sepia","سيبيا دافئة","🟤"],["vivid","ألوان حية","🌈"]];
+    options.innerHTML=modes.map(a=>inlineButton(a[1],a[0],false,a[2])).join("");
+    options.querySelectorAll("[data-inline-value]").forEach(b=>b.onclick=async()=>{
+      if(!hasImage())return;const mode=b.dataset.inlineValue;
+      const t=document.createElement("canvas");t.width=c.width;t.height=c.height;const g=t.getContext("2d");g.drawImage(c,0,0);
+      try{
+        const id=g.getImageData(0,0,t.width,t.height),px=id.data;let mr=0,mg=0,mb=0,n=0;
+        for(let i=0;i<px.length;i+=16){mr+=px[i];mg+=px[i+1];mb+=px[i+2];n++}
+        mr/=n;mg/=n;mb/=n;const avg=(mr+mg+mb)/3;
+        for(let i=0;i<px.length;i+=4){
+          let r=px[i],gg=px[i+1],bb=px[i+2];
+          if(mode==="restore"||mode==="color"){r*=avg/Math.max(1,mr);gg*=avg/Math.max(1,mg);bb*=avg/Math.max(1,mb)}
+          const lum=.299*r+.587*gg+.114*bb;
+          if(mode==="bw"){r=gg=bb=lum}
+          else if(mode==="sepia"){const sr=.393*r+.769*gg+.189*bb,sg=.349*r+.686*gg+.168*bb,sb=.272*r+.534*gg+.131*bb;r=sr;gg=sg;bb=sb}
+          else{const sat=mode==="vivid"?1.45:mode==="enhance"?1.25:1.18;r=lum+(r-lum)*sat;gg=lum+(gg-lum)*sat;bb=lum+(bb-lum)*sat}
+          const con=mode==="restore"?1.22:1.12;r=(r-128)*con+128;gg=(gg-128)*con+128;bb=(bb-128)*con+128;
+          px[i]=Math.max(0,Math.min(255,r));px[i+1]=Math.max(0,Math.min(255,gg));px[i+2]=Math.max(0,Math.min(255,bb));
+        }
+        g.putImageData(id,0,0);await replaceFromCanvas(t);note("تم تطبيق الترميم");
+      }catch(e){note("تعذر الترميم على هذه الصورة")}
+    });return;
   }
   kicker.textContent=toolNames[name]||"أدوات";title.textContent="أدوات";value.textContent="";root.classList.add("is-simple");
 }
@@ -364,7 +391,7 @@ c.addEventListener("pointerdown",e=>{
  if(!img&&!document.body.classList.contains("video-mode"))return;
  if(e.pointerType==="touch"){
    activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-   if(activePointers.size===2){pinchActive=true;pinchStartDistance=distanceBetweenPointers()||1;pinchStartZoom=zoom;pointerDown=false;draggingText=null;return}
+   if(activePointers.size===2){pinchActive=true;pinchStartDistance=distanceBetweenPointers()||1;pinchStartZoom=zoom;const sel=selectedElement?state[selectedElement.type==="text"?"texts":"stickers"][selectedElement.index]:null;pinchStartSize=sel?sel.s:0;pointerDown=false;draggingText=null;return}
  }
  if(pinchActive)return;
  if(drawMode){pointerDown=true;c.setPointerCapture(e.pointerId);const p=point(e);if(drawMode==="eraser"){eraseAt(p,+$("#brush").value);requestRender();return}const obj={m:drawMode,c:$("#drawColor").value,s:+$("#brush").value,o:+$("#brushOpacity").value/100,a:[p]};state.draw.push(obj);return}
@@ -374,12 +401,12 @@ c.addEventListener("pointerdown",e=>{
 });
 c.addEventListener("pointermove",e=>{
  if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pinchActive&&activePointers.size>=2){const d=distanceBetweenPointers();if(d>0){zoom=Math.max(.15,Math.min(5,pinchStartZoom*d/pinchStartDistance));applyZoom()}e.preventDefault();return}
+ if(pinchActive&&activePointers.size>=2){const d=distanceBetweenPointers();if(d>0){if(pinchStartSize&&selectedElement){const o=state[selectedElement.type==="text"?"texts":"stickers"][selectedElement.index];if(o){o.s=Math.max(10,Math.min(900,pinchStartSize*d/pinchStartDistance));requestRender()}}else{zoom=Math.max(.15,Math.min(5,pinchStartZoom*d/pinchStartDistance));applyZoom()}}e.preventDefault();return}
  const p=point(e);
  if(pointerDown&&drawMode){if(drawMode==="eraser"){eraseAt(p,+$("#brush").value);requestRender();return}const a=state.draw[state.draw.length-1];if(a){const prev=a.a[a.a.length-1];if(!prev||Math.hypot(p.x-prev.x,p.y-prev.y)>1.5){a.a.push(p);requestRender()}}return}
  if(draggingText){const o=state[draggingText.type==="text"?"texts":"stickers"][draggingText.index];if(o){o.x=p.x-draggingText.dx;o.y=p.y-draggingText.dy;requestRender()}}
 });
-function finishPointer(e){activePointers.delete(e.pointerId);if(activePointers.size<2)pinchActive=false;if(pointerDown){pointerDown=false;save()}if(draggingText){draggingText=null;save()}}
+function finishPointer(e){activePointers.delete(e.pointerId);if(activePointers.size<2&&pinchActive){pinchActive=false;if(pinchStartSize)save();pinchStartSize=0}if(pointerDown){pointerDown=false;save()}if(draggingText){draggingText=null;save()}}
 c.addEventListener("pointerup",finishPointer);c.addEventListener("pointercancel",finishPointer);
 
 $$("[data-effect]").forEach(b=>b.onclick=()=>{if(!hasImage())return;const a=b.dataset.effect;if(a==="soft"){state.blur=4;state.glow=18;state.contrast=-5}else if(a==="duo"){state.saturation=-40;state.tint=45}else if(a==="noir"){state.filter="noir"}else if(a==="poster"){state.contrast=35;state.saturation=30;state.sharpness=35}else if(a==="film"){state.grain=28;state.fade=12;state.contrast=8}else if(a==="dream"){state.blur=3;state.glow=22;state.saturation=-10}sync();render();save();note("تم تطبيق التأثير")});
@@ -829,7 +856,7 @@ window.WallpaperHubCloseCurrent=()=>{
 
 // Compact tool groups are initialized once; no deferred duplicate handlers.
 const tabs=[...document.querySelectorAll(".mode-tab")];
-const basicTools=new Set(["adjust","filters","transform","light","effects","blur","background","resize"]);
+const basicTools=new Set(["adjust","filters","transform","light","effects","blur","background","resize","restore"]);
 const createTools=new Set(["draw","text","stickers","frame"]);
 const setMode=mode=>{
  tabs.forEach(t=>t.classList.toggle("active",t.dataset.mode===mode));
@@ -839,6 +866,28 @@ const setMode=mode=>{
 tabs.forEach(t=>t.addEventListener("click",()=>setMode(t.dataset.mode)));
 if(tabs.length)setMode("basic");
 $("#cancelEdit")?.addEventListener("click",()=>window.WallpaperHubCloseCurrent?.());
+
+/* timeline gestures: double-tap split + pinch zoom */
+(function(){
+  const tl=$("#videoTimeline");if(!tl)return;
+  const btn=document.createElement("button");btn.type="button";btn.id="timelineSplitBtn";btn.textContent="✂ تقسيم هنا";
+  btn.style.cssText="position:absolute;top:-14px;inset-inline-start:12px;z-index:5;background:#25d0c4;color:#04201d;border:0;border-radius:999px;padding:7px 16px;font-weight:900;font-size:12.5px;box-shadow:0 6px 18px #000a";
+  tl.style.position="relative";tl.appendChild(btn);
+  btn.addEventListener("click",e=>{e.stopPropagation();videoSplit()});
+  let lastTap=0;
+  tl.addEventListener("pointerup",e=>{
+    const now=Date.now();
+    if(now-lastTap<350){videoSplit();lastTap=0}else lastTap=now;
+  });
+  const pts=new Map();let startD=0,startW=104;
+  tl.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"){pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){const p=[...pts.values()];startD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)||1;const clip=tl.querySelector(".video-clip");startW=clip?clip.getBoundingClientRect().width:104}}});
+  tl.addEventListener("pointermove",e=>{
+    if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){const p=[...pts.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);const w=Math.max(64,Math.min(320,startW*d/startD));tl.querySelectorAll(".video-clip").forEach(cl=>{cl.style.minWidth=w+"px"});e.preventDefault()}
+  },{passive:false});
+  const end=e=>pts.delete(e.pointerId);
+  tl.addEventListener("pointerup",end);tl.addEventListener("pointercancel",end);
+})();
 
 window.addEventListener("pagehide",()=>{
  if(videoState.raf)cancelAnimationFrame(videoState.raf);
