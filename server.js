@@ -14732,7 +14732,52 @@ async function requirePrivateConversationMember(conversationId, userId){
     return data;
 }
 
+async function migrateLegacyPrivateAttachments(){
+    try{
+        const {data:rows,error}=await supabase.from("private_messages")
+            .select("id,sender_id,image_url,image_path,file_url,file_path,file_type")
+            .or("image_path.not.is.null,file_path.not.is.null").limit(200);
+        if(error)throw error;
+        const legacy=(rows||[]).filter(row=>
+            (row.image_path&&!String(row.image_path).startsWith("private/"))||
+            (row.file_path&&!String(row.file_path).startsWith("private/")));
+        if(!legacy.length)return;
+        await ensurePrivateMessageBucket();
+        for(const row of legacy){
+            const updates={};
+            for(const kind of ["image","file"]){
+                const oldPath=row[kind+"_path"];
+                if(!oldPath||String(oldPath).startsWith("private/"))continue;
+                const oldBucket=kind==="image"?COMMUNITY_MEDIA_BUCKET:COMMUNITY_FILES_BUCKET;
+                const {data:blob,error:dlError}=await supabase.storage.from(oldBucket).download(oldPath);
+                if(dlError||!blob){console.log("LEGACY PRIVATE MIGRATION SKIP",row.id,dlError?.message);continue;}
+                const ext=String(oldPath).split(".").pop()||"bin";
+                const newPath="private/messages/"+String(row.sender_id)+"/"+String(row.id)+"."+ext;
+                const buffer=Buffer.from(await blob.arrayBuffer());
+                const {error:upError}=await supabase.storage.from(PRIVATE_MESSAGE_BUCKET)
+                    .upload(newPath,buffer,{contentType:blob.type||row.file_type||"application/octet-stream",upsert:true});
+                if(upError){console.log("LEGACY PRIVATE MIGRATION UPLOAD",row.id,upError.message);continue;}
+                updates[kind+"_path"]=newPath;
+                updates[kind+"_url"]=null;
+                await supabase.storage.from(oldBucket).remove([oldPath]).catch(()=>{});
+            }
+            if(Object.keys(updates).length){
+                const {error:updError}=await supabase.from("private_messages").update(updates).eq("id",row.id);
+                if(updError)console.log("LEGACY PRIVATE MIGRATION UPDATE",row.id,updError.message);
+                else console.log("LEGACY PRIVATE MIGRATION DONE",row.id);
+            }
+        }
+    }catch(error){
+        console.log("LEGACY PRIVATE MIGRATION ERROR:",error?.message||error);
+    }
+}
+
+let legacyPrivateMigrationStarted=false;
 async function signPrivateMessageMedia(rows){
+    if(!legacyPrivateMigrationStarted){
+        legacyPrivateMigrationStarted=true;
+        migrateLegacyPrivateAttachments().catch(()=>{});
+    }
     const list=(rows||[]).filter(row=>
         String(row.image_path||"").startsWith("private/")||
         String(row.file_path||"").startsWith("private/"));
