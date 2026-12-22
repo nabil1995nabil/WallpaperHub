@@ -218,6 +218,16 @@ function showSlider(index, restartTimer = true){
         activeImage.removeAttribute("data-src");
     }
 
+    // Preload + pre-decode the next slide so its transition is smooth
+    const nextImage = slides[(index + 1) % total]?.querySelector("img");
+    if(nextImage){
+        if(nextImage.dataset.src){
+            nextImage.src = nextImage.dataset.src;
+            nextImage.removeAttribute("data-src");
+        }
+        if(nextImage.decode) nextImage.decode().catch(()=>{});
+    }
+
     slides.forEach((slide, i) => {
         slide.classList.toggle("active", i === index);
     });
