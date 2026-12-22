@@ -128,7 +128,20 @@
   </div>
   <a href="/assets/app/WallpaperHub.apk" download style="background:#fff;color:#7c3aed;font-weight:800;padding:10px 18px;border-radius:999px;text-decoration:none;font-size:14px;white-space:nowrap">تحميل التطبيق</a>
 </section>
-<script>if(window.WallpaperHubAndroid||window.Android){document.getElementById('appDownloadBanner')?.remove();}</script>
+<script>
+(function(){
+  var banner=document.getElementById('appDownloadBanner');
+  if(!banner) return;
+  // داخل التطبيق نفسه: إخفاء فوري
+  if(window.WallpaperHubAndroid||window.Android){banner.remove();return;}
+  // التطبيق مثبّت على الهاتف (كشف Chrome): إخفاء الزر
+  if(navigator.getInstalledRelatedApps){
+    navigator.getInstalledRelatedApps().then(function(apps){
+      if(apps && apps.length) banner.remove();
+    }).catch(function(){});
+  }
+})();
+</script>
 
 <section class="home-categories-block">
     <div id="homeCategories"></div>
