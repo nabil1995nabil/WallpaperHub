@@ -917,7 +917,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
     const isWallpaperEditor = (requestedPage === "photo-editor.html" || requestedPage === "photo-editor") && requestedMode === "wallpaper";
     if(!isAdminPath && !isWallpaperEditor && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
-            const aiHelpStyle='<link rel="stylesheet" href="/ai-site-help.css?v=20261128-readonly-help-1" data-wh-ai-help-style="1">';
+            const aiHelpStyle='<link rel="stylesheet" href="/ai-site-help.css?v=20261222-studio-excluded-1" data-wh-ai-help-style="1">';
             const styleHeadEnd=html.toLowerCase().indexOf("</head>");
             if(styleHeadEnd>=0) html=html.slice(0,styleHeadEnd)+aiHelpStyle+"\n"+html.slice(styleHeadEnd);
             else html=aiHelpStyle+"\n"+html;

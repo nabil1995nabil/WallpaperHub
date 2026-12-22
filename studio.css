@@ -453,3 +453,6 @@ input,select,textarea{font-weight:300}
 .sx-toggle-btn.is-on{background:linear-gradient(135deg,#7c3aed,#d946ef);color:#fff;border-color:transparent}
 #presetPanel,#customPanel{margin-top:10px}
 .sx-lab{font-weight:400}
+
+/* AI help launcher removed from studio */
+.wh-ai-help-launcher,#whAiHelpLauncher{display:none!important}
