@@ -591,3 +591,15 @@
 }
 .slide img{ will-change: transform; }
 .slide.active img{ transform: scale(1.04) translateZ(0); transition: transform 6s ease-out; }
+
+/* Smaller title: max two lines, never covers the wallpaper */
+.slider-title{
+    font-size: clamp(19px, 4.6vw, 34px);
+    font-weight: 800;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.slider-info{ width: min(72%, 520px); gap: 10px; }
