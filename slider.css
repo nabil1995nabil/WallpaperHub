@@ -58,22 +58,23 @@
     inset: 0;
     overflow: hidden;
     z-index: 1;
-    /* الحالة المخفية: مقصوصة على شكل بطاقة في الأسفل يمين */
-    clip-path: inset(56% 4% 16% 54% round 18px);
     visibility: hidden;
     pointer-events: none;
+    backface-visibility: hidden;
+    transform: translate3d(calc(var(--sl-dir, 1) * 100%), 0, 0);
     transition:
-        clip-path 1.1s var(--sl-ease),
-        visibility 0s linear 1.1s;
+        transform .85s cubic-bezier(.22,1,.36,1),
+        visibility 0s linear .85s;
 }
 
 .slide.active{
     z-index: 3;
-    clip-path: inset(0% 0% 0% 0% round 0px);
     visibility: visible;
     pointer-events: auto;
+    transform: translate3d(0, 0, 0);
+    will-change: transform;
     transition:
-        clip-path 1.1s var(--sl-ease),
+        transform .85s cubic-bezier(.22,1,.36,1),
         visibility 0s;
 }
 
@@ -82,16 +83,15 @@
     height: 100%;
     object-fit: cover;
     display: block;
-    transform: scale(1.12);
-    transition: transform 1.6s var(--sl-ease);
-    filter: brightness(1.01) contrast(1.03) saturate(1.03);
+    transform: scale(1.06) translateZ(0);
+    transition: transform 1.4s cubic-bezier(.22,1,.36,1);
+    backface-visibility: hidden;
     image-rendering: auto;
     -webkit-user-drag: none;
 }
 
 .slide.active img{
-    transform: scale(1);
-    animation: sliderDrift 8s ease-out forwards;
+    transform: scale(1) translateZ(0);
 }
 
 @keyframes sliderDrift{
@@ -214,8 +214,8 @@
 .slide.active .slider-view-button{ animation-delay: .24s; }
 
 @keyframes sliderRise{
-    from{ opacity: 0; transform: translateY(28px); filter: blur(6px); }
-    to{ opacity: 1; transform: none; filter: none; }
+    from{ opacity: 0; transform: translateY(20px); }
+    to{ opacity: 1; transform: none; }
 }
 
 
@@ -578,3 +578,28 @@
         animation:none !important;
     }
 }
+
+
+/* Leaving slide glides out the opposite way */
+.slide.leaving{
+    z-index: 2;
+    visibility: visible;
+    transform: translate3d(calc(var(--sl-dir, 1) * -100%), 0, 0);
+    transition:
+        transform .85s cubic-bezier(.22,1,.36,1),
+        visibility 0s linear .85s;
+}
+.slide img{ will-change: transform; }
+.slide.active img{ transform: scale(1.04) translateZ(0); transition: transform 6s ease-out; }
+
+/* Smaller title: max two lines, never covers the wallpaper */
+.slider-title{
+    font-size: clamp(19px, 4.6vw, 34px);
+    font-weight: 800;
+    line-height: 1.15;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.slider-info{ width: min(72%, 520px); gap: 10px; }
