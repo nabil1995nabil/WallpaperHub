@@ -738,7 +738,7 @@ function clearBackground() { if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl)
 async function ensureRemoteBackground() {
   if (!bg.file) return; if (!S.user || !S.client) throw new Error('سجّل الدخول لحفظ صورتك مع التصميم');
   const ext = (bg.file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'jpg';
-  bg.url = await uploadToImageKit(bg.file, `studio-background-${Date.now()}.${ext}`); bg.file = null;
+  bg.url = await uploadShareFile(bg.file, `studio-background-${Date.now()}.${ext}`, 'صورة الخلفية'); bg.file = null;
 }
 function paletteFromImage(img) {
   const s = 56, c = document.createElement('canvas'); c.width = c.height = s; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, s, s);
@@ -815,13 +815,53 @@ function nudge(dx, dy) { const id = ui.nudge, [kx, ky] = anchorOf(id), step = 12
 
 /* ---------- supabase ---------- */
 async function authToken() { const { data, error } = await S.client.auth.getSession(); if (error) throw error; const t = data && data.session && data.session.access_token; if (!t) throw new Error('انتهت جلستك، سجّل الدخول من جديد'); return t; }
+function friendlyUploadError(e) {
+  const msg = String((e && e.message) || '');
+  if (/[\u0600-\u06FF]/.test(msg)) return msg;
+  if ((e && e.name === 'AbortError') || /failed to fetch|network|load failed|timeout|timed out/i.test(msg)) return 'الاتصال ضعيف أو انقطع أثناء الرفع. تحقق من الإنترنت ثم أعد المحاولة.';
+  return 'تعذر رفع الملف الآن. تحقق من الإنترنت ثم أعد المحاولة.';
+}
+function isNetworkUploadError(e) {
+  const msg = String((e && e.message) || '');
+  return (e && e.name === 'AbortError') || /failed to fetch|network|load failed|timeout|timed out/i.test(msg);
+}
+async function fetchWithTimeout(url, options, ms) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  try { return await fetch(url, { ...options, signal: ctl.signal }); } finally { clearTimeout(timer); }
+}
 async function uploadToImageKit(file, fileName) {
   const token = await authToken();
-  const sr = await fetch('/api/publish/media-signature', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ mimeType: file.type || 'image/png' }) });
-  const sig = await sr.json().catch(() => ({})); if (!sr.ok || !sig.signature) throw new Error(sig.message || 'تعذر تجهيز رفع ImageKit');
+  const sr = await fetchWithTimeout('/api/publish/media-signature', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ mimeType: file.type || 'image/jpeg' }) }, 30000);
+  const sig = await sr.json().catch(() => ({})); if (!sr.ok || !sig.signature) throw new Error(sig.message || 'تعذر تجهيز الرفع. أعد المحاولة بعد قليل.');
   const form = new FormData(); form.append('file', file, fileName); form.append('fileName', fileName); form.append('publicKey', sig.publicKey); form.append('signature', sig.signature); form.append('expire', String(sig.expire)); form.append('token', sig.token); form.append('folder', `wallpaperhub/studio/${String(S.user.id)}`);
-  const res = await fetch('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: form }); const out = await res.json().catch(() => ({}));
-  if (!res.ok || !out.url) throw new Error(out.message || out.help || 'فشل رفع الصورة إلى ImageKit'); return out.url;
+  const res = await fetchWithTimeout('https://upload.imagekit.io/api/v1/files/upload', { method: 'POST', body: form }, 180000); const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.url) throw new Error('تعذر إتمام الرفع إلى مخزن الصور. أعد المحاولة بعد قليل.'); return out.url;
+}
+async function uploadToSiteStorage(file, fileName) {
+  if (!S.client || !S.user) throw new Error('سجّل الدخول أولاً');
+  const safeUserId = String(S.user.id).replace(/[^a-zA-Z0-9_-]/g, '');
+  const ext = (String(fileName).split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'jpg';
+  const path = `${safeUserId}/studio/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { error } = await S.client.storage.from('social-posts').upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type || 'image/jpeg' });
+  if (error) throw error;
+  const publicUrl = S.client.storage.from('social-posts').getPublicUrl(path).data.publicUrl;
+  if (!publicUrl) throw new Error('تعذر الحصول على رابط الملف بعد رفعه');
+  return publicUrl;
+}
+async function uploadShareFile(file, fileName, label, onStatus) {
+  const say = msg => { if (typeof onStatus === 'function') onStatus(msg); };
+  try { return await uploadToImageKit(file, fileName); }
+  catch (firstError) {
+    console.warn('STUDIO UPLOAD FIRST TRY:', label, firstError);
+    if (isNetworkUploadError(firstError)) {
+      say(`تعثر رفع ${label} بسبب الاتصال، جارٍ إعادة المحاولة مرة واحدة...`);
+      try { return await uploadToImageKit(file, fileName); }
+      catch (retryError) { console.warn('STUDIO UPLOAD RETRY:', label, retryError); }
+    }
+    say(`جارٍ رفع ${label} إلى مخزن الموقع بدلاً من ذلك...`);
+    try { return await uploadToSiteStorage(file, fileName); }
+    catch (fallbackError) { console.warn('STUDIO UPLOAD FALLBACK:', label, fallbackError); throw new Error(friendlyUploadError(fallbackError) === friendlyUploadError(firstError) ? friendlyUploadError(firstError) : 'تعذر رفع ' + label + ' رغم إعادة المحاولة. الاتصال ضعيف على الأرجح؛ جرّب عندما يتحسن الإنترنت.'); }
+  }
 }
 function updateProfile() { const n = $('#studioAvatar'); if (!n) return; const m = (S.user && S.user.user_metadata) || {}; const av = m.avatar_url || m.avatarUrl || m.picture || ''; if (av) { n.textContent = ''; const im = el('img'); im.src = av; im.alt = ''; n.appendChild(im); } else n.textContent = String(m.full_name || m.name || (S.user && S.user.email) || 'U').trim().slice(0, 1).toUpperCase(); }
 async function initSupabase() {
@@ -934,7 +974,13 @@ async function deleteDraft(it) {
 }
 
 /* ---------- export ---------- */
-function canvasBlob(m) { render({ clean: true, mode: m || d.screenMode, noHero: true }); const p = new Promise((res, rej) => canvas.toBlob(b => b ? res(b) : rej(new Error('تعذر تجهيز صورة التصميم. جرّب إزالة الصورة وإضافتها مجدداً.')), 'image/png', .95)); render(); return p; }
+function canvasBlob(m) {
+  render({ clean: true, mode: m || d.screenMode, noHero: true });
+  const out = document.createElement('canvas'); out.width = canvas.width; out.height = canvas.height;
+  const octx = out.getContext('2d'); octx.fillStyle = pal().a; octx.fillRect(0, 0, out.width, out.height); octx.drawImage(canvas, 0, 0);
+  const p = new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('تعذر تجهيز صورة التصميم. جرّب إزالة الصورة وإضافتها مجدداً.')), 'image/jpeg', .85));
+  render(); return p;
+}
 async function download() {
   try {
     const width = clamp(Number(($('#exportSize') || {}).value) || 1080, 360, 2160);
@@ -977,15 +1023,15 @@ function makeIconBlob(symbol, p, appColor) {
   });
 }
 async function buildThemePackBlob() {
-  const wp = await canvasBlob('wallpaper'), files = [{ name: 'wallpaper.png', data: new Uint8Array(await wp.arrayBuffer()) }], p = pal();
+  const wp = await canvasBlob('wallpaper'), files = [{ name: 'wallpaper.jpg', data: new Uint8Array(await wp.arrayBuffer()) }], p = pal();
   const apps = selectedApps(), dock = dockApps();
   const allApps = [...new Map([...apps, ...dock].map(a => [a.key, a])).values()];
   for (const app of allApps) files.push({ name: `icons/${app.key}.png`, data: await makeIconBlob(app.symbol, p, app.color) });
   const cfg = designConfig(), enc = s => new TextEncoder().encode(s);
   const pkg = { format: 'wallpaperhub-theme', version: 2, name: d.title, createdAt: new Date().toISOString(), config: cfg };
-  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, apps: apps.map(a => ({ ...appSpec(a), icon: 'icons/' + a.key + '.png' })), dockApps: dock.map(a => ({ ...appSpec(a), icon: 'icons/' + a.key + '.png' })), assets: { wallpaper: 'wallpaper.png', icons: allApps.map(a => 'icons/' + a.key + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
+  const manifest = { format: 'wallpaperhub-theme-package', version: 2, name: d.title, createdAt: new Date().toISOString(), palette: d.palette, paletteColors: [p.a, p.b, p.c, p.accent, p.light], preset: d.preset, iconShape: d.iconShape, iconScale: d.iconScale, config: cfg, apps: apps.map(a => ({ ...appSpec(a), icon: 'icons/' + a.key + '.png' })), dockApps: dock.map(a => ({ ...appSpec(a), icon: 'icons/' + a.key + '.png' })), assets: { wallpaper: 'wallpaper.jpg', icons: allApps.map(a => 'icons/' + a.key + '.png'), settings: 'theme-config.json' }, platform: 'Portable wallpaper, icons and selected widget layouts. Native Android home-screen widgets require a companion Android app or compatible launcher.' };
   files.push({ name: 'theme-config.json', data: enc(JSON.stringify(pkg, null, 2)) }, { name: 'manifest.json', data: enc(JSON.stringify(manifest, null, 2)) });
-  files.push({ name: 'اقرأني.txt', data: enc('حزمة ثيم WallpaperHub\n\nالمحتويات:\n- wallpaper.png: خلفية الهاتف بدقة 1080 × 1920.\n- icons/: تسع صور أيقونات PNG منفصلة.\n- theme-config.json: جميع إعدادات المصمم، بما فيها الألوان والساعة والأيقونات والودجات المختارة وأحجامها وأشكالها ومدينة الطقس ومواضع العناصر ونوع الشاشة.\n- manifest.json: معلومات الحزمة والأصول.\n\nاستيراد الإعدادات إلى WallpaperHub: افتح استوديو التخصيص، اضغط استيراد ثيم، واختر ملف ZIP نفسه أو theme-config.json.\n\nتطبيق على الهاتف: احفظ wallpaper.png كخلفية، ثم استخدم Launcher يدعم الأيقونات المخصصة واختر صور icons واحدة تلو الأخرى.\n\nتنبيه: هذه حزمة إعدادات وصور وليست APK. تثبيت ودجات Android أصلية يحتاج تطبيقاً مرافقاً أو Launcher يدعمها؛ اختيارات الودجات تُحفظ مع الثيم وتظهر في معاينة WallpaperHub.') });
+  files.push({ name: 'اقرأني.txt', data: enc('حزمة ثيم WallpaperHub\n\nالمحتويات:\n- wallpaper.jpg: خلفية الهاتف بدقة 1080 × 1920.\n- icons/: تسع صور أيقونات PNG منفصلة.\n- theme-config.json: جميع إعدادات المصمم، بما فيها الألوان والساعة والأيقونات والودجات المختارة وأحجامها وأشكالها ومدينة الطقس ومواضع العناصر ونوع الشاشة.\n- manifest.json: معلومات الحزمة والأصول.\n\nاستيراد الإعدادات إلى WallpaperHub: افتح استوديو التخصيص، اضغط استيراد ثيم، واختر ملف ZIP نفسه أو theme-config.json.\n\nتطبيق على الهاتف: احفظ wallpaper.jpg كخلفية، ثم استخدم Launcher يدعم الأيقونات المخصصة واختر صور icons واحدة تلو الأخرى.\n\nتنبيه: هذه حزمة إعدادات وصور وليست APK. تثبيت ودجات Android أصلية يحتاج تطبيقاً مرافقاً أو Launcher يدعمها؛ اختيارات الودجات تُحفظ مع الثيم وتظهر في معاينة WallpaperHub.') });
   return zipStored(files);
 }
 async function downloadThemePack() {
@@ -1068,24 +1114,31 @@ async function publishSelected() {
   if (!selected.length) { pubStatus('اختر وجهة واحدة على الأقل قبل النشر.', true); return; }
   const pending = selected.filter(i => !S.done.has(i.key)); if (!pending.length) { pubStatus('تم النشر مسبقاً في جميع الوجهات المختارة.'); toast('هذا التصميم منشور بالفعل في الوجهات المحددة'); return; }
   S.publishing = true; const btn = $('#confirmMultiPublish'); btn.disabled = true; btn.lastChild.textContent = ' جاري النشر...'; pubStatus('يتم تجهيز التصميم ومشاركته في الوجهات التي لم يكتمل النشر فيها...');
+  let themePackWarning = '';
   try {
+    pubStatus('جارٍ تجهيز صورة التصميم بحجم خفيف يناسب الاتصال الضعيف...');
     await ensureRemoteBackground();
-    if (!S.shareImageUrl) S.shareImageUrl = await uploadToImageKit(await canvasBlob(), `studio-design-${Date.now()}.png`);
-    if (!S.shareThemeUrl) S.shareThemeUrl = await uploadToImageKit(await buildThemePackBlob(), `wallpaperhub-theme-${Date.now()}.zip`);
+    if (!S.shareImageUrl) { const shareImage = await canvasBlob(); pubStatus(`جارٍ رفع صورة التصميم (${Math.max(1, Math.round(shareImage.size / 1024))}KB)...`); S.shareImageUrl = await uploadShareFile(shareImage, `studio-design-${Date.now()}.jpg`, 'صورة التصميم', pubStatus); }
+    if (!S.shareThemeUrl) {
+      try { pubStatus('جارٍ تجهيز حزمة الثيم ZIP...'); const themePack = await buildThemePackBlob(); pubStatus(`جارٍ رفع حزمة الثيم (${Math.max(1, Math.round(themePack.size / 1024))}KB)...`); S.shareThemeUrl = await uploadShareFile(themePack, `wallpaperhub-theme-${Date.now()}.zip`, 'حزمة الثيم', pubStatus); }
+      catch (themeError) { console.warn('STUDIO THEME PACK UPLOAD:', themeError); themePackWarning = 'تعذر رفع ملف الثيم ZIP هذه المرة بسبب الاتصال، فتم النشر بالصورة فقط. يمكنك تنزيل الحزمة من الاستوديو ومشاركتها لاحقاً.'; }
+    }
+    pubStatus('جارٍ حفظ الثيم في مكتبة المجتمع...');
     if (!S.shareSaved) { await savePublishedDesign(S.shareImageUrl, S.shareThemeUrl); S.shareSaved = true; }
-    const imageUrl = S.shareImageUrl, themeUrl = S.shareThemeUrl, caption = $('#publishCaption').value.trim().slice(0, 1550) || d.title, shareText = `${caption}\n\n📦 ملف الثيم ZIP: ${themeUrl}`;
+    pubStatus('جارٍ النشر في الوجهات المختارة...');
+    const imageUrl = S.shareImageUrl, themeUrl = S.shareThemeUrl, caption = $('#publishCaption').value.trim().slice(0, 1550) || d.title, shareText = themeUrl ? `${caption}\n\n📦 ملف الثيم ZIP: ${themeUrl}` : caption;
     const jobs = pending.map(item => ({ key: item.key, label: item.label, promise: (async () => {
       const token = await authToken();
-      if (item.key === 'posts') { const r = await fetch('/api/social/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ body: shareText, mediaUrl: imageUrl, mediaType: 'image/png', visibility: 'public' }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success !== true) throw new Error(p.message || 'تعذر نشر المشاركة'); return; }
+      if (item.key === 'posts') { const r = await fetch('/api/social/posts', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ body: shareText, mediaUrl: imageUrl, mediaType: 'image/jpeg', visibility: 'public' }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success !== true) throw new Error(p.message || 'تعذر نشر المشاركة'); return; }
       if (item.key === 'general') { const r = await fetch('/api/community/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ content: shareText, imageUrl }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success === false) throw new Error(p.message || 'تعذر النشر في دردشة المجتمع'); return; }
       const r = await fetch('/api/community/rooms/' + encodeURIComponent(item.roomId) + '/messages', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ content: shareText, imageUrl }) }); const p = await r.json().catch(() => ({})); if (!r.ok || p.success !== true) throw new Error(p.message || 'تعذر النشر في المنتدى');
     })() }));
     const settled = await Promise.allSettled(jobs.map(j => j.promise)), ok = [], failed = [];
-    settled.forEach((r, i) => { const j = jobs[i]; if (r.status === 'fulfilled') { S.done.add(j.key); ok.push(j.label); } else failed.push(`${j.label}: ${(r.reason && r.reason.message) || 'تعذر النشر'}`); });
+    settled.forEach((r, i) => { const j = jobs[i]; if (r.status === 'fulfilled') { S.done.add(j.key); ok.push(j.label); } else failed.push(`${j.label}: ${friendlyUploadError(r.reason)}`); });
     await loadGallery(true); await loadDrafts();
-    pubStatus((ok.length ? `تم النشر بنجاح في: ${ok.join('، ')}.` : 'لم تنجح أي وجهة في هذه المحاولة.') + (failed.length ? ` تعذر النشر في ${failed.length} وجهة: ${failed.join('؛ ')}. يمكنك إعادة المحاولة دون تكرار الوجهات الناجحة.` : ''), failed.length > 0);
+    pubStatus((ok.length ? `تم النشر بنجاح في: ${ok.join('، ')}.` : 'لم تنجح أي وجهة في هذه المحاولة.') + (themePackWarning ? ' ' + themePackWarning : '') + (failed.length ? ` تعذر النشر في ${failed.length} وجهة: ${failed.join('؛ ')}. يمكنك إعادة المحاولة دون تكرار الوجهات الناجحة.` : ''), failed.length > 0 || !!themePackWarning);
     if (!failed.length) { toast('تم نشر تصميمك في جميع الوجهات المختارة'); setTimeout(closePublishModal, 1200); } else toast(ok.length ? 'تم النشر جزئياً؛ يمكنك إعادة محاولة الوجهات الفاشلة فقط' : 'تعذر النشر في الوجهات المختارة؛ يمكنك إعادة المحاولة');
-  } catch (e) { console.error('STUDIO MULTI PUBLISH:', e); pubStatus(e.message || 'تعذر نشر التصميم. تحقق من إعداد ImageKit والاتصال.', true); toast(e.message || 'تعذر نشر التصميم'); }
+  } catch (e) { console.error('STUDIO MULTI PUBLISH:', e); const friendly = friendlyUploadError(e); pubStatus(friendly, true); toast(friendly); }
   finally { S.publishing = false; btn.disabled = false; btn.lastChild.textContent = ' نشر الثيم'; }
 }
 
