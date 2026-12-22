@@ -88,6 +88,7 @@ const widgetCatalog = [
   { id: 'battery', name: 'البطارية', hint: 'مستوى الشحن' },
   { id: 'notes', name: 'ملاحظاتي', hint: 'ملاحظة شخصية' }
 ];
+const widgetIcons = { chrome:['G','#4285f4'], weather:['☀','#0ea5e9'], clock:['◷','#6366f1'], calendar:['▦','#ef4444'], phone:['☎','#22c55e'], messages:['✉','#3b82f6'], photos:['▧','#ec4899'], music:['♫','#a855f7'], maps:['⌖','#16a34a'], gmail:['M','#ea4335'], youtube:['▶','#dc2626'], battery:['▰','#22c55e'], notes:['✎','#eab308'] };
 const widgetById = Object.fromEntries(widgetCatalog.map(w => [w.id, w]));
 const widgetIds = new Set(widgetCatalog.map(w => w.id));
 const widgetCities = { casablanca: { name: 'الدار البيضاء', lat: 33.5731, lon: -7.5898 }, rabat: { name: 'الرباط', lat: 34.0209, lon: -6.8416 }, marrakech: { name: 'مراكش', lat: 31.6295, lon: -7.9811 }, fes: { name: 'فاس', lat: 34.0331, lon: -5.0003 }, tangier: { name: 'طنجة', lat: 35.7595, lon: -5.834 }, agadir: { name: 'أكادير', lat: 30.4278, lon: -9.5981 }, 'beni-mellal': { name: 'بني ملال', lat: 32.3373, lon: -6.3498 }, oujda: { name: 'وجدة', lat: 34.6814, lon: -1.9086 } };
@@ -423,14 +424,31 @@ function buildLists() {
   presets.forEach(k => { const b = el('button', 'sx-preset'); b.type = 'button'; b.dataset.preset = k; const p = pal(); b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`); b.style.setProperty('--p', presetThumb[k]); b.appendChild(el('span', '', presetLabels[k])); pg.appendChild(b); });
   buildLooks();
   const wc = $('#widgetCatalog'); wc.replaceChildren();
-  widgetCatalog.forEach(w => { const b = el('button', 'sx-wchip'); b.type = 'button'; b.dataset.widget = w.id; const t = el('span'); t.append(el('b', '', w.name), el('small', '', w.hint)); b.append(t, ico('plus')); wc.appendChild(b); });
+  widgetCatalog.forEach(w => { const b = el('button', 'sx-wchip'); b.type = 'button'; b.dataset.widget = w.id; b.title = w.name + ' · ' + w.hint; const ic = widgetIcons[w.id] || ['✦','#7c3aed']; const tile = el('span', 'sx-wico', ic[0]); tile.style.background = `linear-gradient(145deg,${ic[1]},${ic[1]}bb)`; const badge = el('span', 'sx-wbadge'); badge.appendChild(ico('plus')); b.append(tile, el('small', '', w.name), badge); wc.appendChild(b); });
 }
 function buildLooks() {
   const lg = $('#looksGrid'); if (!lg) return; lg.replaceChildren();
   const mode = d.screenMode === 'lock' ? 'lock' : 'home';
   const title = $('#looksTitle');
   if (title) title.textContent = mode === 'lock' ? 'قوالب شاشة القفل' : 'قوالب الشاشة الرئيسية';
-  looks.filter(l => (l.mode || 'home') === mode).forEach(l => { const p = palettes[l.palette], b = el('button', 'sx-look'); b.type = 'button'; b.dataset.look = l.id; b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b} 55%,${p.c})`); b.append(el('b', '', l.name), el('small', '', l.sub)); lg.appendChild(b); });
+  looks.filter(l => (l.mode || 'home') === mode).forEach(l => {
+    const p = palettes[l.palette], b = el('button', 'sx-look'); b.type = 'button'; b.dataset.look = l.id;
+    const phone = el('span', 'sx-look-phone'); phone.style.background = `linear-gradient(165deg,${p.a},${p.b} 55%,${p.c})`;
+    phone.appendChild(el('i', 'sx-look-notch'));
+    phone.appendChild(el('span', 'sx-look-clock', l.clockStyle === 'analog' ? '◷' : '20:52'));
+    if (l.subtitle) phone.appendChild(el('span', 'sx-look-sub', l.subtitle));
+    (l.widgets || []).slice(0, 3).forEach(id => { const w = widgetById[id]; if (!w) return; const ic = widgetIcons[id] || ['✦','#7c3aed']; const pill = el('span', 'sx-look-widget'); const dot = el('i', '', ic[0]); dot.style.background = ic[1]; pill.append(dot, el('em', '', w.name)); phone.appendChild(pill); });
+    if (mode === 'home') {
+      const grid = el('span', 'sx-look-apps');
+      (l.apps || DEFAULT_APPS).slice(0, 9).forEach(k => { const a = appByKey[k]; if (!a) return; const tile = el('i', '', a.symbol); tile.style.background = `linear-gradient(145deg,${a.color},${a.color}bb)`; if (l.iconShape === 'circle') tile.style.borderRadius = '50%'; else if (l.iconShape === 'square') tile.style.borderRadius = '3px'; grid.appendChild(tile); });
+      phone.appendChild(grid);
+      const dock = el('span', 'sx-look-dock');
+      (l.dockApps || DEFAULT_DOCK).slice(0, 4).forEach(k => { const a = appByKey[k]; if (!a) return; const tile = el('i', '', a.symbol); tile.style.background = a.color; dock.appendChild(tile); });
+      phone.appendChild(dock);
+    }
+    const meta = el('span', 'sx-look-meta'); meta.append(el('b', '', l.name), el('small', '', l.sub));
+    b.append(phone, meta); lg.appendChild(b);
+  });
 }
 function refreshPresetThumbs() { const p = pal(); $$('#presetGrid .sx-preset').forEach(b => b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`)); }
 
