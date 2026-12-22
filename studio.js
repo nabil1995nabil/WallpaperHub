@@ -499,7 +499,7 @@ function syncWidgetUI() {
 }
 function buildLists() {
   const row = $('#paletteRow'); row.replaceChildren();
-  [...Object.keys(palettes), 'custom'].forEach(k => { const b = el('button'); b.type = 'button'; b.dataset.palette = k; b.title = paletteLabels[k]; b.setAttribute('aria-label', 'لوحة ' + paletteLabels[k]); const p = palettes[k] || { a: '#222', b: '#555', c: '#999' }; b.style.setProperty('--g', `linear-gradient(135deg,${p.a},${p.b},${p.c})`); if (k === 'custom') b.hidden = true; row.appendChild(b); });
+  [...Object.keys(palettes), 'custom'].forEach(k => { const b = el('button'); b.type = 'button'; b.dataset.palette = k; b.title = paletteLabels[k]; b.setAttribute('aria-label', 'لوحة ' + paletteLabels[k]); const p = palettes[k] || { a: '#222', b: '#555', c: '#999' }; b.style.setProperty('--g', `linear-gradient(135deg,${p.a},${p.b},${p.c})`); b.append(el('i'), el('span', '', paletteLabels[k])); if (k === 'custom') b.hidden = true; row.appendChild(b); });
   const pg = $('#presetGrid'); pg.replaceChildren();
   presets.forEach(k => { const b = el('button', 'sx-preset'); b.type = 'button'; b.dataset.preset = k; const p = pal(); b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`); b.style.setProperty('--p', presetThumb[k]); b.appendChild(el('span', '', presetLabels[k])); pg.appendChild(b); });
   buildLooks();
@@ -593,7 +593,7 @@ function refreshPresetThumbs() { const p = pal(); $$('#presetGrid .sx-preset').f
 
 /* ---------- ready wallpapers from the site (100, refreshed per الخلفية tap) ---------- */
 const readyBgState = { items: [], shown: 0, loading: false, fetching: false, observer: null, timer: 0, token: 0, selectedId: '' };
-const READY_FIRST = 12, READY_BATCH = 24, READY_TOTAL = 100;
+const READY_TOTAL = 6;
 const readyCategoryLabels = { nature:'طبيعة', cars:'سيارات', anime:'أنمي', city:'مدن', space:'فضاء', minimal:'بسيط', games:'ألعاب', ai:'ذكاء اصطناعي', amoled:'أموليد', animals:'حيوانات', dark:'داكن', '4k':'4K', sports:'رياضة', snow:'ثلج', aurora:'شفق', cyberpunk:'سايبربانك', gradients:'تدرجات', neon:'نيون', abstract:'تجريدي', colors:'ألوان', 'deep-space':'فضاء عميق', architecture:'عمارة', religious:'ديني', rain:'مطر' };
 function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function readyStatusEl(grid) {
@@ -606,20 +606,17 @@ function readyStatusEl(grid) {
   return st;
 }
 function updateReadyStatus() {
-  const st = $('#readyBgStatus'); const total = readyBgState.items.length;
-  const c = $('#readyBgCount'); if (c) c.textContent = readyBgState.shown + ' / ' + (total || READY_TOTAL);
-  if (!st) return;
-  if (readyBgState.fetching || readyBgState.loading) st.innerHTML = '<span class="sx-looks-spinner" aria-hidden="true"></span> جاري التحميل…';
-  else if (!total) st.textContent = 'تعذر تحميل الخلفيات — اضغط زر «الخلفية» مرة أخرى';
-  else if (readyBgState.shown < total) st.textContent = 'عرض ' + readyBgState.shown + ' من ' + total + ' خلفية — اسحب للأسفل لعرض المزيد';
-  else st.textContent = 'تم عرض جميع الخلفيات (' + total + ') — اضغط زر «الخلفية» لمجموعة جديدة';
+  const st = $('#readyBgStatus'); if (!st) return;
+  if (readyBgState.fetching) st.innerHTML = '<span class="sx-looks-spinner" aria-hidden="true"></span> جاري التحميل…';
+  else if (!readyBgState.items.length) st.textContent = 'تعذر تحميل الخلفيات — اضغط «الخلفية» مرة أخرى';
+  else st.textContent = '';
 }
 function readyCard(w) {
   const b = el('button', 'sx-ready-card'); b.type = 'button'; b.dataset.readyBg = String(w.id);
   b.title = w.title || 'خلفية من الموقع'; b.setAttribute('aria-label', 'تطبيق خلفية: ' + (w.title || w.category || ''));
   if (String(w.id) === readyBgState.selectedId) b.classList.add('is-on');
   const img = document.createElement('img');
-  img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
+  img.loading = 'eager'; img.decoding = 'async'; img.fetchPriority = 'high'; img.alt = '';
   img.src = w.thumbnail || w.image;
   img.onerror = () => { if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = '/api/museum-thumb?id=' + encodeURIComponent(w.id); } else { b.remove(); } };
   const label = readyCategoryLabels[w.category] || w.category || 'خلفية';
@@ -635,35 +632,16 @@ function renderReadyBatch(count) {
   readyBgState.shown += next.length;
   updateReadyStatus();
 }
-function loadMoreReady() {
-  const grid = $('#readyBgGrid'); if (!grid || readyBgState.loading || readyBgState.fetching) return;
-  if (readyBgState.shown >= readyBgState.items.length) return updateReadyStatus();
-  readyBgState.loading = true; updateReadyStatus();
-  clearTimeout(readyBgState.timer);
-  const token = readyBgState.token;
-  readyBgState.timer = setTimeout(() => {
-    if (token !== readyBgState.token) { readyBgState.loading = false; return; }
-    renderReadyBatch(READY_BATCH);
-    readyBgState.loading = false; updateReadyStatus();
-    const sentinel = $('#readyBgSentinel'), panel = $('#toolPanel');
-    if (sentinel && panel && readyBgState.shown < readyBgState.items.length) {
-      const sr = sentinel.getBoundingClientRect(), pr = panel.getBoundingClientRect();
-      if (sr.top < pr.bottom + 260) loadMoreReady();
-    }
-  }, 450);
-}
 async function refreshReadyBackgrounds() {
   const grid = $('#readyBgGrid'); if (!grid) return;
   const token = ++readyBgState.token;
   readyBgState.fetching = true; readyBgState.loading = false; readyBgState.shown = 0; readyBgState.items = [];
   grid.replaceChildren(); readyStatusEl(grid); updateReadyStatus();
   try {
-    // Two far-apart random pages of the real catalog -> varied categories, new set each tap.
-    const base = Math.floor(Math.random() * 7) * 100;
-    const offsets = [base, (base + 300) % 700];
-    const pages = await Promise.all(offsets.map(off =>
-      fetch('/api/wallpapers?limit=100&offset=' + off, { headers: { Accept: 'application/json' } })
-        .then(r => { if (!r.ok) throw new Error('api'); return r.json(); }).catch(() => [])));
+    // One small random page -> 6 varied wallpapers, fast, new set each tap.
+    const offset = Math.floor(Math.random() * 650);
+    const pages = [await fetch('/api/wallpapers?limit=40&offset=' + offset, { headers: { Accept: 'application/json' } })
+      .then(r => { if (!r.ok) throw new Error('api'); return r.json(); }).catch(() => [])];
     if (token !== readyBgState.token) return;
     const seen = new Set(), byCat = new Map();
     pages.flat().forEach(w => {
@@ -690,16 +668,9 @@ async function refreshReadyBackgrounds() {
   } catch (_e) { readyBgState.items = []; }
   if (token !== readyBgState.token) return;
   readyBgState.fetching = false;
-  renderReadyBatch(READY_FIRST);
+  readyBgState.items.forEach(w => { const pre = new Image(); pre.src = w.thumbnail || w.image; });
+  renderReadyBatch(READY_TOTAL);
   updateReadyStatus();
-  if (readyBgState.observer) readyBgState.observer.disconnect();
-  const sentinel = $('#readyBgSentinel');
-  if (sentinel && 'IntersectionObserver' in window) {
-    readyBgState.observer = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting)) loadMoreReady();
-    }, { root: $('#toolPanel') || null, rootMargin: '260px' });
-    readyBgState.observer.observe(sentinel);
-  }
 }
 async function applyReadyBackground(w) {
   if (!w) return;
@@ -1143,6 +1114,16 @@ function wire() {
   $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560 }); commit(); toast('تمت إعادة المواضع'); });
   $('#paletteRow').addEventListener('click', e => { const b = e.target.closest('button[data-palette]'); if (!b || b.hidden) return; d.palette = b.dataset.palette; syncUI(); refreshPresetThumbs(); commit(); });
   $('#presetGrid').addEventListener('click', e => { const b = e.target.closest('button[data-preset]'); if (!b) return; d.preset = b.dataset.preset; syncUI(); commit(); });
+  [['presetToggle','presetPanel','customToggle','customPanel'],['customToggle','customPanel','presetToggle','presetPanel']].forEach(([btnId,panelId,otherBtnId,otherPanelId]) => {
+    const btn = document.getElementById(btnId), panel = document.getElementById(panelId);
+    if (!btn || !panel) return;
+    btn.addEventListener('click', () => {
+      const open = panel.hidden;
+      panel.hidden = !open; btn.classList.toggle('is-on', open); btn.setAttribute('aria-expanded', String(open));
+      const ob = document.getElementById(otherBtnId), op = document.getElementById(otherPanelId);
+      if (open && ob && op) { op.hidden = true; ob.classList.remove('is-on'); ob.setAttribute('aria-expanded','false'); }
+    });
+  });
   const rbg = $('#readyBgGrid'); if (rbg) rbg.addEventListener('click', e => { const b = e.target.closest('button[data-ready-bg]'); if (!b) return; const w = readyBgState.items.find(x => String(x.id) === b.dataset.readyBg); if (w) applyReadyBackground(w); });
   $('#looksGrid').addEventListener('click', e => { const b = e.target.closest('button[data-look]'); if (!b) return; const l = looks.find(x => x.id === b.dataset.look); if (l) applyLook(l); });
   $('#widgetCatalog').addEventListener('click', e => { const b = e.target.closest('[data-widget]'); if (b) toggleWidget(b.dataset.widget); });

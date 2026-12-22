@@ -15,7 +15,7 @@ gtag('config', 'G-YE6V0P7R13');
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261222-ready-bg-100-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261222-bg-adjust-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 
 <script defer src="/theme.js?v=20261122-page-palettes" data-wh-global-theme-script="1"></script>
@@ -209,16 +209,23 @@ gtag('config', 'G-YE6V0P7R13');
           <button class="sx-bigbtn" id="chooseBackgroundImage" type="button"><svg><use href="#i-image"/></svg><span><b>اختر صورة من جهازك</b><small>تعمل مباشرة دون تسجيل دخول</small></span></button>
           <button class="sx-bigbtn sx-btn-danger" id="removeBackgroundImage" type="button" hidden><svg><use href="#i-trash"/></svg><span><b>إزالة الصورة</b></span></button>
         </div>
-        <div class="sx-field"><div class="sx-lab">خلفيات جاهزة من الموقع <small>100 خلفية حقيقية متنوعة — تتغيّر كل مرة تضغط زر «الخلفية»، واضغط أي بطاقة لتطبيقها</small><span class="sx-count" id="readyBgCount">0 / 100</span></div><div class="sx-readybg" id="readyBgGrid" role="group" aria-label="خلفيات جاهزة من الموقع"></div></div>
-        <div class="sx-field"><div class="sx-lab">لوحة الألوان</div><div class="sx-pal" id="paletteRow" role="group" aria-label="لوحة الألوان"></div>
-          <button class="sx-bigbtn" id="extractPalette" type="button" disabled><svg><use href="#i-wand"/></svg><span><b>ألوان من صورتي</b><small>استخرج لوحة ألوان من الصورة المختارة</small></span></button></div>
-        <div class="sx-field"><div class="sx-lab">طابع الخلفية</div><div class="sx-presets" id="presetGrid" role="group" aria-label="أنماط الخلفية"></div></div>
-        <div class="sx-field"><div class="sx-lab">ألوان مخصصة <small>اختر ألوانك بنفسك</small></div>
-          <div class="sx-colors">
-            <label>الأساسي<input type="color" id="customColorA" value="#17113f"></label>
-            <label>الأوسط<input type="color" id="customColorB" value="#5d35b6"></label>
-            <label>المميز<input type="color" id="customColorC" value="#d86bb0"></label>
-          </div></div>
+        <div class="sx-field"><div class="sx-lab">خلفيات جاهزة <small>6 من الموقع — تتغيّر مع كل ضغطة على «الخلفية»</small></div><div class="sx-readybg" id="readyBgGrid" role="group" aria-label="خلفيات جاهزة من الموقع"></div></div>
+        <div class="sx-field"><div class="sx-lab">لوحة الألوان <small>اضغط لوحة لتطبيقها</small></div><div class="sx-pal" id="paletteRow" role="group" aria-label="لوحة الألوان"></div>
+          <button class="sx-mini-btn" id="extractPalette" type="button" disabled><svg><use href="#i-wand"/></svg> ألوان من صورتي</button></div>
+        <div class="sx-field">
+          <div class="sx-bg-actions">
+            <button class="sx-mini-btn sx-toggle-btn" id="presetToggle" type="button" aria-expanded="false" aria-controls="presetPanel">طابع الخلفية</button>
+            <button class="sx-mini-btn sx-toggle-btn" id="customToggle" type="button" aria-expanded="false" aria-controls="customPanel">ألوان مخصصة</button>
+          </div>
+          <div id="presetPanel" hidden><div class="sx-presets" id="presetGrid" role="group" aria-label="قوالب طابع الخلفية"></div></div>
+          <div id="customPanel" hidden>
+            <div class="sx-colors">
+              <label>الأساسي<input type="color" id="customColorA" value="#17113f"></label>
+              <label>الأوسط<input type="color" id="customColorB" value="#5d35b6"></label>
+              <label>المميز<input type="color" id="customColorC" value="#d86bb0"></label>
+            </div>
+          </div>
+        </div>
         <div class="sx-field" id="blurField" hidden><label class="sx-lab" for="bgBlur">تمويه الصورة <output id="bgBlurValue">0%</output></label><input class="sx-range" id="bgBlur" type="range" min="0" max="100" value="0"></div>
         <div class="sx-field" id="satField" hidden><label class="sx-lab" for="bgSaturation">تشبع الألوان <output id="bgSaturationValue">100%</output></label><input class="sx-range" id="bgSaturation" type="range" min="0" max="200" value="100"></div>
         <div class="sx-field"><label class="sx-lab" for="glowStrength">شدة الإضاءة <output id="glowValue">65%</output></label><input class="sx-range" id="glowStrength" type="range" min="0" max="100" value="65"></div>
@@ -298,7 +305,7 @@ gtag('config', 'G-YE6V0P7R13');
 <div class="sx-toast" id="studioToast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px;text-align:center">يحتاج الاستوديو إلى تفعيل JavaScript.</p></noscript>
 
-<script src="studio.js?v=20261222-ready-bg-100-1"></script>
+<script src="studio.js?v=20261222-bg-adjust-1"></script>
 <script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script type="module" src="/points-activity.js?v=20261120-rewards" data-wh-points-activity="1"></script>
 <script defer src="/settings-runtime.js?v=20261122-functional-v1" data-wh-settings-runtime="1"></script>
