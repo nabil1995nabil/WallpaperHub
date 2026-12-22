@@ -36,7 +36,7 @@ gtag('config', 'G-YE6V0P7R13');
     
 <link rel="stylesheet" href="home-redesign.css?v=20261222-fullbleed-cards-1">
     <link rel="stylesheet" href="notification-button.css?v=20261221-perf-1">
-    <link rel="stylesheet" href="bottom-nav.css?v=20261221-slim-1"><link rel="stylesheet" href="sidebar.css?v=20261222-app-button-1">
+    <link rel="stylesheet" href="bottom-nav.css?v=20261221-slim-1"><link rel="stylesheet" href="sidebar.css?v=20261222-app-visible-1">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8383296220423056"
      crossorigin="anonymous"></script>
@@ -51,6 +51,8 @@ gtag('config', 'G-YE6V0P7R13');
 
 <script defer src="/theme.js?v=20261122-page-palettes" data-wh-global-theme-script="1"></script>
 <link rel="stylesheet" href="/ai-site-help.css?v=20261128-readonly-help-1" data-wh-ai-help-style="1">
+
+
 <link rel="stylesheet" href="/css/theme.css?v=20261122-page-palettes-v2" data-wh-global-theme="1">
 </head>
 
@@ -134,27 +136,7 @@ gtag('config', 'G-YE6V0P7R13');
 ================================================== -->
 
 <!-- تحميل التطبيق -->
-<section id="appDownloadBanner" style="margin:14px 16px;padding:16px;border-radius:20px;background:linear-gradient(135deg,#7c3aed,#d946ef);color:#fff;display:flex;align-items:center;gap:14px">
-  <div style="flex:1">
-    <div style="font-weight:800;font-size:17px">حمّل تطبيق WallpaperHub</div>
-    <div style="font-size:13px;opacity:.9">عيّن أي خلفية مباشرة من التطبيق</div>
-  </div>
-  <a href="/assets/app/WallpaperHub.apk" download style="background:#fff;color:#7c3aed;font-weight:800;padding:10px 18px;border-radius:999px;text-decoration:none;font-size:14px;white-space:nowrap">تحميل التطبيق</a>
-</section>
-<script>
-(function(){
-  var banner=document.getElementById('appDownloadBanner');
-  if(!banner) return;
-  // داخل التطبيق نفسه: إخفاء فوري
-  if(window.WallpaperHubAndroid||window.Android){banner.remove();return;}
-  // التطبيق مثبّت على الهاتف (كشف Chrome): إخفاء الزر
-  if(navigator.getInstalledRelatedApps){
-    navigator.getInstalledRelatedApps().then(function(apps){
-      if(apps && apps.length) banner.remove();
-    }).catch(function(){});
-  }
-})();
-</script>
+
 
 <section class="home-categories-block">
     <div id="homeCategories"></div>
@@ -631,7 +613,7 @@ gtag('config', 'G-YE6V0P7R13');
 <script type="module" src="home.js?v=20261220-all-rails-fullbleed-1"></script>
 
 <script defer src="effects.js?v=20261221-perf-1"></script>
-<script defer src="/sidebar.js?v=20261222-app-button-1"></script>
+<script defer src="/sidebar.js?v=20261222-app-visible-1"></script>
 <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 <script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script type="module" src="/points-activity.js?v=20261120-rewards" data-wh-points-activity="1"></script>
