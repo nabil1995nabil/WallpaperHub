@@ -54,3 +54,18 @@
 .community-creation-rail::-webkit-scrollbar{display:none}
 .community-paper-story{flex:0 0 158px;scroll-snap-align:start}
 @media(min-width:900px){.community-paper-story{flex-basis:190px}}
+
+/* Semi-transparent card behind home wallpaper rails (not fully transparent) */
+body.dark .wall-section > .home-wallpaper-rail.wall-grid{
+  background:linear-gradient(145deg,rgba(27,42,61,.62) 0%,rgba(18,30,47,.58) 58%,rgba(16,25,39,.62) 100%)!important;
+  border:1px solid rgba(125,174,235,.16);
+  border-radius:20px;
+  backdrop-filter:blur(14px) saturate(1.15);
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);
+  box-shadow:0 14px 34px rgba(0,0,0,.20),inset 0 1px 0 rgba(255,255,255,.05);
+}
+@media (max-width:767px){
+  body.dark .wall-section > .home-wallpaper-rail.wall-grid{
+    padding:14px 14px 16px;
+  }
+}
