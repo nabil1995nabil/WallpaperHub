@@ -199,7 +199,7 @@ function initSlider(data){
 // عرض خلفية معينة
 // =======================================
 
-function showSlider(index, restartTimer = true){
+function showSlider(index, restartTimer = true, direction = 0){
 
     const slides = document.querySelectorAll("#sliderContent .slide");
 
@@ -210,7 +210,15 @@ function showSlider(index, restartTimer = true){
 
     index = ((index % total) + total) % total;
 
+    const previousIndex = sliderIndex;
     sliderIndex = index;
+    const dir = direction || (index === previousIndex ? 1 : (index > previousIndex ? 1 : -1));
+    document.getElementById("sliderContent")?.style.setProperty("--sl-dir", String(dir));
+    if(previousIndex !== index && slides[previousIndex]){
+        const leaving = slides[previousIndex];
+        leaving.classList.add("leaving");
+        setTimeout(()=>leaving.classList.remove("leaving"), 900);
+    }
 
     const activeImage = slides[index]?.querySelector("img[data-src]");
     if(activeImage){
@@ -248,12 +256,12 @@ function showSlider(index, restartTimer = true){
 
 function nextSlider(){
     if(!sliderItems.length) return;
-    showSlider(sliderIndex + 1);
+    showSlider(sliderIndex + 1, true, 1);
 }
 
 function prevSlider(){
     if(!sliderItems.length) return;
-    showSlider(sliderIndex - 1);
+    showSlider(sliderIndex - 1, true, -1);
 }
 
 
