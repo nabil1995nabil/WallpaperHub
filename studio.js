@@ -876,9 +876,9 @@ function wire() {
   ['exportSize', 'exportFormat'].forEach(id => { const n = $('#' + id); if (n) n.addEventListener('change', syncExportLabel); }); syncExportLabel();
   $('#surpriseBtn').addEventListener('click', surprise); $('#surpriseHero').addEventListener('click', () => { surprise(); openEditor('look'); });
   $('#downloadDesign').addEventListener('click', download); $('#downloadThemePack').addEventListener('click', downloadThemePack); $('#downloadThemeConfig').addEventListener('click', downloadThemeConfig); $('#resetDesign').addEventListener('click', resetDesign);
-  const pick = () => $('#importThemeFile').click(); $('#importThemeButton').addEventListener('click', pick); $('#importThemeButton2').addEventListener('click', pick); $('#importThemeFile').addEventListener('change', e => importThemeFile(e.target.files && e.target.files[0]));
+  const pick = () => $('#importThemeFile').click(); const itb=$('#importThemeButton'); if(itb) itb.addEventListener('click', pick); $('#importThemeButton2').addEventListener('click', pick); $('#importThemeFile').addEventListener('change', e => importThemeFile(e.target.files && e.target.files[0]));
   $('#saveDraft').addEventListener('click', () => saveDesign('draft')); $('#publishDesign').addEventListener('click', openPublishModal);
-  $('#studioProfile').addEventListener('click', () => { location.href = S.user ? '/profile' : '/login'; });
+  const sp=$('#studioProfile'); if(sp) sp.addEventListener('click', () => { location.href = S.user ? '/profile' : '/login'; });
   $('#closePublishDestinations').addEventListener('click', closePublishModal); $('#publishDestinationsModal').addEventListener('click', e => { if (e.target === $('#publishDestinationsModal')) closePublishModal(); });
   $('#confirmMultiPublish').addEventListener('click', publishSelected); $('#selectAllForums').addEventListener('click', () => $$('#publishForumChoices input[type="checkbox"]').forEach(i => { i.checked = true; }));
   ['#startDesign', '#startDesign2', '#fabDesign', '#heroOpen'].forEach(s => { const n = $(s); if (n) n.addEventListener('click', () => openEditor('look')); });

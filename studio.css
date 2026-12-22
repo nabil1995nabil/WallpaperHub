@@ -399,3 +399,7 @@ body.sx-editing .sx-toast{bottom:calc(var(--sx-sb) + 22px)}
 .sx-st-copy span{font-size:12px;font-weight:300}
 .sx-ib{width:34px;height:34px;border-radius:999px;box-shadow:none!important}
 input,select,textarea{font-weight:300}
+
+/* Top bar removed at owner request; bottom nav remains for navigation */
+.sx-top{display:none!important}
+.sx-app{padding-top:var(--sx-st)}
