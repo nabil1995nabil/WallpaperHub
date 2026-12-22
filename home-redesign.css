@@ -69,3 +69,28 @@ body.dark .wall-section > .home-wallpaper-rail.wall-grid{
     padding:14px 14px 16px;
   }
 }
+
+/* Full-bleed transparent rail cards: no rounded edges, extends past screen edges */
+.wall-section > .home-wallpaper-rail.wall-grid,
+body.dark .wall-section > .home-wallpaper-rail.wall-grid{
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+@media (max-width:767px){
+  .wall-section > .home-wallpaper-rail.wall-grid,
+  body.dark .wall-section > .home-wallpaper-rail.wall-grid{
+    width:calc(100vw + 72px)!important;
+    max-width:none!important;
+    min-width:0;
+    margin-inline:calc((100% - 100vw - 72px) / 2)!important;
+    padding:6px 20px 10px!important;
+    box-sizing:border-box;
+    overflow-x:auto;
+    overflow-y:hidden;
+    scroll-padding-inline:20px;
+  }
+}
