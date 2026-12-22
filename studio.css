@@ -1,13 +1,13 @@
 /* WallpaperHub Studio — "Canvas" redesign · mobile-first · RTL · light + dark */
 :root{
-  --sx-bg:#0a0916;--sx-bg2:#120f26;--sx-surface:#15122b;--sx-surface2:#1e1b3b;--sx-ink:#f3f1ff;--sx-muted:#a29fc6;--sx-line:#2c2955;
+  --sx-bg:#faf9ff;--sx-bg2:#f3f0ff;--sx-surface:#ffffff;--sx-surface2:#f1edff;--sx-ink:#241d4d;--sx-muted:#6f6a94;--sx-line:#e6e1f7;
   --sx-brand:#6a45ff;--sx-brand2:#ff5ea0;--sx-accent:#12c7ae;--sx-ok:#0f9f6b;--sx-err:#e5395c;
   --sx-grad:linear-gradient(135deg,#6a45ff 0%,#b04bff 55%,#ff5ea0 100%);
-  --sx-shadow:0 22px 50px -24px rgba(48,24,128,.45);--sx-shadow-s:0 8px 20px -12px rgba(48,24,128,.35);
+  --sx-shadow:none;--sx-shadow-s:none;
   --sx-r:22px;--sx-rs:14px;--sx-top:62px;--sx-nav:66px;
-  --sx-font:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
+  --sx-font:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
   --sx-st:env(safe-area-inset-top,0px);--sx-sb:env(safe-area-inset-bottom,0px);
-  color-scheme:dark;
+  color-scheme:light;
 }
 html.dark,html[data-theme="dark"],body.dark,body[data-theme="dark"]{
   --sx-bg:#0a0916;--sx-bg2:#120f26;--sx-surface:#15122b;--sx-surface2:#1e1b3b;--sx-ink:#f3f1ff;--sx-muted:#a29fc6;--sx-line:#2c2955;
@@ -377,3 +377,25 @@ body.sx-editing .sx-toast{bottom:calc(var(--sx-sb) + 22px)}
 .sx-appchip i{width:40px;height:40px;display:grid;place-items:center;border-radius:13px;color:#fff;font-style:normal;font-size:18px;font-weight:900}
 .sx-appchip.is-on{border-color:var(--sx-brand);color:var(--sx-ink);background:var(--sx-surface2);box-shadow:0 8px 20px -10px rgba(106,69,255,.7)}
 .sx-appchip:active{transform:scale(.94)}
+
+/* ===== 2026-12-22: thin default font, no heavy cards, small buttons, theme from settings ===== */
+.sx-app,.sx-editor,.sx-modal{font-family:system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;font-weight:300}
+.sx-app h1,.sx-app h2,.sx-app h3,.sx-editor h2,.sx-editor h3{font-weight:500;letter-spacing:0}
+.sx-hero h1{font-size:clamp(22px,6vw,34px)!important;line-height:1.25}
+.sx-hero p,.sx-sec-head p{font-size:13px;font-weight:300}
+.sx-sec-head h2{font-size:17px}
+.sx-btn{min-height:34px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:500;box-shadow:none!important}
+.sx-btn-lg{min-height:38px;padding:0 18px;font-size:13.5px}
+.sx-chip{padding:5px 12px;font-size:12px;font-weight:400;box-shadow:none}
+.sx-starter,.sx-tool-card,.sx-panel,.sx-sheet,.sx-modal-card{border:0!important;box-shadow:none!important;background:transparent!important;border-radius:0!important}
+.sx-starter{padding:12px 2px;border-bottom:1px solid var(--sx-line)!important;min-height:0!important}
+.sx-starter:hover{transform:none;box-shadow:none!important}
+.sx-tool-card{padding:12px 2px;border-bottom:1px solid var(--sx-line)!important}
+.sx-tool-card h3{font-size:14.5px;font-weight:500}
+.sx-card{border-radius:14px;box-shadow:none!important}
+.sx-card:hover{transform:none;box-shadow:none!important}
+.sx-card-cap b{font-size:12.5px;font-weight:500}
+.sx-st-copy b{font-size:14px;font-weight:500}
+.sx-st-copy span{font-size:12px;font-weight:300}
+.sx-ib{width:34px;height:34px;border-radius:999px;box-shadow:none!important}
+input,select,textarea{font-weight:300}
