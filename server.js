@@ -6520,6 +6520,57 @@ app.post("/api/social/media-urls",async(req,res)=>{
 });
 
 
+app.post("/api/studio/publish",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        const id=String(req.body?.id||"").trim();
+        if(!id||id.length>100)return res.status(400).json({success:false,message:"معرف التيم غير صالح"});
+        const {data:design,error}=await supabase.from("studio_designs").select("id,user_id,title,config,image_url,wallpaper_url,visibility").eq("id",id).maybeSingle();
+        if(error)throw error;
+        if(!design||String(design.user_id)!==String(user.id))return res.status(404).json({success:false,message:"التيم غير موجود"});
+        const imageUrl=String(design.wallpaper_url||design.config?.cleanWallpaperUrl||design.image_url||"");
+        const moderation=await moderateUserContent({user,contentType:"studio_theme",text:String(design.title||"")+" "+String(design.config?.subtitle||""),imageUrl});
+        if(moderation.blocked)return contentModerationBlockedResponse(res,moderation);
+        const {error:updateError}=await supabase.from("studio_designs").update({visibility:"published",updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",String(user.id));
+        if(updateError)throw updateError;
+        return res.json({success:true,message:"تم نشر التيم بعد الفحص"});
+    }catch(error){
+        if(String(error?.message||"").startsWith("AI_MODERATION_"))return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص التيم آلياً؛ لم يتم نشره."});
+        console.error("STUDIO PUBLISH:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر نشر التيم"});
+    }
+});
+app.post("/api/studio/report",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        const id=String(req.body?.id||"").trim();
+        if(!id||id.length>100)return res.status(400).json({success:false,message:"معرف التيم غير صالح"});
+        const {data:design,error}=await supabase.from("studio_designs").select("id,config").eq("id",id).eq("visibility","published").maybeSingle();
+        if(error)throw error;
+        if(!design)return res.status(404).json({success:false,message:"التيم غير موجود"});
+        const reports=Array.isArray(design.config?.reports)?design.config.reports:[];
+        if(!reports.some(r=>String(r.user_id)===String(user.id)))reports.push({user_id:String(user.id),at:new Date().toISOString()});
+        const config={...(design.config||{}),reports:reports.slice(-100)};
+        const {error:updateError}=await supabase.from("studio_designs").update({config}).eq("id",id);
+        if(updateError)throw updateError;
+        return res.json({success:true,message:"تم إرسال التبليغ، شكراً"});
+    }catch(error){console.error("STUDIO REPORT:",error?.message||error);return res.status(500).json({success:false,message:"تعذر إرسال التبليغ"});}
+});
+app.post("/api/studio/unpublish",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        const id=String(req.body?.id||"").trim();
+        if(!id||id.length>100)return res.status(400).json({success:false,message:"معرف التيم غير صالح"});
+        const {data,error}=await supabase.from("studio_designs").update({visibility:"draft",updated_at:new Date().toISOString()}).eq("id",id).eq("user_id",String(user.id)).select("id").maybeSingle();
+        if(error)throw error;
+        if(!data)return res.status(404).json({success:false,message:"التيم غير موجود أو ليس لك"});
+        return res.json({success:true,message:"تم إلغاء نشر التيم"});
+    }catch(error){console.error("STUDIO UNPUBLISH:",error?.message||error);return res.status(500).json({success:false,message:"تعذر إلغاء النشر"});}
+});
+
 app.post("/api/social/stories",async(req,res)=>{
     try{
         const user=await getAuthenticatedUser(req);

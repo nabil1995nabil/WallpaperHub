@@ -62,7 +62,7 @@
       if(!configResponse.ok)throw new Error("تعذر الاتصال بقاعدة البيانات");
       const cfg=await configResponse.json(),base=String(cfg.url||"").replace(/\/+$/,""),key=String(cfg.anonKey||"");
       if(!base||!key)throw new Error("إعدادات قاعدة البيانات غير مكتملة");
-      const query=new URLSearchParams({select:"id,title,category,config,image_url,created_at",id:"eq."+id,visibility:"eq.published",limit:"1"});
+      const query=new URLSearchParams({select:"id,title,category,config,image_url,wallpaper_url,user_id,created_at",id:"eq."+id,visibility:"eq.published",limit:"1"});
       const response=await fetch(base+"/rest/v1/studio_designs?"+query.toString(),{headers:{apikey:key,Authorization:"Bearer "+key,Accept:"application/json"},cache:"no-store"});
       if(!response.ok)throw new Error("تعذر تحميل التصميم");
       const rows=await response.json();
@@ -90,5 +90,40 @@
     try{await navigator.clipboard.writeText(value);toast("تم نسخ رابط الإبداع")}
     catch(_error){const input=document.createElement("textarea");input.value=value;document.body.appendChild(input);input.select();document.execCommand("copy");input.remove();toast("تم نسخ الرابط")}
   });
+
+  function cleanWallpaperUrl(){const c=(item&&item.config)||{};return safeUrl(item&&item.wallpaper_url)||safeUrl(c.cleanWallpaperUrl)||safeUrl(c.backgroundUrl)||""}
+  function authToken(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.includes("auth-token")){const v=JSON.parse(localStorage.getItem(k)||"{}");if(v&&v.access_token)return v.access_token;if(v&&v.currentSession&&v.currentSession.access_token)return v.currentSession.access_token}}}catch(_e){}return ""}
+  $("#activateTheme").addEventListener("click",()=>{
+    const url=cleanWallpaperUrl()||safeUrl(item&&item.image_url);
+    if(!url){toast("الخلفية النظيفة غير متاحة لهذا التيم");return}
+    if(!cleanWallpaperUrl())toast("تنبيه: هذا التيم قديم، قد تحتوي الصورة على ساعة وأيقونات");
+    if(window.WallpaperHubAndroid){$("#activateTargets").hidden=false;return}
+    downloadUrl(url,"wallpaperhub-theme-wallpaper.png",$("#activateTheme"));
+  });
+  document.querySelectorAll("#activateTargets button").forEach(btn=>btn.addEventListener("click",()=>{
+    const url=cleanWallpaperUrl()||safeUrl(item&&item.image_url),target=btn.dataset.target;
+    try{
+      if(window.WallpaperHubAndroid&&typeof window.WallpaperHubAndroid.setWallpaperTarget==="function")window.WallpaperHubAndroid.setWallpaperTarget(url,target);
+      else if(window.WallpaperHubAndroid&&window.WallpaperHubAndroid.setWallpaper)window.WallpaperHubAndroid.setWallpaper(url);
+      toast("جاري تعيين الخلفية...");
+    }catch(_e){toast("تعذر تعيين الخلفية من التطبيق")}
+    $("#activateTargets").hidden=true;
+  }));
+  async function studioAction(path,confirmMsg){
+    if(!item)return;const token=authToken();
+    if(!token){toast("سجّل الدخول أولاً");return}
+    if(confirmMsg&&!window.confirm(confirmMsg))return;
+    try{
+      const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({id:item.id})});
+      const out=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(out.message||"تعذر تنفيذ العملية");
+      toast(out.message||"تمت العملية");
+      if(path.includes("unpublish"))setTimeout(()=>location.href="/home.html#communityCreationsShowcase",900);
+    }catch(e){toast(e.message||"تعذر تنفيذ العملية")}
+  }
+  $("#reportCreation").addEventListener("click",()=>studioAction("/api/studio/report","التبليغ عن هذا التيم؟"));
+  $("#unpublishCreation").addEventListener("click",()=>studioAction("/api/studio/unpublish","إلغاء نشر هذا التيم؟"));
+  // show unpublish if token exists (server enforces ownership)
+  if(authToken()){const u=$("#unpublishCreation");if(u)u.hidden=false}
   load();
 })();
