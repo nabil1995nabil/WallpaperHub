@@ -45,14 +45,14 @@ function sliderImageUrl(value,width=1440){
             if(url.searchParams.has("tr")||url.pathname.includes("/tr:")) return image;
             const parts=url.pathname.split("/").filter(Boolean);
             if(parts.length>=2){
-                parts.splice(1,0,"tr:w-"+Math.max(240,Math.min(1600,Number(width)||1440))+",q-78,f-auto");
+                parts.splice(1,0,"tr:w-"+Math.max(240,Math.min(1600,Number(width)||1440))+",q-90,f-auto");
                 url.pathname="/"+parts.join("/");
                 return url.href;
             }
         }else if(host==="cdn.dbbyte.com"){
             url.searchParams.set("w",String(Math.max(240,Math.min(1600,Number(width)||1440))));
             url.searchParams.set("f","webp");
-            url.searchParams.set("q","78");
+            url.searchParams.set("q","90");
             return url.href;
         }
     }catch(_error){}
@@ -109,7 +109,7 @@ function initSlider(data){
         slide.className="slide";
 
         const image=document.createElement("img");
-        const primary=sliderImageUrl(wall.image || wall.thumbnail,1080);
+        const primary=sliderImageUrl(wall.image || wall.thumbnail,1440);
         const thumbnail=wall.thumbnail?sliderImageUrl(wall.thumbnail,640):"";
         image.dataset.src=primary;
         if(thumbnail && thumbnail!==primary) image.dataset.fallbackSrc=thumbnail;
