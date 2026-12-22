@@ -38,11 +38,7 @@ window.__nativeGoogleIdToken = async (idToken) => {
 };
 window.__nativeGoogleIdTokenError = (code) => {
     console.error("Native Google login error:", code);
-    if (code === "not-configured") {
-        alert("تسجيل الدخول بـ Google باقي ما مهيأش في التطبيق");
-    } else if (code !== "api-12501") { // 12501 = user cancelled
-        alert("حدث خطأ أثناء تسجيل الدخول بـ Google");
-    }
+    alert("خطأ تسجيل Google (تشخيص v7): " + code);
 };
 
 // =========================
@@ -64,6 +60,7 @@ googleBtn.onclick = async () => {
             return;
         }
         if (inAndroidApp) {
+            alert("تشخيص v7: جسر التطبيق غير موجود (bridge missing) — ثبّت APK v7");
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: "google",
                 options: { redirectTo: "wallpaperhub://auth-callback" }
