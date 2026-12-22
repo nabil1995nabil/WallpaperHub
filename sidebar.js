@@ -2,7 +2,7 @@
 // Load Sidebar HTML
 // ======================
 
-fetch("sidebar.html?v=20261125-virtual-world-1",{cache:"no-cache"})
+fetch("sidebar.html?v=20261222-app-button-1",{cache:"no-cache"})
 .then(response => response.text())
 .then(data => {
 
@@ -13,6 +13,14 @@ fetch("sidebar.html?v=20261125-virtual-world-1",{cache:"no-cache"})
     if(container){
 
         container.innerHTML = data;
+        (function(){
+          const appBtn = container.querySelector(".drawer-app-download");
+          if(!appBtn) return;
+          if(window.WallpaperHubAndroid || window.Android || window.AndroidBridge){ appBtn.hidden = true; return; }
+          if(navigator.getInstalledRelatedApps){
+            navigator.getInstalledRelatedApps().then(apps=>{ if(apps && apps.length) appBtn.hidden = true; }).catch(()=>{});
+          }
+        })();
         const currentPage = location.pathname.split("/").pop() || "home.html";
         container.querySelectorAll(".drawer-menu a[href]").forEach(link => {
           if (link.getAttribute("href") === currentPage) {
