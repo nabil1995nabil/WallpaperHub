@@ -21,13 +21,19 @@ const inAndroidApp = Boolean(window.WallpaperHubAndroid);
 // وكنبدلوه بجلسة Firebase هنا داخل WebView.
 window.__nativeGoogleIdToken = async (idToken) => {
     try {
-        const credential = GoogleAuthProvider.credential(idToken);
-        const result = await signInWithCredential(auth, credential);
-        console.log("Google login success:", result.user);
+        const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
+        if (error) throw error;
         location.href = "profile.html";
-    } catch (error) {
-        console.error("Native Google login error:", error);
-        alert(error.message || "حدث خطأ أثناء تسجيل الدخول");
+    } catch (supabaseError) {
+        console.error("Supabase native Google login error:", supabaseError);
+        try {
+            const credential = GoogleAuthProvider.credential(idToken);
+            await signInWithCredential(auth, credential);
+            location.href = "profile.html";
+        } catch (error) {
+            console.error("Native Google login error:", error);
+            alert(error.message || supabaseError.message || "حدث خطأ أثناء تسجيل الدخول");
+        }
     }
 };
 window.__nativeGoogleIdTokenError = (code) => {
@@ -51,10 +57,13 @@ googleBtn.onclick = async () => {
             prompt: 'select_account'
         });
 
+        if (inAndroidApp && typeof window.WallpaperHubAndroid.signInWithGoogle === "function") {
+            // منتقي حسابات Google الأصلي في التطبيق: كيظهر جميع حسابات الهاتف،
+            // والجسر كيرجع idToken لـ __nativeGoogleIdToken باش يتبدل بجلسة Supabase.
+            window.WallpaperHubAndroid.signInWithGoogle();
+            return;
+        }
         if (inAndroidApp) {
-            // الحساب والجلسة ديال الموقع في Supabase (profile/community...):
-            // OAuth كيفتح في Custom Tab ويرجع للتطبيق بـ deep link،
-            // والتطبيق كيحمّل الموقع برمز الرجوع باش Supabase يبدلو بجلسة.
             const { error } = await supabase.auth.signInWithOAuth({
                 provider: "google",
                 options: { redirectTo: "wallpaperhub://auth-callback" }
