@@ -3838,29 +3838,31 @@ async function setWallpaperFromWebsite(){
                 : "جاري تجهيز الصورة..."
         );
 
-        const file = await fetchWallpaperFile(currentWallpaper);
-
-        // أفضل مسار على Android/Chrome:
-        // افتح قائمة مشاركة النظام، ومنها يمكن اختيار تطبيق الخلفيات
-        // أو خيار تعيين كخلفية إذا كان النظام/التطبيق يدعمه.
-        const shared = await shareWallpaperFile(file, isVideo);
-
-        if(shared){
-            showWallpaperActionToast(
-                isVideo
-                    ? "اختر تطبيق الخلفيات المتحركة من قائمة المشاركة."
-                    : "اختر «تعيين كخلفية» أو تطبيق الخلفيات من قائمة المشاركة."
-            );
+        // إذا كان الموقع داخل تطبيق (WebView) فيه جسر أصلي، عيّن مباشرة.
+        const nativeBridge = window.WallpaperHubAndroid || window.Android || window.AndroidBridge;
+        const imageUrl = getImageUrl(currentWallpaper.image);
+        if(nativeBridge && typeof nativeBridge.setWallpaper === "function"){
+            nativeBridge.setWallpaper(imageUrl);
+            showWallpaperActionToast("جاري تعيين الخلفية...");
+            return;
+        }
+        if(window.webkit?.messageHandlers?.setWallpaper){
+            window.webkit.messageHandlers.setWallpaper.postMessage(imageUrl);
+            showWallpaperActionToast("جاري تعيين الخلفية...");
             return;
         }
 
-        // fallback: تنزيل الملف ثم ترك النظام/المستخدم يختار الخلفية.
+        const file = await fetchWallpaperFile(currentWallpaper);
+
+        // المتصفح لا يستطيع تعيين خلفية الهاتف مباشرة (حماية النظام).
+        // المسار الحقيقي: تنزيل الصورة فوراً بلا قائمة مشاركة، ثم
+        // يفتحها المستخدم من إشعار التنزيل/المعرض ويختار تعيين كخلفية.
         await downloadWallpaperForManualSet(file);
 
         showWallpaperActionToast(
             isVideo
-                ? "تم تنزيل الفيديو. افتحه واختر «استخدام كخلفية» إذا كان هاتفك يدعم الخلفيات المتحركة."
-                : "تم تنزيل الصورة. افتحها من المعرض واختر «تعيين كخلفية»."
+                ? "تم تنزيل الفيديو. افتحه من التنزيلات واختر «استخدام كخلفية»."
+                : "تم تنزيل الصورة. افتحها من إشعار التنزيل أو المعرض، ثم ⋮ ← تعيين كخلفية."
         );
 
     }catch(error){
