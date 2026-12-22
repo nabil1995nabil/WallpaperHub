@@ -3838,6 +3838,20 @@ async function setWallpaperFromWebsite(){
                 : "جاري تجهيز الصورة..."
         );
 
+        // إذا كان الموقع داخل تطبيق (WebView) فيه جسر أصلي، عيّن مباشرة.
+        const nativeBridge = window.WallpaperHubAndroid || window.Android || window.AndroidBridge;
+        const imageUrl = getImageUrl(currentWallpaper.image);
+        if(nativeBridge && typeof nativeBridge.setWallpaper === "function"){
+            nativeBridge.setWallpaper(imageUrl);
+            showWallpaperActionToast("جاري تعيين الخلفية...");
+            return;
+        }
+        if(window.webkit?.messageHandlers?.setWallpaper){
+            window.webkit.messageHandlers.setWallpaper.postMessage(imageUrl);
+            showWallpaperActionToast("جاري تعيين الخلفية...");
+            return;
+        }
+
         const file = await fetchWallpaperFile(currentWallpaper);
 
         // المتصفح لا يستطيع تعيين خلفية الهاتف مباشرة (حماية النظام).
