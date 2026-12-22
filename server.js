@@ -4572,6 +4572,7 @@ app.get("/sitemap.xml", async (req, res) => {
         "social.html",
         "support.html",
         "privacy.html",
+        "terms.html",
         "roadmap.html"
     ];
 
@@ -5009,6 +5010,7 @@ const SITE_MAINTENANCE_PAGE_CATALOG = Object.freeze([
   {path:"social.html",label:"الصفحة الاجتماعية"},
   {path:"studio.html",label:"الاستوديو"},
   {path:"support.html",label:"الدعم والتواصل"},
+  {path:"terms.html",label:"شروط الاستخدام"},
   {path:"today.html",label:"خلفية اليوم"},
   {path:"virtual-gallery.html",label:"المعرض الافتراضي"},
   {path:"wallhaven.html",label:"Wallhaven"},
@@ -5330,6 +5332,7 @@ const WH_CLEAN_PAGE_ROUTES = Object.freeze({
     "social":"social.html",
     "studio":"studio.html",
     "support":"support.html",
+    "terms":"terms.html",
     "today":"today.html",
     "virtual-gallery":"virtual-gallery.html",
     "wallhaven":"wallhaven.html"

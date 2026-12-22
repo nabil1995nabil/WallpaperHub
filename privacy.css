@@ -1,237 +1,41 @@
-/* ==============================
-   WallpaperHub Privacy CSS
-============================== */
-
-
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
-    font-family:Arial,sans-serif;
-}
-
-
-body{
-
-    background:#f5f7fb;
-
-    color:#333;
-
-    direction:rtl;
-
-}
-
-
-
-.privacy-page{
-
-    padding:25px 20px;
-
-    max-width:800px;
-
-    margin:auto;
-
-}
-
-
-
-/* العنوان */
-
-.privacy-page h1{
-
-    text-align:center;
-
-    color:#5b5df5;
-
-    font-size:26px;
-
-    font-weight:700;
-
-    margin-bottom:15px;
-
-}
-
-
-
-.intro{
-
-    text-align:center;
-
-    color:#777;
-
-    font-size:15px;
-
-    line-height:1.8;
-
-    margin-bottom:30px;
-
-}
-
-
-
-
-
-/* الأقسام */
-
-.privacy-page section{
-
-    background:white;
-
-    border-radius:25px;
-
-    padding:25px;
-
-    margin-bottom:20px;
-
-    box-shadow:
-
-    0 10px 25px rgba(0,0,0,.06);
-
-}
-
-
-
-.privacy-page h2{
-
-    color:#5b5df5;
-
-    font-size:21px;
-
-    margin-bottom:18px;
-
-}
-
-
-
-.privacy-page p{
-
-    font-size:15px;
-
-    line-height:2;
-
-    color:#555;
-
-    font-weight:300;
-
-    margin-bottom:15px;
-
-}
-
-
-
-.privacy-page b{
-
-    color:#222;
-
-    font-weight:600;
-
-}
-
-
-
-
-
-/* Footer */
-
-
-.privacy-page footer{
-
-    text-align:center;
-
-    color:#888;
-
-    font-size:14px;
-
-    line-height:2;
-
-    margin-top:30px;
-
-}
-
-
-
-
-
-/* حركة دخول */
-
-
-.privacy-page section,
-.privacy-page h1{
-
-    animation:showPage .6s ease;
-
-}
-
-
-
-@keyframes showPage{
-
-
-from{
-
-opacity:0;
-
-transform:translateY(20px);
-
-}
-
-
-to{
-
-opacity:1;
-
-transform:translateY(0);
-
-}
-
-
-}
-
-
-
-
-
-
-
-/* الوضع الليلي */
-
-
-body.dark{
-
-    background:#111;
-
-    color:white;
-
-}
-
-
-
-body.dark .privacy-page section{
-
-    background:#1e1e1e;
-
-}
-
-
-
-body.dark .privacy-page p{
-
-    color:#bbb;
-
-}
-
-
-
-body.dark .privacy-page b{
-
-    color:white;
-
-}
-
-
-
-body.dark .privacy-page footer{
-
-    color:#aaa;
-
-}
+:root{--v:#7c3aed;--f:#d946ef;--ink:#1f1b2e;--body:#45405a;--mut:#8a849e;--bg:#fff;--line:#eeeaf6;--soft:#faf8ff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--body);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Tahoma,Arial,sans-serif;font-size:16px;font-weight:300;line-height:1.95;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+.wrap{max-width:760px;margin:0 auto;padding:0 22px 80px}
+.hero{padding:56px 0 8px;text-align:start}
+.hero .logo{font-size:30px;font-weight:700;color:var(--v);line-height:1;margin-bottom:18px}
+.hero h1{margin:0;font-size:clamp(30px,7vw,42px);font-weight:600;letter-spacing:-.5px;line-height:1.35;color:var(--ink)}
+.hero p{margin:12px 0 0;font-size:17px;color:var(--mut);max-width:600px}
+.nav{position:sticky;top:0;z-index:10;display:flex;gap:22px;flex-wrap:wrap;margin:34px -22px 0;padding:13px 22px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav a{text-decoration:none;color:var(--mut);font-size:14px;font-weight:400;padding:2px 0;white-space:nowrap}
+.nav a:hover{color:var(--ink)}
+.nav a.on{color:var(--v);font-weight:600;box-shadow:inset 0 -2px 0 var(--f)}
+.toc{margin:36px 0 6px;padding:0 0 26px;border-bottom:1px solid var(--line)}
+.toc b{display:block;font-size:12.5px;font-weight:600;letter-spacing:.6px;color:var(--mut);margin-bottom:12px}
+.toc ol{margin:0;padding:0;list-style:none;columns:2;column-gap:36px}
+.toc li{break-inside:avoid;margin:0 0 7px;font-size:14.5px}
+.toc a{color:var(--body);text-decoration:none}
+.toc a:hover{color:var(--v)}
+.card{background:none;border:0;border-radius:0;box-shadow:none;padding:0;margin:0;scroll-margin-top:76px}
+.card h2{margin:44px 0 10px;font-size:21px;font-weight:600;letter-spacing:-.2px;line-height:1.55;color:var(--ink)}
+.card h3{margin:26px 0 6px;font-size:16.5px;font-weight:600;color:var(--ink)}
+.card p,.card li{font-size:16px}
+.card p{margin:0 0 14px}
+.card b,.card strong{font-weight:600;color:var(--ink)}
+ul,ol{padding-inline-start:22px;margin:0 0 16px}
+li{margin-bottom:8px}
+li::marker{color:var(--v)}
+a{color:var(--v);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+.stats{display:flex;flex-wrap:wrap;gap:12px 44px;margin:38px 0 2px;padding:24px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat b{display:block;font-size:26px;font-weight:600;color:var(--ink);line-height:1.35}
+.stat span{font-size:13px;color:var(--mut)}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:4px 30px}
+.feat{padding:7px 0;font-size:15.5px;border-bottom:1px solid var(--line)}
+.btn{display:inline-block;background:linear-gradient(135deg,var(--v),var(--f));color:#fff!important;text-decoration:none;padding:10px 26px;border-radius:999px;font-size:15px;font-weight:500;border:0;cursor:pointer}
+.updated{color:var(--mut);font-size:13.5px;margin-top:14px}
+footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+@media(max-width:560px){.wrap{padding:0 18px 64px}.hero{padding-top:38px}.nav{margin-inline:-18px;padding-inline:18px;gap:16px;overflow-x:auto;flex-wrap:nowrap}.toc ol{columns:1}body{font-size:15.5px}}
+@media(prefers-color-scheme:dark){:root{--ink:#f4f1ff;--body:#cfc9e3;--mut:#9d95b8;--bg:#12101c;--line:#262138;--soft:#18142a}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
