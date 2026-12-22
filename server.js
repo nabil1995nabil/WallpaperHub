@@ -913,7 +913,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
         html=replaceHeadTag(html,"link","canonical",'<link rel="canonical" href="'+canonicalUrl+'">');
         html=replaceHeadTag(html,"meta","og:url",'<meta property="og:url" content="'+canonicalUrl+'">');
     }
-    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","community","artguru.html","artguru","photo-editor.html","photo-editor","social.html","social"]);
+    const aiHelpExcluded = new Set(["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","community","artguru.html","artguru","photo-editor.html","photo-editor","social.html","social","studio.html","studio"]);
     const isWallpaperEditor = (requestedPage === "photo-editor.html" || requestedPage === "photo-editor") && requestedMode === "wallpaper";
     if(!isAdminPath && !isWallpaperEditor && !aiHelpExcluded.has(requestedPage)){
         if(!html.includes("data-wh-ai-help-style")){
@@ -923,7 +923,7 @@ function injectWallpaperHubLanguageRuntime(source, requestPath){
             else html=aiHelpStyle+"\n"+html;
         }
         if(!html.includes("data-wh-ai-help-script")){
-            const aiHelpScript='<script defer src="/ai-site-help.js?v=20261128-readonly-help-1" data-wh-ai-help-script="1"></script>';
+            const aiHelpScript='<script defer src="/ai-site-help.js?v=20261222-no-studio-1" data-wh-ai-help-script="1"></script>';
             const scriptBodyEnd=html.toLowerCase().indexOf("</body>");
             if(scriptBodyEnd>=0) html=html.slice(0,scriptBodyEnd)+aiHelpScript+"\n"+html.slice(scriptBodyEnd);
             else html+="\n"+aiHelpScript;

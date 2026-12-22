@@ -3,7 +3,7 @@
     if(document.getElementById("whAiHelpLauncher"))return;
     const path=window.location.pathname.toLowerCase();
     const page=(path.split("/").pop()||"home.html").toLowerCase();
-    const excluded=["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","artguru.html","photo-editor.html","social.html"];
+    const excluded=["ai.html","today.html","register.html","admin.html","admin-login.html","community-appeal","community-appeal.html","community.html","artguru.html","photo-editor.html","social.html","studio.html","studio"];
     if(excluded.includes(page)||path.startsWith("/admin/"))return;
 
     const link=document.createElement("a");
