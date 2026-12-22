@@ -53,7 +53,7 @@ googleBtn.onclick = async () => {
             prompt: 'select_account'
         });
 
-        if (inAndroidApp && typeof window.WallpaperHubAndroid.signInWithGoogle === "function") {
+        if (inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
             // منتقي حسابات Google الأصلي في التطبيق: كيظهر جميع حسابات الهاتف،
             // والجسر كيرجع idToken لـ __nativeGoogleIdToken باش يتبدل بجلسة Supabase.
             window.WallpaperHubAndroid.signInWithGoogle();
