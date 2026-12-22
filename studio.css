@@ -423,3 +423,13 @@ input,select,textarea{font-weight:300}
 @keyframes sxLooksSpin{to{transform:rotate(360deg)}}
 .sx-looks-sentinel{height:2px}
 @media (prefers-reduced-motion:reduce){.sx-looks-spinner{animation-duration:1.6s}}
+
+/* Ready site wallpapers (100) */
+.sx-readybg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sx-ready-card{position:relative;aspect-ratio:9/16;padding:0;border:2px solid transparent;border-radius:14px;overflow:hidden;background:var(--sx-surface2);color:#fff;cursor:pointer}
+.sx-ready-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.sx-ready-card span{position:absolute;inset-inline:0;bottom:0;padding:16px 4px 5px;font-size:10.5px;font-weight:300;line-height:1.25;background:linear-gradient(to top,rgba(0,0,0,.68),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sx-ready-card.is-on{border-color:#8b5cf6;box-shadow:0 0 0 2px rgba(139,92,246,.35)}
+.sx-ready-card.is-on::after{content:"✓";position:absolute;top:5px;inset-inline-start:5px;width:20px;height:20px;border-radius:50%;background:#8b5cf6;color:#fff;font-size:12px;line-height:20px;text-align:center}
+.sx-ready-card:focus-visible{outline:2px solid #8b5cf6;outline-offset:2px}
+@media (max-width:380px){.sx-readybg{grid-template-columns:repeat(3,1fr)}}

@@ -29,9 +29,10 @@ const palettes = {
 };
 const paletteLabels = { violet: 'بنفسجي', ocean: 'محيط', sunset: 'غروب', forest: 'غابة', mono: 'رمادي', rose: 'وردي', amber: 'عنبر', ice: 'جليد', emerald: 'زمرد', custom: 'من صورتي' };
 const toolLabels = { wallpaper: 'تصميم الخلفيات', theme: 'ثيمات الهاتف', icons: 'حزم الأيقونات', widget: 'الودجات', lock: 'شاشة القفل' };
-const presets = ['aurora', 'mountain', 'waves', 'minimal', 'geometry', 'dots', 'stripes', 'nebula', 'rings', 'grid', 'petals', 'dunes', 'prism', 'bubbles', 'rays', 'mesh', 'zigzag'];
-const presetLabels = { aurora: 'الشفق', mountain: 'جبال', waves: 'أمواج', minimal: 'بسيط', geometry: 'هندسي', dots: 'نقاط', stripes: 'خطوط', nebula: 'سديم', rings: 'حلقات', grid: 'شبكة', petals: 'بتلات', dunes: 'كثبان', prism: 'منشور', bubbles: 'فقاعات', rays: 'أشعة', mesh: 'نسيج', zigzag: 'متعرج' };
+const presets = ['none', 'aurora', 'mountain', 'waves', 'minimal', 'geometry', 'dots', 'stripes', 'nebula', 'rings', 'grid', 'petals', 'dunes', 'prism', 'bubbles', 'rays', 'mesh', 'zigzag'];
+const presetLabels = { none: 'بدون نمط', aurora: 'الشفق', mountain: 'جبال', waves: 'أمواج', minimal: 'بسيط', geometry: 'هندسي', dots: 'نقاط', stripes: 'خطوط', nebula: 'سديم', rings: 'حلقات', grid: 'شبكة', petals: 'بتلات', dunes: 'كثبان', prism: 'منشور', bubbles: 'فقاعات', rays: 'أشعة', mesh: 'نسيج', zigzag: 'متعرج' };
 const presetThumb = {
+  none: 'linear-gradient(transparent,transparent)',
   aurora: 'radial-gradient(circle at 70% 25%,rgba(255,255,255,.6),transparent 46%)',
   mountain: 'linear-gradient(158deg,transparent 52%,rgba(0,0,0,.55) 53%)',
   waves: 'repeating-linear-gradient(180deg,rgba(255,255,255,.3) 0 2px,transparent 2px 9px)',
@@ -383,7 +384,7 @@ function render(opts = {}) {
       ctx.drawImage(bg.image, (W - bg.image.width * s2) / 2, (H - bg.image.height * s2) / 2, bg.image.width * s2, bg.image.height * s2);
     } else cover(bg.image);
     ctx.restore();
-    const o = ctx.createLinearGradient(0, 0, W, H); o.addColorStop(0, p.a + '55'); o.addColorStop(.55, p.b + '44'); o.addColorStop(1, p.c + '66'); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
+    const o = ctx.createLinearGradient(0, 0, W, H); o.addColorStop(0, p.a + '22'); o.addColorStop(.55, p.b + '18'); o.addColorStop(1, p.c + '2e'); ctx.fillStyle = o; ctx.fillRect(0, 0, W, H);
     if (d.dim > 0) { ctx.fillStyle = `rgba(0,0,0,${(d.dim / 100) * .75})`; ctx.fillRect(0, 0, W, H); }
   } else { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, p.a); g.addColorStop(.56, p.b); g.addColorStop(1, p.c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   glow(780, 420, 530, p.c, d.glow / 145); glow(190, 1000, 470, p.accent, d.glow / 230);
@@ -590,12 +591,144 @@ function buildLooks(reset) {
 }
 function refreshPresetThumbs() { const p = pal(); $$('#presetGrid .sx-preset').forEach(b => b.style.setProperty('--g', `linear-gradient(150deg,${p.a},${p.b},${p.c})`)); }
 
+/* ---------- ready wallpapers from the site (100, refreshed per الخلفية tap) ---------- */
+const readyBgState = { items: [], shown: 0, loading: false, fetching: false, observer: null, timer: 0, token: 0, selectedId: '' };
+const READY_FIRST = 12, READY_BATCH = 24, READY_TOTAL = 100;
+const readyCategoryLabels = { nature:'طبيعة', cars:'سيارات', anime:'أنمي', city:'مدن', space:'فضاء', minimal:'بسيط', games:'ألعاب', ai:'ذكاء اصطناعي', amoled:'أموليد', animals:'حيوانات', dark:'داكن', '4k':'4K', sports:'رياضة', snow:'ثلج', aurora:'شفق', cyberpunk:'سايبربانك', gradients:'تدرجات', neon:'نيون', abstract:'تجريدي', colors:'ألوان', 'deep-space':'فضاء عميق', architecture:'عمارة', religious:'ديني', rain:'مطر' };
+function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function readyStatusEl(grid) {
+  let st = $('#readyBgStatus');
+  if (!st) {
+    st = el('div', 'sx-looks-status'); st.id = 'readyBgStatus'; st.setAttribute('aria-live', 'polite');
+    const sentinel = el('div', 'sx-looks-sentinel'); sentinel.id = 'readyBgSentinel';
+    grid.after(st, sentinel);
+  }
+  return st;
+}
+function updateReadyStatus() {
+  const st = $('#readyBgStatus'); const total = readyBgState.items.length;
+  const c = $('#readyBgCount'); if (c) c.textContent = readyBgState.shown + ' / ' + (total || READY_TOTAL);
+  if (!st) return;
+  if (readyBgState.fetching || readyBgState.loading) st.innerHTML = '<span class="sx-looks-spinner" aria-hidden="true"></span> جاري التحميل…';
+  else if (!total) st.textContent = 'تعذر تحميل الخلفيات — اضغط زر «الخلفية» مرة أخرى';
+  else if (readyBgState.shown < total) st.textContent = 'عرض ' + readyBgState.shown + ' من ' + total + ' خلفية — اسحب للأسفل لعرض المزيد';
+  else st.textContent = 'تم عرض جميع الخلفيات (' + total + ') — اضغط زر «الخلفية» لمجموعة جديدة';
+}
+function readyCard(w) {
+  const b = el('button', 'sx-ready-card'); b.type = 'button'; b.dataset.readyBg = String(w.id);
+  b.title = w.title || 'خلفية من الموقع'; b.setAttribute('aria-label', 'تطبيق خلفية: ' + (w.title || w.category || ''));
+  if (String(w.id) === readyBgState.selectedId) b.classList.add('is-on');
+  const img = document.createElement('img');
+  img.loading = 'lazy'; img.decoding = 'async'; img.alt = '';
+  img.src = w.thumbnail || w.image;
+  img.onerror = () => { if (!img.dataset.fb) { img.dataset.fb = '1'; img.src = '/api/museum-thumb?id=' + encodeURIComponent(w.id); } else { b.remove(); } };
+  const label = readyCategoryLabels[w.category] || w.category || 'خلفية';
+  b.append(img, el('span', '', label));
+  return b;
+}
+function renderReadyBatch(count) {
+  const grid = $('#readyBgGrid'); if (!grid) return;
+  const next = readyBgState.items.slice(readyBgState.shown, readyBgState.shown + count);
+  const frag = document.createDocumentFragment();
+  next.forEach(w => frag.appendChild(readyCard(w)));
+  grid.appendChild(frag);
+  readyBgState.shown += next.length;
+  updateReadyStatus();
+}
+function loadMoreReady() {
+  const grid = $('#readyBgGrid'); if (!grid || readyBgState.loading || readyBgState.fetching) return;
+  if (readyBgState.shown >= readyBgState.items.length) return updateReadyStatus();
+  readyBgState.loading = true; updateReadyStatus();
+  clearTimeout(readyBgState.timer);
+  const token = readyBgState.token;
+  readyBgState.timer = setTimeout(() => {
+    if (token !== readyBgState.token) { readyBgState.loading = false; return; }
+    renderReadyBatch(READY_BATCH);
+    readyBgState.loading = false; updateReadyStatus();
+    const sentinel = $('#readyBgSentinel'), panel = $('#toolPanel');
+    if (sentinel && panel && readyBgState.shown < readyBgState.items.length) {
+      const sr = sentinel.getBoundingClientRect(), pr = panel.getBoundingClientRect();
+      if (sr.top < pr.bottom + 260) loadMoreReady();
+    }
+  }, 450);
+}
+async function refreshReadyBackgrounds() {
+  const grid = $('#readyBgGrid'); if (!grid) return;
+  const token = ++readyBgState.token;
+  readyBgState.fetching = true; readyBgState.loading = false; readyBgState.shown = 0; readyBgState.items = [];
+  grid.replaceChildren(); readyStatusEl(grid); updateReadyStatus();
+  try {
+    // Two far-apart random pages of the real catalog -> varied categories, new set each tap.
+    const base = Math.floor(Math.random() * 7) * 100;
+    const offsets = [base, (base + 300) % 700];
+    const pages = await Promise.all(offsets.map(off =>
+      fetch('/api/wallpapers?limit=100&offset=' + off, { headers: { Accept: 'application/json' } })
+        .then(r => { if (!r.ok) throw new Error('api'); return r.json(); }).catch(() => [])));
+    if (token !== readyBgState.token) return;
+    const seen = new Set(), byCat = new Map();
+    pages.flat().forEach(w => {
+      if (!w || w.type === 'video' || !(w.thumbnail || w.image) || seen.has(String(w.id))) return;
+      seen.add(String(w.id));
+      const cat = w.category || 'other';
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push(w);
+    });
+    byCat.forEach(list => shuffleArr(list));
+    const cats = shuffleArr([...byCat.keys()]);
+    const picked = [];
+    let round = 0;
+    while (picked.length < READY_TOTAL) {
+      let added = false;
+      for (const cat of cats) {
+        const w = byCat.get(cat)[round];
+        if (w) { picked.push(w); added = true; if (picked.length >= READY_TOTAL) break; }
+      }
+      if (!added) break;
+      round++;
+    }
+    readyBgState.items = shuffleArr(picked).slice(0, READY_TOTAL);
+  } catch (_e) { readyBgState.items = []; }
+  if (token !== readyBgState.token) return;
+  readyBgState.fetching = false;
+  renderReadyBatch(READY_FIRST);
+  updateReadyStatus();
+  if (readyBgState.observer) readyBgState.observer.disconnect();
+  const sentinel = $('#readyBgSentinel');
+  if (sentinel && 'IntersectionObserver' in window) {
+    readyBgState.observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) loadMoreReady();
+    }, { root: $('#toolPanel') || null, rootMargin: '260px' });
+    readyBgState.observer.observe(sentinel);
+  }
+}
+async function applyReadyBackground(w) {
+  if (!w) return;
+  readyBgState.selectedId = String(w.id);
+  $$('#readyBgGrid .sx-ready-card').forEach(b => b.classList.toggle('is-on', b.dataset.readyBg === readyBgState.selectedId));
+  toast('جاري تطبيق الخلفية…');
+  // Full image first (CORS-safe hosts / same-origin); fall back to the site thumb proxy (same-origin, never taints canvas).
+  const proxy = location.origin + '/api/museum-thumb?id=' + encodeURIComponent(w.id);
+  let im = null, usedUrl = '';
+  for (const src of [w.image, proxy, w.thumbnail]) {
+    if (!src) continue;
+    try { im = await loadImage(src, true); usedUrl = src; break; } catch (_e) { /* try next */ }
+  }
+  if (!im) { toast('تعذر تحميل هذه الخلفية، جرّب أخرى'); return; }
+  if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl);
+  Object.assign(bg, { image: im, url: usedUrl, file: null, objectUrl: '' });
+  d.preset = 'none';
+  S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false;
+  syncUI(); render(); pushHist(true); saveSession();
+  toast('تم تطبيق الخلفية على التيم');
+}
+
+
 /* ---------- tabs & editor shell ---------- */
 function setTab(tab, o = {}) {
   if (!TABS[tab]) tab = 'look'; ui.tab = tab;
   $$('#toolRail button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
   $$('#toolPanel .sx-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-  const m = TABS[tab]; if (m.tool) d.tool = m.tool; if (m.mode && !o.keepMode) d.screenMode = m.mode; if (tab === 'look') buildLooks(true);
+  const m = TABS[tab]; if (m.tool) d.tool = m.tool; if (m.mode && !o.keepMode) d.screenMode = m.mode; if (tab === 'look') buildLooks(true); if (tab === 'bg') refreshReadyBackgrounds();
   $('#edBody').classList.remove('is-collapsed'); $('#toolPanel').scrollTop = 0;
   const cur = $('#toolRail .is-on'); if (cur && !editor.hidden && cur.scrollIntoView) { try { cur.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (_e) { /* ignore */ } }
   syncUI(); render(); saveSession();
@@ -1010,6 +1143,7 @@ function wire() {
   $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560 }); commit(); toast('تمت إعادة المواضع'); });
   $('#paletteRow').addEventListener('click', e => { const b = e.target.closest('button[data-palette]'); if (!b || b.hidden) return; d.palette = b.dataset.palette; syncUI(); refreshPresetThumbs(); commit(); });
   $('#presetGrid').addEventListener('click', e => { const b = e.target.closest('button[data-preset]'); if (!b) return; d.preset = b.dataset.preset; syncUI(); commit(); });
+  const rbg = $('#readyBgGrid'); if (rbg) rbg.addEventListener('click', e => { const b = e.target.closest('button[data-ready-bg]'); if (!b) return; const w = readyBgState.items.find(x => String(x.id) === b.dataset.readyBg); if (w) applyReadyBackground(w); });
   $('#looksGrid').addEventListener('click', e => { const b = e.target.closest('button[data-look]'); if (!b) return; const l = looks.find(x => x.id === b.dataset.look); if (l) applyLook(l); });
   $('#widgetCatalog').addEventListener('click', e => { const b = e.target.closest('[data-widget]'); if (b) toggleWidget(b.dataset.widget); });
   $('#widgetCity').addEventListener('change', e => { d.widgetCity = e.target.value; commit(); refreshWeather(); });
@@ -1017,7 +1151,7 @@ function wire() {
   $('#widgetNote').addEventListener('input', e => { d.widgetNote = e.target.value.slice(0, 80); commit(); });
   $('#chooseBackgroundImage').addEventListener('click', () => $('#backgroundImageInput').click());
   $('#backgroundImageInput').addEventListener('change', e => { setLocalBackground(e.target.files && e.target.files[0]); e.target.value = ''; });
-  $('#removeBackgroundImage').addEventListener('click', () => { clearBackground(); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إزالة الصورة من التصميم'); });
+  $('#removeBackgroundImage').addEventListener('click', () => { readyBgState.selectedId = ''; clearBackground(); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إزالة الصورة من التصميم'); });
   $('#extractPalette').addEventListener('click', () => { if (!bg.image) return; const p = paletteFromImage(bg.image); if (!p) return toast('تعذر استخراج الألوان من هذه الصورة'); d.customPalette = p; d.palette = 'custom'; syncUI(); refreshPresetThumbs(); commit(); toast('تم إنشاء لوحة ألوان من صورتك'); });
   [['customColorA', 'a'], ['customColorB', 'b'], ['customColorC', 'c']].forEach(([id, key]) => {
     const n = $('#' + id); if (!n) return;
