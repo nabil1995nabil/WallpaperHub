@@ -1362,9 +1362,36 @@ function getGoogleButtonMount(){
     return mount;
 }
 
+const inAndroidApp = Boolean(window.WallpaperHubAndroid);
+if(inAndroidApp){
+    window.__nativeGoogleIdToken = async (idToken)=>{
+        try{
+            const {data, error} = await supabase.auth.signInWithIdToken({provider:"google", token:idToken});
+            if(error) throw error;
+            currentUser = data?.user || data?.session?.user || null;
+            updateLoginState(currentUser);
+            window.location.reload();
+        }catch(error){ alert(error?.message || "تعذر تسجيل الدخول عبر Google"); }
+    };
+    window.__nativeGoogleIdTokenError = (code)=>{ alert("خطأ تسجيل Google: " + code); };
+}
 async function mountGoogleSignInButton(){
     const mount = getGoogleButtonMount();
     if(!mount || googleButtonRendered || currentUser || (isPublicProfile && !isOwnProfile())) return;
+    if(inAndroidApp){
+        // Web Google button opens accounts.google.com popup -> white page in WebView.
+        // Use native account picker via bridge instead.
+        mount.replaceChildren();
+        const btn=document.createElement("button");
+        btn.type="button"; btn.textContent="G"; btn.setAttribute("aria-label","تسجيل الدخول باستخدام Google");
+        btn.style.cssText="width:40px;height:40px;border-radius:50%;border:1px solid #dadce0;background:#fff;color:#4285f4;font-weight:700;font-size:18px;cursor:pointer";
+        btn.onclick=()=>{ try{ window.WallpaperHubAndroid.signInWithGoogle(); }catch(e){ alert("جسر التطبيق غير موجود"); } };
+        mount.appendChild(btn);
+        googleButtonRendered = true;
+        mount.style.display = "flex";
+        loginBtn.style.display = "none";
+        return;
+    }
 
     try{
         const [clientId] = await Promise.all([getGoogleClientId(), ensureGoogleIdentityApi()]);
@@ -1440,7 +1467,7 @@ void mountGoogleSignInButton();
 if(loginBtn){
     loginBtn.onclick = async()=>{
         if(!currentUser){
-            // Fallback only for slow/blocked Google loading; do not trigger One Tap.
+            if(inAndroidApp){ try{ window.WallpaperHubAndroid.signInWithGoogle(); }catch(e){} return; }
             void mountGoogleSignInButton();
             return;
         }
