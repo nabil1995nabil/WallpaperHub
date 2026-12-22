@@ -2,6 +2,8 @@ import { auth } from "./firebase.js";
 import {
     GoogleAuthProvider,
     signInWithPopup,
+    signInWithRedirect,
+    getRedirectResult,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
     updateProfile
@@ -12,6 +14,23 @@ const email = document.getElementById("email");
 const password = document.getElementById("password");
 const loginBtn = document.getElementById("loginBtn");
 const registerBtn = document.getElementById("registerBtn");
+const inAndroidApp = Boolean(window.WallpaperHubAndroid);
+
+// داخل تطبيق Android: Google كيمنع النوافذ المنبثقة في WebView،
+// كنستعملو Redirect ونقراو النتيجة ملي ترجع الصفحة.
+if (inAndroidApp) {
+    getRedirectResult(auth)
+        .then((result) => {
+            if (result?.user) {
+                console.log("Google login success:", result.user);
+                location.href = "profile.html";
+            }
+        })
+        .catch((error) => {
+            console.error("Google redirect login error:", error);
+            alert(error.message || "حدث خطأ أثناء تسجيل الدخول");
+        });
+}
 
 // =========================
 // تسجيل عبر Google
@@ -24,6 +43,11 @@ googleBtn.onclick = async () => {
         provider.setCustomParameters({
             prompt: 'select_account'
         });
+
+        if (inAndroidApp) {
+            await signInWithRedirect(auth, provider);
+            return;
+        }
 
         const result = await signInWithPopup(auth, provider);
         console.log("Google login success:", result.user);

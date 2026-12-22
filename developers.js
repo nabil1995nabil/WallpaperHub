@@ -1244,7 +1244,7 @@ googleLoginBtn?.addEventListener("click", async () => {
     googleLoginBtn.disabled = true;
     try {
         const client = await getSupabaseClient();
-        const redirectTo = new URL("/developers.html", window.location.origin).href;
+        const redirectTo = window.WallpaperHubAndroid ? "wallpaperhub://auth-callback" : new URL("/developers.html", window.location.origin).href;
         const { error } = await client.auth.signInWithOAuth({
             provider: "google",
             options: { redirectTo }
