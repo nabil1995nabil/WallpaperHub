@@ -1043,6 +1043,14 @@ function updateLoginState(user){
         if(googleMount) googleMount.style.display = "none";
         loginBtn.style.display = "";
         loginBtn.innerHTML = '<span class="material-icons">logout</span>';
+    }else if(window.WallpaperHubAndroid){
+        // In the Android app the native "G" button is the only login button;
+        // never re-show the duplicate person placeholder next to it.
+        loginBtn.style.display = "none";
+        loginBtn.setAttribute("aria-hidden", "true");
+        loginBtn.setAttribute("tabindex", "-1");
+        if(googleMount) googleMount.style.display = "flex";
+        void mountGoogleSignInButton();
     }else{
         // The Google-rendered button replaces this placeholder when GIS is ready.
         loginBtn.style.display = "";
@@ -1377,6 +1385,11 @@ if(inAndroidApp){
 }
 async function mountGoogleSignInButton(){
     const mount = getGoogleButtonMount();
+    if(inAndroidApp && !currentUser && loginBtn){
+        loginBtn.style.display = "none";
+        loginBtn.setAttribute("aria-hidden", "true");
+        loginBtn.setAttribute("tabindex", "-1");
+    }
     if(!mount || googleButtonRendered || currentUser || (isPublicProfile && !isOwnProfile())) return;
     if(inAndroidApp){
         // Web Google button opens accounts.google.com popup -> white page in WebView.
