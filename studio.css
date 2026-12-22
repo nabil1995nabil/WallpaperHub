@@ -418,3 +418,8 @@ input,select,textarea{font-weight:300}
 /* Top bar removed at owner request; bottom nav remains for navigation */
 .sx-top{display:none!important}
 .sx-app{padding-top:var(--sx-st)}
+.sx-looks-status{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 8px 6px;font-size:12.5px;font-weight:300;color:var(--sx-muted);text-align:center}
+.sx-looks-spinner{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid var(--sx-line);border-top-color:#8b5cf6;animation:sxLooksSpin .7s linear infinite}
+@keyframes sxLooksSpin{to{transform:rotate(360deg)}}
+.sx-looks-sentinel{height:2px}
+@media (prefers-reduced-motion:reduce){.sx-looks-spinner{animation-duration:1.6s}}
