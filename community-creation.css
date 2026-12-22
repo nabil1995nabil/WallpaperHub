@@ -94,3 +94,15 @@ body.wh-page-community-creation .creation-heading p,body.wh-page-community-creat
 .creation-apply-theme small{color:rgba(255,255,255,.78);font-size:8px;line-height:1.6}
 .creation-apply-theme .apply-arrow{flex:0 0 auto;font-size:17px}
 .creation-apply-note{color:var(--muted);font-size:8px;line-height:1.7;text-align:center}
+
+.creation-activate-block{margin:14px 0}
+.creation-activate-targets{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.creation-activate-targets[hidden]{display:none}
+.creation-activate-targets button{flex:1;min-width:100px;padding:10px 12px;border-radius:999px;border:1px solid #d9ccff;background:#f4efff;color:#4c2a9e;font-weight:700;cursor:pointer}
+.creation-activate-targets button:hover{background:linear-gradient(135deg,#7c3aed,#d946ef);color:#fff}
+.creation-similar{max-width:1100px;margin:28px auto;padding:0 16px}
+.creation-similar h2{font-size:20px;font-weight:800}
+.creation-similar-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.creation-similar-grid a{display:block;text-decoration:none;color:inherit}
+.creation-similar-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:14px}
+.creation-similar-grid span{display:block;font-size:13px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
