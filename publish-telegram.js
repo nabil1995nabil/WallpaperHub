@@ -280,7 +280,7 @@ async function getAccessToken(){
 async function startGoogleLogin(){
   const { error } = await supabase.auth.signInWithOAuth({
     provider:"google",
-    options:{ redirectTo: window.location.origin + "/publish.html" }
+    options:{ redirectTo: window.WallpaperHubAndroid ? "wallpaperhub://auth-callback" : window.location.origin + "/publish.html" }
   });
   if(error) throw error;
 }
