@@ -1,9 +1,9 @@
 import { auth } from "./firebase.js";
+import { supabase } from "./supabase.js";
 import {
     GoogleAuthProvider,
     signInWithPopup,
-    signInWithRedirect,
-    getRedirectResult,
+    signInWithCredential,
     createUserWithEmailAndPassword,
     signInWithEmailAndPassword,
     updateProfile
@@ -16,21 +16,28 @@ const loginBtn = document.getElementById("loginBtn");
 const registerBtn = document.getElementById("registerBtn");
 const inAndroidApp = Boolean(window.WallpaperHubAndroid);
 
-// داخل تطبيق Android: Google كيمنع النوافذ المنبثقة في WebView،
-// كنستعملو Redirect ونقراو النتيجة ملي ترجع الصفحة.
-if (inAndroidApp) {
-    getRedirectResult(auth)
-        .then((result) => {
-            if (result?.user) {
-                console.log("Google login success:", result.user);
-                location.href = "profile.html";
-            }
-        })
-        .catch((error) => {
-            console.error("Google redirect login error:", error);
-            alert(error.message || "حدث خطأ أثناء تسجيل الدخول");
-        });
-}
+// داخل تطبيق Android: Google كيمنع OAuth داخل WebView (صفحة بيضاء)،
+// كنستعملو تسجيل الدخول الأصلي ديال التطبيق: الجسر كيرجع idToken
+// وكنبدلوه بجلسة Firebase هنا داخل WebView.
+window.__nativeGoogleIdToken = async (idToken) => {
+    try {
+        const credential = GoogleAuthProvider.credential(idToken);
+        const result = await signInWithCredential(auth, credential);
+        console.log("Google login success:", result.user);
+        location.href = "profile.html";
+    } catch (error) {
+        console.error("Native Google login error:", error);
+        alert(error.message || "حدث خطأ أثناء تسجيل الدخول");
+    }
+};
+window.__nativeGoogleIdTokenError = (code) => {
+    console.error("Native Google login error:", code);
+    if (code === "not-configured") {
+        alert("تسجيل الدخول بـ Google باقي ما مهيأش في التطبيق");
+    } else if (code !== "api-12501") { // 12501 = user cancelled
+        alert("حدث خطأ أثناء تسجيل الدخول بـ Google");
+    }
+};
 
 // =========================
 // تسجيل عبر Google
@@ -45,7 +52,14 @@ googleBtn.onclick = async () => {
         });
 
         if (inAndroidApp) {
-            await signInWithRedirect(auth, provider);
+            // الحساب والجلسة ديال الموقع في Supabase (profile/community...):
+            // OAuth كيفتح في Custom Tab ويرجع للتطبيق بـ deep link،
+            // والتطبيق كيحمّل الموقع برمز الرجوع باش Supabase يبدلو بجلسة.
+            const { error } = await supabase.auth.signInWithOAuth({
+                provider: "google",
+                options: { redirectTo: "wallpaperhub://auth-callback" }
+            });
+            if (error) throw error;
             return;
         }
 
