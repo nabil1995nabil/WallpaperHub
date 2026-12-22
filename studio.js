@@ -180,15 +180,19 @@ const looks = [
 const defaults = () => ({
   tool: 'theme', palette: 'violet', customPalette: null, preset: 'aurora', title: 'لمسة بنفسجية', subtitle: 'اصنع لحظتك الخاصة',
   glow: 65, dim: 0, bgBlur: 0, bgSaturation: 100, clock: true, clockStyle: 'digital', clockFormat: '24', clockSize: 100, clockColor: 'auto', showDate: true, showStatusBar: true,
-  screenMode: 'home', iconShape: 'rounded', iconScale: 100, showIconLabels: true, apps: DEFAULT_APPS.slice(), dockApps: DEFAULT_DOCK.slice(),
+  screenMode: 'home', iconShape: 'rounded', iconScale: 90, showIconLabels: true, apps: DEFAULT_APPS.slice(), dockApps: DEFAULT_DOCK.slice(),
   widgets: ['chrome', 'weather', 'calendar'], widgetShape: 'rounded', widgetStyle: 'glass', widgetScale: 100, widgetCity: 'casablanca', widgetNote: 'ملاحظة جميلة لهذا اليوم',
-  clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560
+  clockX: 540, clockY: 400, appsX: 540, appsY: 600, subtitleX: 540, subtitleY: 1560
 });
 let d = defaults();
 const bg = { image: null, url: '', file: null, objectUrl: '' };
 const ui = { tab: 'look', sel: null, drag: null, guide: false, pushed: false, frame: 0, nudge: 'clock' };
-const S = { client: null, user: null, savedId: null, forums: [], publishing: false, shareImageUrl: null, shareThemeUrl: null, shareSaved: false, shareConfigKey: null, done: new Set(), weather: { temperature: null, code: null, city: 'الدار البيضاء' }, battery: null, widgetRects: [] };
+const S = { client: null, user: null, savedId: null, savedDraftId: null, publishedId: null, forums: [], publishing: false, shareImageUrl: null, shareThemeUrl: null, shareCleanWallpaperUrl: null, shareSaved: false, shareConfigKey: null, done: new Set(), weather: { temperature: null, code: null, city: 'الدار البيضاء' }, battery: null, widgetRects: [] };
 const gal = { items: [], offset: 0, size: 24, done: false, loading: false, filter: 'all', term: '' };
+// Draft and published rows are tracked separately: saving a draft must never
+// flip a published row back to draft. S.savedId is kept only as a compat alias.
+function syncSavedId() { S.savedId = S.savedDraftId || S.publishedId || null; }
+function resetShareState() { S.shareImageUrl = S.shareThemeUrl = S.shareCleanWallpaperUrl = null; S.shareSaved = false; }
 
 const canvas = $('#designCanvas');
 const ctx = canvas.getContext('2d');
@@ -263,7 +267,7 @@ function activeTargets(mode, now) {
 function clampTarget(id) {
   const now = new Date();
   if (id === 'clock') { const b = clockBox(now); d.clockX = clamp(d.clockX, b.w / 2 + 8, W - b.w / 2 - 8); d.clockY = clamp(d.clockY, 150, 1300); }
-  if (id === 'apps') { const g = iconGrid(); d.appsX = clamp(d.appsX, g.w / 2 + 24, W - g.w / 2 - 24); d.appsY = clamp(d.appsY, 300, H - g.h - 120); }
+  if (id === 'apps') { const g = iconGrid(); d.appsX = clamp(d.appsX, g.w / 2 + 24, W - g.w / 2 - 24); d.appsY = clamp(d.appsY, 140, Math.max(140, dockBox().y - g.h - 20)); }
   if (id === 'subtitle') { const b = subtitleBox(); d.subtitleX = clamp(d.subtitleX, b.w / 2 + 8, W - b.w / 2 - 8); d.subtitleY = clamp(d.subtitleY, 1300, 1870); }
 }
 
@@ -396,7 +400,7 @@ function render(opts = {}) {
   if (d.preset === 'dots') dots(p);
   if (d.preset === 'stripes') stripes(p);
   if (['nebula','rings','grid','petals','dunes','prism','bubbles','rays','mesh','zigzag'].includes(d.preset)) drawNewPattern(p, d.preset);
-  if (mode === 'home') { drawWidgets(p, now); drawIcons(p); drawDock(p); } else S.widgetRects = [];
+  if (mode === 'home') { clampTarget('apps'); drawWidgets(p, now); drawIcons(p); drawDock(p); } else S.widgetRects = [];
   if (mode === 'lock' && d.clock) drawClock(p, now);
   if (mode !== 'wallpaper') drawStatusBar(p, now);
   if (mode !== 'wallpaper' && d.subtitle) { ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.94)'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `500 34px ${FONT}`; ctx.fillText(d.subtitle.slice(0, 48), d.subtitleX, d.subtitleY); ctx.restore(); }
@@ -436,6 +440,8 @@ function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION
 function designConfig() {
   return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(appSpec), dockApps: dockApps().map(appSpec), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetStyle: d.widgetStyle || 'glass', widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
 }
+const defaultConfigKey = (() => { const c = designConfig(); delete c.tool; delete c.screenMode; return JSON.stringify(c); })();
+function hasCurrentWork() { if (bg.image || bg.file || S.savedDraftId || S.publishedId) return true; const c = designConfig(); delete c.tool; delete c.screenMode; return JSON.stringify(c) !== defaultConfigKey; }
 function sanitize(c, title) {
   c = c || {}; const o = {};
   const cp = c.customPalette && ['a', 'b', 'c', 'accent', 'light'].every(k => HEX.test(String(c.customPalette[k] || ''))) ? Object.fromEntries(['a', 'b', 'c', 'accent', 'light'].map(k => [k, String(c.customPalette[k]).toLowerCase()])) : null;
@@ -451,7 +457,7 @@ function sanitize(c, title) {
   o.clockSize = clamp(Number(c.clockSize) || 100, 70, 150); o.clockColor = ['auto', 'white', 'dark', 'gold'].includes(c.clockColor) ? c.clockColor : 'auto';
   o.showDate = c.showDate !== false; o.showStatusBar = c.showStatusBar !== false;
   o.screenMode = ['lock', 'home', 'wallpaper'].includes(c.screenMode) ? c.screenMode : (['icons', 'theme', 'widget'].includes(o.tool) ? 'home' : 'lock');
-  o.iconShape = ['rounded', 'circle', 'square'].includes(c.iconShape) ? c.iconShape : 'rounded'; o.iconScale = clamp(Number(c.iconScale) || 100, 75, 125); o.showIconLabels = c.showIconLabels !== false;
+  o.iconShape = ['rounded', 'circle', 'square'].includes(c.iconShape) ? c.iconShape : 'rounded'; o.iconScale = clamp(Number(c.iconScale) || 90, 75, 125); o.showIconLabels = c.showIconLabels !== false;
   o.apps = Array.isArray(c.apps) ? [...new Set(c.apps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 12) : DEFAULT_APPS.slice();
   if (!o.apps.length) o.apps = DEFAULT_APPS.slice();
   o.dockApps = Array.isArray(c.dockApps) ? [...new Set(c.dockApps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 4) : DEFAULT_DOCK.slice();
@@ -459,12 +465,17 @@ function sanitize(c, title) {
   o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetStyle = ['glass','dark','light','neon','color'].includes(c.widgetStyle) ? c.widgetStyle : 'glass'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
   o.widgetCity = widgetCities[c.widgetCity] ? c.widgetCity : 'casablanca'; o.widgetNote = String(c.widgetNote || '').slice(0, 80);
   const num = (v, dflt) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : dflt);
-  o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 980); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1560);
+  o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 600); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1560);
   // Older designs kept the previous untouched defaults, which made the caption overlap the last icon row.
-  if (o.appsY === 1050) o.appsY = 980; if (o.subtitleY === 1740 || o.subtitleY === 1760) o.subtitleY = 1560;
+  if (o.appsY === 1050 || o.appsY === 980) o.appsY = 600; if (o.subtitleY === 1740 || o.subtitleY === 1760) o.subtitleY = 1560;
   return o;
 }
-function dataForSave(visibility, imageUrl = null, themeUrl = null) { return { user_id: S.user.id, title: d.title || 'تصميم جديد', category: d.tool, visibility, config: { ...designConfig(), themeUrl: themeUrl || null }, image_url: imageUrl, updated_at: new Date().toISOString() }; }
+function dataForSave(visibility, imageUrl = null, themeUrl = null, extra = {}) {
+  const cleanWallpaperUrl = extra.cleanWallpaperUrl || extra.wallpaperUrl || null;
+  const payload = { user_id: S.user.id, title: d.title || 'تصميم جديد', category: d.tool, visibility, config: { ...designConfig(), themeUrl: themeUrl || null, cleanWallpaperUrl }, image_url: imageUrl, updated_at: new Date().toISOString() };
+  if (cleanWallpaperUrl) payload.wallpaper_url = cleanWallpaperUrl;
+  return payload;
+}
 
 /* ---------- UI sync ---------- */
 function commit(o = {}) { scheduleRender(); if (o.hist !== false) scheduleHist(); saveSession(); }
@@ -726,7 +737,7 @@ async function setLocalBackground(file) {
   if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) return toast('اختر صورة JPG أو PNG أو WEBP أو AVIF');
   if (file.size > 15 * 1024 * 1024) return toast('حجم الصورة يجب ألا يتجاوز 15MB');
   const url = URL.createObjectURL(file);
-  try { const im = await loadImage(url, false); if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: im, url: '', file, objectUrl: url }); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إضافة صورتك — يمكنك الآن تعديل الألوان فوقها'); }
+  try { const im = await loadImage(url, false); if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: im, url: '', file, objectUrl: url }); resetShareState(); syncUI(); render(); pushHist(true); saveSession(); toast('تمت إضافة صورتك — يمكنك الآن تعديل الألوان فوقها'); }
   catch (_e) { URL.revokeObjectURL(url); toast('تعذر قراءة هذه الصورة، جرّب ملفاً آخر'); }
 }
 async function setRemoteBackground(url) {
@@ -805,9 +816,10 @@ function onMove(e) {
   ui.guide = false; if (Math.abs(d[kx] - 540) < 14) { d[kx] = 540; ui.guide = true; }
   scheduleRender();
 }
-function onUp() {
+function onUp(e) {
   const dr = ui.drag; ui.drag = null; ui.guide = false; canvas.style.cursor = 'default'; if (!dr) return;
   if (dr.id && dr.moved) { commit(); syncUI(); return; }
+  if (e && e.type === 'pointercancel') { render(); syncUI(); return; }
   if (!dr.id && dr.widget && d.screenMode === 'home') { if (dr.widget.id === 'weather') { setTab('widgets', { keepMode: true }); refreshWeather(); } else if (dr.widget.id === 'notes') { setTab('widgets', { keepMode: true }); setTimeout(() => { const n = $('#widgetNote'); if (n) n.focus(); }, 80); } else setTab('widgets', { keepMode: true }); return; }
   render(); syncUI();
 }
@@ -883,26 +895,55 @@ async function saveDesign(visibility) {
   const btn = $('#saveDraft'); btn.disabled = true;
   try {
     await ensureRemoteBackground();
-    const payload = dataForSave(visibility, null); let q;
-    if (S.savedId) q = await S.client.from('studio_designs').update(payload).eq('id', S.savedId).eq('user_id', S.user.id).select('id').single();
+    // Always a draft row: after publishing, this inserts/updates a separate
+    // draft and leaves the published row (S.publishedId) untouched. Publishing
+    // itself goes through publishDesignViaServer(), never from here.
+    const payload = dataForSave('draft', null); let q;
+    if (S.savedDraftId) q = await S.client.from('studio_designs').update(payload).eq('id', S.savedDraftId).eq('user_id', S.user.id).eq('visibility', 'draft').select('id').single();
     else q = await S.client.from('studio_designs').insert(payload).select('id').single();
-    if (q.error) throw q.error; S.savedId = q.data.id; toast('تم حفظ التصميم في مسوداتك'); loadDrafts();
+    if (q.error) throw q.error; S.savedDraftId = q.data.id; syncSavedId(); toast('تم حفظ التصميم في مسوداتك'); loadDrafts();
   } catch (e) { console.error('STUDIO SAVE:', e); toast(e.message && e.message.includes('studio_designs') ? 'تحقق من صلاحيات جدول studio_designs وإعدادات Data API في Supabase' : (e.message || 'تعذر حفظ التصميم، تحقق من اتصالك ثم حاول مجدداً')); }
   finally { btn.disabled = false; }
 }
-async function savePublishedDesign(imageUrl, themeUrl) {
-  const payload = dataForSave('published', imageUrl, themeUrl); let q;
-  if (S.savedId) q = await S.client.from('studio_designs').update(payload).eq('id', S.savedId).eq('user_id', S.user.id).select('id').single();
+async function publishDesignViaServer(imageUrl, themeUrl, cleanWallpaperUrl) {
+  if (!cleanWallpaperUrl) throw new Error('تعذر تجهيز الخلفية النظيفة للنشر');
+  // 1) Save as a DRAFT carrying the clean wallpaper (wallpaper_url column +
+  //    config.cleanWallpaperUrl). Reuse the draft row when there is one; only
+  //    when re-publishing with no separate draft, reuse the published row
+  //    (it goes back to draft until the server re-publishes it: fail-closed).
+  const payload = dataForSave('draft', imageUrl, themeUrl, { cleanWallpaperUrl });
+  const targetId = S.savedDraftId || S.publishedId || null; let q;
+  if (targetId) q = await S.client.from('studio_designs').update(payload).eq('id', targetId).eq('user_id', S.user.id).select('id').single();
   else q = await S.client.from('studio_designs').insert(payload).select('id').single();
-  if (q.error) throw q.error; S.savedId = q.data.id;
+  if (q.error) throw q.error;
+  const rowId = q.data.id;
+  // 2) The server moderates, then sets visibility='published'. The client
+  //    never sets visibility='published' directly.
+  try {
+    const token = await authToken();
+    const r = await fetch('/api/studio/publish', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ id: rowId }) });
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok || out.success !== true) throw new Error(out.message || 'تعذر نشر الثيم بعد الفحص');
+  } catch (e) {
+    // Row stayed a draft on the server: track it as such.
+    S.savedDraftId = rowId; if (S.publishedId === rowId) S.publishedId = null; syncSavedId();
+    throw e;
+  }
+  S.publishedId = rowId; if (S.savedDraftId === rowId) S.savedDraftId = null; syncSavedId();
 }
 async function applyItem(item, o = {}) {
-  const c = item.config || {}; S.savedId = o.asCopy ? null : item.id; S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; S.shareConfigKey = null; S.done = new Set();
+  if (o.asCopy && hasCurrentWork() && !window.confirm('استيراد هذا الثيم سيستبدل تصميمك الحالي في المحرر. هل تريد المتابعة؟')) return false;
+  const c = item.config || {};
+  if (o.asCopy) { S.savedDraftId = null; S.publishedId = null; }
+  else if (item.visibility === 'published') { S.publishedId = item.id; S.savedDraftId = null; }
+  else { S.savedDraftId = item.id; S.publishedId = null; }
+  syncSavedId(); resetShareState(); S.shareConfigKey = null; S.done = new Set();
   d = { ...defaults(), ...sanitize(c, item.title || c.title) }; clearBackground();
   if (c.backgroundUrl) { try { const u = new URL(String(c.backgroundUrl)); if (u.protocol === 'https:') await setRemoteBackground(u.href); } catch (_e) { /* invalid url */ } }
   hist.stack = []; hist.i = -1; syncUI(); refreshPresetThumbs(); render(); pushHist(true); saveSession();
   openEditor(TOOL_TAB[d.tool] || 'look', { keepMode: true });
   toast(o.asCopy ? 'تم استيراد نسخة مستقلة من الثيم — احفظها أو انشرها باسمك' : 'تم فتح المسودة في المحرر');
+  return true;
 }
 function modeOf(c) { return c.screenMode || (c.tool === 'lock' ? 'lock' : (['theme', 'icons', 'widget'].includes(c.tool) ? 'home' : 'wallpaper')); }
 function renderGallery() {
@@ -930,7 +971,7 @@ async function loadGallery(reset) {
   if (reset) { gal.items = []; gal.offset = 0; gal.done = false; }
   gal.loading = true; const m = $('#galleryMore'); if (m) m.disabled = true;
   try {
-    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,created_at').eq('visibility', 'published').order('created_at', { ascending: false }).range(gal.offset, gal.offset + gal.size - 1);
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,wallpaper_url,visibility,created_at').eq('visibility', 'published').order('created_at', { ascending: false }).range(gal.offset, gal.offset + gal.size - 1);
     if (error) throw error; const rows = Array.isArray(data) ? data : []; gal.items = gal.items.concat(rows); gal.offset += rows.length; if (rows.length < gal.size) gal.done = true; gal.loading = false; renderGallery();
   } catch (e) { console.warn('STUDIO GALLERY:', e); gal.loading = false; if (!gal.items.length) galleryMessage('info', 'المكتبة غير متاحة حالياً', 'تعذر قراءة الثيمات المنشورة من قاعدة البيانات.'); else toast('تعذر تحميل المزيد الآن'); }
   finally { gal.loading = false; if (m) m.disabled = false; }
@@ -940,7 +981,7 @@ async function loadDrafts() {
   const note = (icon, title, sub) => { target.replaceChildren(); const e = el('div', 'sx-empty'); e.append(ico(icon), el('b', '', title), el('small', '', sub)); target.appendChild(e); };
   if (!S.user || !S.client) return note('bookmark', 'سجّل الدخول لفتح أرشيفك', 'احفظ تصميمك كمسودة لتكمل العمل عليه لاحقاً.');
   try {
-    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,created_at').eq('visibility', 'draft').eq('user_id', S.user.id).order('updated_at', { ascending: false }).limit(12); if (error) throw error;
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,wallpaper_url,visibility,created_at').eq('visibility', 'draft').eq('user_id', S.user.id).order('updated_at', { ascending: false }).limit(12); if (error) throw error;
     if (!data || !data.length) return note('plus', 'لا توجد مسودات بعد', 'احفظ أول تصميم لتكمل العمل عليه لاحقاً.');
     target.replaceChildren();
     data.forEach(it => {
@@ -969,7 +1010,7 @@ async function duplicateDraft(it) {
 }
 async function deleteDraft(it) {
   if (!S.user || !S.client) return; if (!window.confirm('حذف المسودة «' + (it.title || 'بدون اسم') + '» نهائياً؟')) return;
-  try { const { error } = await S.client.from('studio_designs').delete().eq('id', it.id).eq('user_id', S.user.id).eq('visibility', 'draft'); if (error) throw error; if (S.savedId === it.id) S.savedId = null; toast('تم حذف المسودة'); loadDrafts(); }
+  try { const { error } = await S.client.from('studio_designs').delete().eq('id', it.id).eq('user_id', S.user.id).eq('visibility', 'draft'); if (error) throw error; if (S.savedDraftId === it.id) S.savedDraftId = null; syncSavedId(); toast('تم حذف المسودة'); loadDrafts(); }
   catch (e) { console.warn('STUDIO DELETE DRAFT:', e); toast('تعذر حذف المسودة'); }
 }
 
@@ -1068,7 +1109,8 @@ async function importThemeFile(file) {
   if (!file) return; if (file.size > 35 * 1024 * 1024) { toast('حجم ملف الثيم كبير جداً؛ الحد الأقصى 35MB'); return; }
   try {
     let parsed; if (/\.zip$|\.whubtheme$/i.test(file.name) || file.type === 'application/zip') parsed = await unzipThemeConfig(file); else { if (file.size > 2 * 1024 * 1024) throw new Error('ملف إعدادات JSON أكبر من الحجم المتوقع'); parsed = JSON.parse(await file.text()); }
-    const config = normalizeImportedTheme(parsed); await applyItem({ id: null, title: config.title || 'ثيم مستورد', category: config.tool, config }, { asCopy: true });
+    const config = normalizeImportedTheme(parsed); const applied = await applyItem({ id: null, title: config.title || 'ثيم مستورد', category: config.tool, config }, { asCopy: true });
+    if (!applied) { toast('تم إلغاء الاستيراد — تصميمك الحالي كما هو'); return; }
     toast('تم استيراد الثيم بكل إعداداته. هذه نسخة خاصة بك.'); history.replaceState(null, '', location.pathname + location.hash);
   } catch (e) { console.error('STUDIO THEME IMPORT:', e); toast(e.message || 'تعذر استيراد ملف الثيم'); }
   finally { const f = $('#importThemeFile'); if (f) f.value = ''; }
@@ -1077,13 +1119,14 @@ async function loadSharedTheme(themeId) {
   const id = String(themeId || '').trim(); if (!/^[0-9a-f-]{20,60}$/i.test(id)) { toast('رابط الثيم غير صالح'); return; } if (!S.client) { toast('تعذر الاتصال باستوديو الثيمات'); return; }
   try {
     toast('جاري تحميل إعدادات الثيم المشترك...');
-    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,created_at').eq('id', id).eq('visibility', 'published').single();
+    const { data, error } = await S.client.from('studio_designs').select('id,title,category,config,image_url,wallpaper_url,visibility,created_at').eq('id', id).eq('visibility', 'published').single();
     if (error || !data) throw error || new Error('لم نعثر على هذا الثيم أو لم يعد منشوراً');
-    await applyItem(data, { asCopy: true }); history.replaceState(null, '', location.pathname + location.hash); toast('تم استيراد ثيم المجتمع كنسخة مستقلة. يمكنك تعديله وحفظه باسمك.');
+    const applied = await applyItem(data, { asCopy: true }); if (!applied) { toast('تم إلغاء الاستيراد — تصميمك الحالي كما هو'); return; }
+    history.replaceState(null, '', location.pathname + location.hash); toast('تم استيراد ثيم المجتمع كنسخة مستقلة. يمكنك تعديله وحفظه باسمك.');
   } catch (e) { console.warn('STUDIO SHARED THEME IMPORT:', e); toast(e.message || 'تعذر استيراد الثيم المشترك'); }
 }
 function resetDesign() {
-  const keepTool = d.tool; d = { ...defaults(), tool: keepTool, screenMode: d.screenMode }; clearBackground(); S.savedId = null; S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; S.shareConfigKey = null; S.done = new Set(); ui.sel = null;
+  const keepTool = d.tool; d = { ...defaults(), tool: keepTool, screenMode: d.screenMode }; clearBackground(); S.savedDraftId = null; S.publishedId = null; syncSavedId(); resetShareState(); S.shareConfigKey = null; S.done = new Set(); ui.sel = null;
   syncUI(); refreshPresetThumbs(); render(); pushHist(true); saveSession(); toast('تمت إعادة ضبط التصميم');
 }
 
@@ -1092,7 +1135,7 @@ function openModal() { const m = $('#publishDestinationsModal'); m.hidden = fals
 function closePublishModal() { const m = $('#publishDestinationsModal'); m.classList.remove('is-open'); m.setAttribute('aria-hidden', 'true'); editor.inert = false; setTimeout(() => { if (!m.classList.contains('is-open')) m.hidden = true; }, 220); const b = $('#publishDesign'); if (b) b.focus({ preventScroll: true }); }
 function openPublishModal() {
   if (!S.user || !S.client) { toast('سجّل الدخول أولاً لمشاركة تصميمك'); setTimeout(() => { location.href = '/login'; }, 700); return; }
-  const key = JSON.stringify(designConfig()) + (bg.file ? ':local' : ''); if (S.shareConfigKey !== key) { S.shareConfigKey = key; S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; S.done = new Set(); }
+  const key = JSON.stringify(designConfig()) + (bg.file ? ':local' : ''); if (S.shareConfigKey !== key) { S.shareConfigKey = key; resetShareState(); S.done = new Set(); }
   $('#publishCaption').value = d.subtitle || d.title; $('#multiPublishStatus').hidden = true; openModal(); loadShareForums();
 }
 async function loadShareForums() {
@@ -1119,12 +1162,13 @@ async function publishSelected() {
     pubStatus('جارٍ تجهيز صورة التصميم بحجم خفيف يناسب الاتصال الضعيف...');
     await ensureRemoteBackground();
     if (!S.shareImageUrl) { const shareImage = await canvasBlob(); pubStatus(`جارٍ رفع صورة التصميم (${Math.max(1, Math.round(shareImage.size / 1024))}KB)...`); S.shareImageUrl = await uploadShareFile(shareImage, `studio-design-${Date.now()}.jpg`, 'صورة التصميم', pubStatus); }
+    if (!S.shareCleanWallpaperUrl) { const clean = await canvasBlob('wallpaper'); pubStatus(`جارٍ رفع الخلفية النظيفة (${Math.max(1, Math.round(clean.size / 1024))}KB)...`); S.shareCleanWallpaperUrl = await uploadShareFile(clean, `studio-wallpaper-${Date.now()}.jpg`, 'الخلفية النظيفة', pubStatus); }
     if (!S.shareThemeUrl) {
       try { pubStatus('جارٍ تجهيز حزمة الثيم ZIP...'); const themePack = await buildThemePackBlob(); pubStatus(`جارٍ رفع حزمة الثيم (${Math.max(1, Math.round(themePack.size / 1024))}KB)...`); S.shareThemeUrl = await uploadShareFile(themePack, `wallpaperhub-theme-${Date.now()}.zip`, 'حزمة الثيم', pubStatus); }
       catch (themeError) { console.warn('STUDIO THEME PACK UPLOAD:', themeError); themePackWarning = 'تعذر رفع ملف الثيم ZIP هذه المرة بسبب الاتصال، فتم النشر بالصورة فقط. يمكنك تنزيل الحزمة من الاستوديو ومشاركتها لاحقاً.'; }
     }
     pubStatus('جارٍ حفظ الثيم في مكتبة المجتمع...');
-    if (!S.shareSaved) { await savePublishedDesign(S.shareImageUrl, S.shareThemeUrl); S.shareSaved = true; }
+    if (!S.shareSaved) { await publishDesignViaServer(S.shareImageUrl, S.shareThemeUrl, S.shareCleanWallpaperUrl); S.shareSaved = true; }
     pubStatus('جارٍ النشر في الوجهات المختارة...');
     const imageUrl = S.shareImageUrl, themeUrl = S.shareThemeUrl, caption = $('#publishCaption').value.trim().slice(0, 1550) || d.title, shareText = themeUrl ? `${caption}\n\n📦 ملف الثيم ZIP: ${themeUrl}` : caption;
     const jobs = pending.map(item => ({ key: item.key, label: item.label, promise: (async () => {
@@ -1164,7 +1208,7 @@ function wire() {
   $('#clockColorDots').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; d.clockColor = b.dataset.val; syncUI(); commit(); });
   $('#nudgeTarget').addEventListener('click', e => { const b = e.target.closest('button[data-val]'); if (!b) return; ui.nudge = b.dataset.val; ui.sel = ui.nudge; syncUI(); render(); });
   $('#nudgePad').addEventListener('click', e => { const b = e.target.closest('button[data-dx]'); if (b) nudge(Number(b.dataset.dx), Number(b.dataset.dy)); });
-  $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 980, subtitleX: 540, subtitleY: 1560 }); commit(); toast('تمت إعادة المواضع'); });
+  $('#resetPositions').addEventListener('click', () => { Object.assign(d, { clockX: 540, clockY: 400, appsX: 540, appsY: 600, subtitleX: 540, subtitleY: 1560 }); commit(); toast('تمت إعادة المواضع'); });
   $('#paletteRow').addEventListener('click', e => { const b = e.target.closest('button[data-palette]'); if (!b || b.hidden) return; d.palette = b.dataset.palette; syncUI(); refreshPresetThumbs(); commit(); });
   $('#presetGrid').addEventListener('click', e => { const b = e.target.closest('button[data-preset]'); if (!b) return; d.preset = b.dataset.preset; syncUI(); commit(); });
   [['presetToggle','presetPanel','customToggle','customPanel'],['customToggle','customPanel','presetToggle','presetPanel']].forEach(([btnId,panelId,otherBtnId,otherPanelId]) => {
@@ -1185,7 +1229,7 @@ function wire() {
   $('#widgetNote').addEventListener('input', e => { d.widgetNote = e.target.value.slice(0, 80); commit(); });
   $('#chooseBackgroundImage').addEventListener('click', () => $('#backgroundImageInput').click());
   $('#backgroundImageInput').addEventListener('change', e => { setLocalBackground(e.target.files && e.target.files[0]); e.target.value = ''; });
-  $('#removeBackgroundImage').addEventListener('click', () => { readyBgState.selectedId = ''; clearBackground(); S.shareImageUrl = S.shareThemeUrl = null; S.shareSaved = false; syncUI(); render(); pushHist(true); saveSession(); toast('تمت إزالة الصورة من التصميم'); });
+  $('#removeBackgroundImage').addEventListener('click', () => { readyBgState.selectedId = ''; clearBackground(); resetShareState(); syncUI(); render(); pushHist(true); saveSession(); toast('تمت إزالة الصورة من التصميم'); });
   $('#extractPalette').addEventListener('click', () => { if (!bg.image) return; const p = paletteFromImage(bg.image); if (!p) return toast('تعذر استخراج الألوان من هذه الصورة'); d.customPalette = p; d.palette = 'custom'; syncUI(); refreshPresetThumbs(); commit(); toast('تم إنشاء لوحة ألوان من صورتك'); });
   [['customColorA', 'a'], ['customColorB', 'b'], ['customColorC', 'c']].forEach(([id, key]) => {
     const n = $('#' + id); if (!n) return;
@@ -1417,6 +1461,11 @@ syncAppUI();
     const pt=cpoint(e);
     if(Math.hypot(pt.x-dragApp.start.x,pt.y-dragApp.start.y)>70) dragApp.moved=true;
   }, true);
+  canvas.addEventListener('pointercancel',()=>{
+    // Same cleanup as pointerup, but a cancelled gesture is not a tap/swap:
+    // without this __draggingApp stays true and canvas dragging dies.
+    dragApp=null; window.__draggingApp = false;
+  }, true);
   canvas.addEventListener('pointerup',e=>{
     if(!dragApp) return;
     const from=dragApp; dragApp=null; window.__draggingApp = false;
@@ -1468,6 +1517,7 @@ syncAppUI();
   document.getElementById('pickDockBtn')?.addEventListener('click',()=>openPicker('dock'));
   let downAt=null;
   canvas.addEventListener('pointerdown',e=>{ downAt={x:e.clientX,y:e.clientY}; });
+  canvas.addEventListener('pointercancel',()=>{ downAt=null; });
   canvas.addEventListener('click',e=>{
     if(d.screenMode!=='home') return;
     if(downAt && Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>24) return; // was a drag
