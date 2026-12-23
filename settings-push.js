@@ -6,6 +6,8 @@ function saveToggle(value){const s=readSettings();s.browserNotifications=!!value
 function urlBase64ToUint8Array(value){const padding="=".repeat((4-value.length%4)%4);const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from([...atob(base64)].map(c=>c.charCodeAt(0)))}
 async function currentSession(){const {data,error}=await supabase.auth.getSession();if(error)throw error;return data?.session||null}
 async function enablePush(){
+ const bridge=window.WallpaperHubAndroid||window.Android||window.AndroidBridge;
+ if(bridge&&typeof bridge.enablePushNotifications==="function"){bridge.enablePushNotifications();saveToggle(true);return;}
  if(!("serviceWorker"in navigator)||!("PushManager"in window)||!("Notification"in window))throw new Error("هذا المتصفح لا يدعم إشعارات الهاتف. جرّب Chrome على Android.");
  if(!window.isSecureContext)throw new Error("إشعارات الهاتف تحتاج HTTPS.");
  const session=await currentSession();if(!session?.access_token)throw new Error("سجّل الدخول إلى WallpaperHub أولًا.");
@@ -36,3 +38,9 @@ void syncPushToggle();
 window.addEventListener("wallpaperhub:push-toggle",async event=>{try{if(event.detail?.enabled)await enablePush();else await disablePush()}catch(error){saveToggle(false);alert(error?.message||"تعذر تغيير إعداد إشعارات الهاتف.")}});
 
 window.WallpaperHubPush={enable:enablePush,disable:disablePush,sync:syncPushToggle};
+async function registerFcmToken(token){
+ try{const session=await currentSession();if(!session?.access_token||!token)return;
+ await fetch("/api/push/fcm-token",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({token})});}catch(_){}
+}
+window.addEventListener("wallpaperhub:fcm-token",()=>registerFcmToken(window.__whFcmToken));
+if(window.__whFcmToken)registerFcmToken(window.__whFcmToken);

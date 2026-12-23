@@ -5989,6 +5989,8 @@ async function loadComments(){
             .filter(comment => !comment.parentId)
             .sort((a,b) => Number(b.id || 0) - Number(a.id || 0));
 
+        const requestedCommentId = new URLSearchParams(location.search).get("comment");
+        if(requestedCommentId) showAllComments = true;
         const displayComments = showAllComments
             ? rootComments
             : rootComments.slice(0,2);
@@ -6013,6 +6015,12 @@ async function loadComments(){
             };
 
             commentsContainer.appendChild(btn);
+        }
+        if(requestedCommentId){
+            setTimeout(()=>{
+                const card=commentsContainer.querySelector(`[data-comment-id="${CSS.escape(String(requestedCommentId))}"]`);
+                if(card){card.scrollIntoView({behavior:"smooth",block:"center"});card.style.outline="2px solid #8b5cf6";card.style.outlineOffset="3px";setTimeout(()=>{card.style.outline="";},2600);}
+            },250);
         }
 
     }catch(error){
