@@ -4549,6 +4549,26 @@ app.get("/sitemap.xml", async (req, res) => {
     const SITE_ORIGIN = WH_SITE_ORIGIN;
     const entries = new Map();
 
+    // Sitemap images may also be self-hosted under this site's /assets/.
+    // Keep this separate from isAllowedWallpaperImageUrl, which guards
+    // server-side fetching (SSRF) and must stay CDN-only.
+    const sitemapImageUrl = (value) => {
+        const raw = String(value || "").trim();
+        if (isAllowedWallpaperImageUrl(raw)) return raw;
+        try {
+            const parsed = new URL(raw);
+            const site = new URL(SITE_ORIGIN);
+            if (parsed.protocol !== "https:" || parsed.username || parsed.password) return "";
+            if (parsed.port && parsed.port !== "443") return "";
+            if (parsed.hostname.toLowerCase() !== site.hostname.toLowerCase()) return "";
+            if (!parsed.pathname.startsWith("/assets/")) return "";
+            if (!/\.(?:jpe?g|png|webp|gif|avif)$/i.test(parsed.pathname)) return "";
+            return parsed.href;
+        } catch (_error) {
+            return "";
+        }
+    };
+
     const addUrl = (pathname, imageUrl, imageCaption) => {
         const clean = String(pathname || "").trim();
         if (!clean || clean.startsWith("/api/") || clean.includes("#")) return;
@@ -4556,7 +4576,7 @@ app.get("/sitemap.xml", async (req, res) => {
         if (!entries.has(url)) {
             entries.set(url, {
                 url: url,
-                imageUrl: isAllowedWallpaperImageUrl(imageUrl) ? String(imageUrl).trim() : "",
+                imageUrl: sitemapImageUrl(imageUrl),
                 imageCaption: String(imageCaption || "").replace(/\s+/g, " ").trim().slice(0, 300)
             });
         }
@@ -4624,7 +4644,7 @@ app.get("/sitemap.xml", async (req, res) => {
 
                 const isVideo = /video/i.test(String(row.type || "")) ||
                     /\.(mp4|webm|mov|m4v)(?:[?#].*)?$/i.test(String(row.image || ""));
-                const imageUrl = !isVideo && isAllowedWallpaperImageUrl(row.image) ? row.image : "";
+                const imageUrl = !isVideo ? row.image : "";
                 const caption = row.description || row.ai_description || row.title || "WallpaperHub wallpaper";
                 addUrl("/wallpaper.html?id=" + encodeURIComponent(id), imageUrl, caption);
             }
