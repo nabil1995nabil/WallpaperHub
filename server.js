@@ -732,6 +732,7 @@ a:hover{filter:brightness(1.1)}.brand{margin-top:28px;color:#68758c;font-size:9p
 const WALLPAPERHUB_GOOGLE_ANALYTICS_ID = "G-YE6V0P7R13";
 const WALLPAPERHUB_ADSENSE_CLIENT = "ca-pub-8383296220423056";
 const WALLPAPERHUB_ADSENSE_PUBLIC_PAGES = new Set([
+    "index.html",
     "home.html",
     "all-wallpapers.html",
     "categories.html",
@@ -745,22 +746,30 @@ const WALLPAPERHUB_ADSENSE_PUBLIC_PAGES = new Set([
     "developers.html"
 ]);
 
-function injectWallpaperHubLanguageRuntime(source, requestPath){
+function injectWallpaperHubLanguageRuntime(source, requestPath, userAgent){
     if(typeof source!=="string") return source;
     let html=source;
 
     // Load AdSense only on public content pages. The homepage already contains
     // its loader, so the check below prevents duplicate script tags.
-    const requestedPage = path.basename(String(requestPath || "").split(/[?#]/)[0]).toLowerCase();
+    let requestedPage = path.basename(String(requestPath || "").split(/[?#]/)[0]).toLowerCase();
+    if(!requestedPage) requestedPage = "index.html";
+    else if(!requestedPage.includes(".")) requestedPage += ".html";
     const requestedMode = new URLSearchParams(String(requestPath || "").split("?")[1] || "").get("mode");
 
     // Google Search Console HTML verification files must be served byte-for-byte.
     // Do not inject analytics, app scripts, or clean-URL helpers into them.
     if(/^google[a-f0-9]+[.]html$/i.test(requestedPage)) return html;
-    const shouldLoadAdsense = WALLPAPERHUB_ADSENSE_PUBLIC_PAGES.has(requestedPage);
+    // Inside the Android app (WebView) AdMob serves ads; AdSense must not load there.
+    const isAppWebView = /;\s*wv\)/i.test(String(userAgent || ""));
+    if(isAppWebView){
+        html = html.replace(/<script[^>]*pagead2?\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js[^>]*><\/script>/gi, "");
+        html = html.replace(/<ins[^>]*class="[^"]*adsbygoogle[^"]*"[^>]*>[\s\S]*?<\/ins>/gi, "");
+    }
+    const shouldLoadAdsense = !isAppWebView && WALLPAPERHUB_ADSENSE_PUBLIC_PAGES.has(requestedPage);
     const hasAdsenseLoader = /pagead2?\.googlesyndication\.com\/pagead\/js\/adsbygoogle\.js/i.test(html);
     if(shouldLoadAdsense && !hasAdsenseLoader){
-        const adsenseTag = '<script async src="https://pagead.googlesyndication.com/pagead/js/adsbygoogle.js?client=' +
+        const adsenseTag = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' +
             WALLPAPERHUB_ADSENSE_CLIENT +
             '" crossorigin="anonymous" data-wh-adsense-loader="1"></script>';
         const adsenseHeadEnd = html.toLowerCase().indexOf("</head>");
@@ -943,7 +952,7 @@ app.use((req,res,next)=>{
     res.send=function(body){
         const type=String(res.getHeader("Content-Type")||"").toLowerCase();
         if(typeof body==="string" && (type.includes("text/html") || /<\s*!doctype\s+html|<\s*html[\s>]/i.test(body))){
-            body=injectWallpaperHubLanguageRuntime(body, req.originalUrl || req.path);
+            body=injectWallpaperHubLanguageRuntime(body, req.originalUrl || req.path, req.get("user-agent"));
         }
         return originalSend(body);
     };
@@ -954,7 +963,7 @@ app.use((req,res,next)=>{
         fs.readFile(filePath,"utf8",(error,html)=>{
             if(error) return originalSendFile(filePath,options,callback);
             if(options && options.headers) res.set(options.headers);
-            res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
+            res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path, req.get("user-agent")));
             if(typeof callback==="function") res.once("finish",()=>callback());
         });
         return res;
@@ -4719,7 +4728,7 @@ app.get(["/premium-user","/premium-user.html"], async(req,res)=>{
         const premiumPath=path.join(__dirname,"premium-user.html");
         const html=await fs.promises.readFile(premiumPath,"utf8");
         res.set("Cache-Control","no-store, no-cache, must-revalidate");
-        return res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
+        return res.status(200).type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path, req.get("user-agent")));
     }catch(error){
         console.error("PREMIUM PAGE SERVER GATE:",error);
         return res.status(503).type("html").send(
@@ -4897,7 +4906,7 @@ app.get(["/wallpaper","/wallpaper.html"], async (req, res, next) => {
         res.status(200);
         res.type("html");
         res.set("Cache-Control", "public, max-age=300, s-maxage=300");
-        return res.send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
+        return res.send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path, req.get("user-agent")));
     } catch (error) {
         console.error("WALLPAPER SEO PAGE ERROR:", error && error.message ? error.message : error);
         res.set("Retry-After", "60");
@@ -5222,7 +5231,7 @@ app.use((req,res,next)=>{
     fs.readFile(filePath,"utf8",(error,html)=>{
         if(error) return next(error);
         res.set("Cache-Control","no-store, no-cache, must-revalidate");
-        return res.type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path));
+        return res.type("html").send(injectWallpaperHubLanguageRuntime(html, req.originalUrl || req.path, req.get("user-agent")));
     });
 });
 
