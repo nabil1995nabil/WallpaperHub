@@ -413,10 +413,12 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 .edit-cover-preview-wrap{height:110px;margin-bottom:10px}
 .edit-cover-preview{display:block;width:100%;height:100%;object-fit:cover}
 .edit-media-change,.edit-cover-change{
-  width:100%;min-height:36px;display:flex;align-items:center;justify-content:center;gap:6px;
-  border:1px solid var(--profile-line);border-radius:11px;background:var(--profile-surface);
-  color:var(--profile-text);font-size:10px;font-weight:800;box-shadow:var(--profile-shadow-small);
+  position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:2;
+  width:auto;min-height:30px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:5px;
+  border:1px solid var(--profile-line);border-radius:999px;background:var(--profile-surface);
+  color:var(--profile-text);font-size:10px;font-weight:800;box-shadow:var(--profile-shadow-small);white-space:nowrap;
 }
+.edit-avatar-preview-wrap .edit-media-change{bottom:2px;min-height:28px;padding:0 8px}
 .edit-media-change .material-icons,.edit-cover-change .material-icons{font-size:16px;color:var(--profile-accent)}
 .edit-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .edit-input{display:flex;flex-direction:column;gap:6px;min-width:0}
