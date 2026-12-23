@@ -3831,6 +3831,7 @@ if(!isOwnProfile()){
     hideOwnerEditControls();
     return;
 }
+showOwnerEditControls();
 
 if(editModal){
     editModal.classList.add("show");
