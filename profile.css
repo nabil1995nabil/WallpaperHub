@@ -353,6 +353,11 @@ body.profile-page select:focus-visible,.profile-wall-card:focus-visible{
 }
 .profile-social-link:hover{transform:translateY(-2px);background:var(--profile-panel)}
 .profile-social-link .material-icons{font-size:16px;color:var(--profile-accent)}
+.profile-social-link svg{width:20px;height:20px;flex:0 0 auto;display:block;fill:currentColor}
+.profile-social-link.telegram{color:#229ed9}
+.profile-social-link.facebook{color:#1877f2}
+.profile-social-link.youtube{color:#ff0000}
+.profile-social-link.tiktok{color:var(--profile-text)}
 .profile-medal-history-list{display:flex;flex-direction:column;gap:8px}
 .profile-medal-history-item{
   min-width:0;display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;
