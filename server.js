@@ -987,11 +987,36 @@ if (webPush && PUSH_VAPID_PUBLIC_KEY && PUSH_VAPID_PRIVATE_KEY) {
     );
 }
 function pushIsConfigured(){ return Boolean(webPush && PUSH_VAPID_PUBLIC_KEY && PUSH_VAPID_PRIVATE_KEY); }
+// Native Android push (FCM HTTP v1). Activates only when FCM_SERVICE_ACCOUNT_JSON
+// (the Firebase service-account JSON) is set in the hosting environment; the
+// Android app registers its token via POST /api/push/fcm-token. Web Push above
+// covers browsers/PWA; Android WebView has no PushManager, hence FCM.
+let fcmAccessTokenCache={token:"",expiresAt:0};
+function fcmServiceAccount(){try{const raw=String(process.env.FCM_SERVICE_ACCOUNT_JSON||"").trim();return raw?JSON.parse(raw):null}catch(_){return null}}
+async function fcmAccessToken(){
+ const sa=fcmServiceAccount();if(!sa?.client_email||!sa?.private_key)return "";
+ if(fcmAccessTokenCache.token&&Date.now()<fcmAccessTokenCache.expiresAt-60000)return fcmAccessTokenCache.token;
+ const crypto=require("crypto");const now=Math.floor(Date.now()/1000);
+ const enc=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+ const unsigned=enc({alg:"RS256",typ:"JWT"})+"."+enc({iss:sa.client_email,scope:"https://www.googleapis.com/auth/firebase.messaging",aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600});
+ const signature=crypto.createSign("RSA-SHA256").update(unsigned).sign(sa.private_key,"base64url");
+ const res=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:unsigned+"."+signature})});
+ const data=await res.json().catch(()=>({}));if(!res.ok||!data.access_token)throw new Error("FCM auth failed");
+ fcmAccessTokenCache={token:data.access_token,expiresAt:Date.now()+Number(data.expires_in||3600)*1000};return data.access_token;
+}
+async function sendFcmToToken(token,notification){
+ const sa=fcmServiceAccount();if(!sa?.project_id)return {sent:0};
+ const access=await fcmAccessToken();if(!access)return {sent:0};
+ const res=await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`,{method:"POST",headers:{Authorization:`Bearer ${access}`,"Content-Type":"application/json"},body:JSON.stringify({message:{token,notification:{title:cleanPushText(notification?.title||"WallpaperHub",80),body:cleanPushText(notification?.body||"لديك إشعار جديد",180)},data:{url:String(notification?.url||"/notifications.html"),tag:String(notification?.tag||"wallpaperhub-notification")},android:{priority:"high",notification:{tag:String(notification?.tag||"wallpaperhub-notification"),click_action:"OPEN_WALLPAPERHUB"}}}})});
+ if(res.status===404||res.status===410)return {sent:0,dead:true};
+ if(!res.ok)throw new Error("FCM send failed "+res.status);
+ return {sent:1};
+}
 function cleanPushText(value,max=180){
     return String(value||"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,max);
 }
 async function sendPushToUser(userId,notification){
-    if(!pushIsConfigured()||!userId)return {sent:0};
+    if((!pushIsConfigured()&&!fcmServiceAccount())||!userId)return {sent:0};
     try{
         const pushType=String(notification?.type||"");
         const preferences=notification?.force===true?{}:(notification?.preferences||await getUserSettingsPreferences(userId));
@@ -1001,6 +1026,7 @@ async function sendPushToUser(userId,notification){
         let sent=0;
         for(const row of subscriptions||[]){
             try{
+                if(row.subscription?.fcmToken){const r=await sendFcmToToken(row.subscription.fcmToken,notification);if(r.dead)await supabase.from("push_subscriptions").delete().eq("id",row.id);sent+=r.sent;continue;}
                 await webPush.sendNotification(row.subscription,JSON.stringify({
                     title:cleanPushText(notification?.title||"WallpaperHub",80),
                     body:cleanPushText(notification?.body||"لديك إشعار جديد",180),
@@ -1016,11 +1042,11 @@ async function sendPushToUser(userId,notification){
         return {sent};
     }catch(error){console.log("WEB PUSH USER ERROR:",error?.message||error);return {sent:0};}
 }
-async function sendPushToAll(notification,excludeUserId=""){
- if(!pushIsConfigured())return {sent:0};
+async function sendPushToAll(notification,excludeUserId="",excludeUserIds=null){
+ if(!pushIsConfigured()&&!fcmServiceAccount())return {sent:0};
  try{
   const {data:subscriptions,error}=await supabase.from("push_subscriptions").select("user_id,subscription,id");if(error)throw error;
-  const rows=(subscriptions||[]).filter(row=>!excludeUserId||String(row.user_id)!==String(excludeUserId));
+  const excluded=new Set([excludeUserId,...(excludeUserIds||[])].map(String).filter(Boolean));const rows=(subscriptions||[]).filter(row=>!excluded.has(String(row.user_id)));
   if(!rows.length)return {sent:0};
   const ids=[...new Set(rows.map(row=>String(row.user_id)).filter(Boolean))];
   const {data:settingsRows,error:settingsError}=await supabase.from("user_settings").select("user_id,preferences").in("user_id",ids);if(settingsError)throw settingsError;
@@ -1029,6 +1055,7 @@ async function sendPushToAll(notification,excludeUserId=""){
   for(const row of rows){
    if(!notificationPreferenceAllows(prefs.get(String(row.user_id))||{},String(notification?.type||"announcement"))){skipped++;continue;}
    try{
+    if(row.subscription?.fcmToken){const r=await sendFcmToToken(row.subscription.fcmToken,notification);if(r.dead)await supabase.from("push_subscriptions").delete().eq("id",row.id);sent+=r.sent;continue;}
     await webPush.sendNotification(row.subscription,JSON.stringify({
      title:cleanPushText(notification?.title||"WallpaperHub",80),body:cleanPushText(notification?.body||"لديك إشعار جديد",180),
      icon:"/assets/logo/wallpaperhub-w-logo.svg",badge:"/assets/logo/wallpaperhub-w-logo.svg",
@@ -1333,6 +1360,44 @@ app.post("/api/push/unsubscribe",async(req,res)=>{
         if(error)throw error;
         return res.json({success:true});
     }catch(error){console.log("PUSH UNSUBSCRIBE ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر إيقاف إشعارات الهاتف."});}
+});
+
+app.post("/api/push/fcm-token",async(req,res)=>{
+    try{
+        const user=await getAuthenticatedUser(req);
+        if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولًا."});
+        const token=String(req.body?.token||"").trim();
+        if(!/^[A-Za-z0-9_\-:.]{20,4096}$/.test(token))return res.status(400).json({success:false,message:"رمز الإشعارات غير صالح."});
+        const endpoint="fcm:"+token;
+        const {error}=await supabase.from("push_subscriptions").upsert({user_id:String(user.id),endpoint,subscription:{fcmToken:token}},{onConflict:"endpoint"});
+        if(error)throw error;
+        return res.json({success:true,fcmConfigured:Boolean(fcmServiceAccount())});
+    }catch(error){console.log("FCM TOKEN ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر حفظ رمز إشعارات التطبيق."});}
+});
+// Occasional inactive reminder, invoked daily by the hosting cron with
+// Authorization: Bearer $CRON_SECRET. Sends at most once per 7 days per user
+// who has not signed in for 7+ days and has a push subscription.
+app.get("/api/push/inactive-reminders",async(req,res)=>{
+    try{
+        const secret=String(process.env.CRON_SECRET||"").trim();
+        if(!secret||String(req.headers.authorization||"")!=="Bearer "+secret)return res.status(401).json({success:false});
+        const {data:subs,error}=await supabase.from("push_subscriptions").select("user_id");if(error)throw error;
+        const userIds=[...new Set((subs||[]).map(r=>String(r.user_id)).filter(Boolean))];
+        let sent=0;const week=7*24*60*60*1000;
+        for(const uid of userIds){
+            try{
+                const {data:authUser}=await supabase.auth.admin.getUserById(uid);
+                const last=Date.parse(authUser?.user?.last_sign_in_at||"");
+                if(!last||Date.now()-last<week)continue;
+                const {data:row}=await supabase.from("user_settings").select("preferences").eq("user_id",uid).maybeSingle();
+                const prefs=row?.preferences&&typeof row.preferences==="object"?row.preferences:{};
+                if(Date.now()-Number(prefs.lastInactiveReminderAt||0)<week)continue;
+                const r=await sendPushToUser(uid,{type:"inactive_reminder",title:"اشتقنا إليك في WallpaperHub",body:"لم تتفقد التطبيق منذ مدة طويلة، ادخل ليبقى حسابك نشيطاً وتفقد الخلفيات الجديدة.",url:"/home.html",tag:"wh-inactive-reminder"});
+                if(r.sent>0){sent+=r.sent;await supabase.from("user_settings").upsert({user_id:uid,preferences:{...prefs,lastInactiveReminderAt:Date.now()}},{onConflict:"user_id"});}
+            }catch(e){console.log("INACTIVE REMINDER USER ERROR:",e?.message||e);}
+        }
+        return res.json({success:true,sent});
+    }catch(error){console.log("INACTIVE REMINDERS ERROR:",error?.message||error);return res.status(500).json({success:false});}
 });
 
 // ======================================
@@ -5796,7 +5861,7 @@ async function notifyUsersAboutNewWallpaper({
 }){
     const targetWallpaperId = String(wallpaperId || "").trim();
     const publisher = String(publisherUID || "").trim();
-    if(!targetWallpaperId || !publisher) return { inserted:0 };
+    if(!targetWallpaperId) return { inserted:0 };
 
     try{
         // Only notify users who explicitly follow the account that published
@@ -5818,6 +5883,9 @@ async function notifyUsersAboutNewWallpaper({
             )
         ];
 
+        // Phone push for every opted-in subscriber (new wallpapers), while
+        // in-app notification rows stay follower-only to avoid flooding.
+        sendPushToAll({type:"new_wallpaper",title:"خلفيات جديدة منشورة",body:`هيّا تفقدها: ${String(wallpaperTitle||"خلفية جديدة").trim()}`,url:`/wallpaper.html?id=${encodeURIComponent(targetWallpaperId)}`,tag:`wh-wallpaper-${targetWallpaperId}`},publisher,new Set(followedRecipients)).catch(()=>{});
         if(!followedRecipients.length) return { inserted:0 };
         const {data:preferenceRows,error:preferenceError}=await supabase.from("user_settings")
             .select("user_id,preferences").in("user_id",followedRecipients);
@@ -5887,6 +5955,7 @@ async function createNotification({
     commentId = null,
     communityMessageId = null,
     socialPostId = null,
+    conversationId = null,
     message = "",
     force = false
 }){
@@ -5924,7 +5993,7 @@ async function createNotification({
     const ownerSupportEvent=notificationType==="community_support_user_message"||
         notificationType==="community_support_escalation"||
         (notificationType==="community_support_ai_reply"&&Boolean(String(fromUser||"").trim()));
-    const pushTitles = {new_follower:"متابع جديد",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"تحديث في محادثة الدعم",community_support_owner_reply:"تحديث في محادثة الدعم",community_support_ai_reply:"تحديث في محادثة الدعم",community_support_escalation:"تحديث في محادثة الدعم",community_appeal_update:"تحديث في محادثة الدعم",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
+    const pushTitles = {new_follower:"متابع جديد",wallpaper_comment:"تعليق جديد على خلفيتك",comment_reply:"رد جديد على تعليقك",wallpaper_mention:"تمت الإشارة إليك في تعليق",wallpaper_like:"إعجاب جديد بخلفيتك",comment_like:"إعجاب جديد بتعليقك",private_message:"رسالة خاصة جديدة",community_message_reply:"رد جديد في المجتمع",community_mention:"تمت الإشارة إليك",community_support_user_message:"تحديث في محادثة الدعم",community_support_owner_reply:"تحديث في محادثة الدعم",community_support_ai_reply:"تحديث في محادثة الدعم",community_support_escalation:"تحديث في محادثة الدعم",community_appeal_update:"تحديث في محادثة الدعم",account_verified:"تم توثيق حسابك",account_unverified:"تحديث الحساب",new_wallpaper:"خلفية جديدة",social_poll_new:"تصويت جديد من المجتمع",comment:"تعليق جديد",like:"إعجاب جديد"};
     const supportPushTag=ownerSupportEvent
         ?"wh-support-thread-owner-"+String(fromUser||"unknown")
         :"wh-support-thread-member-"+String(recipientUID);
@@ -5935,7 +6004,11 @@ async function createNotification({
         body:message||"لديك إشعار جديد",
         url:ownerSupportEvent&&fromUser
             ?"/community-appeal.html?user="+encodeURIComponent(String(fromUser))
-            :isSupportNotification?"/community-appeal.html":type==="new_wallpaper"&&wallpaperId?"/wallpaper.html?id="+encodeURIComponent(wallpaperId):type==="social_poll_new"&&socialPostId?"/social.html?post="+encodeURIComponent(socialPostId):"/notifications.html",
+            :isSupportNotification?"/community-appeal.html"
+            :wallpaperId?"/wallpaper.html?id="+encodeURIComponent(wallpaperId)+(commentId?"&comment="+encodeURIComponent(commentId):"")
+            :(notificationType==="community_message_reply"||notificationType==="community_mention")&&communityMessageId?"/community.html?message="+encodeURIComponent(communityMessageId)
+            :notificationType==="private_message"&&conversationId?"/community.html?privateConversation="+encodeURIComponent(conversationId)
+            :type==="social_poll_new"&&socialPostId?"/social.html?post="+encodeURIComponent(socialPostId):"/notifications.html",
         tag:isSupportNotification?supportPushTag:"wh-"+notificationType+"-"+String(data?.id||Date.now())
     }).catch(()=>{});
     return saved;
@@ -15235,6 +15308,7 @@ app.post("/api/community/private/messages/:conversationId", async (req,res) => {
             console.log("PRIVATE CONVERSATION UPDATE ERROR:",updateError?.message || updateError);
         }
 
+        createNotification({recipientUID:recipientId,fromUser:user.id,type:"private_message",conversationId,message:`${user.user_metadata?.full_name||user.user_metadata?.name||"عضو"} أرسل إليك رسالة خاصة${content?": "+content.slice(0,120):""}`}).catch(e=>console.log("PRIVATE MESSAGE NOTIFICATION ERROR:",e?.message||e));
         const profile = await getPrivateProfiles([user.id])
             .then(map => map.get(String(user.id)) || null)
             .catch(() => null);
@@ -17072,7 +17146,7 @@ app.post("/api/community/messages", async (req, res) => {
                 communityPushBody=`${profile?.full_name||profile?.username||"عضو"} بدأ حدث مكالمة في المجتمع`;
             }
         }catch(_){}
-        sendPushToAll({title:communityPushTitle,body:communityPushBody,url:"/community.html",tag:`wh-community-${messageId}`},user.id).catch(()=>{});
+        sendPushToAll({title:communityPushTitle,body:communityPushBody,url:`/community.html?message=${encodeURIComponent(messageId)}`,tag:`wh-community-${messageId}`},user.id).catch(()=>{});
 
         return res.status(201).json({
             success: true,
