@@ -87,3 +87,16 @@ button{font:inherit}
  .referral-actions button,.referral-actions a{min-height:42px;flex:1}
  .referral-stats>div{padding:11px}
 }
+
+/* Rewarded ads (2026-12-24) */
+.ad-reward-copy{flex:1}
+.rewarded-stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 12px}
+.rewarded-stats>div{display:grid;gap:2px;min-width:92px;padding:8px 11px;border:1px solid #f0e2bd;border-radius:13px;background:#fffdf7}
+.rewarded-stats small{font-size:10px;color:#8a7a55;font-weight:800}
+.rewarded-stats strong{font-size:16px;color:#7a5b12;direction:ltr;text-align:right}
+.ad-reward-copy button:not(:disabled){border-color:#d9a62e;background:linear-gradient(120deg,#f5b921,#e8930c);color:#fff;cursor:pointer;box-shadow:0 8px 18px #e8930c33}
+.ad-reward-copy button:not(:disabled):active{transform:scale(.98)}
+.rewarded-status{margin:10px 0 0!important;color:#7a6a45!important;font-size:11px!important}
+.rewarded-status.is-error{color:#b84949!important}
+.rewarded-status.is-success{color:#16845c!important;font-weight:900}
+@media(max-width:680px){.rewarded-stats>div{min-width:82px}.ad-reward-copy button{width:100%;justify-content:center;min-height:44px}}
