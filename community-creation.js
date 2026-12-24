@@ -32,6 +32,10 @@
     const imageUrl=safeUrl(data.image_url);
     if(!imageUrl)throw new Error("صورة التصميم غير متاحة");
     $("#creationPreviewImage").src=imageUrl;
+    if(c.maker3d&&c.maker3d.shape){ // animated preview with the exact maker engine + saved config
+      const img=$("#creationPreviewImage"),cv=$("#m3Canvas"),badge=$("#creationAnimatedBadge");
+      import("/studio-3d.js?v=20261224-maker3d-6").then(()=>{ if(window.WHMaker3D&&window.WHMaker3D.applyConfig(c.maker3d)){ img.hidden=true; cv.hidden=false; if(badge)badge.hidden=false; $("#creationResolution").textContent="WallpaperHub Studio · متحرك"; } }).catch(()=>{ /* static image stays */ });
+    }
     const applyLink=$("#applyCreationTheme");
     if(applyLink)applyLink.href="/studio.html?import="+encodeURIComponent(data.id);
     $("#creationPreviewImage").alt=data.title||"إبداع من المجتمع";

@@ -106,3 +106,8 @@ body.wh-page-community-creation .creation-heading p,body.wh-page-community-creat
 .creation-similar-grid a{display:block;text-decoration:none;color:inherit}
 .creation-similar-grid img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:14px}
 .creation-similar-grid span{display:block;font-size:13px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.creation-preview-image-wrap{position:relative}
+.creation-preview-image-wrap canvas{display:block;width:min(100%,360px);aspect-ratio:9/16;height:auto;border-radius:16px;box-shadow:0 12px 28px rgba(25,22,67,.16);touch-action:pan-y;background:#000}
+.creation-animated-badge{position:absolute;inset-inline-start:22px;bottom:22px;background:rgba(20,12,45,.72);color:#fff;font-size:10px;font-weight:800;padding:5px 10px;border-radius:999px;pointer-events:none}
+.creation-preview-image-wrap [hidden]{display:none!important}
