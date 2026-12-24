@@ -17940,16 +17940,21 @@ async function whBuildMonthlyBookReport(userId,monthKey,bounds){
         receivedComments:receivedComments.length
     };
     const achievements=whMonthlyAchievementList(stats);
+    const publishedTitleById=new Map(publishedWallpapers.map(item=>[String(item.id),item.title]));
     const sortedEvents=[
-        ...publishedRows.map(row=>({type:"publication",date:row.created_at,label:"نشر خلفية",detail:"أضيف عمل جديد إلى مكتبتك."})),
-        ...comments.map(row=>({type:"comment",date:row.created_at,label:"كتابة تعليق",detail:String(row.text||"").slice(0,120)})),
-        ...socialPosts.map(row=>({type:"post",date:row.created_at,label:"منشور مجتمعي",detail:String(row.body||"").slice(0,120)})),
-        ...studioDesigns.map(row=>({type:"design",date:row.created_at,label:"تصميم محفوظ",detail:String(row.title||"").slice(0,100)})),
+        ...publishedRows.map(row=>({type:"publication",date:row.created_at,label:"نشر خلفية",detail:publishedTitleById.get(String(row.wallpaper_id))||"خلفية جديدة"})),
+        ...comments.map(row=>({type:"comment",date:row.created_at,label:"كتابة تعليق",detail:String(row.text||"").slice(0,160)})),
+        ...socialComments.map(row=>({type:"social_comment",date:row.created_at,label:"تعليق في المجتمع",detail:String(row.body||"").slice(0,160)})),
+        ...socialPosts.map(row=>({type:"post",date:row.created_at,label:"منشور مجتمعي",detail:String(row.body||"").slice(0,160)})),
+        ...studioDesigns.map(row=>({type:"design",date:row.created_at,label:"تصميم محفوظ",detail:String(row.title||"تصميم جديد").slice(0,120)})),
+        ...likes.map(row=>({type:"like",date:row.created_at,label:"إعجاب بخلفية",detail:"منحت إعجاباً لعمل أعجبك."})),
+        ...socialLikes.map(row=>({type:"social_like",date:row.created_at,label:"إعجاب بمنشور",detail:"دعمت منشوراً في المجتمع بإعجاب."})),
+        ...favorites.map(row=>({type:"favorite",date:row.created_at,label:"حفظ في المفضلة",detail:"أضفت عملاً إلى مفضلتك."})),
         ...medals.map(row=>({type:"medal",date:row.awarded_at,label:"ميدالية جديدة",detail:String(medalMap.get(String(row.medal_key))?.title||row.medal_key)}))
-    ].filter(item=>item.date).sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,12);
+    ].filter(item=>item.date).sort((a,b)=>new Date(a.date)-new Date(b.date));
 
     const report={
-        schemaVersion:1,
+        schemaVersion:2,
         monthKey,
         monthLabel:bounds.monthLabel,
         user:{
@@ -18004,7 +18009,7 @@ app.get("/api/user/monthly-book",async(req,res)=>{
                 .select("report,generated_at").eq("user_id",String(user.id))
                 .eq("month_start",bounds.monthStart).maybeSingle();
             if(storedError) throw storedError;
-            if(stored?.report?.schemaVersion===1){
+            if(stored?.report?.schemaVersion===2){
                 res.set("Cache-Control","private, no-store");
                 return res.json({success:true,book:stored.report,generatedAt:stored.generated_at,cached:true});
             }
