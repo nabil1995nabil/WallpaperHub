@@ -12,7 +12,7 @@ const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 42
 const rr = (a, b) => a + rnd() * (b - a);
 
 const state = {
-  shape: 'tree', bg: '#06231f', main: '#1d7a3a', accent: '#ffd34d', accent2: '#e63946',
+  shape: null, bg: '#000000', main: '#1d7a3a', accent: '#ffd34d', accent2: '#e63946',
   density: 70, size: 100, twist: 65, glow: 70, snow: 60, speed: 35, zoom: 100,
   motion: true, growth: 1, growing: false
 };
@@ -453,7 +453,7 @@ function disposeGroup() {
   scene.remove(group);
 }
 function rebuild() {
-  if (!scene) return;
+  if (!scene || !state.shape) return;
   seed = 20261224 + [...state.shape].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
   disposeGroup();
   group = new THREE.Group(); scene.add(group);
@@ -487,7 +487,7 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   const pane = document.querySelector('[data-pane="maker3d"]');
-  if (!pane || pane.hidden || !renderer) return;
+  if (!pane || pane.hidden || !renderer || makingThumbs) return; // phone stays black while thumbnails render
   if (state.motion) clock.t += dt;
   if (state.growing) {
     state.growth = clamp(state.growth + dt / 3.6, 0, 1); applyGrowth();
@@ -527,11 +527,46 @@ function init() {
   scene.add(new THREE.AmbientLight(0xffffff, 0.85));
   const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(4, 6, 7); scene.add(key);
   const rim = new THREE.PointLight(new THREE.Color(state.accent), 26, 30); rim.position.set(-5, 3, 4); rim.name = 'rim'; scene.add(rim);
-  rebuild();
+  scene.background = new THREE.Color('#000000'); // black, empty: user fills it
+  renderer.render(scene, camera);
+  makeThumbs();
   canvas.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!dragging) return; rotY += (e.clientX - px) * 0.012; rotX = clamp(rotX + (e.clientY - py) * 0.006, -0.55, 0.65); px = e.clientX; py = e.clientY; });
   ['pointerup', 'pointercancel'].forEach(ev => canvas.addEventListener(ev, () => dragging = false));
   raf = requestAnimationFrame(frame);
+}
+function showPhone(on) { const c = $('#m3Canvas'); if (c) c.hidden = !on; }
+let thumbsDone = false, makingThumbs = false, userChose = false, chosenShape = null;
+async function makeThumbs() {
+  if (thumbsDone || !renderer) return; thumbsDone = true; makingThumbs = true;
+  const keep = { ...state }, keepRotY = rotY, keepRotX = rotX;
+  state.density = 34; state.growth = 1; state.growing = false; rotY = 0.4; rotX = 0.08;
+  renderer.setPixelRatio(1); renderer.setSize(176, 176, false);
+  camera.aspect = 1; camera.updateProjectionMatrix();
+  for (const b of $$('#m3Shapes button')) {
+    if (userChose) break; // user already chose: stop, their wallpaper wins
+    state.shape = b.dataset.shape; Object.assign(state, PRESETS[state.shape]);
+    rebuild(); applyGrowth(); if (group) { group.rotation.y = rotY; group.rotation.x = rotX; }
+    renderer.render(scene, camera);
+    try { b.style.backgroundImage = `url(${renderer.domElement.toDataURL('image/jpeg', 0.72)})`; } catch (_e) { /* label stays */ }
+    await new Promise(r => requestAnimationFrame(r));
+  }
+  makingThumbs = false;
+  if (userChose && chosenShape) { // restore the user's pick, not the thumbnail state
+    state.shape = chosenShape; Object.assign(state, PRESETS[chosenShape]);
+    state.density = keep.density; state.growth = 0; state.growing = true; syncControls();
+  } else Object.assign(state, keep);
+  rotY = keepRotY; rotX = keepRotX;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(360, 640, false);
+  camera.aspect = 9 / 16; camera.updateProjectionMatrix(); applyScale();
+  if (state.shape) { rebuild(); }
+  else { // back to black and empty until the user chooses
+    disposeGroup(); group = null;
+    if (snowPts) { scene.remove(snowPts); snowPts = null; }
+    if (scene.background) scene.background.dispose();
+    scene.background = new THREE.Color('#000000');
+    renderer.render(scene, camera);
+  }
 }
 function toast(msg) { const t = $('#studioToast'); if (t) { t.textContent = msg; t.classList.add('is-on'); setTimeout(() => t.classList.remove('is-on'), 2600); } }
 function renderBlob(w, h) {
@@ -546,6 +581,7 @@ function renderBlob(w, h) {
   });
 }
 async function exportPNG() {
+  if (!state.shape) return toast('اختر قالباً أولاً ليظهر في شاشة الهاتف');
   init();
   const sel = $('#m3ExportSize'); const w = sel ? Number(sel.value) : 1080, h = Math.round(w * 16 / 9);
   const blob = await renderBlob(w, h); if (!blob) return toast('تعذر التصدير، جرّب مرة أخرى');
@@ -555,6 +591,7 @@ async function exportPNG() {
   toast(`تم تنزيل خلفيتك ${w}×${h}`);
 }
 async function useAsBackground() {
+  if (!state.shape) return toast('اختر قالباً أولاً ليظهر في شاشة الهاتف');
   init();
   const blob = await renderBlob(1080, 1920); if (!blob) return toast('تعذر إنشاء الخلفية');
   const file = new File([blob], `wallpaperhub-3d-${state.shape}.png`, { type: 'image/png' });
@@ -571,12 +608,13 @@ function syncControls() {
   $$('#m3Shapes button').forEach(b => { const on = b.dataset.shape === state.shape; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
 }
 let rebuildTimer = 0;
-const queueRebuild = () => { clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuild, 140); };
+const queueRebuild = () => { if (!state.shape) return; clearTimeout(rebuildTimer); rebuildTimer = setTimeout(rebuild, 140); };
 function bind() {
   $$('#m3Shapes button').forEach(b => b.addEventListener('click', () => {
-    state.shape = b.dataset.shape;
+    state.shape = b.dataset.shape; userChose = true; chosenShape = state.shape;
     Object.assign(state, PRESETS[state.shape]); state.growth = 0; state.growing = true;
-    syncControls(); init(); rebuild();
+    syncControls(); init(); showPhone(true); rebuild();
+    const phone = $('#phoneFrame'); if (phone) phone.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }));
   [['m3Bg', 'bg'], ['m3Main', 'main'], ['m3Accent', 'accent'], ['m3Accent2', 'accent2']].forEach(([id, key]) => {
     const n = $('#' + id); if (n) n.addEventListener('input', () => { state[key] = n.value; init(); queueRebuild(); });
@@ -593,11 +631,12 @@ function bind() {
   });
   const gr = $('#m3Growth');
   if (gr) gr.addEventListener('input', () => { state.growing = false; state.growth = Number(gr.value) / 100; init(); applyGrowth(); });
-  const replay = $('#m3Replay'); if (replay) replay.addEventListener('click', () => { init(); state.growth = 0; state.growing = true; applyGrowth(); });
+  const replay = $('#m3Replay'); if (replay) replay.addEventListener('click', () => { if (!state.shape) return toast('اختر قالباً أولاً'); init(); state.growth = 0; state.growing = true; applyGrowth(); });
   const motion = $('#m3Motion');
   if (motion) motion.addEventListener('click', () => { state.motion = !state.motion; motion.textContent = state.motion ? 'إيقاف الحركة' : 'تشغيل الحركة'; motion.setAttribute('aria-pressed', String(state.motion)); });
   const random = $('#m3Random');
   if (random) random.addEventListener('click', () => {
+    if (!state.shape) return toast('اختر قالباً أولاً ليظهر في شاشة الهاتف');
     const hue = Math.random();
     const hex = (h, s, l) => '#' + new THREE.Color().setHSL((h + 1) % 1, s, l).getHexString();
     state.bg = hex(hue, 0.65, 0.07); state.main = hex(hue + rr(-0.05, 0.12), 0.72, 0.42);
@@ -606,9 +645,13 @@ function bind() {
   });
   const exp = $('#m3Export'); if (exp) exp.addEventListener('click', exportPNG);
   const use = $('#m3UseBg'); if (use) use.addEventListener('click', useAsBackground);
-  const rail = document.querySelector('#toolRail button[data-tab="maker3d"]');
-  if (rail) rail.addEventListener('click', () => setTimeout(init, 30));
+  $$('#toolRail button').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.tab === 'maker3d') { showPhone(true); setTimeout(init, 30); }
+    else showPhone(false);
+  }));
   const starter = $('#startMaker3d');
-  if (starter) starter.addEventListener('click', () => { if (window.WHStudio) window.WHStudio.openEditor('maker3d'); setTimeout(init, 60); });
+  if (starter) starter.addEventListener('click', () => { if (window.WHStudio) window.WHStudio.openEditor('maker3d'); showPhone(true); setTimeout(init, 60); });
+  // wrap template labels so the wallpaper thumbnail shows behind the name
+  $$('#m3Shapes button').forEach(b => { b.innerHTML = `<span>${b.textContent}</span>`; });
 }
 bind(); syncControls();
