@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="theme-color" content="#f6f8fc">
 <title>الإشعارات | WallpaperHub</title>
-<link rel="stylesheet" href="notice.css?v=20261217-maintenance-notices-6">
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<link rel="stylesheet" href="notice.css?v=20261224-notice-fast-1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -72,8 +74,13 @@
 
 <main class="notif-main">
 
-  <section id="userNotificationsFeed" class="notif-feed"></section>
+  <section id="userNotificationsFeed" class="notif-feed" aria-busy="true" aria-live="polite">
+    <div class="notif-skeleton" aria-hidden="true"><span></span><div><i></i><i></i></div></div>
+    <div class="notif-skeleton" aria-hidden="true"><span></span><div><i></i><i></i></div></div>
+    <div class="notif-skeleton" aria-hidden="true"><span></span><div><i></i><i></i></div></div>
+  </section>
   <section id="announcementsFeed" class="notif-feed announcements-feed"></section>
+  <button id="load-more-btn" class="load-more-btn" type="button" hidden>عرض إشعارات أقدم</button>
 
   <section id="empty-state" class="notifications-empty" hidden>
     <div class="empty-icon"><span class="material-icons">notifications_none</span></div>
@@ -112,12 +119,12 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<audio id="notification-audio" preload="auto">
+<audio id="notification-audio" preload="none">
   <source src="assets/notification.wav" type="audio/wav">
 </audio>
 
 <script src="theme.js"></script>
-<script type="module" src="notice.js?v=20261217-maintenance-notices-5"></script>
+<script type="module" src="notice.js?v=20261224-notice-fast-1"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>

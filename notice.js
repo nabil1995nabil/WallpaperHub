@@ -16,6 +16,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let notificationLoadInFlight = false;
   let notificationLoadQueued = false;
   let notificationLoadQueuedCheckNew = false;
+  let displayNotifications = [];
+  let visibleLimit = 60;
+  let renderQueued = false;
+  let cachedSession = null;
+  let cachedSessionAt = 0;
+  let authUserId = null;
+  let initialLoadStarted = false;
+  let initialLoading = true;
+  const NOTICE_CACHE_KEY = "wallpaperhub:notice-cache-v1";
 
   const audio = $("#notification-audio");
   function readWallpaperSettings(){
@@ -216,7 +225,7 @@ document.addEventListener("DOMContentLoaded", () => {
       html: `
         <div class="card-side-indicator ${indicator}"></div>
         <div class="avatar-container">
-          <img src="${avatar}" class="avatar" loading="lazy" onerror="this.src='assets/images/user.png'">
+          <img src="${avatar}" class="avatar" loading="lazy" decoding="async" width="48" height="48" onerror="this.src='assets/images/user.png'">
           <span class="type-badge ${category==="like"?"like":category==="comment"?"comment-badge":"mention-badge"}">${badge}</span>
         </div>
         <div class="notif-body">
@@ -254,7 +263,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="card-side-indicator follow-indicator"></div>
         <button type="button" class="follow-avatar-button" data-profile-target="${targetAttr}" ${target ? "" : "disabled"} aria-label="فتح ملف ${userName}">
           <div class="avatar-container">
-            <img src="${avatar}" class="avatar" loading="lazy" onerror="this.src='assets/images/user.png'">
+            <img src="${avatar}" class="avatar" loading="lazy" decoding="async" width="48" height="48" onerror="this.src='assets/images/user.png'">
             <span class="type-badge follow-badge">＋</span>
           </div>
         </button>
@@ -412,7 +421,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const accent=supportTone==="blue"?"#3184f6":supportTone==="green"?"#16a36b":supportTone==="yellow"?"#e5ad22":supportTone==="orange"?"#e05b45":appeal?"#ef795c":"#5967ef";
     const avatarMarkup=(supportGroup&&!supportOwnerSide)||aiReply
       ?'<div class="avatar ai-support-avatar"><span class="material-icons">smart_toy</span></div>'
-      :'<img src="'+avatar+'" class="avatar" loading="lazy" onerror="this.src=\'assets/images/user.png\'">';
+      :'<img src="'+avatar+'" class="avatar" loading="lazy" decoding="async" width="48" height="48" onerror="this.src=\'assets/images/user.png\'">';
     return {
       category:"community",
       html:`
@@ -433,30 +442,42 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+  function scheduleRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; render(); });
+  }
+
+  function refreshDisplayCache() {
+    displayNotifications = collapseSupportNotifications(notifications).map(n => ({
+      ...n,
+      _category: typeCategory(n.type),
+      _search: searchable(n)
+    }));
+  }
+
   function render() {
     const feed = $("#userNotificationsFeed");
     const annFeed = $("#announcementsFeed");
     const empty = $("#empty-state");
+    const loadMore = $("#load-more-btn");
     const q = ($("#notification-search").value || "").trim().toLowerCase();
+    feed.setAttribute("aria-busy", "false");
 
-    feed.innerHTML = "";
-    annFeed.innerHTML = "";
-
-    let shown = 0;
-    const displayNotifications=collapseSupportNotifications(notifications);
     const filtered = displayNotifications.filter(n => {
-      const cat = typeCategory(n.type);
-      const okFilter = activeFilter === "all" || (activeFilter === "unread" ? isUnread(n) : cat === activeFilter);
-      return okFilter && (!q || searchable(n).includes(q));
+      const okFilter = activeFilter === "all" || (activeFilter === "unread" ? isUnread(n) : n._category === activeFilter);
+      return okFilter && (!q || n._search.includes(q));
     });
 
-    filtered.forEach(n => {
+    const frag = document.createDocumentFragment();
+    let shown = 0;
+    for (const n of filtered.slice(0, visibleLimit)) {
       const rendered = isFollowNotification(n)
         ? renderFollowNotification(n)
         : String(n.type || "").startsWith("community_")
           ? renderCommunityNotification(n)
           : renderNotificationCard(n);
-      if (!rendered) return;
+      if (!rendered) continue;
       const card = document.createElement("article");
       card.className = `notif-card ${isUnread(n) ? "unread" : ""} ${rendered.category === "community" ? "community-notification" : ""}`;
       card.dataset.notificationId = String(n.id || "");
@@ -470,10 +491,13 @@ document.addEventListener("DOMContentLoaded", () => {
       card.dataset.wallpaperId = String(n.wallpaperId || "");
       card.dataset.profileUid = notificationActorId(n);
       card.innerHTML = rendered.html;
-      feed.appendChild(card);
+      frag.appendChild(card);
       shown++;
-    });
+    }
+    if (!(initialLoading && !displayNotifications.length)) feed.replaceChildren(frag);
+    if (loadMore) loadMore.hidden = filtered.length <= visibleLimit;
 
+    const annFrag = document.createDocumentFragment();
     const showAnnouncements = activeFilter === "all" || activeFilter === "admin";
     if (showAnnouncements && !q) {
       announcements.forEach(ad => {
@@ -495,19 +519,19 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="broadcast-content">
             <h3 class="post-title">${escapeHTML(ad.title || "إعلان")}</h3>
             <p class="post-text">${escapeHTML(ad.content || "")}</p>
-            ${ad.image ? `<div class="post-media-container"><img src="${escapeHTML(ad.image)}" class="post-image" loading="lazy"></div>` : ""}
+            ${ad.image ? `<div class="post-media-container"><img src="${escapeHTML(ad.image)}" class="post-image" loading="lazy" decoding="async"></div>` : ""}
           </div>
           <div class="admin-actions">
             <button type="button" class="copy-announcement"><span class="material-icons">content_copy</span> نسخ النص</button>
           </div>`;
-        annFeed.appendChild(card);
+        annFrag.appendChild(card);
         shown++;
       });
     }
+    annFeed.replaceChildren(annFrag);
 
     updateUnread();
-    empty.hidden = shown !== 0;
-
+    empty.hidden = shown !== 0 || initialLoading;
     if (!shown) {
       $("#empty-title").textContent = q ? "لا توجد نتائج" : activeFilter === "unread" ? "أنت على اطلاع كامل" : "لا توجد إشعارات";
       $("#empty-text").textContent = q ? "جرّب كلمة أخرى أو امسح البحث." : "عندما يصلك شيء جديد، سيظهر هنا.";
@@ -515,22 +539,52 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateUnread() {
-    const count = collapseSupportNotifications(notifications).filter(isUnread).length;
+    const count = displayNotifications.filter(isUnread).length;
     $("#unread-count").textContent = String(count);
     $("#unread-tab-count").textContent = String(count);
     $("#header-summary").textContent = count ? `لديك ${count} إشعار غير مقروء` : "أنت على اطلاع بكل جديد";
   }
 
   async function getSession() {
+    if (cachedSession && Date.now() - cachedSessionAt < 30000) return cachedSession;
     const {data,error} = await supabase.auth.getSession();
     if (error) throw error;
-    return data?.session || null;
+    cachedSession = data?.session || null;
+    cachedSessionAt = Date.now();
+    return cachedSession;
+  }
+
+  function saveNoticeCache() {
+    try {
+      if (!currentUser?.id) return;
+      sessionStorage.setItem(NOTICE_CACHE_KEY, JSON.stringify({
+        userId: currentUser.id,
+        notifications: notifications.slice(0, 80),
+        announcements: announcements.slice(0, 10),
+        at: Date.now()
+      }));
+    } catch (_) {}
+  }
+
+  function restoreNoticeCache(userId) {
+    try {
+      const raw = sessionStorage.getItem(NOTICE_CACHE_KEY);
+      if (!raw) return false;
+      const cached = JSON.parse(raw);
+      if (!cached || cached.userId !== userId || Date.now() - cached.at > 10 * 60 * 1000) return false;
+      notifications = Array.isArray(cached.notifications) ? cached.notifications : [];
+      announcements = Array.isArray(cached.announcements) ? cached.announcements : [];
+      lastNotificationIds = new Set(notifications.map(n => String(n.id || "")).filter(Boolean));
+      refreshDisplayCache();
+      render();
+      return notifications.length > 0;
+    } catch (_) { return false; }
   }
 
   async function loadAnnouncements() {
     if(readWallpaperSettings().updatesNotify===false){
       announcements=[];
-      render();
+      scheduleRender();
       return true;
     }
     try {
@@ -539,7 +593,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const data = await r.json();
       announcements = Array.isArray(data) ? data : [];
       setConnection(true, "متصل ومزامن");
-      render();
+      saveNoticeCache();
+      scheduleRender();
       return true;
     } catch (e) {
       console.warn("ANNOUNCEMENTS ERROR:", e);
@@ -558,15 +613,18 @@ document.addEventListener("DOMContentLoaded", () => {
       if(readWallpaperSettings().notifications===false || readWallpaperSettings().notificationsEnabled===false){
         notifications=[];
         lastNotificationIds=new Set();
+        refreshDisplayCache();
         render();
         setConnection(false,"مركز الإشعارات متوقف من الإعدادات");
         return true;
       }
       const session=await getSession();
       currentUser=session?.user||null;
+      if (currentUser && !initialized && !notifications.length) restoreNoticeCache(currentUser.id);
       if(!currentUser){
         notifications=[];
         lastNotificationIds=new Set();
+        refreshDisplayCache();
         render();
         setConnection(false,"سجل الدخول لرؤية إشعاراتك");
         return true;
@@ -596,15 +654,18 @@ document.addEventListener("DOMContentLoaded", () => {
       notifications=next;
       lastNotificationIds=nextIds;
       initialized=true;
+      refreshDisplayCache();
+      saveNoticeCache();
       setConnection(true,"مزامنة مباشرة");
       render();
       return true;
     }catch(error){
       console.error("USER NOTIFICATIONS ERROR:",error);
       setConnection(false,"تعذر مزامنة الإشعارات");
-      if(!notifications.length) render();
+      if(!notifications.length){refreshDisplayCache();render();}
       return false;
     }finally{
+      if(initialLoading){initialLoading=false;scheduleRender();}
       notificationLoadInFlight=false;
       if(notificationLoadQueued){
         const queuedCheckNew=notificationLoadQueuedCheckNew;
@@ -614,40 +675,40 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
   }
-  async function markRead(card) {
+  function markRead(card) {
     const id = String(card?.dataset?.notificationId || "").trim();
-    if (!id || !card.classList.contains("unread")) return;
-    try {
-      const session = await getSession();
-      if (!session?.access_token) return;
-      const groupedSupport=card.dataset.notificationGroup==="support_thread";
-      const endpoint=groupedSupport
-        ?"/api/notifications/support/read"
-        :`/api/notifications/${encodeURIComponent(id)}/read`;
-      const headers={Authorization:`Bearer ${session.access_token}`};
-      const options={method:"PATCH",cache:"no-store",headers};
-      if(groupedSupport){
-        headers["Content-Type"]="application/json";
-        options.body=JSON.stringify(
-          card.dataset.supportGroupRole==="owner"&&card.dataset.conversationUserId
-            ?{conversationUserId:card.dataset.conversationUserId}:{}
-        );
-      }
-      const r=await fetch(endpoint,options);
-      if(!r.ok) throw new Error("READ_API");
-      if(groupedSupport){
-        const groupedIds=new Set(String(card.dataset.notificationIds||"").split(",").filter(Boolean));
-        notifications.filter(n=>groupedIds.has(String(n.id)))
-          .forEach(item=>{item.is_read=true;item.read=true;});
-      }else{
-        const item=notifications.find(n=>String(n.id)===id);
-        if(item){item.is_read=true;item.read=true;}
-      }
-      card.classList.remove("unread");
-      updateUnread();
-      render();
-      window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
-    } catch(e) { console.warn("MARK READ ERROR:",e); }
+    if (!id || !card.classList.contains("unread")) return Promise.resolve();
+    const groupedSupport=card.dataset.notificationGroup==="support_thread";
+    const groupedIds=new Set(String(card.dataset.notificationIds||"").split(",").filter(Boolean));
+    // Optimistic: update the UI now, sync in background (keepalive survives navigation).
+    notifications.forEach(item=>{
+      if(groupedSupport ? groupedIds.has(String(item.id)) : String(item.id)===id){item.is_read=true;item.read=true;}
+    });
+    refreshDisplayCache();
+    card.classList.remove("unread");
+    updateUnread();
+    saveNoticeCache();
+    window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
+    return (async () => {
+      try {
+        const session = await getSession();
+        if (!session?.access_token) return;
+        const endpoint=groupedSupport
+          ?"/api/notifications/support/read"
+          :`/api/notifications/${encodeURIComponent(id)}/read`;
+        const headers={Authorization:`Bearer ${session.access_token}`};
+        const options={method:"PATCH",cache:"no-store",headers,keepalive:true};
+        if(groupedSupport){
+          headers["Content-Type"]="application/json";
+          options.body=JSON.stringify(
+            card.dataset.supportGroupRole==="owner"&&card.dataset.conversationUserId
+              ?{conversationUserId:card.dataset.conversationUserId}:{}
+          );
+        }
+        const r=await fetch(endpoint,options);
+        if(!r.ok) throw new Error("READ_API");
+      } catch(e) { console.warn("MARK READ ERROR:",e); }
+    })();
   }
 
   async function markAllRead() {
@@ -656,23 +717,26 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!session?.access_token) return;
     const btn = $("#mark-all-btn");
     btn.disabled = true;
+    const previous = notifications.map(n=>({n,is_read:n.is_read,read:n.read}));
+    notifications.forEach(n=>{n.is_read=true;n.read=true;});
+    refreshDisplayCache();
+    render();
     try {
-      const r = await fetch("/api/section-badges/notice/read", {
-        method:"PATCH",cache:"no-store",
-        headers:{Authorization:`Bearer ${session.access_token}`}
-      });
+      const headers={Authorization:`Bearer ${session.access_token}`};
+      const [r, supportResponse] = await Promise.all([
+        fetch("/api/section-badges/notice/read",{method:"PATCH",cache:"no-store",headers}),
+        fetch("/api/notifications/support/read",{method:"PATCH",cache:"no-store",
+          headers:{...headers,"Content-Type":"application/json"},body:"{}"})
+      ]);
       if (!r.ok) throw new Error("READ_ALL_NOTICE_API");
-      const supportResponse=await fetch("/api/notifications/support/read",{
-        method:"PATCH",cache:"no-store",
-        headers:{Authorization:`Bearer ${session.access_token}`,"Content-Type":"application/json"},
-        body:"{}"
-      });
       if(!supportResponse.ok) throw new Error("READ_ALL_SUPPORT_NOTIFICATIONS");
-      notifications.forEach(n=>{n.is_read=true;n.read=true;});
-      render();
+      saveNoticeCache();
       window.dispatchEvent(new CustomEvent("wallpaperhub:notifications-updated"));
       showToast("✓ تم تحديد الإشعارات والإعلانات كمقروءة");
     } catch(e) {
+      previous.forEach(({n,is_read,read})=>{n.is_read=is_read;n.read=read;});
+      refreshDisplayCache();
+      render();
       console.error("MARK ALL READ ERROR:",e);
       showToast("تعذر تحديث الإشعارات");
     } finally { btn.disabled=false; }
@@ -713,14 +777,19 @@ document.addEventListener("DOMContentLoaded", () => {
     $$(".tab-btn").forEach(t=>t.classList.remove("active"));
     tab.classList.add("active");
     activeFilter=tab.dataset.filter;
-    render();
+    visibleLimit=60;
+    scheduleRender();
   }));
 
+  let searchTimer=null;
   $("#notification-search").addEventListener("input", () => {
     $("#clear-search").classList.toggle("visible", !!$("#notification-search").value);
-    render();
+    visibleLimit=60;
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(scheduleRender,120);
   });
-  $("#clear-search").addEventListener("click",()=>{ $("#notification-search").value=""; $("#clear-search").classList.remove("visible"); render(); });
+  $("#load-more-btn")?.addEventListener("click",()=>{visibleLimit+=60;scheduleRender();});
+  $("#clear-search").addEventListener("click",()=>{ $("#notification-search").value=""; $("#clear-search").classList.remove("visible"); visibleLimit=60; scheduleRender(); });
 
   $("#mark-all-btn").addEventListener("click",markAllRead);
   const refreshButton = $("#refresh-btn");
@@ -729,8 +798,9 @@ document.addEventListener("DOMContentLoaded", () => {
     refreshButton.disabled = true;
     refreshButton.setAttribute("aria-busy", "true");
     try {
-      const announcementsOk = await loadAnnouncements();
-      const notificationsOk = await loadUserNotifications({checkNew:false});
+      const [announcementsOk, notificationsOk] = await Promise.all([
+        loadAnnouncements(), loadUserNotifications({checkNew:false})
+      ]);
       showToast(announcementsOk && notificationsOk ? "تم تحديث الإشعارات" : "تعذر تحديث بعض الإشعارات");
     } catch (error) {
       console.error("MANUAL NOTICE REFRESH ERROR:", error);
@@ -748,7 +818,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const card = profileBtn.closest(".notif-card");
       const target = String(profileBtn.dataset.profileTarget || "").trim();
       if (target) {
-        await markRead(card);
+        void markRead(card);
         location.href = target;
       }
       return;
@@ -757,29 +827,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const communityBtn=e.target.closest(".community-open-btn");
     if (communityBtn) {
       const card=communityBtn.closest(".notif-card");
-      await markRead(card);
+      void markRead(card);
       location.href=communityBtn.dataset.communityTarget || "community.html";
       return;
     }
     const maintenanceBtn=e.target.closest(".notification-maintenance-btn");
     if(maintenanceBtn){
       const card=maintenanceBtn.closest(".notif-card");
-      await markRead(card);
+      void markRead(card);
       location.href=maintenanceBtn.dataset.maintenanceTarget||"/";
       return;
     }
     const wallpaperBtn=e.target.closest(".notification-wallpaper-btn");
     if (wallpaperBtn) {
       const card=wallpaperBtn.closest(".notif-card");
-      await markRead(card);
+      void markRead(card);
       const url=wallpaperUrl(wallpaperBtn.dataset.wallpaperId);
       if(url) location.href=url;
       return;
     }
     const readBtn=e.target.closest(".card-check-read");
-    if (readBtn) { e.stopPropagation(); await markRead(readBtn.closest(".notif-card")); return; }
+    if (readBtn) { e.stopPropagation(); void markRead(readBtn.closest(".notif-card")); scheduleRender(); return; }
     const card=e.target.closest("#userNotificationsFeed .notif-card");
-    if(card && e.target.closest(".notif-body")) await markRead(card);
+    if(card && e.target.closest(".notif-body")) void markRead(card);
 
     const copy=e.target.closest(".copy-announcement");
     if(copy) {
@@ -863,20 +933,33 @@ document.addEventListener("DOMContentLoaded", () => {
     setupRealtime();
   });
 
-  // Auth + initial load
-  loadAnnouncements();
+  // Auth + initial load (single pass; onAuthStateChange INITIAL_SESSION is deduped)
+  initialLoadStarted=true;
+  void loadAnnouncements();
   getSession().then(async session=>{
     currentUser=session?.user||null;
+    authUserId=currentUser?.id||null;
+    if(currentUser) restoreNoticeCache(currentUser.id);
     await loadUserNotifications({checkNew:false});
     setupRealtime();
     updateSettingUI();
   }).catch(e=>console.error("NOTICE AUTH ERROR:",e));
 
-  supabase.auth.onAuthStateChange(async (_event,session)=>{
+  supabase.auth.onAuthStateChange(async (event,session)=>{
+    const nextUserId=session?.user?.id||null;
+    cachedSession=session||null;
+    cachedSessionAt=Date.now();
+    if(event==="INITIAL_SESSION" && initialLoadStarted) return;
+    if(nextUserId===authUserId && event!=="SIGNED_OUT") return;
+    authUserId=nextUserId;
     currentUser=session?.user||null;
     initialized=false;
+    notifications=[]; announcements=[];
+    refreshDisplayCache();
+    try{sessionStorage.removeItem(NOTICE_CACHE_KEY);}catch(_){}
     if(realtimeChannel) supabase.removeChannel(realtimeChannel);
     clearInterval(refreshTimer);
+    void loadAnnouncements();
     await loadUserNotifications({checkNew:false});
     setupRealtime();
   });
