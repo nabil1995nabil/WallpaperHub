@@ -88,6 +88,7 @@ html{
 }
 
 body{
+    padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px));
     width: 100%;
     max-width: 100%;
     min-width: 0;
@@ -124,12 +125,15 @@ button:focus-visible{
 }
 
 /* =========================================================
-   HEADER — fixed at the top, never hides on scroll
+   HEADER — truly fixed, independent of page scroll up/down
 ========================================================= */
 
 .header{
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
+    transform: none;
     z-index: 1000;
     width: 100%;
     height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
