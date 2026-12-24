@@ -2,7 +2,7 @@
 // Load Sidebar HTML
 // ======================
 
-fetch("sidebar.html?v=20261224-platform-icons-3",{cache:"no-cache"})
+fetch("sidebar.html?v=20261224-ios-pwa-1",{cache:"no-cache"})
 .then(response => response.text())
 .then(data => {
 
@@ -16,7 +16,7 @@ fetch("sidebar.html?v=20261224-platform-icons-3",{cache:"no-cache"})
         (function(){
           var btn = container.querySelector(".drawer-app-icons");
           if(!btn) return;
-          if(window.WallpaperHubAndroid || window.Android || window.AndroidBridge){ btn.remove(); return; }
+          if(window.WallpaperHubAndroid || window.Android || window.AndroidBridge || window.navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)){ btn.remove(); return; }
           if(navigator.getInstalledRelatedApps){
             navigator.getInstalledRelatedApps().then(function(apps){
               if(apps && apps.length) btn.remove();
