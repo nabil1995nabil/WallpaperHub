@@ -438,7 +438,7 @@ function readSession() { try { const s = JSON.parse(localStorage.getItem(SESSION
 
 /* ---------- config ---------- */
 function designConfig() {
-  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(appSpec), dockApps: dockApps().map(appSpec), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetStyle: d.widgetStyle || 'glass', widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
+  return { format: 'wallpaperhub-theme', version: 3, tool: d.tool, palette: d.palette, preset: d.preset, title: d.title || 'تصميم جديد', subtitle: d.subtitle, glow: d.glow, dim: d.dim, bgBlur: d.bgBlur, bgSaturation: d.bgSaturation, clock: d.clock, clockStyle: d.clockStyle, clockFormat: d.clockFormat, clockSize: d.clockSize, clockColor: d.clockColor, showDate: d.showDate, showStatusBar: d.showStatusBar, screenMode: d.screenMode, iconShape: d.iconShape, iconScale: d.iconScale, showIconLabels: d.showIconLabels, apps: selectedApps().map(appSpec), dockApps: dockApps().map(appSpec), widgets: d.widgets.slice(0, 6), widgetShape: d.widgetShape, widgetStyle: d.widgetStyle || 'glass', widgetScale: d.widgetScale, widgetCity: d.widgetCity, widgetNote: d.widgetNote, clockX: d.clockX, clockY: d.clockY, appsX: d.appsX, appsY: d.appsY, subtitleX: d.subtitleX, subtitleY: d.subtitleY, backgroundUrl: bg.url || null, maker3d: (window.WHMaker3D && window.WHMaker3D.getConfig()) || d.maker3d || null, customPalette: d.palette === 'custom' ? d.customPalette : null };
 }
 const defaultConfigKey = (() => { const c = designConfig(); delete c.tool; delete c.screenMode; return JSON.stringify(c); })();
 function hasCurrentWork() { if (bg.image || bg.file || S.savedDraftId || S.publishedId) return true; const c = designConfig(); delete c.tool; delete c.screenMode; return JSON.stringify(c) !== defaultConfigKey; }
@@ -463,6 +463,7 @@ function sanitize(c, title) {
   o.dockApps = Array.isArray(c.dockApps) ? [...new Set(c.dockApps.map(a => typeof a === 'string' ? a : a && a.key).filter(k => appByKey[k]))].slice(0, 4) : DEFAULT_DOCK.slice();
   o.widgets = Array.isArray(c.widgets) ? [...new Set(c.widgets.filter(id => widgetIds.has(id)))].slice(0, 6) : (o.tool === 'widget' ? ['chrome', 'weather', 'calendar'] : []);
   o.widgetShape = ['rounded', 'square', 'glass'].includes(c.widgetShape) ? c.widgetShape : 'rounded'; o.widgetStyle = ['glass','dark','light','neon','color'].includes(c.widgetStyle) ? c.widgetStyle : 'glass'; o.widgetScale = clamp(Number(c.widgetScale) || 100, 80, 120);
+  o.maker3d = c.maker3d && typeof c.maker3d.shape === 'string' ? c.maker3d : null;
   o.widgetCity = widgetCities[c.widgetCity] ? c.widgetCity : 'casablanca'; o.widgetNote = String(c.widgetNote || '').slice(0, 80);
   const num = (v, dflt) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : dflt);
   o.clockX = num(c.clockX, 540); o.clockY = num(c.clockY, 400); o.appsX = num(c.appsX, 540); o.appsY = num(c.appsY, 600); o.subtitleX = num(c.subtitleX, 540); o.subtitleY = num(c.subtitleY, 1560);
@@ -941,7 +942,8 @@ async function applyItem(item, o = {}) {
   d = { ...defaults(), ...sanitize(c, item.title || c.title) }; clearBackground();
   if (c.backgroundUrl) { try { const u = new URL(String(c.backgroundUrl)); if (u.protocol === 'https:') await setRemoteBackground(u.href); } catch (_e) { /* invalid url */ } }
   hist.stack = []; hist.i = -1; syncUI(); refreshPresetThumbs(); render(); pushHist(true); saveSession();
-  openEditor(TOOL_TAB[d.tool] || 'look', { keepMode: true });
+  openEditor(c.maker3d ? 'maker3d' : (TOOL_TAB[d.tool] || 'look'), { keepMode: true });
+  if (c.maker3d && window.WHMaker3D) setTimeout(() => window.WHMaker3D.applyConfig(c.maker3d), 80);
   toast(o.asCopy ? 'تم استيراد نسخة مستقلة من الثيم — احفظها أو انشرها باسمك' : 'تم فتح المسودة في المحرر');
   return true;
 }
@@ -959,6 +961,7 @@ function renderGallery() {
     if (it.image_url) { const im = el('img'); im.src = it.image_url; im.alt = it.title || 'تصميم من المجتمع'; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; link.appendChild(im); } else { const ph = el('span', 'sx-card-ph'); ph.appendChild(ico('palette')); link.appendChild(ph); }
     const cap = el('span', 'sx-card-cap'); cap.append(el('b', '', it.title || 'تصميم من المجتمع'), el('small', '', (c.screenMode === 'lock' ? 'شاشة القفل' : c.screenMode === 'home' ? 'الشاشة الرئيسية' : toolLabels[c.tool || it.category] || 'تصميم') + ' · ' + new Date(it.created_at).toLocaleDateString('ar-MA'))); link.appendChild(cap);
     if (c.themeUrl) link.appendChild(el('span', 'sx-card-pack', 'حزمة'));
+    if (c.maker3d) link.appendChild(el('span', 'sx-card-pack', 'متحرك'));
     const use = el('button', 'sx-card-use'); use.type = 'button'; use.setAttribute('aria-label', 'استيراد نسخة من ' + (it.title || 'الثيم')); use.appendChild(ico('wand')); use.addEventListener('click', () => applyItem(it, { asCopy: true }));
     card.append(link, use); target.appendChild(card);
   });
@@ -1538,6 +1541,6 @@ if (d.widgets.includes('weather')) refreshWeather(true);
 let lastStamp = '';
 setInterval(() => { if (document.hidden) return; const n = new Date(), st = d.clockStyle === 'analog' ? n.getSeconds() + ':' + n.getMinutes() : n.getMinutes() + ':' + n.getHours(); const full = st + d.clockStyle; if (full !== lastStamp) { lastStamp = full; scheduleRender(); } }, 1000);
 if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: true });
-window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render };
+window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render, openPublish: openPublishModal };
 initSupabase();
 })();

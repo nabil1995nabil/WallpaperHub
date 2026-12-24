@@ -42,7 +42,7 @@
     text("#creationPreset",presets[c.preset]||"تصميم مخصص");
     text("#creationPaletteName",palette.name);
     $("#creationBadges").replaceChildren();
-    [categoryInfo(data),palette.name,c.preset?presets[c.preset]||"نمط مخصص":"نمط مخصص"].filter(Boolean).forEach(label=>{const b=document.createElement("span");b.className="creation-badge";b.textContent=label;$("#creationBadges").appendChild(b)});
+    [categoryInfo(data),palette.name,c.maker3d?"خلفية متحركة":(c.preset?presets[c.preset]||"نمط مخصص":"نمط مخصص")].filter(Boolean).forEach(label=>{const b=document.createElement("span");b.className="creation-badge";b.textContent=label;$("#creationBadges").appendChild(b)});
     $("#creationColors").replaceChildren();
     palette.colors.forEach(color=>{const swatch=document.createElement("span");swatch.className="creation-color-swatch";swatch.style.background=color;swatch.title=color;swatch.setAttribute("aria-label",color);$("#creationColors").appendChild(swatch)});
     themeUrl=safeUrl(c.themeUrl);
@@ -94,6 +94,11 @@
   function cleanWallpaperUrl(){const c=(item&&item.config)||{};return safeUrl(item&&item.wallpaper_url)||safeUrl(c.cleanWallpaperUrl)||safeUrl(c.backgroundUrl)||""}
   function authToken(){try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.includes("auth-token")){const v=JSON.parse(localStorage.getItem(k)||"{}");if(v&&v.access_token)return v.access_token;if(v&&v.currentSession&&v.currentSession.access_token)return v.currentSession.access_token}}}catch(_e){}return ""}
   $("#activateTheme").addEventListener("click",()=>{
+    const maker=item&&item.config&&item.config.maker3d;
+    if(maker&&window.WallpaperHubAndroid&&typeof window.WallpaperHubAndroid.setLiveWallpaper==="function"){
+      try{window.WallpaperHubAndroid.setLiveWallpaper(JSON.stringify(maker));toast("جارٍ تفعيل الخلفية الحية المتحركة…");return}catch(_e){}
+    }
+    if(maker)toast("هذا تصميم متحرك: افتحه في الاستوديو ليتحرك وتنزّل فيديوه، أو حدّث التطبيق للخلفية الحية");
     const url=cleanWallpaperUrl()||safeUrl(item&&item.image_url);
     if(!url){toast("الخلفية النظيفة غير متاحة لهذا التيم");return}
     if(!cleanWallpaperUrl())toast("تنبيه: هذا التيم قديم، قد تحتوي الصورة على ساعة وأيقونات");
