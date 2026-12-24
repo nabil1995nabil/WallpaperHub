@@ -201,5 +201,7 @@ body.dark .menu-btn.has-unread::after{border-color:#141726}
 .drawer-app-platform.is-ios .drawer-app-icon{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.28)}
 .drawer-app-icons[hidden]{display:none!important}
 .drawer-menu a.drawer-app-platform{min-height:0;margin:0;padding:0;gap:6px;border:0;border-radius:13px;background:none}
-.drawer-menu a.drawer-app-platform.is-android:hover,.drawer-menu a.drawer-app-platform.is-android:focus-visible{background:none;color:inherit;transform:none}
-.drawer-menu a.drawer-app-platform.is-android:hover .drawer-app-icon,.drawer-menu a.drawer-app-platform.is-android:focus-visible .drawer-app-icon{background:linear-gradient(135deg,#4338ca,#6d28d9 55%,#a21caf)}
+.drawer-menu a.drawer-app-platform.is-android:hover,.drawer-menu a.drawer-app-platform.is-android:focus-visible,.drawer-menu a.drawer-app-platform.is-ios:hover,.drawer-menu a.drawer-app-platform.is-ios:focus-visible{background:none;color:inherit;transform:none}
+.drawer-menu a.drawer-app-platform.is-android:hover .drawer-app-icon,.drawer-menu a.drawer-app-platform.is-android:focus-visible .drawer-app-icon,.drawer-menu a.drawer-app-platform.is-ios:hover .drawer-app-icon,.drawer-menu a.drawer-app-platform.is-ios:focus-visible .drawer-app-icon{background:linear-gradient(135deg,#4338ca,#6d28d9 55%,#a21caf)}
+
+.drawer-app-platform.is-ios:active .drawer-app-icon{transform:scale(.96)}

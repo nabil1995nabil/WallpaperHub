@@ -28,5 +28,16 @@
       "id": "com.wallpaperhub.app"
     }
   ],
-  "prefer_related_applications": false
+  "prefer_related_applications": false,
+  "id": "/home.html",
+  "description": "خلفيات هاتف عالية الجودة، استوديو تصميم ومجتمع WallpaperHub",
+  "categories": [
+    "entertainment",
+    "personalization",
+    "photo"
+  ],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ]
 }
