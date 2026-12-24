@@ -104,7 +104,7 @@ const widgetById = Object.fromEntries(widgetCatalog.map(w => [w.id, w]));
 const widgetIds = new Set(widgetCatalog.map(w => w.id));
 const widgetCities = { casablanca: { name: 'الدار البيضاء', lat: 33.5731, lon: -7.5898 }, rabat: { name: 'الرباط', lat: 34.0209, lon: -6.8416 }, marrakech: { name: 'مراكش', lat: 31.6295, lon: -7.9811 }, fes: { name: 'فاس', lat: 34.0331, lon: -5.0003 }, tangier: { name: 'طنجة', lat: 35.7595, lon: -5.834 }, agadir: { name: 'أكادير', lat: 30.4278, lon: -9.5981 }, 'beni-mellal': { name: 'بني ملال', lat: 32.3373, lon: -6.3498 }, oujda: { name: 'وجدة', lat: 34.6814, lon: -1.9086 } };
 // Each editor tab maps to the legacy "tool" (stored as category) and the best preview mode.
-const TABS = { look: { tool: 'theme', mode: 'home' }, bg: { tool: 'wallpaper', mode: 'wallpaper' }, screen: { tool: 'lock', mode: 'lock' }, icons: { tool: 'icons', mode: 'home' }, widgets: { tool: 'widget', mode: 'home' }, export: { tool: null, mode: null } };
+const TABS = { look: { tool: 'theme', mode: 'home' }, bg: { tool: 'wallpaper', mode: 'wallpaper' }, screen: { tool: 'lock', mode: 'lock' }, icons: { tool: 'icons', mode: 'home' }, widgets: { tool: 'widget', mode: 'home' }, maker3d: { tool: 'wallpaper', mode: 'wallpaper' }, export: { tool: null, mode: null } };
 const TOOL_TAB = { theme: 'look', wallpaper: 'bg', lock: 'screen', icons: 'icons', widget: 'widgets' };
 const baseLooks = [
   { id: 'lock-moon', mode: 'lock', name: 'قمر هادئ', sub: 'قفل · ساعة عقارب ذهبية', palette: 'mono', preset: 'dots', glow: 42, clockStyle: 'analog', clockColor: 'gold', clockSize: 125, iconShape: 'rounded', widgets: [], widgetShape: 'glass', subtitle: 'ليلة هادئة' },

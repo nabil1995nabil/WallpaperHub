@@ -15,10 +15,11 @@ gtag('config', 'G-YE6V0P7R13');
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="studio.css?v=20261222-no-aihelp-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="studio.css?v=20261224-maker3d-1"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 
 <script defer src="/theme.js?v=20261122-page-palettes" data-wh-global-theme-script="1"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <link rel="canonical" href="https://wallpaperhub-morocco.vercel.app/studio">
 <meta property="og:url" content="https://wallpaperhub-morocco.vercel.app/studio">
 
@@ -102,6 +103,7 @@ gtag('config', 'G-YE6V0P7R13');
     <a class="sx-starter sx-s-photo" href="photo-editor.html?mode=photo"><span class="sx-st-ico"><svg><use href="#i-image"/></svg></span><span class="sx-st-copy"><small>PHOTO EDITOR</small><b>محرر الصور</b><span>فلاتر ونصوص وملصقات ورسم وإطارات.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></a>
     <a class="sx-starter sx-s-video" href="photo-editor.html?mode=video"><span class="sx-st-ico"><svg><use href="#i-video"/></svg></span><span class="sx-st-copy"><small>VIDEO EDITOR</small><b>محرر الفيديو</b><span>قص وتقسيم وسرعة وصوت وانتقالات وتصدير.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></a>
     <button class="sx-starter sx-s-theme" id="startDesign2" type="button"><span class="sx-st-ico"><svg><use href="#i-phone"/></svg></span><span class="sx-st-copy"><small>PHONE CUSTOMIZER</small><b>تخصيص شاشة الهاتف</b><span>خلفية وساعة وأيقونات وودجات بمعاينة حيّة.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></button>
+    <button class="sx-starter sx-s-theme" id="startMaker3d" type="button"><span class="sx-st-ico"><svg><use href="#i-sparkle"/></svg></span><span class="sx-st-copy"><small>3D WALLPAPER MAKER</small><b>اصنع خلفية 3D بنفسك</b><span>23 نوعاً: شجرة ومجرة وبحر ومدينة وقلب وبرق وزخرفة إسلامية وأكثر — ألوانك وحركتك وتصديرك.</span></span><span class="sx-st-go"><svg class="sx-fwd"><use href="#i-arrow"/></svg></span></button>
   </div>
 </section>
 
@@ -189,6 +191,7 @@ gtag('config', 'G-YE6V0P7R13');
     <nav class="sx-rail" id="toolRail" role="tablist" aria-label="أدوات التصميم">
       <button type="button" role="tab" data-tab="look"><svg><use href="#i-sparkle"/></svg><span>القوالب</span></button>
       <button type="button" role="tab" data-tab="bg"><svg><use href="#i-image"/></svg><span>الخلفية</span></button>
+      <button type="button" role="tab" data-tab="maker3d"><svg><use href="#i-sparkle"/></svg><span>صانع 3D</span></button>
       <button type="button" role="tab" data-tab="screen"><svg><use href="#i-lock"/></svg><span>الشاشة</span></button>
       <button type="button" role="tab" data-tab="icons"><svg><use href="#i-apps"/></svg><span>الأيقونات</span></button>
       <button type="button" role="tab" data-tab="widgets"><svg><use href="#i-widgets"/></svg><span>الودجات</span></button>
@@ -229,6 +232,64 @@ gtag('config', 'G-YE6V0P7R13');
         <div class="sx-field" id="satField" hidden><label class="sx-lab" for="bgSaturation">تشبع الألوان <output id="bgSaturationValue">100%</output></label><input class="sx-range" id="bgSaturation" type="range" min="0" max="200" value="100"></div>
         <div class="sx-field"><label class="sx-lab" for="glowStrength">شدة الإضاءة <output id="glowValue">65%</output></label><input class="sx-range" id="glowStrength" type="range" min="0" max="100" value="65"></div>
         <div class="sx-field" id="dimField" hidden><label class="sx-lab" for="dimStrength">تعتيم الصورة <output id="dimValue">0%</output></label><input class="sx-range" id="dimStrength" type="range" min="0" max="70" value="0"></div>
+      </div>
+
+      <div class="sx-pane" data-pane="maker3d" role="tabpanel" hidden>
+        <div class="sx-field"><div class="sx-lab">اصنع خلفيتك برمجياً <small>اسحب المعاينة للتدوير</small></div>
+          <div class="m3-preview"><canvas id="m3Canvas" width="360" height="640" aria-label="معاينة خلفية ثلاثية الأبعاد، اسحب للتدوير"></canvas></div>
+        </div>
+        <div class="sx-field"><div class="sx-lab">الشكل</div>
+          <div class="m3-shapes" id="m3Shapes" role="group" aria-label="شكل الخلفية">
+            <button type="button" data-shape="tree" class="is-on">شجرة مضيئة</button>
+            <button type="button" data-shape="galaxy">مجرة حلزونية</button>
+            <button type="button" data-shape="planet">كوكب وحلقة</button>
+            <button type="button" data-shape="crystal">بلورات</button>
+            <button type="button" data-shape="waves">موجات ضوئية</button>
+            <button type="button" data-shape="aurora">شفق قطبي</button>
+            <button type="button" data-shape="mountains">جبال وقمر</button>
+            <button type="button" data-shape="ocean">بحر وغروب</button>
+            <button type="button" data-shape="city">مدينة نيون</button>
+            <button type="button" data-shape="heart">قلب مضيء</button>
+            <button type="button" data-shape="flower">زهرة</button>
+            <button type="button" data-shape="mandala">ماندالا</button>
+            <button type="button" data-shape="tunnel">نفق ضوئي</button>
+            <button type="button" data-shape="helix">حلزون DNA</button>
+            <button type="button" data-shape="nebula">سديم</button>
+            <button type="button" data-shape="dunes">كثبان رملية</button>
+            <button type="button" data-shape="forest">غابة وقمر</button>
+            <button type="button" data-shape="islamic">زخرفة إسلامية</button>
+            <button type="button" data-shape="bubbles">فقاعات</button>
+            <button type="button" data-shape="lightning">برق ومطر</button>
+            <button type="button" data-shape="torus">عقدة 3D</button>
+            <button type="button" data-shape="volcano">بركان</button>
+            <button type="button" data-shape="butterfly">فراشة</button>
+          </div>
+        </div>
+        <div class="sx-field"><div class="sx-lab">ألوانك</div>
+          <div class="sx-colors m3-colors">
+            <label>الخلفية<input type="color" id="m3Bg" value="#06231f"></label>
+            <label>الأساسي<input type="color" id="m3Main" value="#1d7a3a"></label>
+            <label>الإضاءة<input type="color" id="m3Accent" value="#ffd34d"></label>
+            <label>الزينة<input type="color" id="m3Accent2" value="#e63946"></label>
+          </div>
+          <button class="sx-mini-btn" id="m3Random" type="button">مزيج ألوان عشوائي</button>
+        </div>
+        <div class="sx-field"><label class="sx-lab" for="m3Density">الكثافة <output id="m3DensityValue">70%</output></label><input class="sx-range" id="m3Density" type="range" min="10" max="100" value="70"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Twist">الالتفاف والحلزون <output id="m3TwistValue">65%</output></label><input class="sx-range" id="m3Twist" type="range" min="0" max="100" value="65"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Glow">التوهج <output id="m3GlowValue">70%</output></label><input class="sx-range" id="m3Glow" type="range" min="0" max="100" value="70"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Snow">الثلج والنجوم <output id="m3SnowValue">60%</output></label><input class="sx-range" id="m3Snow" type="range" min="0" max="100" value="60"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Size">حجم الشكل <output id="m3SizeValue">100%</output></label><input class="sx-range" id="m3Size" type="range" min="60" max="135" value="100"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Zoom">القرب <output id="m3ZoomValue">100%</output></label><input class="sx-range" id="m3Zoom" type="range" min="60" max="150" value="100"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Speed">سرعة الحركة <output id="m3SpeedValue">35%</output></label><input class="sx-range" id="m3Speed" type="range" min="0" max="100" value="35"></div>
+        <div class="sx-field"><label class="sx-lab" for="m3Growth">النمو والبناء</label><input class="sx-range" id="m3Growth" type="range" min="0" max="100" value="100">
+          <div class="sx-row" style="gap:8px"><button class="sx-mini-btn" id="m3Replay" type="button" style="flex:1">أعد تشغيل النمو</button><button class="sx-mini-btn" id="m3Motion" type="button" aria-pressed="true" style="flex:1">إيقاف الحركة</button></div>
+        </div>
+        <div class="sx-field"><label class="sx-lab" for="m3ExportSize">دقة التصدير</label>
+          <select class="sx-in" id="m3ExportSize"><option value="1080" selected>1080 × 1920</option><option value="1440">1440 × 2560</option><option value="720">720 × 1280</option></select>
+        </div>
+        <button class="sx-bigbtn" id="m3Export" type="button"><svg><use href="#i-download"/></svg><span><b>تنزيل الخلفية</b><small>PNG جاهزة لهاتفك</small></span></button>
+        <button class="sx-bigbtn" id="m3UseBg" type="button"><svg><use href="#i-image"/></svg><span><b>استعملها كخلفية للثيم</b><small>ثم عدّل الساعة والأيقونات فوقها وشاركها</small></span></button>
+        <div class="sx-note"><svg><use href="#i-info"/></svg><p>كل شكل يُبنى بالكود داخل متصفحك لحظة بلحظة: غيّر الألوان والكثافة والحركة حتى تصبح الخلفية لك وحدك.</p></div>
       </div>
 
       <div class="sx-pane" data-pane="screen" role="tabpanel" hidden>
@@ -304,7 +365,8 @@ gtag('config', 'G-YE6V0P7R13');
 <div class="sx-toast" id="studioToast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px;text-align:center">يحتاج الاستوديو إلى تفعيل JavaScript.</p></noscript>
 
-<script src="studio.js?v=20261222-themes-batch1-2"></script>
+<script src="studio.js?v=20261224-maker3d-1"></script>
+<script type="module" src="studio-3d.js?v=20261224-maker3d-2"></script>
 <script defer src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script type="module" src="/points-activity.js?v=20261120-rewards" data-wh-points-activity="1"></script>
 <script defer src="/settings-runtime.js?v=20261122-functional-v1" data-wh-settings-runtime="1"></script>
