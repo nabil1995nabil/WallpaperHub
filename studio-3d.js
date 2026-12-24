@@ -607,6 +607,80 @@ async function useAsBackground() {
     toast('أصبحت خلفيتك البرمجية خلفية الثيم — عدّل الساعة والأيقونات فوقها');
   } catch (_e) { toast('تعذر تطبيقها على الثيم، نزّلها كصورة بدل ذلك'); }
 }
+
+/* ---- animated publish / live wallpaper ---- */
+function getConfig() {
+  if (!state.shape) return null;
+  const { shape, bg, main, accent, accent2, density, size, twist, glow, snow, speed, zoom, motion } = state;
+  return { format: 'wallpaperhub-maker3d', version: 1, shape, bg, main, accent, accent2, density, size, twist, glow, snow, speed, zoom, motion, rotY, rotX };
+}
+function applyConfig(cfg) {
+  if (!cfg || !PRESETS[cfg.shape]) return false;
+  init(); userChose = true; chosenShape = cfg.shape;
+  Object.assign(state, PRESETS[cfg.shape], cfg, { growth: 0, growing: true, motion: cfg.motion !== false });
+  if (Number.isFinite(cfg.rotY)) rotY = cfg.rotY;
+  if (Number.isFinite(cfg.rotX)) rotX = cfg.rotX;
+  syncControls();
+  [['m3Density',state.density],['m3Twist',state.twist],['m3Glow',state.glow],['m3Snow',state.snow],['m3Size',state.size],['m3Zoom',state.zoom],['m3Speed',state.speed]].forEach(([id,v])=>{const n=$('#'+id);if(n)n.value=v;const o=$('#'+id+'Value');if(o)o.textContent=v+'%';});
+  showPhone(true); rebuild();
+  return true;
+}
+let recording = false;
+async function recordVideo() {
+  if (!state.shape) { toast('اختر قالباً أولاً ليظهر في شاشة الهاتف'); return null; }
+  if (recording) { toast('جارٍ تسجيل الفيديو المتحرك…'); return null; }
+  init();
+  const canvas = renderer.domElement;
+  if (!canvas.captureStream || typeof MediaRecorder === 'undefined') { toast('متصفحك لا يدعم تسجيل الفيديو، جرّب من التطبيق أو Chrome'); return null; }
+  const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (_e) { return false; } });
+  if (!mime) { toast('متصفحك لا يدعم تسجيل الفيديو'); return null; }
+  recording = true;
+  const prevPR = renderer.getPixelRatio(), keepGrowth = state.growth, keepGrowing = state.growing, keepMotion = state.motion;
+  state.growth = 0; state.growing = true; state.motion = true; applyGrowth();
+  renderer.setPixelRatio(1); renderer.setSize(720, 1280, false);
+  toast('جارٍ تسجيل خلفيتك المتحركة 6 ثوانٍ… لا تغلق الصفحة');
+  try {
+    const stream = canvas.captureStream(30);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(res => { rec.onstop = res; });
+    rec.start(250);
+    await new Promise(r => setTimeout(r, 6000));
+    rec.stop(); await done;
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    return { blob: new Blob(chunks, { type: mime.split(';')[0] }), ext };
+  } finally {
+    recording = false;
+    renderer.setPixelRatio(prevPR); renderer.setSize(360, 640, false);
+    state.growth = keepGrowth; state.growing = keepGrowing; state.motion = keepMotion; applyGrowth();
+  }
+}
+async function downloadVideo() {
+  const out = await recordVideo(); if (!out) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(out.blob);
+  a.download = `wallpaperhub-live-${state.shape}.${out.ext}`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('نُزّل الفيديو المتحرك — عيّنه كخلفية من المعرض إن دعم هاتفك خلفية الفيديو');
+}
+async function publishAnimated() {
+  if (!state.shape) return toast('اختر قالباً أولاً ليظهر في شاشة الهاتف');
+  await useAsBackground();
+  await new Promise(r => setTimeout(r, 1000)); // let the theme background finish loading
+  if (window.WHStudio && window.WHStudio.openPublish) window.WHStudio.openPublish();
+  else toast('استعملها كخلفية للثيم ثم اضغط نشر التصميم');
+}
+async function activateLive() {
+  if (!state.shape) return toast('اختر قالباً أولاً ليظهر في شاشة الهاتف');
+  const cfg = getConfig();
+  const bridge = window.WallpaperHubAndroid;
+  if (bridge && typeof bridge.setLiveWallpaper === 'function') {
+    try { bridge.setLiveWallpaper(JSON.stringify(cfg)); toast('جارٍ تفعيل الخلفية الحية…'); return; } catch (_e) { /* fall through to video */ }
+  }
+  toast('الخلفية الحية داخل التطبيق تحتاج تحديثه — نُنزّل لك الفيديو المتحرك الآن');
+  await downloadVideo();
+}
+window.WHMaker3D = { getConfig, applyConfig, recordVideo, hasDesign: () => !!state.shape };
+
 function syncControls() {
   const set = (id, v) => { const n = $('#' + id); if (n) n.value = v; };
   set('m3Bg', state.bg); set('m3Main', state.main); set('m3Accent', state.accent); set('m3Accent2', state.accent2);
@@ -650,6 +724,9 @@ function bind() {
   });
   const exp = $('#m3Export'); if (exp) exp.addEventListener('click', exportPNG);
   const use = $('#m3UseBg'); if (use) use.addEventListener('click', useAsBackground);
+  const pub = $('#m3Publish'); if (pub) pub.addEventListener('click', publishAnimated);
+  const vid = $('#m3Video'); if (vid) vid.addEventListener('click', downloadVideo);
+  const live = $('#m3Live'); if (live) live.addEventListener('click', activateLive);
   $$('#toolRail button').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.tab === 'maker3d') { showPhone(true); setTimeout(init, 30); }
     else showPhone(false);
