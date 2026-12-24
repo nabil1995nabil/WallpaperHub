@@ -457,11 +457,15 @@ input,select,textarea{font-weight:300}
 /* AI help launcher removed from studio */
 .wh-ai-help-launcher,#whAiHelpLauncher{display:none!important}
 
-/* Procedural 3D wallpaper maker */
-.m3-preview{display:grid;place-items:center}
-.m3-preview canvas{width:min(238px,72vw);aspect-ratio:9/16;height:auto;border-radius:26px;border:1px solid var(--sx-line);touch-action:none;cursor:grab;background:#06231f}
-.m3-preview canvas:active{cursor:grabbing}
-.m3-shapes{display:flex;flex-wrap:wrap;gap:7px}
-.m3-shapes button{flex:1 1 30%;padding:9px 6px;border:1px solid var(--sx-line);border-radius:12px;background:var(--sx-surface2);color:var(--sx-text);font:inherit;font-size:12px;font-weight:800;cursor:pointer}
-.m3-shapes button.is-on{background:var(--sx-brand);border-color:var(--sx-brand);color:#fff}
+/* Procedural 3D wallpaper maker: square templates, 2 horizontal rows.
+   The maker canvas sits inside the phone frame, black and empty until
+   the user taps a template; then the wallpaper fills the phone screen. */
+#m3Canvas{position:absolute;inset:clamp(4px,1.4cqh,9px);width:calc(100% - 2*clamp(4px,1.4cqh,9px));height:calc(100% - 2*clamp(4px,1.4cqh,9px));background:#000;touch-action:none;cursor:grab;z-index:2}
+#m3Canvas:active{cursor:grabbing}
+#m3Canvas[hidden]{display:none}
+.sx-phone::after{z-index:3}
+.m3-shapes{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,88px);grid-auto-columns:88px;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.m3-shapes button{position:relative;width:88px;height:88px;padding:0;border:1px solid var(--sx-line);border-radius:14px;background-color:#000;background-size:cover;background-position:center;color:#fff;font:inherit;font-size:11px;font-weight:800;cursor:pointer;overflow:hidden;scroll-snap-align:start}
+.m3-shapes button span{position:absolute;inset-inline:0;bottom:0;padding:14px 4px 5px;background:linear-gradient(transparent,rgba(0,0,0,.78));text-align:center;line-height:1.25}
+.m3-shapes button.is-on{border-color:var(--sx-brand);box-shadow:0 0 0 2px var(--sx-brand)}
 .m3-colors{grid-template-columns:repeat(4,1fr)}
