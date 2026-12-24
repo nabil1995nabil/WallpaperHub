@@ -1,6 +1,6 @@
 import { supabase } from "./supabase.js";
 const $=id=>document.getElementById(id);
-let currentMonth="",currentBook=null,spreadIndex=0,spreads=[],loadSequence=0,turning=false;
+let currentMonth="",currentBook=null,spreadIndex=0,spreads=[],flatPages=[],loadSequence=0,turning=false;
 const monthNow=()=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Casablanca",year:"numeric",month:"2-digit"}).formatToParts(new Date());return parts.find(x=>x.type==="year").value+"-"+parts.find(x=>x.type==="month").value;};
 function esc(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
 function fmtDate(value){if(!value)return"";const d=new Date(value);if(Number.isNaN(d.getTime()))return"";return new Intl.DateTimeFormat("ar-MA",{day:"numeric",month:"short",timeZone:"Africa/Casablanca"}).format(d);}
@@ -19,10 +19,37 @@ function createSpreads(book){const pages=[coverPage(book),'<section class="mb-pa
  const count=(book.wallpapers||[]).length;
  if(count===0)pages.push(wallpapersPage(book,0));else for(let o=0;o<count;o+=4)pages.push(wallpapersPage(book,o));
  pages.push(communityPage(book),milestonesPage(book),finalPage(book));
- const list=[];for(let i=0;i<pages.length;i+=2)list.push({right:pages[i],left:pages[i+1]||finalPage(book)});return list;
+ flatPages=pages;const list=[];for(let i=0;i<pages.length;i+=2)list.push({right:pages[i],left:pages[i+1]||finalPage(book)});return list;
 }
+function pageAt(i){return flatPages[i]||spreads[Math.floor(i/2)]?.[i%2?"left":"right"]||"";}
 function renderSpread(){const spread=spreads[spreadIndex];if(!spread)return;$("mbSpread").innerHTML=(spread.right||"")+(spread.left||"");$("mbBack").disabled=spreadIndex===0;$("mbForward").disabled=spreadIndex===spreads.length-1;$("mbPageCount").textContent=(spreadIndex+1)+" / "+spreads.length;$("mbProgress").style.width=((spreadIndex+1)/spreads.length*100)+"%";}
-function turn(delta){if(turning)return;const next=spreadIndex+delta;if(next<0||next>=spreads.length)return;turning=true;const node=$("mbSpread");node.classList.remove("turn-next","turn-prev");void node.offsetWidth;node.classList.add(delta>0?"turn-next":"turn-prev");window.setTimeout(()=>{spreadIndex=next;renderSpread();node.classList.remove("turn-next","turn-prev");turning=false;},260);}
+function makeLeaf(delta){
+ const cur=spreadIndex*2,next=(spreadIndex+delta)*2;
+ const underRight=delta>0?pageAt(cur):pageAt(next);
+ const underLeft=delta>0?pageAt(next+1):pageAt(cur+1);
+ $("mbSpread").innerHTML=underRight+underLeft;
+ const leaf=document.createElement("div");leaf.className="mb-leaf "+(delta>0?"next":"prev");
+ const front=delta>0?pageAt(cur+1):pageAt(cur);
+ const back=delta>0?pageAt(next):pageAt(next+1);
+ leaf.innerHTML='<div class="mb-leaf-face">'+front+'<div class="mb-leaf-shade"></div></div><div class="mb-leaf-face mb-leaf-back">'+back+'<div class="mb-leaf-shade"></div></div>';
+ $("mbBook").appendChild(leaf);return leaf;
+}
+function setLeaf(leaf,delta,progress){
+ const angle=(delta>0?1:-1)*progress*180;
+ leaf.style.transform="rotateY("+angle+"deg)";
+ const shade=Math.sin(progress*Math.PI);
+ leaf.querySelectorAll(".mb-leaf-shade").forEach(s=>s.style.opacity=shade*.9);
+ leaf.style.filter="drop-shadow("+(delta>0?-1:1)*(8+shade*22)+"px 8px "+(10+shade*18)+"px rgba(60,42,18,.28))";
+}
+function finishLeaf(leaf,delta,complete){
+ leaf.style.transition="transform .55s cubic-bezier(.25,.7,.25,1),filter .55s";
+ setLeaf(leaf,delta,complete?1:0);
+ window.setTimeout(()=>{leaf.remove();if(complete)spreadIndex+=delta;renderSpread();turning=false;$("mbBook").classList.remove("dragging");},560);
+}
+function turn(delta){
+ if(turning)return;const next=spreadIndex+delta;if(next<0||next>=spreads.length)return;
+ turning=true;const leaf=makeLeaf(delta);setLeaf(leaf,delta,0);requestAnimationFrame(()=>finishLeaf(leaf,delta,true));
+}
 async function loadBook(month){const seq=++loadSequence;const minMonth=monthShift(monthNow(),-36);if(month<minMonth)month=minMonth;if(month>monthNow())month=monthNow();currentMonth=month;$("mbRetry").hidden=true;$("mbPrint").disabled=true;$("mbShare").disabled=true;$("mbMonth").value=month;$("mbMonth").min=monthShift(monthNow(),-36);$("mbMonth").max=monthNow();$("mbPrevious").disabled=month<=monthShift(monthNow(),-36);$("mbNext").disabled=month>=monthNow();$("mbLogin").hidden=true;$("mbBookArea").hidden=true;showStatus("يتم تجهيز صفحات "+month+"…");
  try{
   const {data,error}=await supabase.auth.getSession();if(seq!==loadSequence)return;if(error)throw error;const token=data?.session?.access_token;
@@ -41,4 +68,30 @@ $("mbShare").addEventListener("click",async()=>{const text="كتاب إنجاز�
 window.addEventListener("afterprint",()=>{const target=$("mbPrintBook");target.hidden=true;target.innerHTML="";});
 document.addEventListener("keydown",event=>{if($("mbBookArea").hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||""))return;if(event.key==="ArrowLeft")turn(1);if(event.key==="ArrowRight")turn(-1);});
 loadBook(monthNow());
-let touchX=null;$("mbBook").addEventListener("touchstart",e=>{touchX=e.touches[0].clientX;},{passive:true});$("mbBook").addEventListener("touchend",e=>{if(touchX===null)return;const dx=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(dx)>55)turn(dx>0?1:-1);},{passive:true});
+let drag=null;
+const bookEl=$("mbBook");
+bookEl.addEventListener("pointerdown",e=>{
+ if(turning||e.target.closest("a,button,input"))return;
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId,delta:0,leaf:null,progress:0};
+ bookEl.setPointerCapture?.(e.pointerId);
+});
+bookEl.addEventListener("pointermove",e=>{
+ if(!drag||e.pointerId!==drag.id)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.delta){
+   if(Math.abs(dx)<8||Math.abs(dx)<Math.abs(dy))return;
+   drag.delta=dx>0?1:-1; // Arabic book: drag right = next page
+   if(spreadIndex+drag.delta<0||spreadIndex+drag.delta>=spreads.length){drag=null;return;}
+   turning=true;drag.leaf=makeLeaf(drag.delta);bookEl.classList.add("dragging");
+ }
+ e.preventDefault();
+ drag.progress=Math.max(0,Math.min(1,Math.abs(dx)/(bookEl.clientWidth*.72)));
+ setLeaf(drag.leaf,drag.delta,drag.progress);
+},{passive:false});
+function endDrag(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ const d=drag;drag=null;
+ if(d.leaf)finishLeaf(d.leaf,d.delta,d.progress>.28);
+}
+bookEl.addEventListener("pointerup",endDrag);
+bookEl.addEventListener("pointercancel",endDrag);
