@@ -2,7 +2,7 @@
 // Load Sidebar HTML
 // ======================
 
-fetch("sidebar.html?v=20261224-platform-icons-2",{cache:"no-cache"})
+fetch("sidebar.html?v=20261224-platform-icons-3",{cache:"no-cache"})
 .then(response => response.text())
 .then(data => {
 

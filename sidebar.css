@@ -190,13 +190,16 @@ body.dark .menu-btn.has-unread::after{border-color:#141726}
   .drawer-overlay,.side-drawer,.drawer-menu a,.menu-btn span,.drawer-close{transition:none!important}
 }
 
-/* app download button — small Android + iPhone icons side by side */
-.drawer-app-icons{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;padding:4px 0}
-.drawer-app-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;text-decoration:none}
+/* app download — small Android + iPhone icons side by side, label under each */
+.drawer-app-icons{display:flex;align-items:flex-start;justify-content:center;gap:18px;margin-top:8px;padding:4px 0}
+.drawer-app-platform{display:flex;flex-direction:column;align-items:center;gap:6px;width:108px;text-decoration:none}
+.drawer-app-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px}
 .drawer-app-icon svg{width:24px;height:24px;display:block}
-.drawer-app-icon.is-android{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#8df0b3;box-shadow:0 6px 16px rgba(124,58,237,.28)}
-.drawer-app-icon.is-android:active{transform:scale(.96)}
-.drawer-app-icon.is-ios{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.28)}
+.drawer-app-label{font-size:11.5px;line-height:1.35;font-weight:600;color:var(--drawer-ink);text-align:center}
+.drawer-app-platform.is-android .drawer-app-icon{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#8df0b3;box-shadow:0 6px 16px rgba(124,58,237,.28)}
+.drawer-app-platform.is-android:active .drawer-app-icon{transform:scale(.96)}
+.drawer-app-platform.is-ios .drawer-app-icon{background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#fff;box-shadow:0 6px 16px rgba(124,58,237,.28)}
 .drawer-app-icons[hidden]{display:none!important}
-.drawer-menu a.drawer-app-icon{min-height:44px;margin:0;padding:0;gap:0;border:0;border-radius:13px}
-.drawer-menu a.drawer-app-icon.is-android:hover,.drawer-menu a.drawer-app-icon.is-android:focus-visible{background:linear-gradient(135deg,#4338ca,#6d28d9 55%,#a21caf);color:#8df0b3;transform:none}
+.drawer-menu a.drawer-app-platform{min-height:0;margin:0;padding:0;gap:6px;border:0;border-radius:13px;background:none}
+.drawer-menu a.drawer-app-platform.is-android:hover,.drawer-menu a.drawer-app-platform.is-android:focus-visible{background:none;color:inherit;transform:none}
+.drawer-menu a.drawer-app-platform.is-android:hover .drawer-app-icon,.drawer-menu a.drawer-app-platform.is-android:focus-visible .drawer-app-icon{background:linear-gradient(135deg,#4338ca,#6d28d9 55%,#a21caf)}
