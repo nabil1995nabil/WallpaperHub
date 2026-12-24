@@ -459,7 +459,7 @@ function rebuild() {
   group = new THREE.Group(); scene.add(group);
   garland = null; star = null; waveMesh = null; ringMesh = null;
   ({ tree: buildTree, galaxy: buildGalaxy, planet: buildPlanet, crystal: buildCrystal, waves: buildWaves, aurora: buildAurora, mountains: buildMountains, ocean: buildOcean, city: buildCity, heart: buildHeart, flower: buildFlower, mandala: buildMandala, tunnel: buildTunnel, helix: buildHelix, nebula: buildNebula, dunes: buildDunes, forest: buildForest, islamic: buildIslamic, bubbles: buildBubbles, lightning: buildLightning, torus: buildTorus, volcano: buildVolcano, butterfly: buildButterfly })[state.shape](group);
-  if (scene.background) scene.background.dispose();
+  if (scene.background && scene.background.isTexture) scene.background.dispose();
   scene.background = bgTexture();
   buildSnow(); applyGrowth(); applyScale();
 }
@@ -543,15 +543,20 @@ async function makeThumbs() {
   state.density = 34; state.growth = 1; state.growing = false; rotY = 0.4; rotX = 0.08;
   renderer.setPixelRatio(1); renderer.setSize(176, 176, false);
   camera.aspect = 1; camera.updateProjectionMatrix();
+  try {
   for (const b of $$('#m3Shapes button')) {
-    if (userChose) break; // user already chose: stop, their wallpaper wins
-    state.shape = b.dataset.shape; Object.assign(state, PRESETS[state.shape]);
-    rebuild(); applyGrowth(); if (group) { group.rotation.y = rotY; group.rotation.x = rotX; }
-    renderer.render(scene, camera);
-    try { b.style.backgroundImage = `url(${renderer.domElement.toDataURL('image/jpeg', 0.72)})`; } catch (_e) { /* label stays */ }
+    if (userChose) break;
+    const preset = PRESETS[b.dataset.shape];
+    if (preset) b.style.backgroundImage = `linear-gradient(160deg, ${preset.main}, ${preset.bg} 55%, ${preset.accent})`;
+    try {
+      state.shape = b.dataset.shape; Object.assign(state, preset);
+      rebuild(); applyGrowth(); if (group) { group.rotation.y = rotY; group.rotation.x = rotX; }
+      renderer.render(scene, camera);
+      b.style.backgroundImage = `url(${renderer.domElement.toDataURL('image/jpeg', 0.72)})`;
+    } catch (_e) { /* coloured gradient fallback stays, never black */ }
     await new Promise(r => requestAnimationFrame(r));
   }
-  makingThumbs = false;
+  } finally { makingThumbs = false; }
   if (userChose && chosenShape) { // restore the user's pick, not the thumbnail state
     state.shape = chosenShape; Object.assign(state, PRESETS[chosenShape]);
     state.density = keep.density; state.growth = 0; state.growing = true; syncControls();
@@ -563,7 +568,7 @@ async function makeThumbs() {
   else { // back to black and empty until the user chooses
     disposeGroup(); group = null;
     if (snowPts) { scene.remove(snowPts); snowPts = null; }
-    if (scene.background) scene.background.dispose();
+    if (scene.background && scene.background.isTexture) scene.background.dispose();
     scene.background = new THREE.Color('#000000');
     renderer.render(scene, camera);
   }
@@ -651,7 +656,6 @@ function bind() {
   }));
   const starter = $('#startMaker3d');
   if (starter) starter.addEventListener('click', () => { if (window.WHStudio) window.WHStudio.openEditor('maker3d'); showPhone(true); setTimeout(init, 60); });
-  // wrap template labels so the wallpaper thumbnail shows behind the name
-  $$('#m3Shapes button').forEach(b => { b.innerHTML = `<span>${b.textContent}</span>`; });
+  $$('#m3Shapes button').forEach(b => { const pr = PRESETS[b.dataset.shape]; if (pr) b.style.backgroundImage = `linear-gradient(160deg, ${pr.main}, ${pr.bg} 55%, ${pr.accent})`; b.innerHTML = `<span>${b.textContent}</span>`; });
 }
 bind(); syncControls();
