@@ -21,7 +21,25 @@ const PRESETS = {
   galaxy: { bg: '#070418', main: '#7c3aed', accent: '#38bdf8', accent2: '#f472b6' },
   planet: { bg: '#0a1026', main: '#5d35b6', accent: '#f2c14e', accent2: '#38bdf8' },
   crystal:{ bg: '#0b1220', main: '#22d3ee', accent: '#a78bfa', accent2: '#f472b6' },
-  waves:  { bg: '#04121f', main: '#0ea5e9', accent: '#22d3ee', accent2: '#a78bfa' }
+  waves:  { bg: '#04121f', main: '#0ea5e9', accent: '#22d3ee', accent2: '#a78bfa' },
+  aurora: { bg: '#03140f', main: '#10b981', accent: '#6ee7b7', accent2: '#818cf8' },
+  mountains:{ bg: '#101a33', main: '#334155', accent: '#fbbf24', accent2: '#e2e8f0' },
+  ocean:  { bg: '#082f49', main: '#0284c7', accent: '#fbbf24', accent2: '#fb7185' },
+  city:   { bg: '#0b0620', main: '#312e81', accent: '#22d3ee', accent2: '#f472b6' },
+  heart:  { bg: '#1f0714', main: '#e11d48', accent: '#fb7185', accent2: '#fbbf24' },
+  flower: { bg: '#160a24', main: '#c026d3', accent: '#f9a8d4', accent2: '#fde68a' },
+  mandala:{ bg: '#170b2e', main: '#7c3aed', accent: '#f59e0b', accent2: '#ec4899' },
+  tunnel: { bg: '#050510', main: '#4338ca', accent: '#22d3ee', accent2: '#e879f9' },
+  helix:  { bg: '#04141f', main: '#0891b2', accent: '#34d399', accent2: '#f472b6' },
+  nebula: { bg: '#0a0618', main: '#6d28d9', accent: '#38bdf8', accent2: '#fb7185' },
+  dunes:  { bg: '#2a1408', main: '#d97706', accent: '#fde68a', accent2: '#ea580c' },
+  forest: { bg: '#071a12', main: '#166534', accent: '#fef3c7', accent2: '#4ade80' },
+  islamic:{ bg: '#06231f', main: '#0f766e', accent: '#d4af37', accent2: '#f5e6b8' },
+  bubbles:{ bg: '#082f3a', main: '#22d3ee', accent: '#a5f3fc', accent2: '#f0abfc' },
+  lightning:{ bg: '#0a0f24', main: '#475569', accent: '#fde047', accent2: '#93c5fd' },
+  torus:  { bg: '#12071f', main: '#9333ea', accent: '#f0abfc', accent2: '#38bdf8' },
+  volcano:{ bg: '#1c0a06', main: '#57534e', accent: '#f97316', accent2: '#fbbf24' },
+  butterfly:{ bg: '#10102e', main: '#7c3aed', accent: '#f472b6', accent2: '#38bdf8' }
 };
 
 let renderer, scene, camera, group, snowPts, garland, foliage, star, waveMesh, ringMesh;
@@ -218,6 +236,211 @@ function buildWaves(g) {
   foliage = waveMesh; g.add(waveMesh);
   star = starMesh(state.accent); star.position.set(0, 3.1, -1); g.add(star);
 }
+
+/* ---- extra wallpaper types: every kind the user can build ---- */
+const C = h => new THREE.Color(h);
+function scatter(rows, size, additive = true, opacity = 0.95) {
+  const pos = [], col = [];
+  const cA = C(state.main), cB = C(state.accent), cC = C(state.accent2);
+  rows.forEach(r => { pos.push(r[0], r[1], r[2]); const t = clamp(r[3] ?? 0.5, 0, 1);
+    const c = cA.clone().lerp(cB, clamp(t * 1.5, 0, 1)).lerp(cC, clamp((t - 0.62) * 1.7, 0, 0.8));
+    c.offsetHSL(0, 0, rr(-0.04, 0.10)); col.push(c.r, c.g, c.b); });
+  return points(pos, col, size, additive, opacity);
+}
+function glowDisc(color, scale, x, y, z = -1.2, opacity = 0.95) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.scale.setScalar(scale); s.position.set(x, y, z); s.userData.grow = true; return s;
+}
+function solid(geo, color, x = 0, y = 0, z = 0, opts = {}) {
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.12, flatShading: !!opts.flat, emissive: opts.emissive || '#000000', emissiveIntensity: opts.ei || 0, transparent: !!opts.alpha, opacity: opts.alpha ?? 1 }));
+  m.position.set(x, y, z); if (opts.rx) m.rotation.x = opts.rx; if (opts.ry) m.rotation.y = opts.ry; if (opts.rz) m.rotation.z = opts.rz;
+  m.userData.grow = true; return m;
+}
+const N = k => Math.round(900 + state.density * k);
+function buildAurora(g) {
+  const rows = [], bands = 4;
+  for (let i = 0; i < N(55); i++) { const b = i % bands, x = rr(-3.8, 3.8);
+    const y = 2.9 - b * 0.75 + Math.sin(x * 1.1 + b * 1.7 + state.twist / 18) * 0.55 + rr(-0.5, 0.15);
+    rows.push([x, y, -1 + b * 0.35, b / bands]); }
+  foliage = scatter(rows, 0.085); g.add(foliage);
+  for (let i = 0; i < 7; i++) g.add(solid(new THREE.ConeGeometry(rr(1.1, 1.9), rr(1.6, 2.9), 5), C(state.bg).lerp(C('#000'), 0.25).getHex(), -3.4 + i * 1.15, -3.1, rr(-0.6, 0.4), { flat: true }));
+  g.add(glowDisc(state.accent, 1.6, 2.3, 3.4)); star = starMesh(state.accent); star.position.set(-2.5, 3.5, 0); g.add(star);
+}
+function ridge(g, yBase, h, color, z) {
+  const shape = new THREE.Shape(); shape.moveTo(-4.4, -4.6);
+  for (let x = -4.4; x <= 4.4; x += 0.55) shape.lineTo(x, yBase + Math.abs(Math.sin(x * 1.7 + z * 3)) * h + rr(0, 0.35));
+  shape.lineTo(4.4, -4.6); shape.closePath();
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color }));
+  m.position.z = z; m.userData.grow = true; g.add(m);
+}
+function buildMountains(g) {
+  g.add(glowDisc(state.accent, 2.5, 1.7, 2.7));
+  const moon = solid(new THREE.CircleGeometry(0.62, 40), state.accent, 1.7, 2.7, -0.9, { emissive: state.accent, ei: 0.7 }); g.add(moon);
+  ridge(g, -0.4, 2.1, C(state.main).lerp(C(state.bg), 0.45).getHex(), -1.4);
+  ridge(g, -1.7, 1.9, C(state.main).lerp(C('#000'), 0.25).getHex(), -0.5);
+  ridge(g, -3.0, 1.6, C(state.main).lerp(C('#000'), 0.55).getHex(), 0.4);
+  const rows = []; for (let i = 0; i < N(16); i++) { const x = rr(-3.8, 3.8); rows.push([x, -1.6 + Math.abs(Math.sin(x * 1.7 - 1.5)) * 1.9 + rr(-0.15, 0.2), -0.3, 1]); }
+  foliage = scatter(rows, 0.07); g.add(foliage);
+  star = starMesh(state.accent2); star.position.set(-2.6, 3.4, 0); g.add(star);
+}
+function buildOcean(g) {
+  g.add(glowDisc(state.accent, 3.2, 0, 1.5));
+  g.add(solid(new THREE.CircleGeometry(0.95, 48), state.accent, 0, 1.5, -1.1, { emissive: state.accent, ei: 0.8 }));
+  const rows = [];
+  for (let i = 0; i < N(60); i++) { const x = rr(-3.9, 3.9), y = rr(-4.4, 0.4);
+    rows.push([x, y, Math.sin(x * 2 + y * 3 + state.twist / 15) * 0.22, clamp((y + 4.4) / 4.8, 0, 1)]); }
+  for (let i = 0; i < N(14); i++) rows.push([rr(-0.55, 0.55), rr(-4.2, 0.3), 0.35, 1]); // sun reflection
+  foliage = scatter(rows, 0.08); g.add(foliage);
+  star = starMesh(state.accent2); star.position.set(2.7, 3.5, 0); g.add(star);
+}
+function buildCity(g) {
+  g.add(glowDisc(state.accent2, 2.2, -2.2, 3.2));
+  const wins = [];
+  for (let i = 0; i < 46; i++) { const w = rr(0.42, 0.85), h = rr(1.2, 5.6), x = rr(-3.7, 3.7), z = rr(-1.3, 0.7);
+    g.add(solid(new THREE.BoxGeometry(w, h, w), C(state.main).offsetHSL(0, 0, rr(-0.06, 0.1)).getHex(), x, -3.4 + h / 2, z));
+    const wn = Math.round(h * state.density / 16);
+    for (let j = 0; j < wn; j++) wins.push([x + rr(-w / 3, w / 3), rr(-3.2, -3.4 + h - 0.2), z + w / 2 + 0.03, rnd()]); }
+  foliage = scatter(wins, 0.065); g.add(foliage);
+  star = starMesh(state.accent); star.position.set(2.6, 3.6, 0); g.add(star);
+}
+function buildHeart(g) {
+  const rows = [];
+  for (let i = 0; i < N(70); i++) { const t = rnd() * Math.PI * 2, fill = Math.sqrt(rnd());
+    const hx = 16 * Math.pow(Math.sin(t), 3), hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    rows.push([hx * 0.185 * fill, hy * 0.185 * fill + 0.25, rr(-0.55, 0.55) * (1 - fill * 0.6), fill]); }
+  foliage = scatter(rows, 0.085); g.add(foliage);
+  const ring = []; for (let i = 0; i < N(10); i++) { const a = rnd() * Math.PI * 2; ring.push([Math.cos(a) * 3.1, Math.sin(a) * 3.6, -0.8, rnd()]); }
+  garland = scatter(ring, 0.07); g.add(garland);
+  star = starMesh(state.accent2); star.position.set(0, 3.55, 0); g.add(star);
+}
+function buildFlower(g) {
+  const rows = [], petals = 5 + Math.round(state.twist / 22);
+  for (let i = 0; i < N(65); i++) { const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 0.6) * 2.9 * (0.45 + 0.55 * Math.abs(Math.sin(a * petals / 2)));
+    rows.push([Math.cos(a) * r, Math.sin(a) * r + 0.35, rr(-0.4, 0.4), r / 2.9]); }
+  foliage = scatter(rows, 0.085); g.add(foliage);
+  g.add(glowDisc(state.accent2, 1.7, 0, 0.35, 0.3));
+  g.add(solid(new THREE.SphereGeometry(0.42, 24, 18), state.accent2, 0, 0.35, 0.25, { emissive: state.accent2, ei: 0.45 }));
+  g.add(solid(new THREE.CylinderGeometry(0.07, 0.1, 3.4, 8), '#2f7a3d', 0, -2.6, -0.4, { rz: 0.08 }));
+  star = starMesh(state.accent); star.position.set(2.6, 3.5, 0); g.add(star);
+}
+function buildMandala(g) {
+  const rows = [], sym = 8 + Math.round(state.twist / 14);
+  for (let i = 0; i < N(60); i++) { const ring = Math.floor(rnd() * 7), r = 0.45 + ring * 0.46;
+    const a = (Math.floor(rnd() * sym * (ring + 2)) / (sym * (ring + 2))) * Math.PI * 2 + ring * 0.22;
+    rows.push([Math.cos(a) * r, Math.sin(a) * r + 0.2, rr(-0.25, 0.25), ring / 6]); }
+  foliage = scatter(rows, 0.08); g.add(foliage);
+  g.add(glowDisc(state.accent, 1.5, 0, 0.2, 0.2));
+  star = starMesh(state.accent); star.position.set(0, 0.2, 0.4); star.scale.setScalar(1.15); g.add(star);
+}
+function buildTunnel(g) {
+  const rows = [], rings = 26;
+  for (let i = 0; i < N(60); i++) { const k = Math.floor(rnd() * rings), t = k / rings;
+    const a = rnd() * Math.PI * 2, r = 0.35 + t * 3.1;
+    rows.push([Math.cos(a) * r, Math.sin(a) * r * 1.25, -3.4 + t * 4.6, t]); }
+  foliage = scatter(rows, 0.08); g.add(foliage);
+  g.add(glowDisc(state.accent, 1.9, 0, 0, -3.2));
+  star = starMesh(state.accent2); star.position.set(0, 0, -2.9); g.add(star);
+}
+function buildHelix(g) {
+  const rows = [], turns = 2 + state.twist / 16;
+  for (let i = 0; i < N(55); i++) { const t = rnd(), a = t * Math.PI * 2 * turns, y = -3.6 + t * 7.2;
+    const s = i % 2 ? 1 : -1; rows.push([Math.cos(a) * 1.35 * s, y, Math.sin(a) * 1.35 * s, t]);
+    if (i % 9 === 0) { const u = rnd() * 2 - 1; rows.push([Math.cos(a) * 1.35 * u, y, Math.sin(a) * 1.35 * u, 0.55]); } }
+  foliage = scatter(rows, 0.09); g.add(foliage);
+  star = starMesh(state.accent); star.position.set(0, 4.05, 0); g.add(star);
+}
+function buildNebula(g) {
+  const rows = [], centers = Array.from({ length: 7 }, () => [rr(-2.6, 2.6), rr(-3.2, 3.4), rr(-1, 0.4)]);
+  for (let i = 0; i < N(70); i++) { const c = centers[i % centers.length], spread = Math.pow(rnd(), 1.6) * 1.7;
+    rows.push([c[0] + rr(-1, 1) * spread, c[1] + rr(-1, 1) * spread, c[2] + rr(-0.4, 0.4), rnd()]); }
+  foliage = scatter(rows, 0.11, true, 0.8); g.add(foliage);
+  centers.forEach((c, i) => g.add(glowDisc([state.main, state.accent, state.accent2][i % 3], rr(1.6, 2.8), c[0], c[1], c[2] - 0.3, 0.55)));
+  star = starMesh(state.accent); star.position.set(2.5, 3.6, 0); g.add(star);
+}
+function buildDunes(g) {
+  g.add(glowDisc(state.accent, 3.0, -1.6, 2.4));
+  g.add(solid(new THREE.CircleGeometry(0.8, 44), state.accent, -1.6, 2.4, -1.1, { emissive: state.accent, ei: 0.75 }));
+  const rows = [];
+  for (let i = 0; i < N(60); i++) { const x = rr(-4, 4), y = rr(-4.5, 0.6);
+    rows.push([x, y + Math.sin(x * 0.9 + y * 1.6 + state.twist / 20) * 0.38, rr(-0.5, 0.6), clamp((y + 4.5) / 5.1, 0, 1)]); }
+  foliage = scatter(rows, 0.085, false, 0.96); g.add(foliage);
+  star = starMesh(state.accent2); star.position.set(2.7, 3.6, 0); g.add(star);
+}
+function buildForest(g) {
+  g.add(glowDisc(state.accent, 2.4, 1.9, 3.0));
+  g.add(solid(new THREE.CircleGeometry(0.58, 40), state.accent, 1.9, 3.0, -1.0, { emissive: state.accent, ei: 0.7 }));
+  const tips = [];
+  for (let i = 0; i < 30; i++) { const x = rr(-3.9, 3.9), h = rr(1.4, 3.6), z = rr(-1.2, 0.9);
+    g.add(solid(new THREE.ConeGeometry(h * 0.30, h, 8), C(state.main).offsetHSL(0, 0, rr(-0.07, 0.09)).getHex(), x, -3.7 + h / 2, z, { flat: true }));
+    g.add(solid(new THREE.CylinderGeometry(0.06, 0.09, 0.5, 6), '#4a3220', x, -3.85, z));
+    tips.push([x, -3.7 + h + 0.08, z, rnd()]); }
+  const rows = tips.concat(Array.from({ length: N(12) }, () => [rr(-3.9, 3.9), rr(-4.4, -3.2), rr(-0.5, 1), rnd()]));
+  foliage = scatter(rows, 0.075); g.add(foliage); g.add(ground(C(state.main).lerp(C('#fff'), 0.35).getHex(), -4.05, 4.4));
+  star = starMesh(state.accent); star.position.set(-2.7, 3.6, 0); g.add(star);
+}
+function buildIslamic(g) {
+  const rows = [], step = 0.62;
+  for (let gx = -3.4; gx <= 3.4; gx += step) for (let gy = -4.3; gy <= 4.3; gy += step) {
+    const d = Math.hypot(gx, gy - 0.1);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + (Math.round((gx + gy) / step) % 2) * Math.PI / 8;
+      rows.push([gx + Math.cos(a) * 0.20, gy + Math.sin(a) * 0.20, rr(-0.15, 0.15), clamp(d / 4.6, 0, 1)]); }
+    rows.push([gx, gy, 0.1, 0.85]);
+  }
+  foliage = scatter(rows.slice(0, N(90)), 0.075); g.add(foliage);
+  g.add(glowDisc(state.accent, 2.0, 0, 0.1, 0.1, 0.8));
+  star = starMesh(state.accent); star.scale.setScalar(1.5); star.position.set(0, 0.1, 0.45); g.add(star);
+}
+function buildBubbles(g) {
+  const rows = [];
+  for (let i = 0; i < 42; i++) { const r = rr(0.16, 0.72), x = rr(-3.4, 3.4), y = rr(-4.1, 4.1), z = rr(-1.1, 0.9);
+    g.add(solid(new THREE.SphereGeometry(r, 26, 20), [state.main, state.accent, state.accent2][i % 3], x, y, z, { alpha: 0.34, emissive: state.main, ei: 0.25 }));
+    rows.push([x - r * 0.35, y + r * 0.4, z + r * 0.8, rnd()]); }
+  for (let i = 0; i < N(18); i++) rows.push([rr(-3.8, 3.8), rr(-4.4, 4.4), rr(-1, 1), rnd()]);
+  foliage = scatter(rows, 0.07); g.add(foliage);
+  star = starMesh(state.accent); star.position.set(2.6, 3.7, 0); g.add(star);
+}
+function buildLightning(g) {
+  for (let i = 0; i < 9; i++) g.add(solid(new THREE.SphereGeometry(rr(0.7, 1.25), 20, 14), C(state.main).offsetHSL(0, 0, rr(-0.05, 0.08)).getHex(), -3.4 + i * 0.85, 3.55 + rr(-0.25, 0.35), rr(-0.7, 0.2)));
+  const rows = []; let x = rr(-0.6, 0.6);
+  for (let y = 3.3; y > -3.4; y -= 0.16) { x += rr(-0.34, 0.34) + (0 - x) * 0.05;
+    for (let j = 0; j < 26; j++) rows.push([x + rr(-0.09, 0.09), y + rr(-0.08, 0.08), rr(-0.1, 0.25), 0.95]);
+    if (rnd() < 0.16) { let bx = x, by = y; const dir = rnd() < 0.5 ? -1 : 1;
+      for (let k = 0; k < 9; k++) { bx += dir * rr(0.12, 0.3); by -= rr(0.1, 0.26); rows.push([bx, by, 0.1, 0.8]); } } }
+  foliage = scatter(rows, 0.085); g.add(foliage);
+  const rain = Array.from({ length: N(20) }, () => [rr(-3.9, 3.9), rr(-4.4, 3.2), rr(-0.8, 0.8), 0.35]);
+  garland = scatter(rain, 0.055, true, 0.75); g.add(garland);
+  g.add(glowDisc(state.accent, 2.6, 0, 0.4, -0.7, 0.65));
+  star = starMesh(state.accent); star.position.set(2.8, 2.2, 0); g.add(star);
+}
+function buildTorus(g) {
+  const knot = solid(new THREE.TorusKnotGeometry(1.55, 0.46, 180, 28, 2, 3), state.main, 0, 0.25, 0, { emissive: state.main, ei: 0.30 });
+  knot.material.metalness = 0.45; knot.material.roughness = 0.28; g.add(knot); foliage = knot;
+  const rows = Array.from({ length: N(22) }, () => { const a = rnd() * Math.PI * 2, r = rr(2.3, 3.4);
+    return [Math.cos(a) * r, Math.sin(a) * r * 1.2 + 0.25, rr(-0.9, 0.9), rnd()]; });
+  garland = scatter(rows, 0.075); g.add(garland);
+  star = starMesh(state.accent); star.position.set(0, 3.75, 0); g.add(star);
+}
+function buildVolcano(g) {
+  g.add(solid(new THREE.ConeGeometry(2.7, 3.9, 9), state.main, 0, -2.15, -0.3, { flat: true }));
+  g.add(solid(new THREE.CylinderGeometry(0.62, 0.95, 0.55, 9), state.accent, 0, -0.28, -0.3, { emissive: state.accent, ei: 0.85, flat: true }));
+  const rows = [];
+  for (let i = 0; i < N(55); i++) { const t = Math.pow(rnd(), 0.7), a = rnd() * Math.PI * 2, r = t * rr(0.4, 2.5);
+    rows.push([Math.cos(a) * r, -0.1 + Math.sin(t * Math.PI) * rr(1.4, 3.3) - t * t * 2.6, Math.sin(a) * r * 0.6, 1 - t * 0.7]); }
+  foliage = scatter(rows, 0.09); g.add(foliage);
+  g.add(glowDisc(state.accent, 2.8, 0, 0.9, -0.6, 0.8)); g.add(ground('#3a2418', -4.05, 4.5));
+  star = starMesh(state.accent2); star.position.set(2.7, 3.6, 0); g.add(star);
+}
+function buildButterfly(g) {
+  const rows = [];
+  for (let i = 0; i < N(65); i++) { const side = i % 2 ? 1 : -1, t = rnd() * Math.PI * 2, fill = Math.sqrt(rnd());
+    const wing = Math.pow(Math.abs(Math.sin(t)), 0.7) * (1.15 + 0.75 * Math.cos(t));
+    rows.push([side * (0.18 + fill * wing * 1.55), Math.sin(t) * fill * 2.15 + 0.45, rr(-0.35, 0.35), fill]); }
+  foliage = scatter(rows, 0.085); g.add(foliage);
+  g.add(solid(new THREE.CapsuleGeometry(0.16, 2.5, 6, 12), C(state.bg).lerp(C('#000'), 0.2).getHex(), 0, 0.35, 0.25));
+  g.add(glowDisc(state.accent, 1.3, 0, 1.95, 0.2));
+  star = starMesh(state.accent2); star.position.set(0, 3.7, 0); g.add(star);
+}
+
 function buildSnow() {
   if (snowPts) { scene.remove(snowPts); snowPts.geometry.dispose(); snowPts.material.dispose(); }
   const n = Math.round(state.snow * 14), pos = [], col = [];
@@ -231,11 +454,11 @@ function disposeGroup() {
 }
 function rebuild() {
   if (!scene) return;
-  seed = 20261224 + state.shape.length * 977;
+  seed = 20261224 + [...state.shape].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7);
   disposeGroup();
   group = new THREE.Group(); scene.add(group);
   garland = null; star = null; waveMesh = null; ringMesh = null;
-  ({ tree: buildTree, galaxy: buildGalaxy, planet: buildPlanet, crystal: buildCrystal, waves: buildWaves })[state.shape](group);
+  ({ tree: buildTree, galaxy: buildGalaxy, planet: buildPlanet, crystal: buildCrystal, waves: buildWaves, aurora: buildAurora, mountains: buildMountains, ocean: buildOcean, city: buildCity, heart: buildHeart, flower: buildFlower, mandala: buildMandala, tunnel: buildTunnel, helix: buildHelix, nebula: buildNebula, dunes: buildDunes, forest: buildForest, islamic: buildIslamic, bubbles: buildBubbles, lightning: buildLightning, torus: buildTorus, volcano: buildVolcano, butterfly: buildButterfly })[state.shape](group);
   if (scene.background) scene.background.dispose();
   scene.background = bgTexture();
   buildSnow(); applyGrowth(); applyScale();
@@ -256,6 +479,7 @@ function applyGrowth() {
     }
     if (o.name === 'crystal') { const sc = clamp(p * 1.15, 0.001, 1); o.scale.set(1, sc, 1); o.position.y = -2.8 + (o.userData.h / 2) * sc; }
     if (o.name === 'planet') o.scale.setScalar(clamp(p, 0.001, 1));
+    if (o.userData.grow) { if (o.userData.baseScale === undefined) o.userData.baseScale = o.scale.x; o.scale.setScalar(Math.max(o.userData.baseScale * clamp(p * 1.12, 0.001, 1), 0.0001)); }
   });
   if (star) { const sc = clamp((p - 0.86) * 7, 0, 1); star.visible = sc > 0.01; if (state.shape !== 'galaxy' && state.shape !== 'planet') star.scale.setScalar(Math.max(sc, 0.001)); }
 }
