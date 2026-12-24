@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6552,
+  "count": 6554,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -108,6 +108,7 @@
     "⏸ إيقاف",
     "⏸ إيقاف مؤقت",
     "▯ معاينة الهاتف",
+    "▶ خلفية متحركة — اسحب للتدوير",
     "▶ متابعة",
     "▶ متابعة الرفع",
     "◌ ترميم قديم",
@@ -6548,6 +6549,7 @@
     "WallpaperHub لوحة الإدارة",
     "WallpaperHub منصة مغربية للخلفيات والتخصيص: مئات الخلفيات الحقيقية عالية الجودة في أقسام متنوعة (طبيعة، مدن، سيارات، أنمي، فضاء، ديني وغيرها)، مع بحث بالألوان، معرض افتراضي ومتحف ثلاثي الأبعاد، ومجتمع للمستخدمين.",
     "WallpaperHub AI — استوديو الصور",
+    "WallpaperHub Studio · متحرك",
     "WallpaperHub Studio | محررات الإبداع",
     "WallpaperHub Studio | مساحة الإبداع",
     "WEBP — حجم أقل",
