@@ -190,12 +190,17 @@ body.dark .menu-btn.has-unread::after{border-color:#141726}
   .drawer-overlay,.side-drawer,.drawer-menu a,.menu-btn span,.drawer-close{transition:none!important}
 }
 
-/* app download button */
-.drawer-menu a.drawer-app-download{margin-top:6px;padding:10px 12px;border-radius:16px;background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#fff!important;box-shadow:0 8px 20px rgba(124,58,237,.28)}
+/* app download button — small Android + iPhone icons side by side */
+.drawer-menu a.drawer-app-download{margin-top:6px;min-height:56px;padding:9px 11px;gap:10px;border-radius:16px;background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#c026d3);color:#fff!important;box-shadow:0 8px 20px rgba(124,58,237,.28)}
 .drawer-menu a.drawer-app-download:hover,.drawer-menu a.drawer-app-download:focus-visible{background:linear-gradient(135deg,#4338ca,#6d28d9 55%,#a21caf);color:#fff}
-.drawer-menu a.drawer-app-download>.material-icons{background:rgba(255,255,255,.18)!important;box-shadow:none;color:#fff}
-.drawer-app-copy{display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.drawer-app-platforms{display:flex;align-items:center;gap:5px;flex:0 0 auto}
+.drawer-app-platform{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.drawer-app-platform svg{width:17px;height:17px;display:block}
+.drawer-app-platform.is-android{color:#8df0b3}
+.drawer-app-platform.is-iphone{color:#fff}
+.drawer-app-copy{display:flex;flex-direction:column;gap:1px;line-height:1.25;flex:1 1 auto;min-width:0}
 .drawer-app-copy strong{font-size:13px;font-weight:800}
 .drawer-app-copy small{font-size:10.5px;font-weight:500;color:rgba(255,255,255,.85)}
-.drawer-app-badge{margin-inline-start:auto;font-size:9px;font-weight:800;letter-spacing:1px;padding:3px 7px;border-radius:99px;background:rgba(255,255,255,.18);direction:ltr}
+.drawer-app-arrow{flex:0 0 26px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.18);color:#fff}
+.drawer-app-arrow svg{width:14px;height:14px;display:block}
 .drawer-app-download[hidden]{display:none!important}
