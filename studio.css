@@ -456,3 +456,12 @@ input,select,textarea{font-weight:300}
 
 /* AI help launcher removed from studio */
 .wh-ai-help-launcher,#whAiHelpLauncher{display:none!important}
+
+/* Procedural 3D wallpaper maker */
+.m3-preview{display:grid;place-items:center}
+.m3-preview canvas{width:min(238px,72vw);aspect-ratio:9/16;height:auto;border-radius:26px;border:1px solid var(--sx-line);touch-action:none;cursor:grab;background:#06231f}
+.m3-preview canvas:active{cursor:grabbing}
+.m3-shapes{display:flex;flex-wrap:wrap;gap:7px}
+.m3-shapes button{flex:1 1 30%;padding:9px 6px;border:1px solid var(--sx-line);border-radius:12px;background:var(--sx-surface2);color:var(--sx-text);font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.m3-shapes button.is-on{background:var(--sx-brand);border-color:var(--sx-brand);color:#fff}
+.m3-colors{grid-template-columns:repeat(4,1fr)}
