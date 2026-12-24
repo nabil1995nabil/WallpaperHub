@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6551,
+  "count": 6552,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -4726,6 +4726,7 @@
     "عدم الإعجاب",
     "عرض",
     "عرض 360°",
+    "عرض إشعارات أقدم",
     "عرض الاسم والصورة والنبذة داخل بطاقة موحدة وأنيقة.",
     "عرض الإشارة",
     "عرض الإعلانات وقياسها (انظر القسم 5).",
