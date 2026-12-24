@@ -2,7 +2,7 @@
 // Load Sidebar HTML
 // ======================
 
-fetch("sidebar.html?v=20261224-platform-icons-1",{cache:"no-cache"})
+fetch("sidebar.html?v=20261224-platform-icons-2",{cache:"no-cache"})
 .then(response => response.text())
 .then(data => {
 
@@ -14,7 +14,7 @@ fetch("sidebar.html?v=20261224-platform-icons-1",{cache:"no-cache"})
 
         container.innerHTML = data;
         (function(){
-          var btn = container.querySelector(".drawer-app-download");
+          var btn = container.querySelector(".drawer-app-icons");
           if(!btn) return;
           if(window.WallpaperHubAndroid || window.Android || window.AndroidBridge){ btn.remove(); return; }
           if(navigator.getInstalledRelatedApps){
