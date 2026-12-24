@@ -487,7 +487,9 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
   const pane = document.querySelector('[data-pane="maker3d"]');
-  if (!pane || pane.hidden || !renderer || makingThumbs) return; // phone stays black while thumbnails render
+  const previewCanvas = document.querySelector('canvas[data-maker-preview]');
+  if (document.hidden || !renderer || makingThumbs) return;
+  if (!previewCanvas && (!pane || pane.hidden)) return; // phone stays black while thumbnails render
   if (state.motion) clock.t += dt;
   if (state.growing) {
     state.growth = clamp(state.growth + dt / 3.6, 0, 1); applyGrowth();
@@ -529,7 +531,7 @@ function init() {
   const rim = new THREE.PointLight(new THREE.Color(state.accent), 26, 30); rim.position.set(-5, 3, 4); rim.name = 'rim'; scene.add(rim);
   scene.background = new THREE.Color('#000000'); // black, empty: user fills it
   renderer.render(scene, camera);
-  makeThumbs();
+  if ($$('#m3Shapes button').length) makeThumbs(); // standalone creation preview has no template grid
   canvas.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (!dragging) return; rotY += (e.clientX - px) * 0.012; rotX = clamp(rotX + (e.clientY - py) * 0.006, -0.55, 0.65); px = e.clientX; py = e.clientY; });
   ['pointerup', 'pointercancel'].forEach(ev => canvas.addEventListener(ev, () => dragging = false));
@@ -573,7 +575,7 @@ async function makeThumbs() {
     renderer.render(scene, camera);
   }
 }
-function toast(msg) { const t = $('#studioToast'); if (t) { t.textContent = msg; t.classList.add('is-on'); setTimeout(() => t.classList.remove('is-on'), 2600); } }
+function toast(msg) { const t = $('#studioToast'); if (!t) return; if (t) { t.textContent = msg; t.classList.add('is-on'); setTimeout(() => t.classList.remove('is-on'), 2600); } }
 function renderBlob(w, h) {
   return new Promise(res => {
     const prevPR = renderer.getPixelRatio();
@@ -600,12 +602,19 @@ async function useAsBackground() {
   init();
   const blob = await renderBlob(1080, 1920); if (!blob) return toast('تعذر إنشاء الخلفية');
   const file = new File([blob], `wallpaperhub-3d-${state.shape}.png`, { type: 'image/png' });
-  const input = $('#backgroundImageInput');
   try {
-    const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
-    input.dispatchEvent(new Event('change', { bubbles: true }));
+    let ok = false;
+    if (window.WHStudio && window.WHStudio.setBackgroundFile) ok = await window.WHStudio.setBackgroundFile(file);
+    else {
+      const input = $('#backgroundImageInput');
+      const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      ok = true;
+    }
+    if (!ok) { toast('تعذر تطبيقها على الثيم، نزّلها كصورة بدل ذلك'); return false; }
     toast('أصبحت خلفيتك البرمجية خلفية الثيم — عدّل الساعة والأيقونات فوقها');
-  } catch (_e) { toast('تعذر تطبيقها على الثيم، نزّلها كصورة بدل ذلك'); }
+    return true;
+  } catch (_e) { toast('تعذر تطبيقها على الثيم، نزّلها كصورة بدل ذلك'); return false; }
 }
 
 /* ---- animated publish / live wallpaper ---- */
@@ -664,8 +673,8 @@ async function downloadVideo() {
 }
 async function publishAnimated() {
   if (!state.shape) return toast('اختر قالباً أولاً ليظهر في شاشة الهاتف');
-  await useAsBackground();
-  await new Promise(r => setTimeout(r, 1000)); // let the theme background finish loading
+  const ok = await useAsBackground(); // resolves only after the background image really loaded into the theme
+  if (!ok) return;
   if (window.WHStudio && window.WHStudio.openPublish) window.WHStudio.openPublish();
   else toast('استعملها كخلفية للثيم ثم اضغط نشر التصميم');
 }

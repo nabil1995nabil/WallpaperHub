@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community-creation.css?v=20261222-theme-activate-2">
+  <link rel="stylesheet" href="community-creation.css?v=20261224-maker-animated-1">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
   <header class="creation-topbar">
@@ -26,7 +27,7 @@
     <section class="creation-detail hidden" id="creationDetail">
       <div class="creation-preview-panel">
         <div class="creation-preview-head"><span>معاينة التصميم</span><small id="creationResolution">WallpaperHub Studio</small></div>
-        <div class="creation-preview-image-wrap"><img id="creationPreviewImage" alt="معاينة تصميم من مجتمع WallpaperHub"></div>
+        <div class="creation-preview-image-wrap"><img id="creationPreviewImage" alt="معاينة تصميم من مجتمع WallpaperHub"><canvas id="m3Canvas" data-maker-preview width="360" height="640" hidden aria-label="معاينة متحركة للخلفية، اسحب للتدوير"></canvas><span class="creation-animated-badge" id="creationAnimatedBadge" hidden>▶ خلفية متحركة — اسحب للتدوير</span></div>
         <div class="creation-preview-foot"><span class="material-icons-round">verified</span> تصميم منشور من أحد أعضاء المجتمع</div>
       </div>
       <section class="creation-info-panel">
@@ -60,6 +61,6 @@
     <section class="creation-not-found hidden" id="creationNotFound"><span class="material-icons-round">image_not_supported</span><b>لم نعثر على هذا الإبداع</b><p>ربما حُذف التصميم أو لم يعد منشوراً.</p><a href="/home.html#communityCreationsShowcase">العودة إلى إبداعات المجتمع</a></section>
   <section class="creation-similar hidden" id="creationSimilar"><h2>تيمات مشابهة</h2><div class="creation-similar-grid" id="creationSimilarGrid"></div></section></main>
   <div class="creation-toast" id="creationToast" role="status" aria-live="polite"></div>
-  <script src="community-creation.js?v=20261222-theme-activate-2"></script>
+  <script src="community-creation.js?v=20261224-maker-animated-1"></script>
 </body>
 </html>

@@ -186,6 +186,7 @@ const defaults = () => ({
 });
 let d = defaults();
 const bg = { image: null, url: '', file: null, objectUrl: '' };
+let bgPending = null, bgSeq = 0; // in-flight background load; publish/save must await it
 const ui = { tab: 'look', sel: null, drag: null, guide: false, pushed: false, frame: 0, nudge: 'clock' };
 const S = { client: null, user: null, savedId: null, savedDraftId: null, publishedId: null, forums: [], publishing: false, shareImageUrl: null, shareThemeUrl: null, shareCleanWallpaperUrl: null, shareSaved: false, shareConfigKey: null, done: new Set(), weather: { temperature: null, code: null, city: 'الدار البيضاء' }, battery: null, widgetRects: [] };
 const gal = { items: [], offset: 0, size: 24, done: false, loading: false, filter: 'all', term: '' };
@@ -733,21 +734,43 @@ function setMode(mode) { d.screenMode = mode; ui.sel = null; buildLooks(true); s
 
 /* ---------- background image ---------- */
 function loadImage(src, cors) { return new Promise((res, rej) => { const im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => rej(new Error('تعذر تحميل الصورة')); im.src = src; }); }
-async function setLocalBackground(file) {
-  if (!file) return;
-  if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) return toast('اختر صورة JPG أو PNG أو WEBP أو AVIF');
-  if (file.size > 15 * 1024 * 1024) return toast('حجم الصورة يجب ألا يتجاوز 15MB');
-  const url = URL.createObjectURL(file);
-  try { const im = await loadImage(url, false); if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: im, url: '', file, objectUrl: url }); resetShareState(); syncUI(); render(); pushHist(true); saveSession(); toast('تمت إضافة صورتك — يمكنك الآن تعديل الألوان فوقها'); }
-  catch (_e) { URL.revokeObjectURL(url); toast('تعذر قراءة هذه الصورة، جرّب ملفاً آخر'); }
+function setLocalBackground(file) {
+  if (!file) return Promise.resolve(false);
+  if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) { toast('اختر صورة JPG أو PNG أو WEBP أو AVIF'); return Promise.resolve(false); }
+  if (file.size > 15 * 1024 * 1024) { toast('حجم الصورة يجب ألا يتجاوز 15MB'); return Promise.resolve(false); }
+  const seq = ++bgSeq, url = URL.createObjectURL(file);
+  bgPending = (async () => {
+    try {
+      const im = await loadImage(url, false);
+      if (seq !== bgSeq) { URL.revokeObjectURL(url); return false; } // superseded/cleared while loading
+      if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl);
+      Object.assign(bg, { image: im, url: '', file, objectUrl: url });
+      resetShareState(); S.shareConfigKey = null; syncUI(); render(); pushHist(true); saveSession();
+      toast('تمت إضافة صورتك — يمكنك الآن تعديل الألوان فوقها');
+      return true;
+    } catch (_e) { URL.revokeObjectURL(url); if (seq === bgSeq) toast('تعذر قراءة هذه الصورة، جرّب ملفاً آخر'); return false; }
+    finally { if (seq === bgSeq) bgPending = null; }
+  })();
+  return bgPending;
 }
-async function setRemoteBackground(url) {
-  if (!url) { clearBackground(); return; }
-  try { const im = await loadImage(url, true); if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: im, url, file: null, objectUrl: '' }); }
-  catch (_e) { clearBackground(); toast('تعذر تحميل صورة الخلفية المحفوظة مع هذا الثيم'); }
+function setRemoteBackground(url) {
+  if (!url) { clearBackground(); return Promise.resolve(false); }
+  const seq = ++bgSeq;
+  bgPending = (async () => {
+    try {
+      const im = await loadImage(url, true);
+      if (seq !== bgSeq) return false;
+      if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl);
+      Object.assign(bg, { image: im, url, file: null, objectUrl: '' });
+      return true;
+    } catch (_e) { if (seq === bgSeq) { clearBackground(); toast('تعذر تحميل صورة الخلفية المحفوظة مع هذا الثيم'); } return false; }
+    finally { if (seq === bgSeq) bgPending = null; }
+  })();
+  return bgPending;
 }
-function clearBackground() { if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: null, url: '', file: null, objectUrl: '' }); }
+function clearBackground() { bgSeq++; bgPending = null; if (bg.objectUrl) URL.revokeObjectURL(bg.objectUrl); Object.assign(bg, { image: null, url: '', file: null, objectUrl: '' }); }
 async function ensureRemoteBackground() {
+  if (bgPending) await bgPending; // never publish/save before the chosen background actually loaded
   if (!bg.file) return; if (!S.user || !S.client) throw new Error('سجّل الدخول لحفظ صورتك مع التصميم');
   const ext = (bg.file.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 8) || 'jpg';
   bg.url = await uploadShareFile(bg.file, `studio-background-${Date.now()}.${ext}`, 'صورة الخلفية'); bg.file = null;
@@ -1541,6 +1564,6 @@ if (d.widgets.includes('weather')) refreshWeather(true);
 let lastStamp = '';
 setInterval(() => { if (document.hidden) return; const n = new Date(), st = d.clockStyle === 'analog' ? n.getSeconds() + ':' + n.getMinutes() : n.getMinutes() + ':' + n.getHours(); const full = st + d.clockStyle; if (full !== lastStamp) { lastStamp = full; scheduleRender(); } }, 1000);
 if (/#(design|studioEditor)/.test(location.hash)) openEditor('look', { noPush: true });
-window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render, openPublish: openPublishModal };
+window.WHStudio = { openEditor, closeEditor, getConfig: designConfig, render, openPublish: openPublishModal, setBackgroundFile: setLocalBackground, backgroundReady: () => bgPending || Promise.resolve(!!bg.image) };
 initSupabase();
 })();
