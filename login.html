@@ -1,115 +1,109 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>تسجيل الدخول | WallpaperHub</title>
-
-    <link rel="stylesheet" href="login.css">
-    <link rel="stylesheet" href="effects.css">
-
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>تسجيل الدخول | WallpaperHub</title>
+<link rel="stylesheet" href="login.css?v=20261225-login-4">
 </head>
-
 <body>
+<main class="login-page">
+  <section class="hero" aria-hidden="true">
+    <div class="brand"><span class="brand-mark">W</span><span>WallpaperHub</span></div>
+    <svg class="waves" viewBox="0 0 430 300" preserveAspectRatio="none">
+      <path d="M0,70 C90,10 150,130 240,95 C330,60 380,20 430,45 L430,0 L0,0 Z" fill="#2b2f9e"/>
+      <path d="M0,105 C80,45 160,165 250,125 C340,85 390,55 430,80 L430,0 L0,0 Z" fill="#4f46e5" opacity=".85"/>
+      <path d="M0,140 C90,85 170,195 265,150 C350,110 395,95 430,115 L430,0 L0,0 Z" fill="#8b5cf6" opacity=".8"/>
+      <path d="M0,175 C100,120 185,225 285,180 C365,145 405,135 430,150 L430,0 L0,0 Z" fill="#e879c6" opacity=".75"/>
+    </svg>
+    <div class="hero-copy">
+      <h1 id="heroTitle">مرحباً بعودتك</h1>
+      <p id="heroSub">أكمل من حيث توقفت.</p>
+    </div>
+  </section>
 
-<div class="login-page">
+  <section class="sheet">
+    <form id="authForm" novalidate>
+      <label class="field" id="nameField" hidden>
+        <span class="material">person</span>
+        <input id="name" type="text" placeholder="الاسم" autocomplete="name">
+      </label>
+      <label class="field">
+        <span class="material">mail</span>
+        <input id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="email" required>
+      </label>
+      <label class="field">
+        <span class="material">lock</span>
+        <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required>
+        <button type="button" id="togglePass" class="eye" aria-label="إظهار كلمة المرور">visibility</button>
+      </label>
+      <label class="field" id="confirmField" hidden>
+        <span class="material">lock</span>
+        <input id="confirmPassword" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password">
+        <button type="button" id="toggleConfirm" class="eye" aria-label="إظهار تأكيد كلمة المرور">visibility</button>
+      </label>
+      <p id="confirmHint" class="confirm-hint" role="status" hidden></p>
+      <div class="forgot-row" id="forgotRow"><button type="button" id="forgotBtn">نسيت كلمة المرور؟</button></div>
+      <p id="msg" class="msg" role="status"></p>
+      <button id="submitBtn" class="main-btn" type="submit">تسجيل الدخول</button>
+    </form>
 
-    <div class="login-container">
+    <!-- زر الطريقة المستعملة مؤخراً: يظهر تحت زر الدخول فقط لمن سجّل من قبل -->
+    <button id="recentBtn" class="outline-btn recent-btn" type="button" hidden>
+      <span class="recent-badge">مستخدم مؤخراً</span>
+      <span id="recentIcon" class="recent-icon"></span>
+      <span id="recentLabel">المتابعة بواسطة Google</span>
+    </button>
 
-        <!-- العنوان -->
-        <h1>تسجيل الدخول</h1>
+    <!-- أول مرة: زر تسجيل بالوجه (سيُطوَّر لاحقاً) -->
+    <button id="faceBtn" class="outline-btn" type="button" hidden>
+      <svg class="face-id-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V11a4 4 0 0 1 4-4h6"/><path d="M31 7h6a4 4 0 0 1 4 4v6"/><path d="M41 31v6a4 4 0 0 1-4 4h-6"/><path d="M17 41h-6a4 4 0 0 1-4-4v-6"/><path d="M17 19v3"/><path d="M31 19v3"/><path d="M24 18v8h-3"/><path d="M17 32c2 2.4 4.4 3.6 7 3.6s5-1.2 7-3.6"/></svg>
+      <span>تسجيل الدخول بالوجه</span>
+    </button>
 
-        <!-- البريد -->
-        <div class="input-group">
-            <input
-                type="email"
-                id="email"
-                placeholder="أدخل بريدك الإلكتروني"
-                autocomplete="email"
-            >
-        </div>
+    <!-- خانة رمز التحقق بعد إنشاء الحساب -->
+    <form id="otpForm" hidden novalidate>
+      <p class="otp-text">أرسلنا رسالة تأكيد إلى <b id="otpEmail" dir="ltr"></b>.<br>
+      أدخل رمز التحقق المكوّن من 6 أرقام، أو أكّد حسابك من الرابط داخل الرسالة.</p>
+      <label class="field otp-field">
+        <span class="material">pin</span>
+        <input id="otpCode" type="text" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" placeholder="رمز التحقق" dir="ltr">
+      </label>
+      <p id="otpMsg" class="msg" role="status"></p>
+      <button id="otpBtn" class="main-btn" type="submit">تأكيد الرمز والدخول</button>
+      <div class="otp-actions">
+        <button id="otpResend" type="button">إعادة إرسال الرسالة</button>
+        <button id="otpBack" type="button">رجوع</button>
+      </div>
+    </form>
 
-        <!-- كلمة المرور -->
-        <div class="input-group">
-            <input
-                type="password"
-                id="password"
-                placeholder="أدخل كلمة المرور"
-                autocomplete="current-password"
-            >
-        </div>
-
-        <!-- تسجيل الدخول -->
-        <button id="loginBtn" class="main-btn">
-            تسجيل الدخول
-        </button>
-
-
-        <!-- المتابعة بواسطة -->
-        <div class="continue-text">
-            أو المتابعة بواسطة
-        </div>
-
-
-        <!-- تسجيل اجتماعي -->
-        <div class="social-login">
-
-            <!-- Facebook - نبرمجه لاحقاً -->
-            <button
-                type="button"
-                class="social-btn facebook-btn"
-                id="facebookBtn"
-                aria-label="Facebook"
-            >
-                <span class="facebook-logo">f</span>
-            </button>
-
-
-            <!-- Google -->
-            <button
-                type="button"
-                class="social-btn google-btn"
-                id="googleBtn"
-                aria-label="Google"
-            >
-                <img
-                    src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-                    alt="Google"
-                >
-            </button>
-
-        </div>
-
-
-        <!-- إنشاء حساب -->
-        <div class="register-text">
-            <span>ليس لديك حساب؟</span>
-
-            <button id="registerBtn" class="register-link">
-                إنشاء حساب
-            </button>
-        </div>
-
-
-        <!-- رجوع -->
-        <button
-            type="button"
-            onclick="history.back()"
-            class="back-btn"
-        >
-            رجوع
-        </button>
-
+    <div class="divider"><span>أو تابع بواسطة</span></div>
+    <div class="social-row" id="socialRow">
+      <button class="social-btn" type="button" data-provider="google" aria-label="Google" title="Google">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
+      </button>
+      <button class="social-btn" type="button" data-provider="face" id="faceIconBtn" aria-label="تسجيل بالوجه" title="تسجيل بالوجه" hidden>
+        <svg class="face-id-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V11a4 4 0 0 1 4-4h6"/><path d="M31 7h6a4 4 0 0 1 4 4v6"/><path d="M41 31v6a4 4 0 0 1-4 4h-6"/><path d="M17 41h-6a4 4 0 0 1-4-4v-6"/><path d="M17 19v3"/><path d="M31 19v3"/><path d="M24 18v8h-3"/><path d="M17 32c2 2.4 4.4 3.6 7 3.6s5-1.2 7-3.6"/></svg>
+      </button>
+      <button class="social-btn" type="button" data-provider="facebook" aria-label="Facebook" title="Facebook">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="#1877f2"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.3v3h2.4v7h2.8z"/></svg>
+      </button>
+      <button class="social-btn" type="button" data-provider="github" aria-label="GitHub" title="GitHub">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="#111827"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>
+      </button>
+      <button class="social-btn" type="button" data-provider="apple" aria-label="Apple" title="Apple">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="#111827"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.7c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.8zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z"/></svg>
+      </button>
     </div>
 
-</div>
-
-
-<script type="module" src="login.js?v=20261222-diagnostic-v7"></script>
-<script src="effects.js"></script>
-
+    <p class="switch-text"><span id="switchHint">ليس لديك حساب؟</span>
+      <button id="switchBtn" type="button">إنشاء حساب</button>
+    </p>
+    <button class="back-btn" type="button" onclick="history.back()">رجوع</button>
+  </section>
+</main>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<script type="module" src="login.js?v=20261225-login-4"></script>
 </body>
 </html>
