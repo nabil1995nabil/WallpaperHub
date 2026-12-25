@@ -1043,19 +1043,16 @@ function updateLoginState(user){
         if(googleMount) googleMount.style.display = "none";
         loginBtn.style.display = "";
         loginBtn.innerHTML = '<span class="material-icons">logout</span>';
-    }else if(window.WallpaperHubAndroid){
-        // In the Android app the native "G" button is the only login button;
-        // never re-show the duplicate person placeholder next to it.
-        loginBtn.style.display = "none";
-        loginBtn.setAttribute("aria-hidden", "true");
-        loginBtn.setAttribute("tabindex", "-1");
-        if(googleMount) googleMount.style.display = "flex";
-        void mountGoogleSignInButton();
+        loginBtn.setAttribute("aria-label", "تسجيل الخروج");
+        loginBtn.title = "تسجيل الخروج";
     }else{
-        // The Google-rendered button replaces this placeholder when GIS is ready.
+        // Guest: person button opens the full login page (email, Google, ...),
+        // on the website and inside the app alike. No Google-only button here.
+        if(googleMount) googleMount.style.display = "none";
         loginBtn.style.display = "";
         loginBtn.innerHTML = '<span class="material-icons">person</span>';
-        void mountGoogleSignInButton();
+        loginBtn.setAttribute("aria-label", "تسجيل الدخول");
+        loginBtn.title = "تسجيل الدخول";
     }
 }
 
@@ -1474,14 +1471,12 @@ async function mountGoogleSignInButton(){
     }
 }
 
-// Preload config and script early; the user can then tap Google's real button directly.
-void mountGoogleSignInButton();
+// Guest login goes through login.html; no Google button is mounted in the profile header.
 
 if(loginBtn){
     loginBtn.onclick = async()=>{
         if(!currentUser){
-            if(inAndroidApp){ try{ window.WallpaperHubAndroid.signInWithGoogle(); }catch(e){} return; }
-            void mountGoogleSignInButton();
+            window.location.href = "login.html";
             return;
         }
         try{
