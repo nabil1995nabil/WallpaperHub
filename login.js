@@ -22,6 +22,99 @@ const PROVIDER_LABELS = {
 function rememberProvider(p) { try { localStorage.setItem(RECENT_KEY, p); } catch {} }
 function recentProvider() { try { return localStorage.getItem(RECENT_KEY); } catch { return null; } }
 
+// كشف الحساب المسجل من قبل بنفس البريد، مع الطريقة الأصلية، حتى لا ينشئ
+// المستخدم حساباً ثانياً ولا يضيع إذا نسي كيف سجّل أول مرة. الفحص يتم في
+// الخادم بمعدل طلبات محدود، ولا يرجع إلا: مسجل أم لا + طرق الدخول.
+const PROVIDER_SHORT = { google: "Google", facebook: "Facebook", github: "GitHub", apple: "Apple", email: "البريد وكلمة المرور" };
+let emailStatusCache = { email: "", data: null, at: 0 };
+let socialWarnedFor = "";
+let emailCheckTimer = null;
+
+function validEmail(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
+function providerNames(providers) {
+  return (providers || []).map((p) => PROVIDER_SHORT[p] || p).join(" و");
+}
+function duplicateMessage(status, context, provider) {
+  if (!status?.registered) return "";
+  const providers = status.providers || [];
+  const names = providerNames(providers);
+  const hasEmail = providers.includes("email");
+  const hasGoogle = providers.includes("google");
+  if (context === "social") {
+    if (providers.includes(provider)) return "";
+    return "هذا البريد مسجل من قبل بواسطة " + names + ". إذا تابعت بـ" +
+      (PROVIDER_SHORT[provider] || provider) +
+      " بنفس البريد المؤكد ستدخل إلى نفس الحساب ولن ينشأ حساب ثانٍ. اضغط الزر مرة أخرى للمتابعة.";
+  }
+  if (context === "login") {
+    if (hasEmail) return "";
+    return "هذا البريد مسجل من قبل بواسطة " + names +
+      " فقط، وليس له كلمة مرور هنا. استعمل زر " + names + " بنفس البريد.";
+  }
+  // إنشاء حساب
+  let text;
+  if (hasGoogle && !hasEmail) {
+    text = "هذا البريد مسجل من قبل بواسطة Google. لا تنشئ حساباً جديداً؛ اضغط زر Google وسجّل بنفس البريد.";
+  } else if (hasEmail && !hasGoogle) {
+    text = "هذا البريد مسجل من قبل بالبريد وكلمة المرور. سجّل الدخول بهما، أو استعمل «نسيت كلمة المرور؟».";
+  } else if (hasEmail && hasGoogle) {
+    text = "هذا البريد مسجل من قبل بالبريد وكلمة المرور وGoogle، وهو حساب واحد. سجّل الدخول بأي طريقة منهما.";
+  } else {
+    text = "هذا البريد مسجل من قبل بواسطة " + names + ". سجّل الدخول بنفس الطريقة.";
+  }
+  if (hasEmail && !status.emailConfirmed) {
+    text += " ولم يُؤكَّد بريده بعد؛ أكّده من رسالة التأكيد المرسلة إليك.";
+  }
+  return text;
+}
+function showEmailHint(text, status) {
+  const hint = $("emailHint");
+  hint.hidden = !text;
+  hint.textContent = text || "";
+  emailEl.closest(".field").classList.toggle("invalid", Boolean(text));
+  const providers = status?.providers || [];
+  document.querySelectorAll("#socialRow .social-btn").forEach((b) => {
+    b.classList.toggle("suggested", Boolean(text) && providers.includes(b.dataset.provider));
+  });
+}
+async function checkEmailStatus(email, force = false) {
+  email = String(email || "").trim().toLowerCase();
+  if (!validEmail(email)) return null;
+  if (!force && emailStatusCache.email === email && Date.now() - emailStatusCache.at < 60000) {
+    return emailStatusCache.data;
+  }
+  try {
+    const r = await fetch("/api/auth/email-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email })
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (!data?.success) return null;
+    emailStatusCache = { email, data, at: Date.now() };
+    return data;
+  } catch { return null; }
+}
+async function refreshEmailHint(context = mode, force = false) {
+  const email = emailEl.value.trim().toLowerCase();
+  if (!validEmail(email) || mode === "otp" || mode === "recovery") {
+    showEmailHint("", null);
+    return null;
+  }
+  const status = await checkEmailStatus(email, force);
+  if (emailEl.value.trim().toLowerCase() !== email) return status;
+  showEmailHint(duplicateMessage(status, context), status);
+  return status;
+}
+emailEl.addEventListener("input", () => {
+  socialWarnedFor = "";
+  showEmailHint("", null);
+  clearTimeout(emailCheckTimer);
+  emailCheckTimer = setTimeout(() => refreshEmailHint(mode), 800);
+});
+emailEl.addEventListener("blur", () => refreshEmailHint(mode));
+
 function show(text, ok = false) { msg.textContent = text; msg.classList.toggle("ok", ok); }
 function busy(on) { submitBtn.disabled = on; submitBtn.textContent = on ? "جارٍ..." : (mode === "signup" ? "إنشاء الحساب" : mode === "recovery" ? "حفظ كلمة المرور الجديدة" : "تسجيل الدخول"); }
 function friendly(error) {
@@ -101,6 +194,20 @@ async function socialLogin(provider) {
     return;
   }
   if (provider === "email") { emailEl.focus(); return; }
+  // إذا كتب بريده وهو مسجل بطريقة أخرى، نعلمه أولاً تحت خانة البريد،
+  // والضغطة الثانية تتابع إلى نفس الحساب (لا حساب ثانٍ بنفس البريد).
+  const typedEmail = emailEl.value.trim().toLowerCase();
+  if (validEmail(typedEmail)) {
+    const status = await checkEmailStatus(typedEmail, true);
+    const warn = duplicateMessage(status, "social", provider);
+    if (warn && socialWarnedFor !== provider + ":" + typedEmail) {
+      socialWarnedFor = provider + ":" + typedEmail;
+      showEmailHint(warn, status);
+      emailEl.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    if (!warn) showEmailHint("", null);
+  }
   if (provider === "google" && inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
     window.WallpaperHubAndroid.signInWithGoogle();
     return;
@@ -166,12 +273,17 @@ function setMode(next) {
   document.querySelector(".switch-text").hidden = mode === "otp";
   passEl.autocomplete = mode === "signup" ? "new-password" : "current-password";
   show(""); busy(false); renderAuthButtons();
+  if (mode === "login" || mode === "signup") refreshEmailHint(mode);
+  else showEmailHint("", null);
 }
 $("switchBtn").onclick = () => setMode(mode === "login" ? "signup" : "login");
 
 $("forgotBtn").onclick = async () => {
   const email = emailEl.value.trim();
   if (!email) { show("أدخل بريدك أولاً ثم اضغط نسيت كلمة المرور."); emailEl.focus(); return; }
+  const known = await checkEmailStatus(email, true);
+  const socialOnly = duplicateMessage(known, "login");
+  if (socialOnly) { showEmailHint(socialOnly, known); show(""); return; }
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: location.origin + "/login.html"
   });
@@ -224,6 +336,8 @@ $("authForm").onsubmit = async (e) => {
       if (password.length < 6) throw new Error("Password should be at least 6 characters");
       if (!confirmEl.value) { show("أدخل تأكيد كلمة المرور."); confirmEl.focus(); return; }
       if (confirmEl.value !== password) { checkConfirm(); show("كلمتا المرور غير متطابقتين. تأكد منهما."); confirmEl.focus(); return; }
+      const existing = await refreshEmailHint("signup", true);
+      if (existing?.registered) { show(""); emailEl.focus(); return; }
       const { data, error } = await supabase.auth.signUp({
         email, password,
         options: {
@@ -232,6 +346,13 @@ $("authForm").onsubmit = async (e) => {
         }
       });
       if (error) throw error;
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        const dup = await refreshEmailHint("signup", true);
+        if (!dup?.registered) {
+          showEmailHint("هذا البريد مسجل من قبل. سجّل الدخول بالطريقة التي استعملتها أول مرة.", null);
+        }
+        show(""); emailEl.focus(); return;
+      }
       if (data.session) { rememberProvider("email"); goHome(); return; }
       // لا جلسة بعد: رسالة التأكيد في الطريق، نطلب رمز التحقق.
       openOtp(email);
@@ -241,7 +362,16 @@ $("authForm").onsubmit = async (e) => {
       rememberProvider("email");
       goProfile();
     }
-  } catch (error) { show(friendly(error)); }
+  } catch (error) {
+    show(friendly(error));
+    const m = String(error?.message || "");
+    if (/already registered|already exists/i.test(m)) {
+      await refreshEmailHint("signup", true);
+    } else if (mode === "login" && /Invalid login credentials/i.test(m)) {
+      // ربما سجّل بـGoogle ونسي: نذكّره بالطريقة الأصلية تحت البريد.
+      await refreshEmailHint("login", true);
+    }
+  }
   finally { busy(false); }
 };
 
