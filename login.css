@@ -60,3 +60,35 @@
 @media(hover:hover){.outline-btn:hover,.social-btn:hover{border-color:#c4b5fd;background:#faf5ff}.main-btn:hover{box-shadow:0 12px 28px #7c3aed4d}}
 .sheet{box-shadow:0 -12px 34px #17116f14}
 @media(max-width:380px){.sheet{padding:26px 20px 22px}.hero{padding:20px 20px 70px}.hero-copy h1{font-size:30px}.social-btn{width:54px}}
+
+/* صفحة ثابتة: بلا تمرير للصفحة وبلا ارتداد عند السحب */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;width:100%;touch-action:manipulation}
+.login-page{height:100dvh;min-height:0;overflow:hidden}
+.hero{flex:none;padding:18px 26px 52px}
+.hero-copy{margin-top:52px}
+.hero-copy h1{font-size:31px}
+.sheet{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:22px 28px 18px}
+.sheet::-webkit-scrollbar{display:none}
+.field{padding:12px 2px}
+.forgot-row{margin:9px 0 2px}
+.msg{min-height:18px;margin:5px 0}
+.main-btn{padding:14px}
+.outline-btn{margin-top:11px;padding:13px}
+.divider{margin:17px 0 12px}
+.social-btn{height:46px}
+.switch-text{margin:16px 0 4px}
+.back-btn{margin-top:2px}
+@media(max-height:700px){
+  .hero{padding:14px 22px 42px}
+  .hero-copy{margin-top:30px}
+  .hero-copy h1{font-size:27px}
+  .hero-copy p{font-size:13px}
+  .sheet{padding:16px 22px 12px}
+  .field{padding:9px 2px}
+  .main-btn{padding:12px}
+  .outline-btn{padding:11px}
+  .divider{margin:12px 0 9px}
+  .social-btn{height:42px}
+  .switch-text{margin:11px 0 2px}
+}
