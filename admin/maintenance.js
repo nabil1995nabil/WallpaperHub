@@ -15,6 +15,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   let session = null;
   let pages = [];
   let savedSettings = null;
+  let settingsLoaded = false;
+  if (saveButton) saveButton.disabled = true;
 
   function showToast(message, isError = false) {
     if (!toast) return;
@@ -254,9 +256,13 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderPageControls(savedSettings.pageRules || []);
       renderOverview(savedSettings);
       fillNoticePageChoices();
+      settingsLoaded = true;
+      if (saveButton) saveButton.disabled = false;
       showToast("تم تحديث حالة الصيانة.");
       return true;
     } catch (error) {
+      settingsLoaded = false;
+      if (saveButton) saveButton.disabled = true;
       console.error("MAINTENANCE SETTINGS LOAD ERROR:", error);
       showToast(error.message || "تعذر تحميل إعدادات الصيانة.", true);
       return false;
@@ -291,6 +297,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function saveSettings() {
+    if (!settingsLoaded) { showToast("انتظر تحميل الإعدادات الحالية قبل الحفظ.", true); return; }
+    const turningOn = $("site-enabled").checked || $("server-paused").checked ||
+      collectPageRules().some(rule => rule.enabled);
+    if (turningOn && !confirm("تنبيه: ستفعّل الصيانة وقد يتوقف الموقع أو صفحات منه عن المستخدمين. هل أنت متأكد؟")) return;
     saveButton.disabled = true;
     saveButton.textContent = "جارٍ حفظ الإعدادات…";
     try {
@@ -328,7 +338,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       console.error("MAINTENANCE SAVE ERROR:", error);
       showToast(error.message || "تعذر حفظ الإعدادات.", true);
     } finally {
-      saveButton.disabled = false;
+      saveButton.disabled = !settingsLoaded;
       saveButton.innerHTML = 'حفظ وتطبيق الإعدادات <span>↗</span>';
     }
   }

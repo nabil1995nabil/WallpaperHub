@@ -2,6 +2,8 @@ import { supabase } from "../supabase.js";
 
 const $ = (selector) => document.querySelector(selector);
 const LEVELS = [2,3,4,5,6,7];
+let settingsLoaded=false;
+let canEditSettings=false;
 
 async function getToken(){
   const {data,error}=await supabase.auth.getSession();
@@ -87,6 +89,8 @@ async function loadEvents(){
   renderEvents(Array.isArray(data.events)?data.events:[]);
 }
 async function load(){
+  const saveBtn=$("#saveAiModerationSettings");
+  if(saveBtn)saveBtn.disabled=true;
   setStatus("جارٍ تحميل الإعدادات…");
   try{
     const [data]=await Promise.all([
@@ -94,13 +98,21 @@ async function load(){
       loadEvents()
     ]);
     fillSettings(data.settings||{});
+    settingsLoaded=true;
+    try{const me=await api("/api/admin/me");canEditSettings=me.isSiteOwner===true;}catch(_e){canEditSettings=false;}
+    const saveBtn=$("#saveAiModerationSettings");
+    if(saveBtn){saveBtn.disabled=!canEditSettings;if(!canEditSettings)saveBtn.textContent="إعدادات المراقبة خاصة بالمالك";}
   }catch(error){
+    settingsLoaded=false;
+    const saveBtn=$("#saveAiModerationSettings");
+    if(saveBtn)saveBtn.disabled=true;
     setStatus("تعذر تحميل الإعدادات",false);
     $("#aiModerationSaveState").textContent=error.message||"تعذر الاتصال بالخادم";
     console.error("AI MODERATION ADMIN LOAD:",error);
   }
 }
 async function save(){
+  if(!settingsLoaded||!canEditSettings)return;
   const button=$("#saveAiModerationSettings");
   button.disabled=true;
   button.textContent="جارٍ الحفظ…";
@@ -125,8 +137,8 @@ async function save(){
     $("#aiModerationSaveState").textContent=error.message||"تعذر حفظ الإعدادات";
     console.error("AI MODERATION ADMIN SAVE:",error);
   }finally{
-    button.disabled=false;
-    button.textContent="حفظ صلاحيات الذكاء الاصطناعي";
+    button.disabled=!settingsLoaded||!canEditSettings;
+    button.textContent=canEditSettings?"حفظ صلاحيات الذكاء الاصطناعي":"إعدادات المراقبة خاصة بالمالك";
   }
 }
 $("#saveAiModerationSettings")?.addEventListener("click",save);

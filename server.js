@@ -348,7 +348,41 @@ function isAdminUser(user){
     return String(user.app_metadata?.role || "").trim().toLowerCase() === "admin";
 }
 
+function isModeratorUser(user){
+    return Boolean(user) && String(user.app_metadata?.role || "").trim().toLowerCase() === "moderator";
+}
+// Real staff tiers (admin batch 1): owner = everything, admin = panel except
+// maintenance/AI-settings/role changes, moderator = review + reports only.
+function getStaffRole(user){
+    if(!user) return null;
+    if(isSiteOwnerUser(user)) return "owner";
+    if(isAdminUser(user)) return "admin";
+    if(isModeratorUser(user)) return "moderator";
+    return null;
+}
+function whAdminApiAllowed(role, method, apiPath){
+    const path=String(apiPath||"");
+    if(role==="owner") return true;
+    if(role==="admin"){
+        if(path.startsWith("/maintenance")) return false;
+        if(path==="/content-moderation" && String(method).toUpperCase()!=="GET") return false;
+        return true;
+    }
+    if(role==="moderator"){
+        if(path==="/me"||path==="/session") return true;
+        if(path.startsWith("/review")) return true;
+        if(path.startsWith("/community-reports")) return true;
+        if(path.startsWith("/user-profile-reports")) return true;
+        if(path==="/content-moderation/events" && String(method).toUpperCase()==="GET") return true;
+        return false;
+    }
+    return false;
+}
+
 async function requireAdmin(req, res){
+    // Inside /api/admin the central gate already authorized this staff role
+    // for this exact route (this is how moderators reach review/reports).
+    if(req.whStaffRole && req.whSiteOwner) return req.whSiteOwner;
     const user = await getAuthenticatedUser(req);
     if(!user){
         res.status(401).json({
@@ -358,7 +392,7 @@ async function requireAdmin(req, res){
         return null;
     }
 
-    if(!isAdminUser(user)){
+    if(!isAdminUser(user) && !isSiteOwnerUser(user)){
         res.status(403).json({
             success:false,
             message:"غير مصرح: هذه العملية للأدمن فقط"
@@ -637,35 +671,41 @@ function whGetSiteOwnerUid(){
 function whAdminCookieSecret(){
     return String(process.env.SITE_OWNER_SESSION_SECRET||"").trim();
 }
-function whCreateOwnerCookieToken(userId){
+function whCreateOwnerCookieToken(userId,role="owner"){
     const uid=String(userId||"").trim();
     const secret=whAdminCookieSecret();
-    if(!uid||!secret)return "";
-    const payload=Buffer.from(JSON.stringify({uid,exp:Math.floor(Date.now()/1000)+WH_ADMIN_OWNER_COOKIE_TTL})).toString("base64url");
+    if(!uid||!secret||!["owner","admin","moderator"].includes(role))return "";
+    const payload=Buffer.from(JSON.stringify({uid,role,exp:Math.floor(Date.now()/1000)+WH_ADMIN_OWNER_COOKIE_TTL})).toString("base64url");
     return payload+"."+crypto.createHmac("sha256",secret).update(payload).digest("hex");
 }
-function whHasValidOwnerCookie(req){
-    const ownerUid=whGetSiteOwnerUid(),secret=whAdminCookieSecret();
-    if(!ownerUid||!secret)return false;
+function whAdminCookieRole(req){
+    const secret=whAdminCookieSecret();
+    if(!secret)return null;
     const part=String(req.headers.cookie||"").split(";").map(v=>v.trim())
         .find(v=>v.startsWith(WH_ADMIN_OWNER_COOKIE+"="));
-    if(!part)return false;
+    if(!part)return null;
     const token=part.slice(WH_ADMIN_OWNER_COOKIE.length+1);
-    if(!/^[A-Za-z0-9_.-]+$/.test(token))return false;
+    if(!/^[A-Za-z0-9_.-]+$/.test(token))return null;
     const split=token.lastIndexOf(".");
-    if(split<=0)return false;
+    if(split<=0)return null;
     const payload=token.slice(0,split),supplied=token.slice(split+1);
     const expected=crypto.createHmac("sha256",secret).update(payload).digest("hex");
     const a=Buffer.from(supplied,"hex"),b=Buffer.from(expected,"hex");
-    if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return false;
+    if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return null;
     try{
         const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8"));
-        return String(data?.uid||"")===ownerUid&&Number.isFinite(Number(data?.exp))&&
-            Number(data.exp)>Math.floor(Date.now()/1000);
-    }catch(_error){return false;}
+        const role=String(data?.role||"owner");
+        if(!["owner","admin","moderator"].includes(role))return null;
+        if(role==="owner"&&String(data?.uid||"")!==whGetSiteOwnerUid())return null;
+        if(!String(data?.uid||"")||!Number.isFinite(Number(data?.exp))||
+            Number(data.exp)<=Math.floor(Date.now()/1000))return null;
+        return role;
+    }catch(_error){return null;}
 }
-function whSetOwnerCookie(res,userId){
-    const token=whCreateOwnerCookieToken(userId);
+function whHasValidOwnerCookie(req){return whAdminCookieRole(req)==="owner";}
+function whHasValidStaffCookie(req){return Boolean(whAdminCookieRole(req));}
+function whSetOwnerCookie(res,userId,role="owner"){
+    const token=whCreateOwnerCookieToken(userId,role);
     if(!token)return false;
     res.setHeader("Set-Cookie",WH_ADMIN_OWNER_COOKIE+"="+token+
         "; Path=/; Max-Age="+WH_ADMIN_OWNER_COOKIE_TTL+
@@ -700,7 +740,7 @@ a:hover{filter:brightness(1.1)}.brand{margin-top:28px;color:#68758c;font-size:9p
 @media(max-width:480px){main{padding:34px 22px 28px;border-radius:18px}h1{font-size:20px}}
 </style></head><body><main>
 <div class="lock" aria-hidden="true">⌑</div><span class="code">ERROR 404</span>
-<h1>هذه المنطقة خاصة بمالك الموقع</h1>
+<h1>هذه المنطقة خاصة بفريق إدارة الموقع</h1>
 <p>الصفحة التي تبحث عنها غير متاحة أو غير موجودة.</p>
 <div class="status" id="ownerGateStatus">جارٍ التحقق من صلاحية الوصول...</div>
 <a href="/">العودة إلى الصفحة الرئيسية</a><div class="brand">WALLPAPERHUB MOROCCO</div>
@@ -712,19 +752,19 @@ a:hover{filter:brightness(1.1)}.brand{margin-top:28px;color:#68758c;font-size:9p
   const {supabase}=await import("/supabase.js");
   const {data,error}=await supabase.auth.getSession();
   const token=data?.session?.access_token;
-  if(error||!token){status.textContent="هذه المنطقة مخصّصة لحساب مالك الموقع فقط.";return;}
+  if(error||!token){status.textContent="هذه المنطقة مخصّصة لحسابات فريق الإدارة فقط.";return;}
   const response=await fetch("/api/admin/session",{
    method:"POST",headers:{Authorization:"Bearer "+token,Accept:"application/json"},
    credentials:"same-origin",cache:"no-store"
   });
   const result=await response.json().catch(()=>({}));
   if(response.ok&&result.success===true){
-   status.textContent="تم التحقق. جارٍ فتح لوحة المالك...";
+   status.textContent="تم التحقق. جارٍ فتح لوحة الإدارة...";
    window.location.replace(window.location.pathname+window.location.search+window.location.hash);
    return;
   }
   status.textContent="هذا الحساب لا يملك صلاحية الوصول إلى هذه المنطقة.";
- }catch(error){status.textContent="تعذر التحقق من الجلسة. سجّل الدخول بحساب مالك الموقع.";}
+ }catch(error){status.textContent="تعذر التحقق من الجلسة. سجّل الدخول بحساب فريق الإدارة.";}
 })();
 </script></body></html>`;
 }
@@ -1138,29 +1178,36 @@ app.use(express.urlencoded({
 }));
 
     
-// All admin APIs require the verified site-owner identity on every request.
-// The browser cookie below only unlocks admin file delivery, never API data.
+// All admin APIs require a verified staff identity on every request, checked
+// against the role matrix above. The browser cookie below only unlocks admin
+// file delivery, never API data, and live role is re-checked per request.
 app.use("/api/admin",async(req,res,next)=>{
     if(req.method==="OPTIONS")return next();
     if(req.method==="POST"&&req.path==="/session/logout")return next();
     try{
         const user=await getAuthenticatedUser(req);
-        if(!user||!isSiteOwnerUser(user)){
+        const role=getStaffRole(user);
+        if(!user||!role){
             return res.status(404).set("Cache-Control","no-store").json({success:false,message:"Not found"});
         }
+        if(!whAdminApiAllowed(role,req.method,req.path)){
+            return res.status(403).set("Cache-Control","no-store").json({success:false,message:"دورك الحالي لا يملك صلاحية هذه العملية"});
+        }
         req.whSiteOwner=user;
+        req.whStaffRole=role;
         return next();
     }catch(error){
-        console.warn("ADMIN OWNER API GATE:",error?.message||error);
+        console.warn("ADMIN STAFF API GATE:",error?.message||error);
         return res.status(404).set("Cache-Control","no-store").json({success:false,message:"Not found"});
     }
 });
 app.post("/api/admin/session",(req,res)=>{
     const user=req.whSiteOwner;
-    if(!user||!isSiteOwnerUser(user))return res.status(404).json({success:false});
-    if(!whSetOwnerCookie(res,user.id))return res.status(503).json({success:false,message:"Owner session is not configured."});
+    const role=req.whStaffRole;
+    if(!user||!role)return res.status(404).json({success:false});
+    if(!whSetOwnerCookie(res,user.id,role))return res.status(503).json({success:false,message:"Admin session is not configured."});
     res.set("Cache-Control","no-store");
-    return res.json({success:true,owner:true});
+    return res.json({success:true,owner:role==="owner",role});
 });
 app.post("/api/admin/session/logout",(req,res)=>{
     whClearOwnerCookie(res);
@@ -2090,6 +2137,14 @@ app.patch("/api/admin/users/:uid/control", async(req,res)=>{
         if(target?.error || !target?.data?.user){return res.status(404).json({success:false,message:"المستخدم غير موجود"});}
 
         const current = await getUserAdminControl(uid);
+        // Only the owner assigns roles; admins manage users but cannot
+        // promote/demote anyone or act on staff/owner accounts.
+        if(requestedRole !== null && requestedRole !== current.role && !isSiteOwnerUser(admin)){
+            return res.status(403).json({success:false,message:"تغيير الأدوار خاص بمالك الموقع فقط"});
+        }
+        if(!isSiteOwnerUser(admin) && (isSiteOwnerUser(target.data.user) || ["admin","moderator"].includes(String(current.role||"").toLowerCase())) && uid !== String(admin.id)){
+            return res.status(403).json({success:false,message:"لا يمكن تعديل حساب مالك أو عضو فريق إدارة"});
+        }
         const nextRole = requestedRole ?? current.role;
         const nextStatus = requestedStatus ?? current.status;
 
@@ -2119,11 +2174,16 @@ app.patch("/api/admin/users/:uid/control", async(req,res)=>{
             payload.ban_until = null;
         }
 
-        if(payload.ban_type === "temporary" && payload.ban_until){
-            const timestamp = new Date(payload.ban_until).getTime();
+        if(nextStatus === "banned" && payload.ban_type === "temporary"){
+            // A temporary ban without a valid future end date used to save
+            // first and then fail syncing Auth, leaving inconsistent state.
+            const timestamp = payload.ban_until ? new Date(payload.ban_until).getTime() : NaN;
             if(!Number.isFinite(timestamp) || timestamp <= Date.now()){
-                return res.status(400).json({success:false,message:"تاريخ انتهاء الحظر غير صالح"});
+                return res.status(400).json({success:false,message:"الحظر المؤقت يحتاج تاريخ انتهاء صالحاً في المستقبل"});
             }
+        }
+        if(nextStatus === "banned" && !payload.ban_type){
+            return res.status(400).json({success:false,message:"اختر نوع الحظر: مؤقت أو دائم"});
         }
 
         const { data:control,error:controlError } = await supabase
@@ -3166,13 +3226,17 @@ app.get("/api/admin/me", async (req, res) => {
         if(!user){
             return res.status(401).json({ success:false, isAdmin:false });
         }
-        const isAdmin = isAdminUser(user);
         const isSiteOwner = isSiteOwnerUser(user);
+        const role = getStaffRole(user);
+        const isAdmin = isSiteOwner || role === "admin";
         return res.set("Cache-Control","private, no-store").json({
             success:true,
             isAdmin,
             isSiteOwner,
-            canModerateSocialPosts:isAdmin || isSiteOwner,
+            isStaff:Boolean(role),
+            isModerator:role === "moderator",
+            role,
+            canModerateSocialPosts:Boolean(role),
             userId:String(user.id)
         });
     }catch(error){
@@ -3575,7 +3639,7 @@ app.delete("/api/social/posts/:id", async (req, res) => {
         }
 
         const isAuthor = String(post.user_id) === String(user.id);
-        const isModerator = isSiteOwnerUser(user) || isAdminUser(user);
+        const isModerator = Boolean(getStaffRole(user));
         if (!isAuthor && !isModerator) {
             return res.status(403).json({ success:false, message:"ليست لديك صلاحية حذف منشور عضو آخر" });
         }
@@ -5124,7 +5188,7 @@ app.use((req,res,next)=>{
     catch(_error){return res.status(404).type("text/plain").send("Not found");}
     requestedPath=path.posix.normalize(requestedPath.replace(/\\\\/g,"/"));
     if(requestedPath!=="/admin"&&!requestedPath.startsWith("/admin/"))return next();
-    if((req.method==="GET"||req.method==="HEAD")&&whHasValidOwnerCookie(req))return next();
+    if((req.method==="GET"||req.method==="HEAD")&&whHasValidStaffCookie(req))return next();
     return res.status(404)
         .set("Cache-Control","private, no-store, no-cache, must-revalidate")
         .set("X-Robots-Tag","noindex, nofollow, noarchive")

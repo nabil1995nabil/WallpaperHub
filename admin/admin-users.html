@@ -186,7 +186,7 @@
         <select id="roleSelect"><option value="user">User</option><option value="moderator">Moderator</option><option value="admin">Admin</option></select>
         <button id="saveRole" class="primary-btn">حفظ الدور</button>
       </div>
-      <p class="muted">تُطبّق التغييرات عبر الخادم مع التحقق من صلاحيات الأدمن.</p>
+      <p class="muted">المالك: كل الصلاحيات. Admin: اللوحة والمستخدمون والمراجعة، بلا صيانة ولا إعدادات مراقبة ولا تغيير أدوار. Moderator: مراجعة الخلفيات والبلاغات فقط. تغيير الأدوار خاص بالمالك.</p>
     </section>
 
     <section class="detail-section">
@@ -313,6 +313,7 @@
 </section></section></main>
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 <div id="toast" class="toast" role="status"></div>
-<script type="module" src="/admin/ai-moderation.js?v=ai-content-moderation-20261205"></script>
-<script type="module" src="/admin/admin-users.js?v=ai-content-moderation-20261205"></script>
+<script type="module" src="/admin/admin-auth.js?v=20261225-admin-batch1"></script>
+<script type="module" src="/admin/ai-moderation.js?v=20261225-admin-batch1"></script>
+<script type="module" src="/admin/admin-users.js?v=20261225-admin-batch1"></script>
 </body></html>

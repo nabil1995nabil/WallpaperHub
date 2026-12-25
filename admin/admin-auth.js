@@ -54,7 +54,10 @@ async function requireAdminPage(){
         cache:"no-store"
     });
     const result=await response.json().catch(()=>({}));
-    if(!response.ok||result.isSiteOwner!==true){await denyAdminAccess();return null;}
+    if(!response.ok||result.isStaff!==true){await denyAdminAccess();return null;}
+    window.__whStaffRole=result.role||"owner";
+    document.body.dataset.staffRole=window.__whStaffRole;
+    hideRestrictedNav(window.__whStaffRole);
     await fetch("/api/admin/session",{
         method:"POST",
         headers:{Authorization:`Bearer ${session.access_token}`,Accept:"application/json"},
@@ -63,8 +66,17 @@ async function requireAdminPage(){
     paintAccount(session.user);
     return session;
 }
+function hideRestrictedNav(role){
+    const blocked=role==="moderator"
+      ?["admin-users","maintenance","analytics","notice-create","roadmap","wallpapers","ai-control"]
+      :role==="admin"?["maintenance"]:[];
+    if(!blocked.length)return;
+    document.querySelectorAll("a[href]").forEach(a=>{
+        if(blocked.some(part=>String(a.getAttribute("href")||"").includes(part)))a.style.display="none";
+    });
+}
 function setupLogout(){
-    [document.getElementById("logoutBtn"),document.getElementById("adminPageLogout")].filter(Boolean).forEach(btn=>{
+    [...document.querySelectorAll("#logoutBtn,#adminPageLogout,[data-admin-logout]")].filter(Boolean).forEach(btn=>{
         btn.addEventListener("click",async()=>{
             btn.disabled=true;
             await clearOwnerCookie();
