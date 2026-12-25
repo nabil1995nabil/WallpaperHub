@@ -1,163 +1,126 @@
-import { auth } from "./firebase.js";
 import { supabase } from "./supabase.js";
-import {
-    GoogleAuthProvider,
-    signInWithPopup,
-    signInWithCredential,
-    createUserWithEmailAndPassword,
-    signInWithEmailAndPassword,
-    updateProfile
-} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 
-const googleBtn = document.getElementById("googleBtn");
-const email = document.getElementById("email");
-const password = document.getElementById("password");
-const loginBtn = document.getElementById("loginBtn");
-const registerBtn = document.getElementById("registerBtn");
+// كل الطرق (Google + البريد) تمر عبر Supabase Auth، فيكون id المستخدم
+// واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
+const $ = (id) => document.getElementById(id);
+const emailEl = $("email"), passEl = $("password"), nameEl = $("name");
+const msg = $("msg"), submitBtn = $("submitBtn");
 const inAndroidApp = Boolean(window.WallpaperHubAndroid);
+let mode = "login"; // login | signup | recovery
 
-// داخل تطبيق Android: Google كيمنع OAuth داخل WebView (صفحة بيضاء)،
-// كنستعملو تسجيل الدخول الأصلي ديال التطبيق: الجسر كيرجع idToken
-// وكنبدلوه بجلسة Firebase هنا داخل WebView.
+function show(text, ok = false) { msg.textContent = text; msg.classList.toggle("ok", ok); }
+function busy(on) { submitBtn.disabled = on; submitBtn.textContent = on ? "جارٍ..." : (mode === "signup" ? "إنشاء الحساب" : mode === "recovery" ? "حفظ كلمة المرور الجديدة" : "تسجيل الدخول"); }
+function friendly(error) {
+  const m = String(error?.message || "");
+  if (/Invalid login credentials/i.test(m)) return "البريد أو كلمة المرور غير صحيحة.";
+  if (/already registered|already exists/i.test(m)) return "هذا البريد مسجل من قبل. سجّل الدخول أو استعمل Google بنفس البريد.";
+  if (/Email not confirmed/i.test(m)) return "أكّد بريدك من رابط التأكيد المرسل إليك أولاً.";
+  if (/Password should be/i.test(m)) return "كلمة المرور قصيرة. استعمل 6 أحرف على الأقل.";
+  if (/rate limit|too many/i.test(m)) return "محاولات كثيرة. انتظر قليلاً ثم حاول من جديد.";
+  return m || "حدث خطأ. حاول من جديد.";
+}
+function goProfile() { location.href = "profile.html"; }
+
+// Google داخل التطبيق: المنتقي الأصلي يرجع idToken ويتبدل بجلسة Supabase.
 window.__nativeGoogleIdToken = async (idToken) => {
-    try {
-        const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
-        if (error) throw error;
-        location.href = "profile.html";
-    } catch (supabaseError) {
-        console.error("Supabase native Google login error:", supabaseError);
-        try {
-            const credential = GoogleAuthProvider.credential(idToken);
-            await signInWithCredential(auth, credential);
-            location.href = "profile.html";
-        } catch (error) {
-            console.error("Native Google login error:", error);
-            alert(error.message || supabaseError.message || "حدث خطأ أثناء تسجيل الدخول");
-        }
+  const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
+  if (error) { show(friendly(error)); return; }
+  goProfile();
+};
+window.__nativeGoogleIdTokenError = () => show("تعذر تسجيل Google. حاول من جديد أو استعمل البريد.");
+
+async function googleLogin() {
+  show("");
+  if (inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
+    window.WallpaperHubAndroid.signInWithGoogle();
+    return;
+  }
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: location.origin + "/login.html",
+      queryParams: { prompt: "select_account" }
     }
+  });
+  if (error) show(friendly(error));
+}
+$("googleBtn").onclick = googleLogin;
+$("googleIconBtn").onclick = googleLogin;
+
+$("togglePass").onclick = () => {
+  passEl.type = passEl.type === "password" ? "text" : "password";
+  $("togglePass").textContent = passEl.type === "password" ? "visibility" : "visibility_off";
 };
-window.__nativeGoogleIdTokenError = (code) => {
-    console.error("Native Google login error:", code);
-    alert("خطأ تسجيل Google (تشخيص v7): " + code);
+
+$("switchBtn").onclick = () => {
+  mode = mode === "login" ? "signup" : "login";
+  $("nameField").hidden = mode !== "signup";
+  $("heroTitle").textContent = mode === "signup" ? "أنشئ حسابك" : "مرحباً بعودتك";
+  $("heroSub").textContent = mode === "signup" ? "ابدأ رحلتك مع الخلفيات." : "أكمل من حيث توقفت.";
+  $("switchHint").textContent = mode === "signup" ? "لديك حساب؟" : "ليس لديك حساب؟";
+  $("switchBtn").textContent = mode === "signup" ? "تسجيل الدخول" : "إنشاء حساب";
+  passEl.autocomplete = mode === "signup" ? "new-password" : "current-password";
+  show(""); busy(false);
 };
 
-// =========================
-// تسجيل عبر Google
-// =========================
-googleBtn.onclick = async () => {
-    try {
-        const provider = new GoogleAuthProvider();
-        
-        // إجبار اختيار الحساب في كل مرة
-        provider.setCustomParameters({
-            prompt: 'select_account'
-        });
+$("forgotBtn").onclick = async () => {
+  const email = emailEl.value.trim();
+  if (!email) { show("أدخل بريدك أولاً ثم اضغط نسيت كلمة المرور."); emailEl.focus(); return; }
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: location.origin + "/login.html"
+  });
+  show(error ? friendly(error) : "أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك.", !error);
+};
 
-        if (inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
-            // منتقي حسابات Google الأصلي في التطبيق: كيظهر جميع حسابات الهاتف،
-            // والجسر كيرجع idToken لـ __nativeGoogleIdToken باش يتبدل بجلسة Supabase.
-            window.WallpaperHubAndroid.signInWithGoogle();
-            return;
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const email = emailEl.value.trim(), password = passEl.value;
+  if (mode === "recovery") {
+    if (password.length < 6) { show("كلمة المرور يجب أن تكون 6 أحرف على الأقل."); return; }
+    busy(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    busy(false);
+    if (error) { show(friendly(error)); return; }
+    show("تم تغيير كلمة المرور.", true); goProfile(); return;
+  }
+  if (!email || !password) { show("أدخل البريد وكلمة المرور."); return; }
+  busy(true); show("");
+  try {
+    if (mode === "signup") {
+      if (password.length < 6) throw new Error("Password should be at least 6 characters");
+      const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: {
+          emailRedirectTo: location.origin + "/login.html",
+          data: { full_name: nameEl.value.trim() || "مستخدم WallpaperHub" }
         }
-        if (inAndroidApp) {
-            alert("تشخيص v7: جسر التطبيق غير موجود (bridge missing) — ثبّت APK v7");
-            const { error } = await supabase.auth.signInWithOAuth({
-                provider: "google",
-                options: { redirectTo: "wallpaperhub://auth-callback" }
-            });
-            if (error) throw error;
-            return;
-        }
-
-        const result = await signInWithPopup(auth, provider);
-        console.log("Google login success:", result.user);
-        
-        // الانتقال بعد التأكد من النجاح
-        location.href = "profile.html";
-
-    } catch (error) {
-        console.error("Google login error:", error);
-        
-        // رسائل خطأ أكثر وضوحاً
-        let errorMessage = "حدث خطأ أثناء تسجيل الدخول";
-        
-        switch(error.code) {
-            case 'auth/popup-blocked':
-                errorMessage = "تم حظر النافذة المنبثقة. يرجى السماح بالنوافذ المنبثقة لهذا الموقع.";
-                break;
-            case 'auth/popup-closed-by-user':
-                errorMessage = "تم إغلاق نافذة تسجيل الدخول.";
-                break;
-            case 'auth/cancelled-popup-request':
-                errorMessage = "تم إلغاء طلب تسجيل الدخول.";
-                break;
-            case 'auth/unauthorized-domain':
-                errorMessage = "هذا النطاق غير مصرح له. أضفه في إعدادات Firebase.";
-                break;
-            case 'auth/operation-not-allowed':
-                errorMessage = "تسجيل الدخول عبر Google غير مفعل في Firebase Console.";
-                break;
-            default:
-                errorMessage = error.message;
-        }
-        
-        alert(errorMessage);
+      });
+      if (error) throw error;
+      if (data.session) { goProfile(); return; }
+      show("أنشأنا حسابك. أكّد بريدك من الرابط المرسل إليك ثم سجّل الدخول.", true);
+      mode = "login"; $("switchBtn").click();
+    } else {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      goProfile();
     }
+  } catch (error) { show(friendly(error)); }
+  finally { busy(false); }
 };
 
-// =========================
-// إنشاء حساب
-// =========================
-registerBtn.onclick = async () => {
-    try {
-        if (!email.value || !password.value) {
-            alert("يرجى إدخال البريد وكلمة المرور");
-            return;
-        }
-        
-        if (password.value.length < 6) {
-            alert("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
-            return;
-        }
-
-        const userCredential = await createUserWithEmailAndPassword(
-            auth,
-            email.value,
-            password.value
-        );
-
-        await updateProfile(userCredential.user, {
-            displayName: "مستخدم WallpaperHub"
-        });
-
-        location.href = "profile.html";
-
-    } catch (error) {
-        console.error("Register error:", error);
-        alert(error.message);
-    }
-};
-
-// =========================
-// تسجيل الدخول
-// =========================
-loginBtn.onclick = async () => {
-    try {
-        if (!email.value || !password.value) {
-            alert("يرجى إدخال البريد وكلمة المرور");
-            return;
-        }
-
-        await signInWithEmailAndPassword(
-            auth,
-            email.value,
-            password.value
-        );
-
-        location.href = "profile.html";
-
-    } catch (error) {
-        console.error("Login error:", error);
-        alert(error.message);
-    }
-};
+// رجوع من Google أو رابط تأكيد/استعادة: الجلسة توصل في الرابط.
+(async () => {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get("type") === "recovery") {
+    mode = "recovery";
+    $("heroTitle").textContent = "كلمة مرور جديدة";
+    $("heroSub").textContent = "اختر كلمة مرور جديدة لحسابك.";
+    emailEl.closest(".field").hidden = true;
+    busy(false);
+    return;
+  }
+  const { data } = await supabase.auth.getSession();
+  if (data.session && (hash.get("access_token") || new URLSearchParams(location.search).get("code"))) {
+    goProfile();
+  }
+})();
