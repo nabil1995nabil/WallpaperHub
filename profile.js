@@ -1380,6 +1380,16 @@ if(inAndroidApp){
     };
     window.__nativeGoogleIdTokenError = (code)=>{ alert("خطأ تسجيل Google: " + code); };
 }
+
+// nonce لتسجيل Google في الموقع: Google يضع بصمة SHA-256 داخل
+// id_token، وSupabase يحتاج القيمة الخام في signInWithIdToken،
+// وإلا رفض التبديل بخطأ nonce mismatch.
+async function createGoogleNonce(){
+    const raw = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+    const hashed = [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("");
+    return {raw, hashed};
+}
 async function mountGoogleSignInButton(){
     const mount = getGoogleButtonMount();
     if(inAndroidApp && !currentUser && loginBtn){
@@ -1408,11 +1418,13 @@ async function mountGoogleSignInButton(){
         if(currentUser || (isPublicProfile && !isOwnProfile())) return;
 
         if(!googleInitPromise){
-            googleInitPromise = Promise.resolve().then(()=>{
+            googleInitPromise = (async()=>{
+                const nonce = await createGoogleNonce();
                 window.google.accounts.id.initialize({
                     client_id: clientId,
                     ux_mode: "popup",
                     auto_select: false,
+                    nonce: nonce.hashed,
                     callback: async response=>{
                         if(googleSignInBusy) return;
                         googleSignInBusy = true;
@@ -1421,7 +1433,8 @@ async function mountGoogleSignInButton(){
                             if(!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
                             const {data, error} = await supabase.auth.signInWithIdToken({
                                 provider:"google",
-                                token:response.credential
+                                token:response.credential,
+                                nonce:nonce.raw
                             });
                             if(error) throw error;
                             currentUser = data?.user || data?.session?.user || null;
