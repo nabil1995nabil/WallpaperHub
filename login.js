@@ -396,3 +396,21 @@ $("authForm").onsubmit = async (e) => {
     goProfile();
   }
 })();
+
+// زر 🛑: يفتح ويغلق النافذة المعلّقة التي تشرح أن نفس البريد = نفس الحساب.
+(() => {
+  const btn = $("accountWarningBtn"), pop = $("accountWarningPop");
+  if (!btn || !pop) return;
+  const setOpen = (open) => {
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+  };
+  btn.addEventListener("click", () => setOpen(pop.hidden));
+  $("accountWarningClose")?.addEventListener("click", () => { setOpen(false); btn.focus(); });
+  document.addEventListener("click", (e) => {
+    if (!pop.hidden && !e.target.closest(".account-warning-wrap")) setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !pop.hidden) { setOpen(false); btn.focus(); }
+  });
+})();

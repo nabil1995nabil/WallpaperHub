@@ -96,3 +96,22 @@ body{position:fixed;inset:0;width:100%;touch-action:manipulation}
 /* تنبيه الحساب المسجل من قبل: كتابة حمراء صغيرة تحت البريد */
 .email-hint{margin:7px 2px 0;font-size:12px;line-height:1.7;color:#dc2626;text-align:start;font-weight:600}
 .social-btn.suggested{border-color:#dc2626;box-shadow:0 0 0 3px #dc262622}
+
+
+/* زر تنبيه صغير رمادي بعلامة تعجب في جنب سطر ليس لديك حساب، بعيد على النص */
+.switch-row{position:relative}
+.account-warning-wrap{position:absolute;top:50%;inset-inline-start:0;transform:translateY(-50%);z-index:41}
+.account-warning-btn{width:26px;height:26px;border:1px solid #d1d5db;border-radius:50%;background:linear-gradient(145deg,#ffffff,#e5e7eb);box-shadow:0 2px 7px #6b728033,inset 0 1px 0 #fff;cursor:pointer;display:grid;place-items:center;padding:0;transition:transform .15s,box-shadow .15s,border-color .15s}
+.account-warning-btn svg{width:15px;height:15px;fill:#6b7280}
+.account-warning-btn:active{transform:scale(.92)}
+.account-warning-btn[aria-expanded="true"]{border-color:#9ca3af;box-shadow:0 0 0 3px #6b728026,0 3px 9px #6b728040}
+@media(hover:hover){.account-warning-btn:hover{border-color:#9ca3af;box-shadow:0 3px 10px #6b728040,inset 0 1px 0 #fff}}
+.account-warning-pop{position:absolute;bottom:calc(100% + 14px);inset-inline-start:-4px;width:min(320px,calc(100vw - 56px));z-index:40;background:#fff;border:1px solid #e5e7eb;border-radius:16px;box-shadow:0 18px 44px #1118272e,0 4px 12px #6b728014;padding:16px 18px 14px;transform-origin:18px calc(100% + 14px);animation:warning-hang .38s cubic-bezier(.34,1.4,.64,1)}
+.account-warning-pop::before{content:"";position:absolute;top:-6px;inset-inline-start:11px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#d1d5db,#6b7280 65%,#374151);box-shadow:0 2px 5px #37415155}
+.account-warning-pop::after{content:"";position:absolute;bottom:-7px;inset-inline-start:11px;width:13px;height:13px;background:#fff;border-inline-start:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;transform:rotate(45deg);border-bottom-left-radius:3px}
+@keyframes warning-hang{0%{opacity:0;transform:translateY(6px) rotate(-1.6deg)}55%{opacity:1;transform:translateY(0) rotate(1.1deg)}100%{opacity:1;transform:rotate(0)}}
+.account-warning-pop p{margin:0;color:#374151;font-size:12.5px;line-height:1.85;text-align:start}
+.account-warning-pop b{color:#4b5563}
+.account-warning-close{position:absolute;top:5px;inset-inline-end:9px;border:0;background:none;color:#9ca3af;font-size:19px;line-height:1;cursor:pointer;padding:4px}
+.account-warning-close:active{color:#374151}
+@media(max-height:700px){.account-warning-pop p{font-size:12px;line-height:1.75}}
