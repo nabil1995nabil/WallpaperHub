@@ -31,6 +31,10 @@ async function loadAdminIdentity(){
     });
 
     const result = await response.json().catch(() => ({}));
+    window.__whIsOwner = result.isSiteOwner === true;
+    const roleSelect=document.getElementById("roleSelect"), saveRole=document.getElementById("saveRole");
+    if(roleSelect) roleSelect.disabled = !window.__whIsOwner;
+    if(saveRole){ saveRole.disabled = !window.__whIsOwner; if(!window.__whIsOwner) saveRole.textContent="تغيير الدور خاص بالمالك"; }
     if(!response.ok || !result.isAdmin){
       location.href = "/admin";
       return;
