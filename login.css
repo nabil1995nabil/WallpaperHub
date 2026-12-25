@@ -29,3 +29,14 @@
 .switch-text{text-align:center;color:#6b7280;font-size:13px;margin:24px 0 8px}
 .back-btn{display:block;margin:6px auto 0;border:0;background:none;color:#9ca3af;font:inherit;font-size:13px;cursor:pointer}
 @media(min-width:481px){.login-page{box-shadow:0 0 60px #0008}}
+
+[hidden]{display:none!important}
+.recent-btn{position:relative}
+.recent-badge{position:absolute;top:-9px;inset-inline-start:14px;background:#2563eb;color:#fff;font-size:10px;font-weight:700;padding:2px 9px;border-radius:999px;line-height:1.5}
+.recent-icon{display:grid;place-items:center}.recent-icon img{width:20px;height:20px}.recent-icon .material{font-family:"Material Icons";font-size:22px;color:#6d28d9}
+#faceBtn .material,.social-btn .material{font-family:"Material Icons";font-size:24px;color:#6d28d9}
+.social-row{flex-wrap:wrap}
+.otp-text{color:#4b5563;font-size:13.5px;line-height:1.9;text-align:center;margin:6px 0 4px}
+.otp-field input{text-align:center;font-size:22px;letter-spacing:8px;font-weight:700}
+.otp-actions{display:flex;justify-content:space-between;margin-top:14px}
+.otp-actions button{border:0;background:none;color:#6d28d9;font:inherit;font-size:13px;font-weight:600;cursor:pointer}

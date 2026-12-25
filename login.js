@@ -1,12 +1,26 @@
 import { supabase } from "./supabase.js";
 
-// كل الطرق (Google + البريد) تمر عبر Supabase Auth، فيكون id المستخدم
-// واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
+// كل الطرق (Google + البريد + باقي المنصات) تمر عبر Supabase Auth،
+// فيكون id المستخدم واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
 const $ = (id) => document.getElementById(id);
 const emailEl = $("email"), passEl = $("password"), nameEl = $("name");
 const msg = $("msg"), submitBtn = $("submitBtn");
 const inAndroidApp = Boolean(window.WallpaperHubAndroid);
-let mode = "login"; // login | signup | recovery
+let mode = "login"; // login | signup | recovery | otp
+let otpEmail = "";
+
+// آخر طريقة دخول ناجحة في هذا الجهاز، لعرض زر «مستخدم مؤخراً».
+const RECENT_KEY = "wh_last_auth_provider";
+const PROVIDER_LABELS = {
+  google: "المتابعة بواسطة Google",
+  facebook: "المتابعة بواسطة Facebook",
+  github: "المتابعة بواسطة GitHub",
+  apple: "المتابعة بواسطة Apple",
+  email: "المتابعة بالبريد الإلكتروني",
+  face: "تسجيل الدخول بالوجه"
+};
+function rememberProvider(p) { try { localStorage.setItem(RECENT_KEY, p); } catch {} }
+function recentProvider() { try { return localStorage.getItem(RECENT_KEY); } catch { return null; } }
 
 function show(text, ok = false) { msg.textContent = text; msg.classList.toggle("ok", ok); }
 function busy(on) { submitBtn.disabled = on; submitBtn.textContent = on ? "جارٍ..." : (mode === "signup" ? "إنشاء الحساب" : mode === "recovery" ? "حفظ كلمة المرور الجديدة" : "تسجيل الدخول"); }
@@ -14,54 +28,120 @@ function friendly(error) {
   const m = String(error?.message || "");
   if (/Invalid login credentials/i.test(m)) return "البريد أو كلمة المرور غير صحيحة.";
   if (/already registered|already exists/i.test(m)) return "هذا البريد مسجل من قبل. سجّل الدخول أو استعمل Google بنفس البريد.";
-  if (/Email not confirmed/i.test(m)) return "أكّد بريدك من رابط التأكيد المرسل إليك أولاً.";
+  if (/Email not confirmed/i.test(m)) return "أكّد بريدك من رسالة التأكيد المرسلة إليك أولاً.";
   if (/Password should be/i.test(m)) return "كلمة المرور قصيرة. استعمل 6 أحرف على الأقل.";
   if (/rate limit|too many/i.test(m)) return "محاولات كثيرة. انتظر قليلاً ثم حاول من جديد.";
+  if (/expired|invalid.*token|otp/i.test(m)) return "الرمز غير صحيح أو انتهت صلاحيته. اطلب رسالة جديدة.";
   return m || "حدث خطأ. حاول من جديد.";
 }
 function goProfile() { location.href = "profile.html"; }
+function goHome() { location.href = "home.html"; }
+
+// أيقونة الطريقة المستعملة مؤخراً داخل الزر الواسع.
+function providerIcon(p) {
+  if (p === "google") return '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">';
+  if (p === "facebook") return '<svg viewBox="0 0 24 24" width="22" height="22" fill="#1877f2"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.3v3h2.4v7h2.8z"/></svg>';
+  if (p === "github") return '<svg viewBox="0 0 24 24" width="22" height="22" fill="#111827"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>';
+  if (p === "apple") return '<svg viewBox="0 0 24 24" width="22" height="22" fill="#111827"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.7c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.8zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z"/></svg>';
+  if (p === "face") return '<span class="material">face</span>';
+  return '<span class="material">mail</span>';
+}
+
+// ترتيب الأزرار كما طلب نبيل:
+// - دخول + سجّل من قبل: زر واسع للطريقة الأخيرة بشارة زرقاء «مستخدم مؤخراً».
+// - دخول + أول مرة: زر تسجيل بالوجه واسع، وتحته منصات التسجيل.
+// - إنشاء حساب: لا زر «مؤخراً»، كل المنصات ظاهرة وزر الوجه جنب Google.
+function renderAuthButtons() {
+  const recent = recentProvider();
+  const showRecent = mode === "login" && recent && PROVIDER_LABELS[recent];
+  $("recentBtn").hidden = !showRecent;
+  if (showRecent) {
+    $("recentIcon").innerHTML = providerIcon(recent);
+    $("recentLabel").textContent = PROVIDER_LABELS[recent];
+  }
+  $("faceBtn").hidden = !(mode === "login" && !showRecent);
+  $("faceIconBtn").hidden = mode !== "signup";
+  document.querySelector(".divider").hidden = mode === "otp" || mode === "recovery";
+  $("socialRow").hidden = mode === "otp" || mode === "recovery";
+  $("otpForm").hidden = mode !== "otp";
+  $("authForm").hidden = mode === "otp";
+}
 
 // Google داخل التطبيق: المنتقي الأصلي يرجع idToken ويتبدل بجلسة Supabase.
 window.__nativeGoogleIdToken = async (idToken) => {
   const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
   if (error) { show(friendly(error)); return; }
+  rememberProvider("google");
   goProfile();
 };
 window.__nativeGoogleIdTokenError = () => show("تعذر تسجيل Google. حاول من جديد أو استعمل البريد.");
 
-async function googleLogin() {
+// التحقق من المنصات المفعّلة فعلاً قبل التوجيه، حتى لا يضيع المستخدم في صفحة خطأ.
+// حالياً Google والبريد فقط؛ Facebook وGitHub وApple تحتاج تفعيلاً في إعدادات
+// Supabase وحساب مطوّر عند كل منصة، وبعد تفعيلها يعمل نفس هذا الكود مباشرة.
+const SUPABASE_URL = "https://etuayfsoldimixslaqxx.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0dWF5ZnNvbGRpbWl4c2xhcXh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgxODgzNTksImV4cCI6MjEwMzc2NDM1OX0.Fq2UxDG8pSdxvStSkEeokeXxwP57AbEKy17WFhvKHRw";
+let enabledProviders = null;
+async function providerEnabled(p) {
+  if (p === "google") return true;
+  try {
+    if (!enabledProviders) {
+      const r = await fetch(SUPABASE_URL + "/auth/v1/settings", { headers: { apikey: SUPABASE_ANON_KEY } });
+      enabledProviders = (await r.json()).external || {};
+    }
+    return Boolean(enabledProviders[p]);
+  } catch { return false; }
+}
+
+async function socialLogin(provider) {
   show("");
-  if (inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
+  if (provider === "face") {
+    // تسجيل الوجه (Passkey) سيُطوَّر لاحقاً؛ الزر موجود في مكانه من الآن.
+    show("تسجيل الدخول بالوجه قادم قريباً. استعمل Google أو البريد الآن.");
+    return;
+  }
+  if (provider === "email") { emailEl.focus(); return; }
+  if (provider === "google" && inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
     window.WallpaperHubAndroid.signInWithGoogle();
     return;
   }
+  if (!(await providerEnabled(provider))) {
+    const names = { facebook: "Facebook", github: "GitHub", apple: "Apple" };
+    show("تسجيل " + (names[provider] || provider) + " لم يُفعَّل بعد في إعدادات المشروع. استعمل Google أو البريد الآن.");
+    return;
+  }
   const { error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
+    provider,
     options: {
       redirectTo: location.origin + "/login.html",
-      queryParams: { prompt: "select_account" }
+      queryParams: provider === "google" ? { prompt: "select_account" } : undefined
     }
   });
   if (error) show(friendly(error));
 }
-$("googleBtn").onclick = googleLogin;
-$("googleIconBtn").onclick = googleLogin;
+$("recentBtn").onclick = () => socialLogin(recentProvider() || "google");
+$("faceBtn").onclick = () => socialLogin("face");
+document.querySelectorAll("#socialRow .social-btn").forEach((b) => {
+  b.onclick = () => socialLogin(b.dataset.provider);
+});
 
 $("togglePass").onclick = () => {
   passEl.type = passEl.type === "password" ? "text" : "password";
   $("togglePass").textContent = passEl.type === "password" ? "visibility" : "visibility_off";
 };
 
-$("switchBtn").onclick = () => {
-  mode = mode === "login" ? "signup" : "login";
+function setMode(next) {
+  mode = next;
   $("nameField").hidden = mode !== "signup";
-  $("heroTitle").textContent = mode === "signup" ? "أنشئ حسابك" : "مرحباً بعودتك";
-  $("heroSub").textContent = mode === "signup" ? "ابدأ رحلتك مع الخلفيات." : "أكمل من حيث توقفت.";
+  $("heroTitle").textContent = mode === "signup" ? "أنشئ حسابك" : mode === "otp" ? "تأكيد بريدك" : "مرحباً بعودتك";
+  $("heroSub").textContent = mode === "signup" ? "ابدأ رحلتك مع الخلفيات." : mode === "otp" ? "خطوة أخيرة وتصبح داخل حسابك." : "أكمل من حيث توقفت.";
   $("switchHint").textContent = mode === "signup" ? "لديك حساب؟" : "ليس لديك حساب؟";
   $("switchBtn").textContent = mode === "signup" ? "تسجيل الدخول" : "إنشاء حساب";
+  document.querySelector(".switch-text").hidden = mode === "otp";
   passEl.autocomplete = mode === "signup" ? "new-password" : "current-password";
-  show(""); busy(false);
-};
+  show(""); busy(false); renderAuthButtons();
+}
+$("switchBtn").onclick = () => setMode(mode === "login" ? "signup" : "login");
 
 $("forgotBtn").onclick = async () => {
   const email = emailEl.value.trim();
@@ -71,6 +151,34 @@ $("forgotBtn").onclick = async () => {
   });
   show(error ? friendly(error) : "أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك.", !error);
 };
+
+// خانة رمز التحقق بعد إنشاء الحساب.
+function openOtp(email) {
+  otpEmail = email;
+  $("otpEmail").textContent = email;
+  $("otpCode").value = "";
+  $("otpMsg").textContent = "";
+  setMode("otp");
+  $("otpCode").focus();
+}
+$("otpForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const token = $("otpCode").value.trim();
+  const otpMsg = $("otpMsg");
+  if (!/^\d{6}$/.test(token)) { otpMsg.textContent = "أدخل رمز التحقق المكوّن من 6 أرقام."; return; }
+  $("otpBtn").disabled = true;
+  const { data, error } = await supabase.auth.verifyOtp({ email: otpEmail, token, type: "signup" });
+  $("otpBtn").disabled = false;
+  if (error || !data.session) { otpMsg.textContent = friendly(error); return; }
+  rememberProvider("email");
+  goHome();
+};
+$("otpResend").onclick = async () => {
+  const { error } = await supabase.auth.resend({ type: "signup", email: otpEmail });
+  $("otpMsg").textContent = error ? friendly(error) : "أعدنا إرسال رسالة التأكيد إلى بريدك.";
+  $("otpMsg").classList.toggle("ok", !error);
+};
+$("otpBack").onclick = () => setMode("login");
 
 $("authForm").onsubmit = async (e) => {
   e.preventDefault();
@@ -96,31 +204,35 @@ $("authForm").onsubmit = async (e) => {
         }
       });
       if (error) throw error;
-      if (data.session) { goProfile(); return; }
-      show("أنشأنا حسابك. أكّد بريدك من الرابط المرسل إليك ثم سجّل الدخول.", true);
-      mode = "login"; $("switchBtn").click();
+      if (data.session) { rememberProvider("email"); goHome(); return; }
+      // لا جلسة بعد: رسالة التأكيد في الطريق، نطلب رمز التحقق.
+      openOtp(email);
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      rememberProvider("email");
       goProfile();
     }
   } catch (error) { show(friendly(error)); }
   finally { busy(false); }
 };
 
-// رجوع من Google أو رابط تأكيد/استعادة: الجلسة توصل في الرابط.
+// رجوع من منصة تسجيل أو رابط تأكيد/استعادة: الجلسة توصل في الرابط.
 (async () => {
+  renderAuthButtons();
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("type") === "recovery") {
     mode = "recovery";
     $("heroTitle").textContent = "كلمة مرور جديدة";
     $("heroSub").textContent = "اختر كلمة مرور جديدة لحسابك.";
     emailEl.closest(".field").hidden = true;
-    busy(false);
+    busy(false); renderAuthButtons();
     return;
   }
   const { data } = await supabase.auth.getSession();
   if (data.session && (hash.get("access_token") || new URLSearchParams(location.search).get("code"))) {
+    const provider = data.session.user?.app_metadata?.provider;
+    if (provider && PROVIDER_LABELS[provider]) rememberProvider(provider);
     goProfile();
   }
 })();
