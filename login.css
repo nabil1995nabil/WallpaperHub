@@ -40,3 +40,23 @@
 .otp-field input{text-align:center;font-size:22px;letter-spacing:8px;font-weight:700}
 .otp-actions{display:flex;justify-content:space-between;margin-top:14px}
 .otp-actions button{border:0;background:none;color:#6d28d9;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+
+/* أيقونة وجه احترافية + تحسينات الصفحة */
+.face-id-icon{width:27px;height:27px;color:#6d28d9;flex:none}
+.social-btn .face-id-icon{width:26px;height:26px}
+.recent-icon .face-id-icon{width:24px;height:24px}
+.field{transition:border-color .2s}
+.field:focus-within{border-bottom-color:#7c3aed}
+.field:focus-within .material{color:#7c3aed}
+.field.invalid{border-bottom-color:#dc2626}
+.field.valid{border-bottom-color:#059669}
+.confirm-hint{min-height:18px;margin:7px 2px 0;font-size:12.5px;text-align:start}
+.confirm-hint.ok{color:#059669}
+.confirm-hint.bad{color:#dc2626}
+.main-btn{box-shadow:0 10px 24px #7c3aed33;transition:transform .15s,box-shadow .15s,opacity .15s}
+.main-btn:active{transform:scale(.985)}
+.outline-btn,.social-btn{transition:border-color .15s,background .15s,transform .15s}
+.outline-btn:active,.social-btn:active{transform:scale(.97)}
+@media(hover:hover){.outline-btn:hover,.social-btn:hover{border-color:#c4b5fd;background:#faf5ff}.main-btn:hover{box-shadow:0 12px 28px #7c3aed4d}}
+.sheet{box-shadow:0 -12px 34px #17116f14}
+@media(max-width:380px){.sheet{padding:26px 20px 22px}.hero{padding:20px 20px 70px}.hero-copy h1{font-size:30px}.social-btn{width:54px}}

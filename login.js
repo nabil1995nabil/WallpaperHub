@@ -3,7 +3,7 @@ import { supabase } from "./supabase.js";
 // كل الطرق (Google + البريد + باقي المنصات) تمر عبر Supabase Auth،
 // فيكون id المستخدم واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
 const $ = (id) => document.getElementById(id);
-const emailEl = $("email"), passEl = $("password"), nameEl = $("name");
+const emailEl = $("email"), passEl = $("password"), nameEl = $("name"), confirmEl = $("confirmPassword");
 const msg = $("msg"), submitBtn = $("submitBtn");
 const inAndroidApp = Boolean(window.WallpaperHubAndroid);
 let mode = "login"; // login | signup | recovery | otp
@@ -43,7 +43,7 @@ function providerIcon(p) {
   if (p === "facebook") return '<svg viewBox="0 0 24 24" width="22" height="22" fill="#1877f2"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.3v3h2.4v7h2.8z"/></svg>';
   if (p === "github") return '<svg viewBox="0 0 24 24" width="22" height="22" fill="#111827"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.4-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>';
   if (p === "apple") return '<svg viewBox="0 0 24 24" width="22" height="22" fill="#111827"><path d="M16.7 12.9c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.7c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.5-1-2.5-3.8zM14.2 5.6c.7-.8 1.1-1.9 1-3-1 0-2.1.6-2.8 1.4-.6.7-1.2 1.9-1 3 1 .1 2.1-.6 2.8-1.4z"/></svg>';
-  if (p === "face") return '<span class="material">face</span>';
+  if (p === "face") return '<svg class="face-id-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V11a4 4 0 0 1 4-4h6"/><path d="M31 7h6a4 4 0 0 1 4 4v6"/><path d="M41 31v6a4 4 0 0 1-4 4h-6"/><path d="M17 41h-6a4 4 0 0 1-4-4v-6"/><path d="M17 19v3"/><path d="M31 19v3"/><path d="M24 18v8h-3"/><path d="M17 32c2 2.4 4.4 3.6 7 3.6s5-1.2 7-3.6"/></svg>';
   return '<span class="material">mail</span>';
 }
 
@@ -130,9 +130,35 @@ $("togglePass").onclick = () => {
   $("togglePass").textContent = passEl.type === "password" ? "visibility" : "visibility_off";
 };
 
+$("toggleConfirm").onclick = () => {
+  confirmEl.type = confirmEl.type === "password" ? "text" : "password";
+  $("toggleConfirm").textContent = confirmEl.type === "password" ? "visibility" : "visibility_off";
+};
+
+// تأكيد كلمة المرور عند إنشاء الحساب: تحقق مباشر أثناء الكتابة.
+function checkConfirm() {
+  const hint = $("confirmHint"), field = $("confirmField");
+  if (mode !== "signup" || !confirmEl.value) {
+    hint.hidden = true; field.classList.remove("valid", "invalid");
+    return mode !== "signup" || !confirmEl.value;
+  }
+  const ok = confirmEl.value === passEl.value;
+  hint.hidden = false;
+  hint.textContent = ok ? "كلمتا المرور متطابقتان ✓" : "كلمتا المرور غير متطابقتين";
+  hint.className = "confirm-hint " + (ok ? "ok" : "bad");
+  field.classList.toggle("valid", ok);
+  field.classList.toggle("invalid", !ok);
+  return ok;
+}
+confirmEl.addEventListener("input", checkConfirm);
+passEl.addEventListener("input", checkConfirm);
+
 function setMode(next) {
   mode = next;
   $("nameField").hidden = mode !== "signup";
+  $("confirmField").hidden = mode !== "signup";
+  $("forgotRow").hidden = mode !== "login";
+  if (mode !== "signup") { confirmEl.value = ""; checkConfirm(); }
   $("heroTitle").textContent = mode === "signup" ? "أنشئ حسابك" : mode === "otp" ? "تأكيد بريدك" : "مرحباً بعودتك";
   $("heroSub").textContent = mode === "signup" ? "ابدأ رحلتك مع الخلفيات." : mode === "otp" ? "خطوة أخيرة وتصبح داخل حسابك." : "أكمل من حيث توقفت.";
   $("switchHint").textContent = mode === "signup" ? "لديك حساب؟" : "ليس لديك حساب؟";
@@ -196,6 +222,8 @@ $("authForm").onsubmit = async (e) => {
   try {
     if (mode === "signup") {
       if (password.length < 6) throw new Error("Password should be at least 6 characters");
+      if (!confirmEl.value) { show("أدخل تأكيد كلمة المرور."); confirmEl.focus(); return; }
+      if (confirmEl.value !== password) { checkConfirm(); show("كلمتا المرور غير متطابقتين. تأكد منهما."); confirmEl.focus(); return; }
       const { data, error } = await supabase.auth.signUp({
         email, password,
         options: {
@@ -226,6 +254,8 @@ $("authForm").onsubmit = async (e) => {
     $("heroTitle").textContent = "كلمة مرور جديدة";
     $("heroSub").textContent = "اختر كلمة مرور جديدة لحسابك.";
     emailEl.closest(".field").hidden = true;
+    $("confirmField").hidden = true;
+    $("forgotRow").hidden = true;
     busy(false); renderAuthButtons();
     return;
   }

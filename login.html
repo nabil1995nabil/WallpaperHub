@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>تسجيل الدخول | WallpaperHub</title>
-<link rel="stylesheet" href="login.css?v=20261225-login-2">
+<link rel="stylesheet" href="login.css?v=20261225-login-3">
 </head>
 <body>
 <main class="login-page">
@@ -37,7 +37,13 @@
         <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required>
         <button type="button" id="togglePass" class="eye" aria-label="إظهار كلمة المرور">visibility</button>
       </label>
-      <div class="forgot-row"><button type="button" id="forgotBtn">نسيت كلمة المرور؟</button></div>
+      <label class="field" id="confirmField" hidden>
+        <span class="material">lock</span>
+        <input id="confirmPassword" type="password" placeholder="تأكيد كلمة المرور" autocomplete="new-password">
+        <button type="button" id="toggleConfirm" class="eye" aria-label="إظهار تأكيد كلمة المرور">visibility</button>
+      </label>
+      <p id="confirmHint" class="confirm-hint" role="status" hidden></p>
+      <div class="forgot-row" id="forgotRow"><button type="button" id="forgotBtn">نسيت كلمة المرور؟</button></div>
       <p id="msg" class="msg" role="status"></p>
       <button id="submitBtn" class="main-btn" type="submit">تسجيل الدخول</button>
     </form>
@@ -51,7 +57,7 @@
 
     <!-- أول مرة: زر تسجيل بالوجه (سيُطوَّر لاحقاً) -->
     <button id="faceBtn" class="outline-btn" type="button" hidden>
-      <span class="material">face</span>
+      <svg class="face-id-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V11a4 4 0 0 1 4-4h6"/><path d="M31 7h6a4 4 0 0 1 4 4v6"/><path d="M41 31v6a4 4 0 0 1-4 4h-6"/><path d="M17 41h-6a4 4 0 0 1-4-4v-6"/><path d="M17 19v3"/><path d="M31 19v3"/><path d="M24 18v8h-3"/><path d="M17 32c2 2.4 4.4 3.6 7 3.6s5-1.2 7-3.6"/></svg>
       <span>تسجيل الدخول بالوجه</span>
     </button>
 
@@ -78,7 +84,7 @@
         <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google">
       </button>
       <button class="social-btn" type="button" data-provider="face" id="faceIconBtn" aria-label="تسجيل بالوجه" title="تسجيل بالوجه" hidden>
-        <span class="material">face</span>
+        <svg class="face-id-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V11a4 4 0 0 1 4-4h6"/><path d="M31 7h6a4 4 0 0 1 4 4v6"/><path d="M41 31v6a4 4 0 0 1-4 4h-6"/><path d="M17 41h-6a4 4 0 0 1-4-4v-6"/><path d="M17 19v3"/><path d="M31 19v3"/><path d="M24 18v8h-3"/><path d="M17 32c2 2.4 4.4 3.6 7 3.6s5-1.2 7-3.6"/></svg>
       </button>
       <button class="social-btn" type="button" data-provider="facebook" aria-label="Facebook" title="Facebook">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="#1877f2"><path d="M13.5 21v-7h2.4l.4-3h-2.8V9.1c0-.9.3-1.5 1.6-1.5h1.3V4.9c-.3 0-1.1-.1-2.1-.1-2.1 0-3.6 1.3-3.6 3.7V11H8.3v3h2.4v7h2.8z"/></svg>
@@ -98,6 +104,6 @@
   </section>
 </main>
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-<script type="module" src="login.js?v=20261225-login-2"></script>
+<script type="module" src="login.js?v=20261225-login-3"></script>
 </body>
 </html>
