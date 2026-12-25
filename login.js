@@ -5,7 +5,10 @@ import { supabase } from "./supabase.js";
 const $ = (id) => document.getElementById(id);
 const emailEl = $("email"), passEl = $("password"), nameEl = $("name"), confirmEl = $("confirmPassword");
 const msg = $("msg"), submitBtn = $("submitBtn");
-const inAndroidApp = Boolean(window.WallpaperHubAndroid);
+// الجسر يُفحص عند الضغط لا عند تحميل الصفحة، حتى لا يضيع منتقي
+// الحسابات الأصلي إذا تأخر حقن الجسر داخل التطبيق.
+const androidBridge = () => window.WallpaperHubAndroid || null;
+const inAndroidApp = Boolean(androidBridge());
 let mode = "login"; // login | signup | recovery | otp
 let otpEmail = "";
 
@@ -186,6 +189,78 @@ async function providerEnabled(p) {
   } catch { return false; }
 }
 
+
+// تسجيل Google في الموقع بالطريقة القديمة (Google Identity Services):
+// نافذة اختيار حساب تظهر جميع حسابات Google المسجلة في المتصفح،
+// وترجع idToken يتبدل بجلسة Supabase بنفس id. بلا OAuth redirect.
+let googleGisPromise = null;
+let googleGisBusy = false;
+async function ensureGoogleIdentity() {
+  if (window.google?.accounts?.id) return;
+  if (!googleGisPromise) {
+    googleGisPromise = (async () => {
+      const [config] = await Promise.all([
+        fetch("/api/auth/google-config", { cache: "no-store", headers: { Accept: "application/json" } })
+          .then(async (r) => { if (!r.ok) throw new Error("config"); return r.json(); }),
+        new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://accounts.google.com/gsi/client";
+          script.async = true; script.defer = true;
+          script.onload = resolve; script.onerror = reject;
+          document.head.appendChild(script);
+        })
+      ]);
+      const clientId = String(config?.clientId || "").trim();
+      if (!clientId || !window.google?.accounts?.id) throw new Error("config");
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        ux_mode: "popup",
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        callback: async (response) => {
+          if (googleGisBusy) return;
+          googleGisBusy = true;
+          try {
+            if (!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
+            const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: response.credential });
+            if (error) throw error;
+            rememberProvider("google");
+            goProfile();
+          } catch (error) { show(friendly(error)); }
+          finally { googleGisBusy = false; }
+        }
+      });
+    })().catch((e) => { googleGisPromise = null; throw e; });
+  }
+  return googleGisPromise;
+}
+async function googleWebLogin() {
+  try {
+    await ensureGoogleIdentity();
+    // prompt يظهر منتقي الحسابات بجميع الحسابات؛ إذا حظره المتصفح
+    // (إغلاق سابق مثلاً) نعرض زر Google الرسمي ليضغطه المستخدم مباشرة.
+    window.google.accounts.id.prompt((notice) => {
+      if (notice?.isNotDisplayed?.() || notice?.isSkippedMoment?.()) {
+        let mount = document.getElementById("googleGisMount");
+        if (!mount) {
+          mount = document.createElement("div");
+          mount.id = "googleGisMount";
+          mount.style.cssText = "display:flex;justify-content:center;margin-top:12px";
+          document.getElementById("socialRow")?.after(mount);
+        }
+        mount.replaceChildren();
+        window.google.accounts.id.renderButton(mount, {
+          type: "standard", theme: "outline", size: "large",
+          shape: "pill", text: "continue_with", logo_alignment: "left", locale: "ar"
+        });
+        show("اختر حساب Google من الزر الرسمي أسفل أزرار المنصات.");
+      }
+    });
+  } catch {
+    show("تعذر تحميل تسجيل Google. حاول من جديد أو استعمل البريد.");
+  }
+}
+
 async function socialLogin(provider) {
   show("");
   if (provider === "face") {
@@ -208,8 +283,17 @@ async function socialLogin(provider) {
     }
     if (!warn) showEmailHint("", null);
   }
-  if (provider === "google" && inAndroidApp && window.WallpaperHubAndroid.signInWithGoogle) {
-    window.WallpaperHubAndroid.signInWithGoogle();
+  if (provider === "google") {
+    // الطريقة القديمة التي كانت تعمل قبل صفحة التسجيل الجديدة:
+    // - داخل التطبيق: منتقي حسابات Google الأصلي يظهر جميع حسابات الهاتف،
+    //   والجسر يرجع idToken يتبدل بجلسة Supabase (نفس id).
+    // - في الموقع: Google Identity Services بنافذة منبثقة تظهر جميع الحسابات،
+    //   وترجع idToken لنفس التبديل. لا نستعمل OAuth redirect هنا، فلا يظهر
+    //   خطأ redirect_uri_mismatch لأن رابط رجوع Supabase غير مصرّح عند Google.
+    const bridge = androidBridge();
+    if (bridge?.signInWithGoogle) { bridge.signInWithGoogle(); return; }
+    if (bridge) { show("حدّث التطبيق لآخر نسخة لتسجيل Google، أو استعمل البريد الآن."); return; }
+    await googleWebLogin();
     return;
   }
   if (!(await providerEnabled(provider))) {
