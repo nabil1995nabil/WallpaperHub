@@ -126,6 +126,7 @@ function friendly(error) {
   if (/already registered|already exists/i.test(m)) return "هذا البريد مسجل من قبل. سجّل الدخول أو استعمل Google بنفس البريد.";
   if (/Email not confirmed/i.test(m)) return "أكّد بريدك من رسالة التأكيد المرسلة إليك أولاً.";
   if (/Password should be/i.test(m)) return "كلمة المرور قصيرة. استعمل 6 أحرف على الأقل.";
+  if (/nonce/i.test(m)) return "انتهت محاولة تسجيل Google. اضغط زر Google وحاول من جديد.";
   if (/rate limit|too many/i.test(m)) return "محاولات كثيرة. انتظر قليلاً ثم حاول من جديد.";
   if (/expired|invalid.*token|otp/i.test(m)) return "الرمز غير صحيح أو انتهت صلاحيته. اطلب رسالة جديدة.";
   return m || "حدث خطأ. حاول من جديد.";
@@ -193,16 +194,29 @@ async function providerEnabled(p) {
 // تسجيل Google في الموقع بالطريقة القديمة (Google Identity Services):
 // نافذة اختيار حساب تظهر جميع حسابات Google المسجلة في المتصفح،
 // وترجع idToken يتبدل بجلسة Supabase بنفس id. بلا OAuth redirect.
+//
+// nonce ضروري هنا: Google يضع nonce داخل id_token، وSupabase يرفض
+// التبديل إذا لم يصله نفس nonce («Passed nonce and nonce in id_token
+// should either both exist or not»). الطريقة الصحيحة: نولّد nonce
+// عشوائياً لكل محاولة، نعطي Google بصمته SHA-256 في initialize،
+// ونعطي Supabase القيمة الخام في signInWithIdToken.
 let googleGisPromise = null;
+let googleClientId = "";
 let googleGisBusy = false;
+async function createGoogleNonce() {
+  const raw = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+  const hashed = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return { raw, hashed };
+}
 async function ensureGoogleIdentity() {
-  if (window.google?.accounts?.id) return;
+  if (googleClientId && window.google?.accounts?.id) return googleClientId;
   if (!googleGisPromise) {
     googleGisPromise = (async () => {
       const [config] = await Promise.all([
         fetch("/api/auth/google-config", { cache: "no-store", headers: { Accept: "application/json" } })
           .then(async (r) => { if (!r.ok) throw new Error("config"); return r.json(); }),
-        new Promise((resolve, reject) => {
+        window.google?.accounts?.id ? Promise.resolve() : new Promise((resolve, reject) => {
           const script = document.createElement("script");
           script.src = "https://accounts.google.com/gsi/client";
           script.async = true; script.defer = true;
@@ -210,33 +224,43 @@ async function ensureGoogleIdentity() {
           document.head.appendChild(script);
         })
       ]);
-      const clientId = String(config?.clientId || "").trim();
-      if (!clientId || !window.google?.accounts?.id) throw new Error("config");
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        ux_mode: "popup",
-        auto_select: false,
-        cancel_on_tap_outside: true,
-        callback: async (response) => {
-          if (googleGisBusy) return;
-          googleGisBusy = true;
-          try {
-            if (!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
-            const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: response.credential });
-            if (error) throw error;
-            rememberProvider("google");
-            goProfile();
-          } catch (error) { show(friendly(error)); }
-          finally { googleGisBusy = false; }
-        }
-      });
-    })().catch((e) => { googleGisPromise = null; throw e; });
+      googleClientId = String(config?.clientId || "").trim();
+      if (!googleClientId || !window.google?.accounts?.id) throw new Error("config");
+      return googleClientId;
+    })().catch((e) => { googleGisPromise = null; googleClientId = ""; throw e; });
   }
   return googleGisPromise;
 }
 async function googleWebLogin() {
   try {
-    await ensureGoogleIdentity();
+    const clientId = await ensureGoogleIdentity();
+    // nonce جديد لكل محاولة، وinitialize من جديد حتى يرتبط منتقي
+    // الحسابات والزر الرسمي الاحتياطي بنفس nonce هذه المحاولة.
+    const nonce = await createGoogleNonce();
+    document.getElementById("googleGisMount")?.remove();
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      ux_mode: "popup",
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      nonce: nonce.hashed,
+      callback: async (response) => {
+        if (googleGisBusy) return;
+        googleGisBusy = true;
+        try {
+          if (!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
+          const { error } = await supabase.auth.signInWithIdToken({
+            provider: "google",
+            token: response.credential,
+            nonce: nonce.raw
+          });
+          if (error) throw error;
+          rememberProvider("google");
+          goProfile();
+        } catch (error) { show(friendly(error)); }
+        finally { googleGisBusy = false; }
+      }
+    });
     // prompt يظهر منتقي الحسابات بجميع الحسابات؛ إذا حظره المتصفح
     // (إغلاق سابق مثلاً) نعرض زر Google الرسمي ليضغطه المستخدم مباشرة.
     window.google.accounts.id.prompt((notice) => {
