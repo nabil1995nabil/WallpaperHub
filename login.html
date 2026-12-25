@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>تسجيل الدخول | WallpaperHub</title>
-<link rel="stylesheet" href="login.css?v=20261225-login-6">
+<link rel="stylesheet" href="login.css?v=20261225-login-7">
 </head>
 <body>
 <main class="login-page">
@@ -98,9 +98,15 @@
       </button>
     </div>
 
-    <div class="account-warning" role="note" aria-label="تنبيه مهم حول حسابك">
-      <span class="account-warning-icon" aria-hidden="true">🛑</span>
-      <p><b>تنبيه مهم:</b> استعمل <b>نفس البريد الإلكتروني</b> في كل طرق التسجيل (Google أو Facebook أو GitHub أو Apple أو الوجه) لتدخل إلى <b>نفس الحساب</b>. إذا استعملت بريداً مختلفاً، سيُنشأ حساب آخر منفصل.</p>
+    <!-- زر تنبيه صغير: الضغط عليه يفتح نافذة معلّقة فيها الوصف -->
+    <div class="account-warning-wrap">
+      <button id="accountWarningBtn" class="account-warning-btn" type="button"
+              aria-expanded="false" aria-controls="accountWarningPop"
+              aria-label="تنبيه مهم حول حسابك" title="تنبيه مهم حول حسابك"><span aria-hidden="true">🛑</span></button>
+      <div id="accountWarningPop" class="account-warning-pop" role="note" aria-label="تنبيه مهم حول حسابك" hidden>
+        <button id="accountWarningClose" class="account-warning-close" type="button" aria-label="إغلاق التنبيه">×</button>
+        <p><b>تنبيه مهم:</b> استعمل <b>نفس البريد الإلكتروني</b> في كل طرق التسجيل (Google أو Facebook أو GitHub أو Apple أو الوجه) لتدخل إلى <b>نفس الحساب</b>. إذا استعملت بريداً مختلفاً، سيُنشأ حساب آخر منفصل.</p>
+      </div>
     </div>
 
     <p class="switch-text"><span id="switchHint">ليس لديك حساب؟</span>
@@ -110,6 +116,6 @@
   </section>
 </main>
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-<script type="module" src="login.js?v=20261225-login-5"></script>
+<script type="module" src="login.js?v=20261225-login-7"></script>
 </body>
 </html>
