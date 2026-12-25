@@ -92,3 +92,7 @@ body{position:fixed;inset:0;width:100%;touch-action:manipulation}
   .social-btn{height:42px}
   .switch-text{margin:11px 0 2px}
 }
+
+/* تنبيه الحساب المسجل من قبل: كتابة حمراء صغيرة تحت البريد */
+.email-hint{margin:7px 2px 0;font-size:12px;line-height:1.7;color:#dc2626;text-align:start;font-weight:600}
+.social-btn.suggested{border-color:#dc2626;box-shadow:0 0 0 3px #dc262622}

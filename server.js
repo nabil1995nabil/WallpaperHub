@@ -1266,6 +1266,70 @@ app.use("/api",async(req,res,next)=>{
     return next();
 });
 
+// Duplicate-account check for the login page: tells a visitor who typed an
+// email whether it is already registered and by which method (Google, email
+// password, ...), so they sign in the original way instead of creating a
+// second account or getting stuck. This necessarily reveals registration
+// status for a typed email, so it is same-origin only, strictly rate limited
+// per IP and per email, and returns nothing else (no id, name or avatar).
+app.post("/api/auth/email-status",async(req,res)=>{
+    res.set("Cache-Control","no-store");
+    try{
+        const origin=String(req.headers.origin||"").trim();
+        if(origin){
+            let originHost="";
+            try{originHost=new URL(origin).host;}catch(_error){}
+            if(!originHost||originHost!==String(req.headers.host||"")){
+                return res.status(403).json({success:false,message:"Forbidden"});
+            }
+        }
+        const email=String(req.body?.email||"").trim().toLowerCase();
+        if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+            return res.status(400).json({success:false,message:"بريد غير صالح."});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"auth-email-status",ipPerMinute:8,ipPerDay:80
+        }))return;
+        const emailAllowed=await whConsumeRateLimit(
+            "auth-email-status-email","email:"+email,3600,15);
+        if(!emailAllowed){
+            res.set("Retry-After","3600");
+            return res.status(429).json({success:false,code:"RATE_LIMITED",
+                message:"محاولات كثيرة. انتظر قليلاً ثم حاول مرة أخرى."});
+        }
+        let found=null;
+        for(let page=1;page<=100&&!found;page++){
+            const {data,error}=await supabase.auth.admin.listUsers({page,perPage:1000});
+            if(error)throw error;
+            const users=Array.isArray(data?.users)?data.users:[];
+            found=users.find(u=>String(u?.email||"").trim().toLowerCase()===email)||null;
+            if(users.length<1000)break;
+        }
+        if(!found)return res.json({success:true,registered:false,providers:[],emailConfirmed:false});
+        const allowed=new Set(["email","google","facebook","github","apple"]);
+        const providers=new Set();
+        (Array.isArray(found.identities)?found.identities:[]).forEach(identity=>{
+            const p=String(identity?.provider||"").trim().toLowerCase();
+            if(allowed.has(p))providers.add(p);
+        });
+        const metaProviders=Array.isArray(found.app_metadata?.providers)
+            ?found.app_metadata.providers:[found.app_metadata?.provider];
+        metaProviders.forEach(value=>{
+            const p=String(value||"").trim().toLowerCase();
+            if(allowed.has(p))providers.add(p);
+        });
+        return res.json({
+            success:true,
+            registered:true,
+            providers:[...providers],
+            emailConfirmed:Boolean(found.email_confirmed_at||found.confirmed_at)
+        });
+    }catch(error){
+        console.error("AUTH EMAIL STATUS ERROR:",error?.message||error);
+        return res.status(500).json({success:false,message:"تعذر التحقق من البريد الآن."});
+    }
+});
+
 // Account settings API: verified account only; never accept a client-supplied user_id.
 app.get("/api/user/settings",async(req,res)=>{
  try{
