@@ -96,3 +96,11 @@ body{position:fixed;inset:0;width:100%;touch-action:manipulation}
 /* تنبيه الحساب المسجل من قبل: كتابة حمراء صغيرة تحت البريد */
 .email-hint{margin:7px 2px 0;font-size:12px;line-height:1.7;color:#dc2626;text-align:start;font-weight:600}
 .social-btn.suggested{border-color:#dc2626;box-shadow:0 0 0 3px #dc262622}
+
+
+/* تنبيه 🛑: نفس البريد = نفس الحساب */
+.account-warning{display:flex;align-items:flex-start;gap:10px;margin:16px 0 4px;padding:11px 12px;border:1.5px solid #fca5a5;border-inline-start:5px solid #dc2626;border-radius:14px;background:linear-gradient(135deg,#fef2f2,#fff7ed);box-shadow:0 6px 18px #dc262614}
+.account-warning-icon{flex:none;font-size:21px;line-height:1.35;filter:drop-shadow(0 2px 3px #dc262633)}
+.account-warning p{margin:0;color:#7f1d1d;font-size:12px;line-height:1.75;text-align:start}
+.account-warning b{color:#991b1b}
+@media(max-height:700px){.account-warning{margin-top:11px;padding:9px 10px}.account-warning p{font-size:11.5px;line-height:1.65}.account-warning-icon{font-size:19px}}
