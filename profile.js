@@ -9,7 +9,7 @@
 ========================== */
 
 
-import { supabase, exchangeGoogleIdToken, friendlyAuthError, clearLocalDataAfterLogout } from "./supabase.js?v=20261226-logout-clear-1";
+import { supabase, exchangeGoogleIdToken, friendlyAuthError, signOutLocalFirst } from "./supabase.js?v=20261226-logout-mi-1";
 
 
 
@@ -1502,16 +1502,10 @@ if(loginBtn){
             window.location.href = "login.html";
             return;
         }
-        try{
-            const {error} = await supabase.auth.signOut({scope:"local"});
-            if(error) throw error;
-            resetGuestProfile();
-            await clearLocalDataAfterLogout();
-            location.replace("login.html?logged_out=1");
-        }catch(error){
-            console.error("AUTH ERROR", error);
-            alert("تعذر تسجيل الخروج. حاول مرة أخرى.");
-        }
+        loginBtn.disabled = true;
+        resetGuestProfile();
+        await signOutLocalFirst();
+        location.replace("login.html?logged_out=1");
     };
 }
 

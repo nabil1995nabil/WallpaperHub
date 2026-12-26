@@ -1,4 +1,4 @@
-import { supabase, clearLocalDataAfterLogout } from "../supabase.js?v=20261226-logout-clear-1";
+import { supabase, signOutLocalFirst } from "../supabase.js?v=20261226-logout-mi-1";
 
 document.addEventListener("DOMContentLoaded", async () => {
   const $ = id => document.getElementById(id);
@@ -407,7 +407,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("roadmapSearch").addEventListener("input",event=>{searchTerm=event.target.value;renderArchive();});
   $("roadmapFilterCategory").addEventListener("change",event=>{categoryFilter=event.target.value;renderArchive();});
   $("roadmapFilterStatus").addEventListener("change",event=>{statusFilter=event.target.value;renderArchive();});
-  $("logoutBtn")?.addEventListener("click",async()=>{await supabase.auth.signOut({scope:"local"});await clearLocalDataAfterLogout();location.replace("/login.html?logged_out=1");});
+  $("logoutBtn")?.addEventListener("click",async()=>{await signOutLocalFirst();location.replace("/login.html?logged_out=1");});
 
   session=await requireAdmin();
   if(!session) return;
