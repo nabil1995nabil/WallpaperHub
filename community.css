@@ -1267,3 +1267,14 @@ body.video-call-open,body.voice-room-open{overflow:hidden}
 .forum-image-choice.active{border-color:var(--brand)}
 .forum-upload-image{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--brand-strong);cursor:pointer}
 @media(max-width:640px){.forum-room-card{grid-template-columns:104px 1fr;gap:11px}.forum-room-thumb{width:104px}.forum-image-picker{grid-template-columns:repeat(3,1fr)}}
+
+/* small forum card + dots */
+.forum-room-card{position:relative;direction:ltr;grid-template-columns:108px 1fr;gap:12px;padding:12px 4px}
+.forum-room-thumb{width:108px}
+.forum-room-card-body{direction:rtl;text-align:right;padding-right:26px}
+.forum-card-dots{position:absolute;top:8px;right:2px;background:none;border:0;color:var(--muted);cursor:pointer;padding:4px;line-height:1}
+.forum-card-menu{position:absolute;top:38px;right:4px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;display:grid;min-width:150px;box-shadow:0 10px 30px rgba(0,0,0,.14);direction:rtl}
+.forum-card-menu.hidden{display:none}
+.forum-card-menu button{background:none;border:0;text-align:right;font:inherit;font-size:13px;font-weight:700;padding:9px 10px;border-radius:8px;cursor:pointer;color:var(--text)}
+.forum-card-menu button:hover{background:var(--surface-2)}
+@media(max-width:640px){.forum-room-card{grid-template-columns:88px 1fr;gap:10px;padding:11px 2px}.forum-room-thumb{width:88px}}

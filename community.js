@@ -3101,7 +3101,23 @@ function renderCommunityRoomCard(room){
     button.textContent=room.is_private?'خاص بالدعوة':'انضمام';
     if(!room.is_private)button.addEventListener('click',()=>joinPublicCommunityRoom(room.id));
   }
-  action.appendChild(button);body.append(top,description,stats,action);card.append(thumb,body);return card;
+  action.appendChild(button);body.append(top,description,stats,action);
+  const dots=document.createElement('button');dots.type='button';dots.className='forum-card-dots';
+  dots.setAttribute('aria-label','خيارات المنتدى');dots.innerHTML='<span class="material-icons-round">more_horiz</span>';
+  const menu=document.createElement('div');menu.className='forum-card-menu hidden';
+  const share=document.createElement('button');share.type='button';share.textContent='نسخ رابط المنتدى';
+  share.addEventListener('click',async()=>{menu.classList.add('hidden');
+    const url=new URL(window.location.href);url.search='';url.hash='';url.searchParams.set('forum',String(room.id));
+    try{await navigator.clipboard.writeText(url.toString());showToast('تم نسخ رابط المنتدى');}catch(_e){showToast('تعذر النسخ');}});
+  menu.appendChild(share);
+  if(membership?.status==='active'){
+    const open=document.createElement('button');open.type='button';open.textContent='فتح المنتدى';
+    open.addEventListener('click',()=>openCommunityRoom(room.id));menu.prepend(open);
+  }
+  dots.addEventListener('click',event=>{event.stopPropagation();
+    document.querySelectorAll('.forum-card-menu').forEach(m=>{if(m!==menu)m.classList.add('hidden');});
+    menu.classList.toggle('hidden');});
+  card.append(thumb,body,dots,menu);return card;
 }
 async function loadCommunityRooms(){
   const target=$('#roomList');if(!target || !supabaseClient) return;
