@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261226-forum-msg-polish-1">
+  <link rel="stylesheet" href="community.css?v=20261226-forums-menu-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -57,7 +57,7 @@
         <button class="room-tab" data-tab="members" role="tab" aria-selected="false">الأعضاء</button>
         <button class="room-tab" data-tab="files" role="tab" aria-selected="false">الملفات</button>
         <button class="room-tab" data-tab="topics" role="tab" aria-selected="false">المواضيع</button>
-        <button class="room-tab" data-tab="rooms" role="tab" aria-selected="false">منتدياتي</button>
+        <button class="room-tab" data-tab="rooms" role="tab" aria-selected="false">منتديات</button>
       </nav>
 
 
@@ -264,9 +264,12 @@
 <!-- منتديات الأعضاء الخاصة -->
       <section class="secondary-panel hidden forums-panel" id="roomsPanel">
         <div class="forum-panel-heading">
-          <div class="forum-heading-actions">
-            <button class="forum-secondary-button" id="joinRoomOpen" type="button"><span class="material-icons-round">vpn_key</span> الانضمام برمز</button>
-            <button class="forum-primary-button" id="createRoomOpen" type="button"><span class="material-icons-round">add</span> إنشاء منتدى</button>
+          <div class="forum-actions-menu-wrap">
+            <button class="forum-actions-dots" id="forumActionsDots" type="button" aria-label="خيارات المنتديات" aria-haspopup="menu" aria-expanded="false"><span class="material-icons-round">more_vert</span></button>
+            <div class="forum-actions-menu hidden" id="forumActionsMenu" role="menu">
+              <button id="createRoomOpen" type="button" role="menuitem">إنشاء منتدى</button>
+              <button id="joinRoomOpen" type="button" role="menuitem">الانضمام إلى منتدى برمز</button>
+            </div>
           </div>
         </div>
         <nav class="forum-category-bar" id="forumCategoryBar" aria-label="تصنيفات المنتديات"></nav>
@@ -591,7 +594,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261226-forum-msg-polish-1"></script>
+  <script src="community.js?v=20261226-forums-menu-1"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>

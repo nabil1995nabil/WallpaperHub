@@ -3292,9 +3292,10 @@ async function joinPublicCommunityRoom(roomId){
 function setForumChatTopbar(roomName){
   const inForum=Boolean(roomName);
   document.body.classList.toggle('forum-chat-open',inForum);
-  const title=$('#sectionTitle'); if(title) title.textContent=inForum?roomName:'منتدياتي';
+  if(inForum)document.body.classList.remove('forums-open');
+  const title=$('#sectionTitle'); if(title) title.textContent=inForum?roomName:'منتديات';
   $('.room-status-icon')?.classList.toggle('hidden',inForum);
-  $('#sectionSubtitle')?.classList.toggle('hidden',inForum);
+  $('#sectionSubtitle')?.classList.add('hidden');
   $('#forumTopActions')?.classList.toggle('hidden',!inForum);
   $('#forumBackButton')?.classList.toggle('hidden',!inForum);
   if(inForum){$('#pinChatTool')?.classList.add('hidden');$('#moreChatTools')?.classList.add('hidden');$('#voiceRoomShortcut')?.classList.add('hidden');$('#voiceShortcut')?.classList.add('hidden');}
@@ -3525,10 +3526,17 @@ async function closeCommunityRoomView(){
   await touchForumPresence();stopForumPresenceHeartbeat();
   clearRoomMessagesRealtime();activeCommunityRoom=null;trackForumPresence();activeCommunityRoomRole='member';activeCommunityRoomMembers=[];
   setForumChatTopbar(null);
+  document.body.classList.add('forums-open');
   $('#roomChatPanel').classList.add('hidden');$('#roomsPanel').classList.remove('hidden');
   await loadCommunityRooms();
 }
 
+const forumActionsMenu=$('#forumActionsMenu'),forumActionsDots=$('#forumActionsDots');
+function closeForumActionsMenu(){forumActionsMenu?.classList.add('hidden');forumActionsDots?.setAttribute('aria-expanded','false');}
+forumActionsDots?.addEventListener('click',event=>{event.stopPropagation();const open=forumActionsMenu?.classList.toggle('hidden')===false;forumActionsDots.setAttribute('aria-expanded',String(open));});
+forumActionsMenu?.addEventListener('click',closeForumActionsMenu);
+document.addEventListener('click',event=>{if(!event.target.closest('.forum-actions-menu-wrap'))closeForumActionsMenu();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeForumActionsMenu();});
 $('#createRoomOpen')?.addEventListener('click',()=>{
   if(!forumAuthRequired()) return;
   $('#roomCreateForm').reset();$('#roomCreatePrivate').checked=true;
@@ -3716,10 +3724,11 @@ function showTab(tab){
   // Online members + trending topics belong to the general room only;
   // hide the whole rail on other tabs (forums, members, files, topics).
   $('.content-layout')?.classList.toggle('hidden',tab !== 'general');
-  const sectionTitles={general:'الغرفة العامة',members:'الأعضاء',files:'الملفات',topics:'المواضيع',rooms:'منتدياتي'};
+  const sectionTitles={general:'الغرفة العامة',members:'الأعضاء',files:'الملفات',topics:'المواضيع',rooms:'منتديات'};
   const titleNode=$('#sectionTitle'); if(titleNode) titleNode.textContent=sectionTitles[tab]||'المجتمع';
   document.body.classList.remove('forum-chat-open');
   document.body.classList.toggle('general-room-open',tab==='general');
+  document.body.classList.toggle('forums-open',tab==='rooms');
   $('.room-status-icon')?.classList.remove('hidden');
   $('#forumTopActions')?.classList.add('hidden');
   $('#sectionSubtitle')?.classList.toggle('hidden',tab !== 'general');

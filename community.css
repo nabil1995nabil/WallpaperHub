@@ -1494,3 +1494,26 @@ body.forum-chat-open #forumBackButton{display:grid!important;order:-1;flex:0 0 3
 .forum-composer-box textarea{flex:1;min-width:0;height:48px;min-height:48px;max-height:48px;padding:13px 14px;padding-inline-end:52px;border:0;background:transparent;border-radius:16px;line-height:1.45;font-size:14px;resize:none;outline:none}
 .forum-send-icon{position:absolute;inset-inline-end:6px;top:50%;bottom:auto;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
 .forum-send-icon:active{transform:translateY(-50%) scale(.94)}
+
+/* forums section rename + tiny actions menu 2026-12-26 */
+body.forums-open .chat-title b{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;font-weight:500}
+body.forums-open #sectionSubtitle{display:none!important}
+.room-tab[data-tab="rooms"]{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:12.5px;font-weight:400}
+#roomsPanel{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#roomsPanel .forum-panel-heading{display:flex;justify-content:flex-end;margin:0 0 2px}
+.forum-actions-menu-wrap{position:relative}
+.forum-actions-dots{width:30px;height:30px;display:grid;place-items:center;background:none;border:0;border-radius:50%;color:var(--muted);cursor:pointer;padding:0}
+.forum-actions-dots .material-icons-round{font-size:20px}
+.forum-actions-dots:active{background:var(--surface-2)}
+.forum-actions-menu{position:absolute;top:calc(100% + 4px);inset-inline-end:0;z-index:40;min-width:168px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:3px;display:grid}
+.forum-actions-menu.hidden{display:none}
+.forum-actions-menu button{background:none;border:0;text-align:right;font:inherit;font-size:12.5px;font-weight:400;color:var(--text);padding:8px 10px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.forum-actions-menu button:active{background:var(--surface-2)}
+#roomsPanel .forum-category-tab{font-size:12.5px;font-weight:400;padding:7px 2px}
+#roomsPanel .forum-category-tab.active{font-weight:600}
+#roomsPanel .forum-list-heading h3{font-size:13.5px;font-weight:600}
+#roomsPanel .forum-list-heading small{font-size:11px;font-weight:400}
+#roomsPanel .forum-room-card-body h3{font-size:13.5px;font-weight:500}
+#roomsPanel .forum-room-card-body p{font-size:12px;line-height:1.5}
+#roomsPanel .forum-room-stats{font-size:11px}
+#roomsPanel .forum-privacy-badge{font-size:11px;font-weight:400}
