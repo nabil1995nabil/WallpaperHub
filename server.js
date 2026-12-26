@@ -6877,6 +6877,20 @@ async function moderateUserContent({
     return {blocked:true,settings,flags,reasonCode,action};
 }
 
+// Chat messages publish first (user direction 2026-12-26): AI moderation
+// runs after publish and never blocks sending. A blocked result removes the
+// already-published message (realtime DELETE clears it for members) and the
+// violation notice/sanction is recorded by moderateUserContent itself. If
+// the AI provider is unavailable the message simply stays published.
+function schedulePostPublishModeration({user,contentType,text="",imageUrl="",imageBuffer=null,imageMimeType="",onBlocked}={}){
+    Promise.resolve().then(async()=>{
+        const review=await moderateUserContent({user,contentType,text,imageUrl,imageBuffer,imageMimeType});
+        if(review.blocked&&typeof onBlocked==="function")await onBlocked(review);
+    }).catch(error=>{
+        console.warn("POST-PUBLISH AI MODERATION SKIPPED:",contentType,error?.message||error);
+    });
+}
+
 function contentModerationBlockedResponse(res,result){
     return res.status(422).json({
         success:false,code:"CONTENT_MODERATION_BLOCKED",
@@ -17926,30 +17940,15 @@ app.post("/api/community/messages", async (req, res) => {
                 fileMedia = await uploadCommunityFile(fileData,user.id,messageId);
             }
 
+            // Publish first; AI moderation runs after the insert below.
+            let moderationImageUrl="",moderationImageBuffer=null,moderationImageMime="";
             if(!communityVoiceEvent){
                 const attachedImageUrl=media?.imageUrl||externalImageUrl||
                     (String(fileMedia?.fileType||"").toLowerCase().startsWith("image/")?fileMedia?.fileUrl:"");
-                let contentReview;
-                try{
-                    const uploadedImageBuffer=media?.buffer||
-                        (String(fileMedia?.fileType||"").toLowerCase().startsWith("image/")?fileMedia?.buffer:null);
-                    const uploadedImageMime=media?.mimeType||fileMedia?.fileType||"";
-                    contentReview=await moderateUserContent({
-                        user,contentType:"community_message",text:content,
-                        imageUrl:uploadedImageBuffer?"":attachedImageUrl||"",
-                        imageBuffer:uploadedImageBuffer,
-                        imageMimeType:uploadedImageMime
-                    });
-                }catch(reviewError){
-                    if(media?.imagePath)await deleteCommunityImage(media.imagePath);
-                    if(fileMedia?.filePath)await deleteCommunityFile(fileMedia.filePath);
-                    throw reviewError;
-                }
-                if(contentReview.blocked){
-                    if(media?.imagePath)await deleteCommunityImage(media.imagePath);
-                    if(fileMedia?.filePath)await deleteCommunityFile(fileMedia.filePath);
-                    return contentModerationBlockedResponse(res,contentReview);
-                }
+                moderationImageBuffer=media?.buffer||
+                    (String(fileMedia?.fileType||"").toLowerCase().startsWith("image/")?fileMedia?.buffer:null);
+                moderationImageMime=media?.mimeType||fileMedia?.fileType||"";
+                moderationImageUrl=moderationImageBuffer?"":attachedImageUrl||"";
             }
 
             const { error } = await supabase
@@ -17983,6 +17982,18 @@ app.post("/api/community/messages", async (req, res) => {
                 return res.status(500).json({
                     success: false,
                     message: "تعذر حفظ الرسالة في قاعدة البيانات"
+                });
+            }
+            if(!communityVoiceEvent){
+                schedulePostPublishModeration({
+                    user,contentType:"community_message",text:content,
+                    imageUrl:moderationImageUrl,imageBuffer:moderationImageBuffer,
+                    imageMimeType:moderationImageMime,
+                    onBlocked:async()=>{
+                        await supabase.from("community_messages").delete().eq("id",messageId);
+                        if(media?.imagePath)await deleteCommunityImage(media.imagePath);
+                        if(fileMedia?.filePath)await deleteCommunityFile(fileMedia.filePath);
+                    }
                 });
             }
         }catch(error){
@@ -18073,10 +18084,6 @@ app.post("/api/community/messages", async (req, res) => {
             message
         });
     } catch (error) {
-        if(String(error?.message||"").startsWith("AI_MODERATION_")){
-            console.error("COMMUNITY MESSAGE AI MODERATION UNAVAILABLE:",error.message);
-            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص الرسالة آلياً؛ لم يتم إرسالها. حاول مرة أخرى لاحقاً."});
-        }
         console.log(
             "POST COMMUNITY MESSAGE ERROR:",
             error?.message || error
@@ -18125,9 +18132,6 @@ app.post("/api/community/rooms/:roomId/messages",async(req,res)=>{
         if(membershipError)throw membershipError;
         if(!membership)return res.status(403).json({success:false,message:"يجب أن تكون عضواً نشطاً في هذا المنتدى لإرسال رسالة"});
 
-        const review=await moderateUserContent({user,contentType:"community_room_message",text:content,imageUrl});
-        if(review.blocked)return contentModerationBlockedResponse(res,review);
-
         const clientMessageId=String(req.body?.clientMessageId||"").trim();
         const clientMessageIdPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         const messagePayload={
@@ -18140,12 +18144,14 @@ app.post("/api/community/rooms/:roomId/messages",async(req,res)=>{
         const {data:message,error}=await supabase.from("community_room_messages").insert(messagePayload)
             .select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at").single();
         if(error)throw error;
+        schedulePostPublishModeration({
+            user,contentType:"community_room_message",text:content,imageUrl,
+            onBlocked:async()=>{
+                await supabase.from("community_room_messages").delete().eq("id",message.id);
+            }
+        });
         return res.status(201).json({success:true,message});
     }catch(error){
-        if(String(error?.message||"").startsWith("AI_MODERATION_")){
-            console.error("COMMUNITY ROOM AI MODERATION UNAVAILABLE:",error.message);
-            return res.status(503).json({success:false,code:"AI_MODERATION_UNAVAILABLE",message:"تعذر فحص الرسالة آلياً؛ لم يتم إرسالها."});
-        }
         console.error("COMMUNITY ROOM MESSAGE CREATE:",error?.message||error);
         return res.status(500).json({success:false,message:"تعذر إرسال رسالة المنتدى"});
     }
