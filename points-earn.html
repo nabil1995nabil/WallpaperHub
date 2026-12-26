@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f5f7ff">
   <title>مركز جمع النقاط | WallpaperHub</title>
   <link rel="stylesheet" href="css/theme.css">
-  <link rel="stylesheet" href="points-earn.css">
+  <link rel="stylesheet" href="points-earn.css?v=20261224-rewarded-1">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
 <body>
@@ -50,12 +50,20 @@
       <div class="ad-reward-panel">
         <div class="ad-reward-symbol"><span class="material-icons">play_circle</span></div>
         <div class="ad-reward-copy">
-          <strong>شاهد إعلاناً مكافِئاً واحصل على 0.50 نقطة</strong>
-          <p>هذه الميزة غير مفعّلة حالياً. ستعمل بعد ربط مخزون Rewarded Ads المؤهل من Google Ad Manager والتحقق من اكتمال الإعلان.</p>
-          <button type="button" disabled aria-disabled="true"><span class="material-icons">lock</span> الإعلانات المكافِئة غير متاحة حالياً</button>
+          <strong>شاهد إعلاناً مكافِئاً واحصل على <span id="rewardedPointsValue">0.50</span> نقطة</strong>
+          <p id="rewardedAdDescription">تُضاف النقاط فقط بعد أن يؤكد خادم الإعلانات اكتمال المشاهدة. الإغلاق المبكر لا يمنح نقاطاً.</p>
+          <div class="rewarded-stats" aria-label="حالة إعلانات المكافآت اليوم">
+            <div><small>اليوم</small><strong><span id="rewardedTodayCount">—</span>/<span id="rewardedDailyCap">10</span></strong></div>
+            <div><small>رصيدك</small><strong id="rewardedBalance">—</strong></div>
+          </div>
+          <button id="rewardedAdBtn" type="button" disabled>
+            <span class="material-icons">ondemand_video</span>
+            <span id="rewardedAdBtnText">جارٍ التحقق من الإعلانات…</span>
+          </button>
+          <p id="rewardedAdStatus" class="rewarded-status" role="status" aria-live="polite"></p>
         </div>
       </div>
-      <p class="ad-policy-note"><span class="material-icons">info</span> الإعلانات العادية التي تظهر أثناء تصفح الموقع لا تمنح نقاطاً، ولا تحتاج إلى النقر عليها. لا يمكن ربط مكافأة 0.50 بنقرة أو ظهور إعلان AdSense عادي.</p>
+      <p class="ad-policy-note"><span class="material-icons">info</span> الإعلانات العادية التي تظهر أثناء تصفح الموقع لا تمنح نقاطاً، ولا تحتاج إلى النقر عليها. لا يمكن ربط مكافأة 0.50 بنقرة أو ظهور إعلان عادي؛ المنح يتم من الخادم بعد تحقق موقّع من مزوّد الإعلان.</p>
     </section>
 
 
@@ -97,6 +105,6 @@
       <a href="home.html"><span class="material-icons">home</span> العودة إلى WallpaperHub</a>
     </section>
   </main>
-  <script type="module" src="points-earn.js?v=20261203-referral-1"></script>
+  <script type="module" src="points-earn.js?v=20261224-rewarded-1"></script>
 </body>
 </html>
