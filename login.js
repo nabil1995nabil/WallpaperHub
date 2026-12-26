@@ -1,4 +1,4 @@
-import { supabase, exchangeGoogleIdToken } from "./supabase.js?v=20261226-redirect-1";
+import { supabase, exchangeGoogleIdToken, disableGoogleAutoSelect } from "./supabase.js?v=20261226-logout-clear-1";
 
 // كل الطرق (Google + البريد + باقي المنصات) تمر عبر Supabase Auth،
 // فيكون id المستخدم واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
@@ -271,25 +271,25 @@ async function googleWebLogin() {
         finally { googleGisBusy = false; }
       }
     });
-    // prompt يظهر منتقي الحسابات بجميع الحسابات؛ إذا حظره المتصفح
-    // (إغلاق سابق مثلاً) نعرض زر Google الرسمي ليضغطه المستخدم مباشرة.
-    window.google.accounts.id.prompt((notice) => {
-      if (notice?.isNotDisplayed?.() || notice?.isSkippedMoment?.()) {
-        let mount = document.getElementById("googleGisMount");
-        if (!mount) {
-          mount = document.createElement("div");
-          mount.id = "googleGisMount";
-          mount.style.cssText = "display:flex;justify-content:center;margin-top:12px";
-          document.getElementById("socialRow")?.after(mount);
-        }
-        mount.replaceChildren();
-        window.google.accounts.id.renderButton(mount, {
-          type: "standard", theme: "outline", size: "large",
-          shape: "pill", text: "continue_with", logo_alignment: "left", locale: "ar"
-        });
-        show("اختر حساب Google من الزر الرسمي أسفل أزرار المنصات.");
-      }
+    // لا نستعمل One Tap/prompt: في Mi وغيره يظهر حساباً واحداً محفوظاً
+    // في المتصفح. نوقف الاختيار التلقائي ونعرض زر Google الرسمي؛
+    // ضغطه يفتح منتقي الحسابات بجميع الحسابات وخيار إضافة حساب آخر.
+    window.google.accounts.id.cancel?.();
+    window.google.accounts.id.disableAutoSelect?.();
+    let mount = document.getElementById("googleGisMount");
+    if (!mount) {
+      mount = document.createElement("div");
+      mount.id = "googleGisMount";
+      mount.style.cssText = "display:flex;justify-content:center;margin-top:12px";
+      document.getElementById("socialRow")?.after(mount);
+    }
+    mount.replaceChildren();
+    window.google.accounts.id.renderButton(mount, {
+      type: "standard", theme: "outline", size: "large",
+      shape: "pill", text: "continue_with", logo_alignment: "left", locale: "ar"
     });
+    show("اضغط زر Google الرسمي لاختيار حسابك أو إضافة حساب آخر.");
+    mount.scrollIntoView({ block: "center", behavior: "smooth" });
   } catch {
     show("تعذر تحميل تسجيل Google. حاول من جديد أو استعمل البريد.");
   }
@@ -550,3 +550,5 @@ $("authForm").onsubmit = async (e) => {
     if (e.key === "Escape" && !pop.hidden) { setOpen(false); btn.focus(); }
   });
 })();
+
+if (new URLSearchParams(location.search).get("logged_out") === "1") { void disableGoogleAutoSelect(); }

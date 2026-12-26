@@ -1,4 +1,4 @@
-import { supabase } from "../supabase.js";
+import { supabase, clearLocalDataAfterLogout } from "../supabase.js?v=20261226-logout-clear-1";
 
 function userName(user){
     const m=user?.user_metadata||{};
@@ -81,7 +81,8 @@ function setupLogout(){
             btn.disabled=true;
             await clearOwnerCookie();
             await supabase.auth.signOut({scope:"local"});
-            location.href="/profile.html";
+            await clearLocalDataAfterLogout();
+            location.replace("/login.html?logged_out=1");
         });
     });
 }

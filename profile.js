@@ -9,7 +9,7 @@
 ========================== */
 
 
-import { supabase, exchangeGoogleIdToken, friendlyAuthError } from "./supabase.js?v=20261226-mi-1";
+import { supabase, exchangeGoogleIdToken, friendlyAuthError, clearLocalDataAfterLogout } from "./supabase.js?v=20261226-logout-clear-1";
 
 
 
@@ -1466,6 +1466,8 @@ async function mountGoogleSignInButton(){
         await googleInitPromise;
         if(googleButtonRendered || currentUser) return;
 
+        window.google.accounts.id.cancel?.();
+        window.google.accounts.id.disableAutoSelect?.();
         mount.replaceChildren();
         window.google.accounts.id.renderButton(mount, {
             type:"icon",
@@ -1504,14 +1506,8 @@ if(loginBtn){
             const {error} = await supabase.auth.signOut({scope:"local"});
             if(error) throw error;
             resetGuestProfile();
-            const userKeys = [
-                "joinDate", "lastLogin", "profileBio", "downloads", "downloads-wallpapers",
-                "downloadedWallpapers", "favorites", "views", "likes", "likedWallpapers",
-                "profileSocialLinks", "userName", "username", "userEmail", "userAvatar",
-                "userCover", COVER_HISTORY_LOCAL_KEY, "userData"
-            ];
-            userKeys.forEach(key=>localStorage.removeItem(key));
-            location.replace("login.html");
+            await clearLocalDataAfterLogout();
+            location.replace("login.html?logged_out=1");
         }catch(error){
             console.error("AUTH ERROR", error);
             alert("تعذر تسجيل الخروج. حاول مرة أخرى.");
