@@ -448,9 +448,119 @@ window.addEventListener("wallpaperhub:settings-loaded",event=>{
     renderHomeLayoutControls();
 });
 
+function setupDeleteAccount(){
+    const openButton = $("deleteAccount");
+    const backdrop = $("deleteAccountBackdrop");
+    const wordBox = $("deleteAccountWord");
+    const input = $("deleteAccountConfirm");
+    const submit = $("deleteAccountSubmit");
+    const cancel = $("deleteAccountCancel");
+    const errorBox = $("deleteAccountError");
+    if(!openButton || !backdrop || !wordBox || !input || !submit || !cancel) return;
+
+    let challenge = "";
+    let expectedWord = "";
+    let busy = false;
+
+    function showError(message){
+        errorBox.textContent = message || "";
+        errorBox.hidden = !message;
+    }
+    function refreshSubmit(){
+        submit.disabled = busy || !challenge || input.value.trim() !== expectedWord;
+    }
+    function close(){
+        if(busy) return;
+        backdrop.hidden = true;
+        document.body.style.overflow = "";
+        input.value = "";
+        challenge = "";
+        expectedWord = "";
+        showError("");
+        refreshSubmit();
+        openButton.focus();
+    }
+    async function open(){
+        const token = getSettingsAccessToken();
+        if(!token){ alert("سجّل الدخول أولاً لحذف الحساب."); location.href = "login.html"; return; }
+        backdrop.hidden = false;
+        document.body.style.overflow = "hidden";
+        input.value = "";
+        challenge = "";
+        expectedWord = "";
+        wordBox.textContent = "…";
+        showError("");
+        refreshSubmit();
+        try{
+            const response = await fetch("/api/user/delete-account/challenge",{
+                method:"POST",cache:"no-store",
+                headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+                body:"{}"
+            });
+            const result = await response.json().catch(()=>({}));
+            if(!response.ok || !result.success || !result.word || !result.challenge){
+                throw new Error(result.message || "تعذر تجهيز تأكيد الحذف.");
+            }
+            expectedWord = String(result.word);
+            challenge = String(result.challenge);
+            wordBox.textContent = expectedWord;
+            input.focus();
+        }catch(error){
+            wordBox.textContent = "—";
+            showError(error.message || "تعذر تجهيز تأكيد الحذف. حاول من جديد.");
+        }
+        refreshSubmit();
+    }
+
+    openButton.onclick = open;
+    cancel.onclick = close;
+    backdrop.addEventListener("click", event => { if(event.target === backdrop) close(); });
+    document.addEventListener("keydown", event => {
+        if(event.key === "Escape" && !backdrop.hidden) close();
+    });
+    input.addEventListener("input", refreshSubmit);
+    input.addEventListener("keydown", event => {
+        if(event.key === "Enter" && !submit.disabled) submit.click();
+    });
+
+    submit.onclick = async () => {
+        if(busy || input.value.trim() !== expectedWord) return;
+        const token = getSettingsAccessToken();
+        if(!token){ showError("انتهت جلسة الدخول. سجّل الدخول من جديد."); return; }
+        busy = true;
+        submit.textContent = "جارٍ حذف الحساب…";
+        cancel.disabled = true;
+        input.disabled = true;
+        showError("");
+        refreshSubmit();
+        try{
+            const response = await fetch("/api/user/delete-account",{
+                method:"DELETE",cache:"no-store",
+                headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+                body:JSON.stringify({confirmation:input.value.trim(),challenge})
+            });
+            const result = await response.json().catch(()=>({}));
+            if(!response.ok || !result.success){
+                throw new Error(result.message || "تعذر حذف الحساب. حاول من جديد.");
+            }
+            try{ localStorage.clear(); sessionStorage.clear(); }catch(_){}
+            alert("تم حذف حسابك نهائيًا.");
+            location.replace("home.html");
+        }catch(error){
+            busy = false;
+            submit.textContent = "حذف حسابي نهائيًا";
+            cancel.disabled = false;
+            input.disabled = false;
+            showError(error.message || "تعذر حذف الحساب. حاول من جديد.");
+            refreshSubmit();
+        }
+    };
+}
+
 bindSettings();
 setupCardStyles();
 setupHomeLayoutControls();
 setupSearch();
 setupTabs();
 setupDataTools();
+setupDeleteAccount();

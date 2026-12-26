@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f7f5ff">
 <title>الإعدادات | WallpaperHub</title>
-<link rel="stylesheet" href="settings.css?v=20261226-settings-import-1">
+<link rel="stylesheet" href="settings.css?v=20261226-delete-account-1">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -106,6 +106,7 @@
       <div class="settings-list">
         <a class="setting-item setting-link" href="profile.html" data-search="الملف الشخصي البروفايل الاسم الصورة uid"><div class="setting-leading"><span class="item-icon material-icons">person</span><div><h3>الملف الشخصي</h3><p>الاسم والنبذة والصورة والغلاف وإظهار UID.</p></div></div><span class="material-icons arrow">chevron_left</span></a>
         <div class="setting-item" data-search="نشاط محلي مشاهدات تنزيلات"><div class="setting-leading"><span class="item-icon material-icons">history</span><div><h3>الاحتفاظ بالنشاط محليًا</h3><p>عند الإيقاف لا تُحفظ المشاهدات والتنزيلات الجديدة على الجهاز.</p></div></div><label class="switch"><input type="checkbox" id="localActivity" aria-label="الاحتفاظ بالنشاط محليًا"><span class="slider-toggle"></span></label></div>
+        <button class="data-action danger-action" id="deleteAccount" type="button" data-search="حذف الحساب نهائيًا إغلاق الحساب"><span class="item-icon material-icons">person_remove</span><span class="data-copy"><b>حذف الحساب نهائيًا</b><small>حذف حسابك وبياناتك من الخادم، ولا يمكن التراجع.</small></span><span class="material-icons arrow">chevron_left</span></button>
       </div>
     </section>
 
@@ -142,8 +143,26 @@
   </div>
   <footer><strong>WallpaperHub</strong><span>© 2026</span></footer>
 </main>
+<div class="delete-account-backdrop" id="deleteAccountBackdrop" hidden>
+  <div class="delete-account-modal" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle" aria-describedby="deleteAccountText">
+    <div class="delete-account-icon"><span class="material-icons">warning</span></div>
+    <h2 id="deleteAccountTitle">حذف الحساب نهائيًا؟</h2>
+    <div id="deleteAccountText">
+      <p>سيُحذف حسابك من الخادم نهائيًا، ومعه ملفك الشخصي وإعداداتك ومفضلتك ونقاطك وإشعاراتك ومنشوراتك وتعليقاتك ورسائلك وتصاميمك وخلفياتك المنشورة وطلباتك.</p>
+      <p>لا يمكن التراجع أو استرجاع الحساب بعد الحذف. النسخ التي نزّلتها على جهازك ستبقى عندك.</p>
+    </div>
+    <label class="delete-account-label" for="deleteAccountConfirm">للتأكيد، اكتب هذه الكلمة كما هي:</label>
+    <div class="delete-account-word" id="deleteAccountWord" dir="ltr">…</div>
+    <input class="delete-account-input" id="deleteAccountConfirm" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="WallpaperHub-0000" aria-describedby="deleteAccountError">
+    <p class="delete-account-error" id="deleteAccountError" role="alert" hidden></p>
+    <div class="delete-account-actions">
+      <button class="delete-account-cancel" id="deleteAccountCancel" type="button">إلغاء</button>
+      <button class="delete-account-submit" id="deleteAccountSubmit" type="button" disabled>حذف حسابي نهائيًا</button>
+    </div>
+  </div>
+</div>
 <script src="settings-runtime.js?v=20261226-settings-import-1"></script>
-<script src="settings.js?v=20261226-settings-import-1"></script>
+<script src="settings.js?v=20261226-delete-account-1"></script>
 <script type="module" src="settings-push.js?v=20261223-notifications-1"></script>
 <script src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script src="theme.js"></script>
