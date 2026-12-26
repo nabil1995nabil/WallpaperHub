@@ -34,41 +34,398 @@
   }
   .btn.plain { background: none; color: #7c3aed; border: 1px solid rgba(124,58,237,.45); }
   .small { font-size: 13px; opacity: .7; }
+
+  /* Local translation button (10 languages, choice saved on this device) */
+  .lang-row { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+  .lang-wrap { position: relative; }
+  .lang-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 14px; border-radius: 999px; cursor: pointer;
+    font: inherit; font-size: 13px; font-weight: 400; line-height: 1.4;
+    color: #7c3aed; background: none;
+    border: 1px solid rgba(124,58,237,.45);
+  }
+  .lang-btn svg { width: 16px; height: 16px; flex: 0 0 16px; }
+  .lang-btn .chev { width: 12px; height: 12px; flex-basis: 12px; opacity: .7; }
+  .lang-menu {
+    position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 50;
+    min-width: 190px; padding: 6px; border-radius: 16px;
+    background: #fff; border: 1px solid rgba(124,58,237,.25);
+    box-shadow: 0 14px 36px rgba(20,16,50,.16);
+  }
+  .lang-menu[hidden] { display: none; }
+  .lang-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    width: 100%; padding: 8px 12px; border: 0; border-radius: 10px;
+    font: inherit; font-size: 14px; font-weight: 300; line-height: 1.5;
+    text-align: start; color: inherit; background: none; cursor: pointer;
+  }
+  .lang-opt:hover, .lang-opt:focus-visible { background: rgba(124,58,237,.08); outline: none; }
+  .lang-opt[aria-checked="true"] { font-weight: 500; color: #7c3aed; }
+  .lang-opt .tick { opacity: 0; font-size: 13px; }
+  .lang-opt[aria-checked="true"] .tick { opacity: 1; }
   @media (prefers-color-scheme: dark) {
     body { background: #121218; color: #f2f2f7; }
     .btn.plain { color: #c4b5fd; }
+    .lang-btn { color: #c4b5fd; }
+    .lang-menu { background: #1c1c26; border-color: rgba(196,181,253,.3); }
+    .lang-opt[aria-checked="true"] { color: #c4b5fd; }
   }
 </style>
 </head>
 <body>
-<main>
-  <h1>تفعيل الخلفية مباشرة في آيفون</h1>
-  <p>آيفون لا يسمح لأي موقع أو تطبيق بتعيين الخلفية مباشرة مثل أندرويد. الحل الرسمي هو اختصار من تطبيق «الاختصارات» في آيفون نفسه: تجهّزه مرة واحدة فقط، وبعدها أي خلفية في WallpaperHub تتفعّل بضغطة واحدة من صفحتها.</p>
+<main class="notranslate" data-no-translate>
+  <div class="lang-row">
+    <div class="lang-wrap">
+      <button type="button" class="lang-btn" id="langBtn" aria-haspopup="menu" aria-expanded="false" aria-label="اللغة / Language">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>
+        <span id="langBtnLabel">العربية</span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="lang-menu" id="langMenu" role="menu" hidden></div>
+    </div>
+  </div>
 
-  <h2>الإعداد — مرة واحدة فقط</h2>
+  <h1 data-i18n="h1">تفعيل الخلفية مباشرة في آيفون</h1>
+  <p data-i18n="intro">آيفون لا يسمح لأي موقع أو تطبيق بتعيين الخلفية مباشرة مثل أندرويد. الحل الرسمي هو اختصار من تطبيق «الاختصارات» في آيفون نفسه: تجهّزه مرة واحدة فقط، وبعدها أي خلفية في WallpaperHub تتفعّل بضغطة واحدة من صفحتها.</p>
+
+  <h2 data-i18n="setupH">الإعداد — مرة واحدة فقط</h2>
   <ol>
-    <li>افتح تطبيق <b>الاختصارات</b> (Shortcuts) في آيفون، واضغط <b>+</b> في الأعلى لإنشاء اختصار جديد.</li>
-    <li>اضغط اسم الاختصار في الأعلى وسمِّه بالضبط: <span class="name">WallpaperHub</span> — الاسم مهم، لأن زر التفعيل في الموقع ينادي هذا الاختصار باسمه.</li>
-    <li>اضغط <b>إضافة إجراء</b>، وابحث عن <b>«الحصول على محتويات عنوان URL»</b> (Get Contents of URL) وأضِفه. في خانة عنوان URL اختر <b>«مدخل الاختصار»</b> (Shortcut Input) بدل كتابة رابط ثابت، حتى يستقبل رابط الصورة الذي يرسله الموقع كل مرة.</li>
-    <li>أضِف إجراءً ثانياً: ابحث عن <b>«تعيين صورة الخلفية»</b> (Set Wallpaper Photo) وأضِفه، واختر أين تريد الخلفية: <b>شاشة القفل</b> أو <b>الشاشة الرئيسية</b> أو <b>كلتيهما</b>. إذا ظهر خيار «إظهار المعاينة» (Show Preview) يمكنك إيقافه حتى يتم التعيين مباشرة دون خطوة إضافية.</li>
-    <li>اضغط <b>تم</b> لحفظ الاختصار.</li>
+    <li data-i18n="s1">افتح تطبيق <b>الاختصارات</b> (Shortcuts) في آيفون، واضغط <b>+</b> في الأعلى لإنشاء اختصار جديد.</li>
+    <li data-i18n="s2">اضغط اسم الاختصار في الأعلى وسمِّه بالضبط: <span class="name">WallpaperHub</span> — الاسم مهم، لأن زر التفعيل في الموقع ينادي هذا الاختصار باسمه.</li>
+    <li data-i18n="s3">اضغط <b>إضافة إجراء</b>، وابحث عن <b>«الحصول على محتويات عنوان URL»</b> (Get Contents of URL) وأضِفه. في خانة عنوان URL اختر <b>«مدخل الاختصار»</b> (Shortcut Input) بدل كتابة رابط ثابت، حتى يستقبل رابط الصورة الذي يرسله الموقع كل مرة.</li>
+    <li data-i18n="s4">أضِف إجراءً ثانياً: ابحث عن <b>«تعيين صورة الخلفية»</b> (Set Wallpaper Photo) وأضِفه، واختر أين تريد الخلفية: <b>شاشة القفل</b> أو <b>الشاشة الرئيسية</b> أو <b>كلتيهما</b>. إذا ظهر خيار «إظهار المعاينة» (Show Preview) يمكنك إيقافه حتى يتم التعيين مباشرة دون خطوة إضافية.</li>
+    <li data-i18n="s5">اضغط <b>تم</b> لحفظ الاختصار.</li>
   </ol>
 
-  <h2>بعد الإعداد</h2>
+  <h2 data-i18n="afterH">بعد الإعداد</h2>
   <ol>
-    <li>افتح أي خلفية في WallpaperHub من آيفون.</li>
-    <li>اضغط زر <b>«تفعيل مباشرة في آيفون»</b>.</li>
-    <li>سيُفتح تطبيق الاختصارات لحظة ويعيّن الخلفية. في أول مرة قد يطلب آيفون إذنك للتنزيل أو التعيين، وافق عليه وسيعمل مباشرة في المرات التالية.</li>
+    <li data-i18n="a1">افتح أي خلفية في WallpaperHub من آيفون.</li>
+    <li data-i18n="a2">اضغط زر <b>«تفعيل مباشرة في آيفون»</b>.</li>
+    <li data-i18n="a3">سيُفتح تطبيق الاختصارات لحظة ويعيّن الخلفية. في أول مرة قد يطلب آيفون إذنك للتنزيل أو التعيين، وافق عليه وسيعمل مباشرة في المرات التالية.</li>
   </ol>
 
-  <h2>إذا لم يعمل الزر</h2>
-  <p>تأكد أن اسم الاختصار هو <span class="name">WallpaperHub</span> حرفياً، وأن إجراء «الحصول على محتويات عنوان URL» يستعمل «مدخل الاختصار» لا رابطاً ثابتاً. والطريقة البديلة تعمل دائماً: احفظ الصورة من صفحة الخلفية (اضغط عليها مطولاً واختر «حفظ في الصور»)، ثم عيّنها من تطبيق الصور أو من الإعدادات &gt; الخلفية. الخلفيات المتحركة والفيديو لا يعيّنها الاختصار، فهو للصور فقط.</p>
+  <h2 data-i18n="failH">إذا لم يعمل الزر</h2>
+  <p data-i18n="failP">تأكد أن اسم الاختصار هو <span class="name">WallpaperHub</span> حرفياً، وأن إجراء «الحصول على محتويات عنوان URL» يستعمل «مدخل الاختصار» لا رابطاً ثابتاً. والطريقة البديلة تعمل دائماً: احفظ الصورة من صفحة الخلفية (اضغط عليها مطولاً واختر «حفظ في الصور»)، ثم عيّنها من تطبيق الصور أو من الإعدادات &gt; الخلفية. الخلفيات المتحركة والفيديو لا يعيّنها الاختصار، فهو للصور فقط.</p>
 
   <div class="actions">
-    <a class="btn" href="/">العودة إلى WallpaperHub</a>
-    <a class="btn plain" href="/ios.html">تثبيت تطبيق آيفون</a>
+    <a class="btn" href="/" data-i18n="backBtn">العودة إلى WallpaperHub</a>
+    <a class="btn plain" href="/ios.html" data-i18n="installBtn">تثبيت تطبيق آيفون</a>
   </div>
-  <p class="small" style="margin-top:18px">هذه الطريقة تستعمل تطبيق الاختصارات الرسمي في آيفون، ولا تحتاج أي تطبيق إضافي.</p>
+  <p class="small" style="margin-top:18px" data-i18n="small">هذه الطريقة تستعمل تطبيق الاختصارات الرسمي في آيفون، ولا تحتاج أي تطبيق إضافي.</p>
 </main>
+<script>
+(function () {
+  "use strict";
+  var KEY = "wh-ios-shortcut-language";
+  var LANGS = [
+    { code: "ar", name: "العربية", dir: "rtl" },
+    { code: "en", name: "English", dir: "ltr" },
+    { code: "fr", name: "Français", dir: "ltr" },
+    { code: "es", name: "Español", dir: "ltr" },
+    { code: "de", name: "Deutsch", dir: "ltr" },
+    { code: "pt", name: "Português", dir: "ltr" },
+    { code: "zh", name: "简体中文", dir: "ltr" },
+    { code: "hi", name: "हिन्दी", dir: "ltr" },
+    { code: "ru", name: "Русский", dir: "ltr" },
+    { code: "ja", name: "日本語", dir: "ltr" }
+  ];
+  var T = {
+    ar: {
+      title: "تفعيل الخلفية مباشرة في آيفون — WallpaperHub",
+      desc: "جهّز اختصاراً مرة واحدة في آيفون، وبعدها فعّل أي خلفية من WallpaperHub بضغطة واحدة.",
+      h1: "تفعيل الخلفية مباشرة في آيفون",
+      intro: "آيفون لا يسمح لأي موقع أو تطبيق بتعيين الخلفية مباشرة مثل أندرويد. الحل الرسمي هو اختصار من تطبيق «الاختصارات» في آيفون نفسه: تجهّزه مرة واحدة فقط، وبعدها أي خلفية في WallpaperHub تتفعّل بضغطة واحدة من صفحتها.",
+      setupH: "الإعداد — مرة واحدة فقط",
+      s1: "افتح تطبيق <b>الاختصارات</b> (Shortcuts) في آيفون، واضغط <b>+</b> في الأعلى لإنشاء اختصار جديد.",
+      s2: "اضغط اسم الاختصار في الأعلى وسمِّه بالضبط: <span class=\"name\">WallpaperHub</span> — الاسم مهم، لأن زر التفعيل في الموقع ينادي هذا الاختصار باسمه.",
+      s3: "اضغط <b>إضافة إجراء</b>، وابحث عن <b>«الحصول على محتويات عنوان URL»</b> (Get Contents of URL) وأضِفه. في خانة عنوان URL اختر <b>«مدخل الاختصار»</b> (Shortcut Input) بدل كتابة رابط ثابت، حتى يستقبل رابط الصورة الذي يرسله الموقع كل مرة.",
+      s4: "أضِف إجراءً ثانياً: ابحث عن <b>«تعيين صورة الخلفية»</b> (Set Wallpaper Photo) وأضِفه، واختر أين تريد الخلفية: <b>شاشة القفل</b> أو <b>الشاشة الرئيسية</b> أو <b>كلتيهما</b>. إذا ظهر خيار «إظهار المعاينة» (Show Preview) يمكنك إيقافه حتى يتم التعيين مباشرة دون خطوة إضافية.",
+      s5: "اضغط <b>تم</b> لحفظ الاختصار.",
+      afterH: "بعد الإعداد",
+      a1: "افتح أي خلفية في WallpaperHub من آيفون.",
+      a2: "اضغط زر <b>«تفعيل مباشرة في آيفون»</b>.",
+      a3: "سيُفتح تطبيق الاختصارات لحظة ويعيّن الخلفية. في أول مرة قد يطلب آيفون إذنك للتنزيل أو التعيين، وافق عليه وسيعمل مباشرة في المرات التالية.",
+      failH: "إذا لم يعمل الزر",
+      failP: "تأكد أن اسم الاختصار هو <span class=\"name\">WallpaperHub</span> حرفياً، وأن إجراء «الحصول على محتويات عنوان URL» يستعمل «مدخل الاختصار» لا رابطاً ثابتاً. والطريقة البديلة تعمل دائماً: احفظ الصورة من صفحة الخلفية (اضغط عليها مطولاً واختر «حفظ في الصور»)، ثم عيّنها من تطبيق الصور أو من الإعدادات &gt; الخلفية. الخلفيات المتحركة والفيديو لا يعيّنها الاختصار، فهو للصور فقط.",
+      backBtn: "العودة إلى WallpaperHub",
+      installBtn: "تثبيت تطبيق آيفون",
+      small: "هذه الطريقة تستعمل تطبيق الاختصارات الرسمي في آيفون، ولا تحتاج أي تطبيق إضافي."
+    },
+    en: {
+      title: "Set a wallpaper directly on iPhone — WallpaperHub",
+      desc: "Set up a shortcut once on your iPhone, then apply any WallpaperHub wallpaper with one tap.",
+      h1: "Set a wallpaper directly on iPhone",
+      intro: "iPhone does not let any website or app set the wallpaper directly like Android. The official solution is a shortcut in the iPhone Shortcuts app itself: set it up once, and after that any wallpaper on WallpaperHub applies with one tap from its page.",
+      setupH: "Setup — one time only",
+      s1: "Open the <b>Shortcuts</b> app on your iPhone and tap <b>+</b> at the top to create a new shortcut.",
+      s2: "Tap the shortcut name at the top and name it exactly: <span class=\"name\">WallpaperHub</span> — the name matters, because the button on the site calls this shortcut by its name.",
+      s3: "Tap <b>Add Action</b>, search for <b>Get Contents of URL</b> and add it. In the URL field choose <b>Shortcut Input</b> instead of typing a fixed link, so it receives the image link the site sends each time.",
+      s4: "Add a second action: search for <b>Set Wallpaper Photo</b> and add it, then choose where the wallpaper goes: <b>Lock Screen</b>, <b>Home Screen</b>, or <b>both</b>. If a <b>Show Preview</b> option appears, you can turn it off so the wallpaper is set directly with no extra step.",
+      s5: "Tap <b>Done</b> to save the shortcut.",
+      afterH: "After setup",
+      a1: "Open any wallpaper on WallpaperHub from your iPhone.",
+      a2: "Tap the <b>“Set directly on iPhone”</b> button.",
+      a3: "The Shortcuts app will open for a moment and set the wallpaper. The first time, iPhone may ask your permission to download or set it — allow it, and it will work directly after that.",
+      failH: "If the button does not work",
+      failP: "Make sure the shortcut name is exactly <span class=\"name\">WallpaperHub</span> and that Get Contents of URL uses Shortcut Input, not a fixed link. The fallback always works: save the image from the wallpaper page (long-press it and choose “Save to Photos”), then set it from the Photos app or Settings &gt; Wallpaper. Live and video wallpapers cannot be set by the shortcut — it is for photos only.",
+      backBtn: "Back to WallpaperHub",
+      installBtn: "Install the iPhone app",
+      small: "This method uses the official iPhone Shortcuts app and needs no extra app."
+    },
+    fr: {
+      title: "Définir un fond d’écran directement sur iPhone — WallpaperHub",
+      desc: "Configurez un raccourci une seule fois sur votre iPhone, puis appliquez n’importe quel fond WallpaperHub en un toucher.",
+      h1: "Définir un fond d’écran directement sur iPhone",
+      intro: "L’iPhone ne permet à aucun site ni application de définir le fond d’écran directement comme Android. La solution officielle est un raccourci dans l’application Raccourcis de l’iPhone : configurez-le une seule fois, ensuite chaque fond de WallpaperHub s’applique en un toucher depuis sa page.",
+      setupH: "Configuration — une seule fois",
+      s1: "Ouvrez l’application <b>Raccourcis</b> (Shortcuts) sur votre iPhone et touchez <b>+</b> en haut pour créer un nouveau raccourci.",
+      s2: "Touchez le nom du raccourci en haut et nommez-le exactement : <span class=\"name\">WallpaperHub</span> — le nom est important, car le bouton du site appelle ce raccourci par son nom.",
+      s3: "Touchez <b>Ajouter une action</b>, cherchez <b>« Obtenir le contenu de l’URL »</b> (Get Contents of URL) et ajoutez-la. Dans le champ URL, choisissez <b>« Entrée du raccourci »</b> (Shortcut Input) au lieu d’un lien fixe, pour recevoir le lien de l’image envoyé par le site à chaque fois.",
+      s4: "Ajoutez une deuxième action : cherchez <b>« Définir la photo du fond d’écran »</b> (Set Wallpaper Photo) et ajoutez-la, puis choisissez où va le fond : <b>écran verrouillé</b>, <b>écran d’accueil</b> ou <b>les deux</b>. Si l’option « Afficher l’aperçu » (Show Preview) apparaît, vous pouvez la désactiver pour appliquer le fond directement, sans étape en plus.",
+      s5: "Touchez <b>OK</b> pour enregistrer le raccourci.",
+      afterH: "Après la configuration",
+      a1: "Ouvrez n’importe quel fond sur WallpaperHub depuis votre iPhone.",
+      a2: "Touchez le bouton <b>« Définir directement sur iPhone »</b>.",
+      a3: "L’application Raccourcis s’ouvre un instant et définit le fond. La première fois, l’iPhone peut demander votre autorisation pour télécharger ou appliquer — acceptez, ensuite cela fonctionnera directement.",
+      failH: "Si le bouton ne fonctionne pas",
+      failP: "Vérifiez que le nom du raccourci est exactement <span class=\"name\">WallpaperHub</span> et que « Obtenir le contenu de l’URL » utilise « Entrée du raccourci », pas un lien fixe. La méthode de secours marche toujours : enregistrez l’image depuis la page du fond (appui long, puis « Enregistrer dans Photos »), puis définissez-la depuis l’application Photos ou Réglages &gt; Fond d’écran. Les fonds animés et vidéo ne peuvent pas être définis par le raccourci : il est réservé aux photos.",
+      backBtn: "Retour à WallpaperHub",
+      installBtn: "Installer l’application iPhone",
+      small: "Cette méthode utilise l’application officielle Raccourcis de l’iPhone, sans aucune application supplémentaire."
+    },
+    es: {
+      title: "Establecer un fondo directamente en iPhone — WallpaperHub",
+      desc: "Configura un atajo una sola vez en tu iPhone y aplica cualquier fondo de WallpaperHub con un toque.",
+      h1: "Establecer un fondo directamente en iPhone",
+      intro: "El iPhone no permite que ningún sitio web ni aplicación establezca el fondo directamente como Android. La solución oficial es un atajo en la app Atajos del propio iPhone: configúralo una sola vez y después cualquier fondo de WallpaperHub se aplica con un toque desde su página.",
+      setupH: "Configuración — solo una vez",
+      s1: "Abre la app <b>Atajos</b> (Shortcuts) en tu iPhone y toca <b>+</b> arriba para crear un atajo nuevo.",
+      s2: "Toca el nombre del atajo arriba y llámalo exactamente: <span class=\"name\">WallpaperHub</span> — el nombre importa, porque el botón del sitio llama a este atajo por su nombre.",
+      s3: "Toca <b>Añadir acción</b>, busca <b>«Obtener contenido de URL»</b> (Get Contents of URL) y añádela. En el campo URL elige <b>«Entrada del atajo»</b> (Shortcut Input) en lugar de un enlace fijo, para que reciba el enlace de la imagen que envía el sitio cada vez.",
+      s4: "Añade una segunda acción: busca <b>«Establecer foto de fondo»</b> (Set Wallpaper Photo) y añádela, luego elige dónde va el fondo: <b>pantalla bloqueada</b>, <b>pantalla de inicio</b> o <b>ambas</b>. Si aparece la opción «Mostrar vista previa» (Show Preview), puedes desactivarla para aplicar el fondo directamente, sin pasos extra.",
+      s5: "Toca <b>OK</b> para guardar el atajo.",
+      afterH: "Después de la configuración",
+      a1: "Abre cualquier fondo en WallpaperHub desde tu iPhone.",
+      a2: "Toca el botón <b>«Establecer directamente en iPhone»</b>.",
+      a3: "La app Atajos se abrirá un momento y establecerá el fondo. La primera vez, el iPhone puede pedir tu permiso para descargar o aplicar: acéptalo y después funcionará directamente.",
+      failH: "Si el botón no funciona",
+      failP: "Comprueba que el nombre del atajo sea exactamente <span class=\"name\">WallpaperHub</span> y que «Obtener contenido de URL» use «Entrada del atajo», no un enlace fijo. El método alternativo siempre funciona: guarda la imagen desde la página del fondo (mantén pulsado y elige «Guardar en Fotos») y luego establécela desde la app Fotos o Ajustes &gt; Fondo de pantalla. Los fondos animados y de vídeo no se pueden establecer con el atajo: es solo para fotos.",
+      backBtn: "Volver a WallpaperHub",
+      installBtn: "Instalar la app para iPhone",
+      small: "Este método usa la app oficial Atajos del iPhone y no necesita ninguna app adicional."
+    },
+    de: {
+      title: "Hintergrundbild direkt auf dem iPhone festlegen — WallpaperHub",
+      desc: "Richte einmal einen Kurzbefehl auf deinem iPhone ein und wende danach jedes WallpaperHub-Bild mit einem Tipp an.",
+      h1: "Hintergrundbild direkt auf dem iPhone festlegen",
+      intro: "Das iPhone erlaubt keiner Website und keiner App, das Hintergrundbild direkt wie bei Android festzulegen. Die offizielle Lösung ist ein Kurzbefehl in der Kurzbefehle-App des iPhones: einmal einrichten, danach lässt sich jedes Bild auf WallpaperHub mit einem Tipp von seiner Seite anwenden.",
+      setupH: "Einrichtung — nur einmal",
+      s1: "Öffne die App <b>Kurzbefehle</b> (Shortcuts) auf deinem iPhone und tippe oben auf <b>+</b>, um einen neuen Kurzbefehl zu erstellen.",
+      s2: "Tippe oben auf den Namen des Kurzbefehls und nenne ihn genau: <span class=\"name\">WallpaperHub</span> — der Name ist wichtig, denn die Schaltfläche auf der Website ruft diesen Kurzbefehl über seinen Namen auf.",
+      s3: "Tippe auf <b>Aktion hinzufügen</b>, suche <b>„Inhalte von URL abrufen“</b> (Get Contents of URL) und füge die Aktion hinzu. Wähle im URL-Feld <b>„Kurzbefehl-Eingabe“</b> (Shortcut Input) statt eines festen Links, damit der Bildlink ankommt, den die Website jedes Mal sendet.",
+      s4: "Füge eine zweite Aktion hinzu: suche <b>„Hintergrundbild festlegen“</b> (Set Wallpaper Photo), füge sie hinzu und wähle, wohin das Bild kommt: <b>Sperrbildschirm</b>, <b>Home-Bildschirm</b> oder <b>beide</b>. Erscheint die Option „Vorschau anzeigen“ (Show Preview), kannst du sie ausschalten, damit das Bild direkt ohne weiteren Schritt festgelegt wird.",
+      s5: "Tippe auf <b>Fertig</b>, um den Kurzbefehl zu speichern.",
+      afterH: "Nach der Einrichtung",
+      a1: "Öffne ein beliebiges Hintergrundbild auf WallpaperHub von deinem iPhone aus.",
+      a2: "Tippe auf die Schaltfläche <b>„Direkt auf dem iPhone festlegen“</b>.",
+      a3: "Die Kurzbefehle-App öffnet sich kurz und legt das Bild fest. Beim ersten Mal fragt das iPhone eventuell nach deiner Erlaubnis zum Laden oder Festlegen — erlaube es, danach geht es direkt.",
+      failH: "Wenn die Schaltfläche nicht funktioniert",
+      failP: "Prüfe, ob der Kurzbefehl genau <span class=\"name\">WallpaperHub</span> heißt und ob „Inhalte von URL abrufen“ die „Kurzbefehl-Eingabe“ nutzt, keinen festen Link. Der Ersatzweg geht immer: speichere das Bild von der Bildseite (lange drücken und „In Fotos sichern“ wählen) und lege es dann in der Fotos-App oder unter Einstellungen &gt; Hintergrundbild fest. Animierte und Video-Hintergründe kann der Kurzbefehl nicht festlegen — er ist nur für Fotos.",
+      backBtn: "Zurück zu WallpaperHub",
+      installBtn: "iPhone-App installieren",
+      small: "Diese Methode nutzt die offizielle Kurzbefehle-App des iPhones und braucht keine zusätzliche App."
+    },
+    pt: {
+      title: "Definir um papel de parede diretamente no iPhone — WallpaperHub",
+      desc: "Configure um atalho uma única vez no seu iPhone e aplique qualquer papel de parede do WallpaperHub com um toque.",
+      h1: "Definir um papel de parede diretamente no iPhone",
+      intro: "O iPhone não permite que nenhum site ou aplicação defina o papel de parede diretamente como no Android. A solução oficial é um atalho na aplicação Atalhos do próprio iPhone: configure uma única vez e, depois, qualquer papel de parede do WallpaperHub é aplicado com um toque a partir da sua página.",
+      setupH: "Configuração — só uma vez",
+      s1: "Abra a aplicação <b>Atalhos</b> (Shortcuts) no seu iPhone e toque em <b>+</b> no topo para criar um novo atalho.",
+      s2: "Toque no nome do atalho no topo e chame-o exatamente: <span class=\"name\">WallpaperHub</span> — o nome importa, porque o botão do site chama este atalho pelo nome.",
+      s3: "Toque em <b>Adicionar ação</b>, procure <b>«Obter conteúdo do URL»</b> (Get Contents of URL) e adicione-a. No campo do URL escolha <b>«Entrada do atalho»</b> (Shortcut Input) em vez de uma ligação fixa, para receber a ligação da imagem que o site envia de cada vez.",
+      s4: "Adicione uma segunda ação: procure <b>«Definir foto do papel de parede»</b> (Set Wallpaper Photo), adicione-a e escolha onde vai o papel de parede: <b>ecrã bloqueado</b>, <b>ecrã principal</b> ou <b>ambos</b>. Se aparecer a opção «Mostrar pré-visualização» (Show Preview), pode desligá-la para aplicar diretamente, sem passos extra.",
+      s5: "Toque em <b>OK</b> para guardar o atalho.",
+      afterH: "Depois da configuração",
+      a1: "Abra qualquer papel de parede no WallpaperHub a partir do seu iPhone.",
+      a2: "Toque no botão <b>«Definir diretamente no iPhone»</b>.",
+      a3: "A aplicação Atalhos abre por um momento e define o papel de parede. Na primeira vez, o iPhone pode pedir a sua permissão para transferir ou aplicar — aceite e, depois, funcionará diretamente.",
+      failH: "Se o botão não funcionar",
+      failP: "Confirme que o nome do atalho é exatamente <span class=\"name\">WallpaperHub</span> e que «Obter conteúdo do URL» usa «Entrada do atalho», não uma ligação fixa. O método alternativo funciona sempre: guarde a imagem a partir da página do papel de parede (prima sem soltar e escolha «Guardar em Fotografias») e depois defina-a na aplicação Fotografias ou em Definições &gt; Papel de parede. Papéis de parede animados e em vídeo não podem ser definidos pelo atalho — é só para fotografias.",
+      backBtn: "Voltar ao WallpaperHub",
+      installBtn: "Instalar a aplicação para iPhone",
+      small: "Este método usa a aplicação oficial Atalhos do iPhone e não precisa de nenhuma aplicação adicional."
+    },
+    zh: {
+      title: "在 iPhone 上直接设置壁纸 — WallpaperHub",
+      desc: "在 iPhone 上设置一次快捷指令，之后点一下即可应用 WallpaperHub 的任意壁纸。",
+      h1: "在 iPhone 上直接设置壁纸",
+      intro: "iPhone 不允许任何网站或应用像安卓那样直接设置壁纸。官方办法是使用 iPhone 自带的「快捷指令」应用：只需设置一次，之后在 WallpaperHub 打开任意壁纸，点一下就能应用。",
+      setupH: "设置 — 只需一次",
+      s1: "在 iPhone 上打开<b>「快捷指令」</b>（Shortcuts）应用，点顶部的 <b>+</b> 新建一个快捷指令。",
+      s2: "点顶部的快捷指令名称，并准确命名为：<span class=\"name\">WallpaperHub</span> —— 名称很重要，因为网站上的按钮会按这个名称调用它。",
+      s3: "点<b>「添加操作」</b>，搜索<b>「获取 URL 内容」</b>（Get Contents of URL）并添加。在 URL 栏中选择<b>「快捷指令输入」</b>（Shortcut Input），不要填写固定链接，这样它每次都能收到网站发送的图片链接。",
+      s4: "再添加第二个操作：搜索<b>「设置壁纸照片」</b>（Set Wallpaper Photo）并添加，然后选择壁纸用在哪里：<b>锁定屏幕</b>、<b>主屏幕</b>或<b>两者</b>。如果出现「显示预览」（Show Preview）选项，可以关掉它，这样壁纸会直接设置，无需额外步骤。",
+      s5: "点<b>「完成」</b>保存快捷指令。",
+      afterH: "设置完成后",
+      a1: "在 iPhone 上打开 WallpaperHub 的任意壁纸。",
+      a2: "点<b>「在 iPhone 上直接设置」</b>按钮。",
+      a3: "「快捷指令」应用会打开片刻并设置壁纸。第一次时，iPhone 可能会请求下载或设置的许可 —— 请允许，之后就能直接使用。",
+      failH: "如果按钮不起作用",
+      failP: "请确认快捷指令的名称准确为 <span class=\"name\">WallpaperHub</span>，并且「获取 URL 内容」使用的是「快捷指令输入」，不是固定链接。备用方法始终可用：在壁纸页面保存图片（长按图片并选择「存储到照片」），然后在「照片」应用或「设置 &gt; 墙纸」中设置。动态和视频壁纸无法通过快捷指令设置，它只适用于照片。",
+      backBtn: "返回 WallpaperHub",
+      installBtn: "安装 iPhone 应用",
+      small: "此方法使用 iPhone 官方的「快捷指令」应用，不需要任何额外应用。"
+    },
+    hi: {
+      title: "iPhone पर सीधे वॉलपेपर लगाएँ — WallpaperHub",
+      desc: "अपने iPhone पर एक बार शॉर्टकट बनाएँ, फिर एक टैप में WallpaperHub का कोई भी वॉलपेपर लगाएँ।",
+      h1: "iPhone पर सीधे वॉलपेपर लगाएँ",
+      intro: "iPhone किसी भी वेबसाइट या ऐप को Android की तरह सीधे वॉलपेपर लगाने नहीं देता। आधिकारिक तरीका iPhone के अपने Shortcuts ऐप का शॉर्टकट है: इसे एक बार बनाएँ, उसके बाद WallpaperHub का कोई भी वॉलपेपर उसके पेज से एक टैप में लग जाएगा।",
+      setupH: "सेटअप — सिर्फ़ एक बार",
+      s1: "अपने iPhone पर <b>Shortcuts</b> ऐप खोलें और नया शॉर्टकट बनाने के लिए ऊपर <b>+</b> पर टैप करें।",
+      s2: "ऊपर शॉर्टकट के नाम पर टैप करें और उसका नाम ठीक यही रखें: <span class=\"name\">WallpaperHub</span> — नाम ज़रूरी है, क्योंकि साइट का बटन इस शॉर्टकट को उसके नाम से बुलाता है।",
+      s3: "<b>Add Action</b> पर टैप करें, <b>Get Contents of URL</b> खोजकर जोड़ें। URL वाले खाने में कोई तय लिंक लिखने के बजाय <b>Shortcut Input</b> चुनें, ताकि हर बार साइट द्वारा भेजा गया तस्वीर का लिंक उसे मिल सके।",
+      s4: "दूसरा ऐक्शन जोड़ें: <b>Set Wallpaper Photo</b> खोजकर जोड़ें, फिर चुनें कि वॉलपेपर कहाँ लगे: <b>Lock Screen</b>, <b>Home Screen</b> या <b>दोनों</b>। अगर <b>Show Preview</b> विकल्प दिखे तो उसे बंद कर सकते हैं, ताकि वॉलपेपर बिना किसी अतिरिक्त कदम के सीधे लग जाए।",
+      s5: "शॉर्टकट सहेजने के लिए <b>Done</b> पर टैप करें।",
+      afterH: "सेटअप के बाद",
+      a1: "अपने iPhone से WallpaperHub पर कोई भी वॉलपेपर खोलें।",
+      a2: "<b>“iPhone पर सीधे लगाएँ”</b> बटन पर टैप करें।",
+      a3: "Shortcuts ऐप थोड़ी देर के लिए खुलेगा और वॉलपेपर लगा देगा। पहली बार iPhone डाउनलोड या लगाने की अनुमति माँग सकता है — अनुमति दें, उसके बाद यह सीधे काम करेगा।",
+      failH: "अगर बटन काम न करे",
+      failP: "जाँचें कि शॉर्टकट का नाम ठीक <span class=\"name\">WallpaperHub</span> है और Get Contents of URL में तय लिंक नहीं, Shortcut Input इस्तेमाल हो रहा है। वैकल्पिक तरीका हमेशा काम करता है: वॉलपेपर पेज से तस्वीर सहेजें (उसे देर तक दबाकर “Save to Photos” चुनें), फिर Photos ऐप या Settings &gt; Wallpaper से लगाएँ। लाइव और वीडियो वॉलपेपर शॉर्टकट से नहीं लगते — यह सिर्फ़ तस्वीरों के लिए है।",
+      backBtn: "WallpaperHub पर वापस जाएँ",
+      installBtn: "iPhone ऐप इंस्टॉल करें",
+      small: "यह तरीका iPhone के आधिकारिक Shortcuts ऐप का इस्तेमाल करता है और इसके लिए किसी अतिरिक्त ऐप की ज़रूरत नहीं है।"
+    },
+    ru: {
+      title: "Установить обои напрямую на iPhone — WallpaperHub",
+      desc: "Настройте команду один раз на iPhone и применяйте любые обои WallpaperHub одним касанием.",
+      h1: "Установить обои напрямую на iPhone",
+      intro: "iPhone не позволяет ни одному сайту или приложению устанавливать обои напрямую, как на Android. Официальный способ — команда в приложении «Команды» самого iPhone: настройте её один раз, и после этого любые обои на WallpaperHub будут применяться одним касанием с их страницы.",
+      setupH: "Настройка — только один раз",
+      s1: "Откройте приложение <b>«Команды»</b> (Shortcuts) на iPhone и коснитесь <b>+</b> вверху, чтобы создать новую команду.",
+      s2: "Коснитесь названия команды вверху и назовите её точно так: <span class=\"name\">WallpaperHub</span> — название важно, потому что кнопка на сайте вызывает эту команду по имени.",
+      s3: "Коснитесь <b>«Добавить действие»</b>, найдите <b>«Получить содержимое URL»</b> (Get Contents of URL) и добавьте его. В поле URL выберите <b>«Вход команды»</b> (Shortcut Input) вместо постоянной ссылки, чтобы команда каждый раз получала ссылку на изображение, которую отправляет сайт.",
+      s4: "Добавьте второе действие: найдите <b>«Установить фото обоев»</b> (Set Wallpaper Photo), добавьте его и выберите, куда поставить обои: <b>экран блокировки</b>, <b>экран «Домой»</b> или <b>оба</b>. Если появится параметр «Показать предпросмотр» (Show Preview), его можно выключить, чтобы обои устанавливались сразу, без лишнего шага.",
+      s5: "Коснитесь <b>«Готово»</b>, чтобы сохранить команду.",
+      afterH: "После настройки",
+      a1: "Откройте любые обои на WallpaperHub с iPhone.",
+      a2: "Коснитесь кнопки <b>«Установить напрямую на iPhone»</b>.",
+      a3: "Приложение «Команды» откроется на мгновение и установит обои. В первый раз iPhone может запросить разрешение на загрузку или установку — разрешите, дальше всё будет работать напрямую.",
+      failH: "Если кнопка не работает",
+      failP: "Проверьте, что команда называется точно <span class=\"name\">WallpaperHub</span>, а в действии «Получить содержимое URL» используется «Вход команды», а не постоянная ссылка. Запасной способ работает всегда: сохраните изображение со страницы обоев (нажмите и удерживайте, затем выберите «Сохранить в Фото») и установите его из приложения «Фото» или в Настройках &gt; Обои. Живые и видеообои команда установить не может — она только для фотографий.",
+      backBtn: "Вернуться на WallpaperHub",
+      installBtn: "Установить приложение для iPhone",
+      small: "Этот способ использует официальное приложение «Команды» на iPhone и не требует дополнительных приложений."
+    },
+    ja: {
+      title: "iPhoneで直接壁紙を設定 — WallpaperHub",
+      desc: "iPhoneで一度だけショートカットを設定すれば、WallpaperHubの壁紙をワンタップで適用できます。",
+      h1: "iPhoneで直接壁紙を設定",
+      intro: "iPhoneでは、Androidのようにウェブサイトやアプリが直接壁紙を設定することはできません。公式の方法は、iPhone自体の「ショートカット」アプリを使うことです。一度設定すれば、その後はWallpaperHubのどの壁紙も、そのページからワンタップで適用できます。",
+      setupH: "設定 — 最初の一度だけ",
+      s1: "iPhoneで<b>「ショートカット」</b>（Shortcuts）アプリを開き、上部の <b>+</b> をタップして新しいショートカットを作成します。",
+      s2: "上部のショートカット名をタップし、名前を正確に次のとおりにします：<span class=\"name\">WallpaperHub</span> — 名前が重要です。サイトのボタンはこの名前でショートカットを呼び出します。",
+      s3: "<b>「アクションを追加」</b>をタップし、<b>「URLの内容を取得」</b>（Get Contents of URL）を検索して追加します。URL欄では固定のリンクを入力せず、<b>「ショートカットの入力」</b>（Shortcut Input）を選んでください。サイトが毎回送る画像リンクを受け取るためです。",
+      s4: "2つ目のアクションを追加します。<b>「壁紙の写真を設定」</b>（Set Wallpaper Photo）を検索して追加し、壁紙を設定する場所を選びます：<b>ロック画面</b>、<b>ホーム画面</b>、または<b>両方</b>。「プレビューを表示」（Show Preview）という項目があればオフにでき、余分な手順なしで直接設定されます。",
+      s5: "<b>「完了」</b>をタップしてショートカットを保存します。",
+      afterH: "設定後",
+      a1: "iPhoneからWallpaperHubの壁紙をどれか開きます。",
+      a2: "<b>「iPhoneで直接設定」</b>ボタンをタップします。",
+      a3: "「ショートカット」アプリが一瞬開いて壁紙を設定します。初回は、iPhoneがダウンロードや設定の許可を求める場合があります。許可すれば、次回からは直接動作します。",
+      failH: "ボタンが動作しない場合",
+      failP: "ショートカットの名前が正確に <span class=\"name\">WallpaperHub</span> であること、そして「URLの内容を取得」が固定リンクではなく「ショートカットの入力」を使っていることを確認してください。代替方法は常に使えます。壁紙ページで画像を保存し（長押しして「写真に保存」を選択）、「写真」アプリまたは「設定 &gt; 壁紙」から設定してください。ライブ壁紙や動画の壁紙はショートカットでは設定できません。写真専用です。",
+      backBtn: "WallpaperHubに戻る",
+      installBtn: "iPhoneアプリをインストール",
+      small: "この方法はiPhone公式の「ショートカット」アプリを使うもので、追加のアプリは不要です。"
+    }
+  };
+
+  function supported(code) {
+    for (var i = 0; i < LANGS.length; i++) if (LANGS[i].code === code) return LANGS[i];
+    return null;
+  }
+  function stored(key) {
+    try { return localStorage.getItem(key) || ""; } catch (e) { return ""; }
+  }
+  function initialLanguage() {
+    var own = supported(stored(KEY));
+    if (own) return own.code;
+    var site = supported(stored("wh-site-language-v2"));
+    if (site) return site.code;
+    var nav = (navigator.language || "").slice(0, 2).toLowerCase();
+    if (supported(nav)) return nav;
+    return "ar";
+  }
+
+  var btn = document.getElementById("langBtn");
+  var label = document.getElementById("langBtnLabel");
+  var menu = document.getElementById("langMenu");
+  var current = initialLanguage();
+
+  LANGS.forEach(function (lang) {
+    var opt = document.createElement("button");
+    opt.type = "button";
+    opt.className = "lang-opt";
+    opt.setAttribute("role", "menuitemradio");
+    opt.setAttribute("aria-checked", "false");
+    opt.lang = lang.code;
+    opt.dir = lang.dir;
+    opt.innerHTML = "<span></span><span class=\"tick\" aria-hidden=\"true\">✓</span>";
+    opt.firstChild.textContent = lang.name;
+    opt.addEventListener("click", function () {
+      apply(lang.code, true);
+      closeMenu();
+      btn.focus();
+    });
+    menu.appendChild(opt);
+    lang._opt = opt;
+  });
+
+  function apply(code, save) {
+    var lang = supported(code) || LANGS[0];
+    var dict = T[lang.code] || T.ar;
+    current = lang.code;
+    document.documentElement.lang = lang.code;
+    document.documentElement.dir = lang.dir;
+    document.title = dict.title;
+    var meta = document.querySelector("meta[name=\"description\"]");
+    if (meta) meta.setAttribute("content", dict.desc);
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      var value = dict[el.getAttribute("data-i18n")];
+      if (typeof value === "string") el.innerHTML = value;
+    });
+    label.textContent = lang.name;
+    btn.setAttribute("aria-label", "Language: " + lang.name);
+    LANGS.forEach(function (item) {
+      item._opt.setAttribute("aria-checked", item.code === lang.code ? "true" : "false");
+    });
+    if (save) {
+      try { localStorage.setItem(KEY, lang.code); } catch (e) {}
+    }
+  }
+
+  function closeMenu() {
+    menu.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+  }
+  btn.addEventListener("click", function (event) {
+    event.stopPropagation();
+    var open = menu.hidden;
+    menu.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  document.addEventListener("click", function (event) {
+    if (!menu.hidden && !menu.contains(event.target)) closeMenu();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !menu.hidden) { closeMenu(); btn.focus(); }
+  });
+
+  apply(current, false);
+})();
+</script>
 </body>
 </html>
