@@ -164,12 +164,13 @@ async function ensureMedalCatalog(){
 }
 
 async function getUserMedals(userId){
-    const catalog = await ensureMedalCatalog();
-
-    const { data, error } = await supabase
-        .from("user_medals")
-        .select("medal_key,awarded_at,metadata")
-        .eq("user_id", userId);
+    const [catalog, { data, error }] = await Promise.all([
+        ensureMedalCatalog(),
+        supabase
+            .from("user_medals")
+            .select("medal_key,awarded_at,metadata")
+            .eq("user_id", userId)
+    ]);
 
     if(error) throw error;
 
@@ -8438,6 +8439,111 @@ app.get(
   }catch(error){console.log("GET PUBLIC PROFILE ERROR:",error?.message||error);return res.status(500).json({success:false,user:null,message:"تعذر تحميل الملف الشخصي"});}
  }
 );
+
+
+// ======================================
+// Profile bootstrap: ONE request for the whole profile page.
+// Identity, privacy, stats, follow, medals/premium, books, the
+// wallpapers actually shown and (owner only) points/liked/favorites
+// are fetched in parallel server-side instead of ~10 sequential
+// browser requests plus the full wallpaper catalog.
+// ======================================
+app.get("/api/users/:uid/bootstrap", async (req,res)=>{
+ try{
+  res.set("Cache-Control","no-store");
+  const targetUID=String(req.params.uid||"").trim();
+  if(!targetUID)return res.status(400).json({success:false,message:"User UID is required"});
+  const viewer=await getAuthenticatedUser(req);
+  const isOwner=String(viewer?.id||"")===targetUID;
+  if(viewer&&!isOwner&&await areUsersBlocked(viewer.id,targetUID))
+   return res.status(403).json({success:false,blocked:true,message:"لا يمكن عرض هذا الملف بسبب الحظر"});
+  if(!await enforceApiRateLimit(req,res,{scope:"profile-bootstrap",ipPerMinute:60,ipPerDay:2000,userId:viewer?.id,userPerMinute:40,userPerDay:1000}))return;
+
+  const lightWallpaper=row=>({id:Number(row.id),title:row.title||"",thumbnail:row.thumbnail||"",image:row.image||"",type:row.type||"image",ownerUID:row.user_id||"",userId:row.user_id||""});
+  const [privacy,profileRes,syncRes,stats,medals,booksRes,ownWallsRes,followersRes,followingRes,viewerFollowRes,viewerFollowerRes]=await Promise.all([
+   getProfilePrivacy(targetUID),
+   supabase.from("profiles").select("id,full_name,username,avatar_url").eq("id",targetUID).maybeSingle(),
+   supabase.from("user_profile_sync").select("full_name,username,avatar_url,cover_url,cover_history,bio,join_date,social_links,is_verified,favorite_ids,download_ids,view_ids").eq("user_id",targetUID).maybeSingle(),
+   getOwnedWallpaperStats(targetUID).catch(()=>null),
+   getUserMedals(targetUID).catch(()=>({catalog:PROFILE_MEDALS,owned:[]})),
+   supabase.from("profile_wallpaper_books").select("id,owner_id,title,description,cover_wallpaper_id,visibility,created_at,updated_at,profile_wallpaper_book_items(count)").eq("owner_id",targetUID).order("updated_at",{ascending:false}),
+   supabase.from("wallpapers").select("id,title,thumbnail,image,type,user_id").eq("user_id",targetUID).order("id",{ascending:false}).limit(500),
+   supabase.from("user_follows").select("follower_id",{count:"exact",head:true}).eq("followed_id",targetUID),
+   supabase.from("user_follows").select("followed_id",{count:"exact",head:true}).eq("follower_id",targetUID),
+   viewer&&!isOwner?supabase.from("user_follows").select("follower_id").eq("follower_id",String(viewer.id)).eq("followed_id",targetUID).maybeSingle():Promise.resolve({data:null}),
+   viewer&&!isOwner?supabase.from("user_follows").select("follower_id").eq("follower_id",targetUID).eq("followed_id",String(viewer.id)).maybeSingle():Promise.resolve({data:null})
+  ]);
+  const profile=profileRes.data||null, sync=syncRes.data||null;
+  if(!profile&&!sync){
+   const {data:authData,error:authError}=await supabase.auth.admin.getUserById(targetUID);
+   if(authError||!authData?.user)return res.status(404).json({success:false,message:"User profile not found"});
+   const meta=authData.user.user_metadata||{};
+   var authIdentity={full_name:meta.full_name||meta.name||meta.user_name||"",username:meta.username||meta.user_name||"",avatar_url:meta.avatar_url||meta.picture||""};
+  }
+  const identity={
+   id:targetUID,
+   full_name:profile?.full_name||sync?.full_name||(typeof authIdentity!=="undefined"?authIdentity.full_name:"")||"",
+   username:profile?.username||sync?.username||(typeof authIdentity!=="undefined"?authIdentity.username:"")||"",
+   avatar_url:profile?.avatar_url||sync?.avatar_url||(typeof authIdentity!=="undefined"?authIdentity.avatar_url:"")||"",
+   cover_url:sync?.cover_url||"",cover_history:isOwner?(sync?.cover_history||[]):[],
+   bio:sync?.bio||"",join_date:sync?.join_date||"",
+   social_links:(isOwner||privacy.showSocialLinks)?(sync?.social_links||{}):{},
+   is_verified:Boolean(sync?.is_verified)&&(isOwner||privacy.showBadges)
+  };
+  const favoriteIds=isOwner||privacy.showFavorites?cleanPublicProfileIds(sync?.favorite_ids):[];
+  const downloadIds=isOwner||privacy.showDownloads?cleanPublicProfileIds(sync?.download_ids):[];
+  const viewIds=isOwner||privacy.showViews?cleanPublicProfileIds(sync?.view_ids):[];
+
+  let ownerData=null, likedIds=[];
+  if(isOwner){
+   const [favRes,likeRes,balanceRes,rewardRes]=await Promise.all([
+    supabase.from("favorites").select("wallpaper_id").eq("user_id",targetUID),
+    supabase.from("likes").select("wallpaper_id").eq("user_id",targetUID),
+    supabase.from("user_points").select("total_points").eq("user_id",targetUID).maybeSingle(),
+    supabase.rpc("get_wallpaperhub_reward_points_total",{p_user_id:targetUID})
+   ]);
+   const tableFavorites=(favRes.data||[]).map(r=>String(r.wallpaper_id));
+   likedIds=[...new Set((likeRes.data||[]).map(r=>String(r.wallpaper_id)))];
+   ownerData={
+    favorite_ids:[...new Set([...tableFavorites,...favoriteIds])],
+    download_ids:downloadIds,view_ids:viewIds,liked_ids:likedIds,
+    points:Number((Number(balanceRes.data?.total_points||0)+(rewardRes.error?0:Number(rewardRes.data||0))).toFixed(2))
+   };
+  }
+  const neededIds=[...new Set([...favoriteIds,...downloadIds,...viewIds,...likedIds].map(Number).filter(id=>Number.isInteger(id)&&id>0))].slice(0,1000);
+  let neededWalls=[];
+  if(neededIds.length){
+   const {data}=await supabase.from("wallpapers").select("id,title,thumbnail,image,type,user_id").in("id",neededIds);
+   neededWalls=(data||[]).map(lightWallpaper).filter(w=>!isBrokenWallpaperId(w.id));
+  }
+  const ownWalls=(ownWallsRes.data||[]).map(lightWallpaper).filter(w=>!isBrokenWallpaperId(w.id));
+  const wallpapersById=new Map([...ownWalls,...neededWalls].map(w=>[String(w.id),w]));
+  const catalog=(medals.catalog||[]).filter(m=>String(m?.key||m?.medal_key||"").trim());
+  const ownedKeys=new Set((medals.owned||[]).map(m=>String(m?.key||m?.medal_key||"").trim()).filter(Boolean));
+  const founderUID=whGetSiteOwnerUid();
+  const isSiteOwner=Boolean(founderUID)&&targetUID.toLowerCase()===founderUID.toLowerCase();
+  const earned=catalog.filter(m=>ownedKeys.has(String(m.key||m.medal_key).trim())).length;
+  const books=(booksRes.data||[])
+   .filter(b=>isOwner||b.visibility==="public")
+   .map(b=>({...b,item_count:Array.isArray(b.profile_wallpaper_book_items)?Number(b.profile_wallpaper_book_items[0]?.count)||0:Number(b.profile_wallpaper_book_items?.count)||0}));
+  return res.json({
+   success:true,uid:targetUID,isOwner,privacy,user:identity,
+   stats:(isOwner||privacy.showStats)?stats:null,
+   follow:privacy.showFollowStats||isOwner?{
+    followers:Number(followersRes.count||0),following:Number(followingRes.count||0),
+    is_following:Boolean(viewerFollowRes.data),is_follower:Boolean(viewerFollowerRes.data),visible:true
+   }:{followers:0,following:0,is_following:Boolean(viewerFollowRes.data),is_follower:Boolean(viewerFollowerRes.data),visible:false},
+   medals:{visible:isOwner||privacy.showBadges,catalog,owned:(isOwner||privacy.showBadges)?medals.owned:[]},
+   premium:{checked:true,allowed:isSiteOwner||(catalog.length>0&&earned===catalog.length),isOwner:isSiteOwner,earned,total:catalog.length,visible:isOwner||privacy.showBadges},
+   books,wallpapers:[...wallpapersById.values()],ownWallpaperIds:ownWalls.map(w=>String(w.id)),
+   favorite_ids:ownerData?ownerData.favorite_ids:favoriteIds,
+   download_ids:downloadIds,view_ids:viewIds,owner:ownerData
+  });
+ }catch(error){
+  console.error("PROFILE BOOTSTRAP ERROR:",error?.message||error);
+  return res.status(500).json({success:false,message:"تعذر تحميل الملف الشخصي"});
+ }
+});
 
 // ======================================
 // Real Wallpaper Publisher Profile

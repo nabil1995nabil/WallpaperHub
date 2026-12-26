@@ -1279,3 +1279,24 @@ body.profile-page.dark .cover-stage{
   .profile-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
+
+/* Profile loading skeleton: shimmer until cache/bootstrap paints */
+body.profile-loading #heroDisplayName,
+body.profile-loading #heroUsername,
+body.profile-loading #heroBio,
+body.profile-loading #profilePointsValue,
+body.profile-loading [data-follow-count],
+body.profile-loading .profile-stat-value,
+body.profile-loading #wallpaperCount,
+body.profile-loading #downloadCount,
+body.profile-loading #likeCount,
+body.profile-loading #viewCount{
+    opacity:.35;
+    animation:wh-profile-skeleton 1s ease-in-out infinite alternate;
+}
+@keyframes wh-profile-skeleton{from{opacity:.25}to{opacity:.55}}
+@media (prefers-reduced-motion:reduce){
+    body.profile-loading #heroDisplayName,
+    body.profile-loading #heroUsername,
+    body.profile-loading #heroBio{animation:none}
+}

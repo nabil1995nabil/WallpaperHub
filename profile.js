@@ -49,6 +49,8 @@ try {
 
 
 let currentUser = null;
+let profileBootstrappedFor = "";
+const profileBootstrapPromises = new Map();
 let profileBooks = [];
 let profileBooksTargetUID = "";
 let activeProfileBook = null;
@@ -543,13 +545,13 @@ async function loadCloudUserData(user, options = {}){
 
         const shouldWrite = !cloud || options.forceWrite || JSON.stringify(merged) !== JSON.stringify(cloud);
         if(shouldWrite){
-            await saveCloudUserData(user, merged);
+            void saveCloudUserData(user, merged);
         }
 
         if(user.email) localStorage.setItem("userEmail", user.email);
         if(merged.cover_url && coverImage) coverImage.src = merged.cover_url;
         if(merged.bio && heroBio) heroBio.textContent = merged.bio;
-        await loadCoverHistory(user);
+        void loadCoverHistory(user);
 
         updateHeroIdentity(
             user,
@@ -799,6 +801,11 @@ async function loadPublicProfile(uid){
     const targetUID=String(uid||"").trim();
     if(!targetUID||publicProfileLoaded===targetUID)return;
     hideOwnerEditControls();
+    paintCachedProfile(targetUID);
+    if(await loadProfileBootstrap(targetUID)){
+        publicProfileLoaded=targetUID;
+        return;
+    }
     try{
         const response=await fetch(`/api/users/${encodeURIComponent(targetUID)}/profile`,{cache:"no-store",headers:{Accept:"application/json"}});
         const payload=await response.json().catch(()=>({}));
@@ -910,11 +917,13 @@ async function loadPublicProfile(uid){
             if(section.visible&&section.container)renderWalls(section.container,section.ids);
             else if(section.container)section.container.innerHTML="";
         });
-        await loadProfileBooks(targetUID);
-        await loadProfileMedals(targetUID);
+        await Promise.allSettled([
+            loadProfileBooks(targetUID),
+            loadProfileMedals(targetUID),
+            refreshProfileBlockState()
+        ]);
         publicProfileLoaded=targetUID;
         updatePublicProfileActions();
-        await refreshProfileBlockState();
         if(profileBlockState.blockedByViewer){
             if(followButton)followButton.hidden=true;
             if(messageButton)messageButton.hidden=true;
@@ -1073,10 +1082,10 @@ function updateLoginState(user){
 supabase.auth.onAuthStateChange(async (event, session) => {
     const user = session?.user ?? null;
     currentUser = user;
-    if(!isPublicProfile && user?.id) void loadFollowStats(String(user.id));
-    void refreshProfilePoints();
-    // لا نربط إحصائية الإعجابات بتحميل البروفايل أو الخلفيات.
-    void refreshLikeStats();
+    if(!user){
+        void refreshProfilePoints();
+        void refreshLikeStats();
+    }
 
     // Founder crown controller: expose only the current user's UID.
     // No auth token or private data is exposed.
@@ -1092,11 +1101,20 @@ supabase.auth.onAuthStateChange(async (event, session) => {
     }
 
     if (user) {
-        // استعادة الحساب من Supabase قبل الاعتماد على بيانات المتصفح.
-        await loadCloudUserData(user);
-        await loadVerifiedStatus(user.id);
-        await loadProfileMedals(user.id);
-        await syncLocalFavoritesToCloud();
+        // رسم فوري من بيانات الجهاز، ثم طلب واحد مجمّع يحدّث كل شيء.
+        paintCachedProfile(user.id);
+        const bootstrapped = await loadProfileBootstrap(String(user.id));
+        if(!bootstrapped){
+            await Promise.allSettled([
+                loadCloudUserData(user),
+                loadVerifiedStatus(user.id),
+                loadProfileMedals(user.id),
+                loadFollowStats(String(user.id)),
+                refreshProfilePoints(),
+                refreshLikeStats()
+            ]);
+        }
+        void syncLocalFavoritesToCloud();
 
         const metadata = user.user_metadata || {};
         const syncedName = String(localStorage.getItem("userName") || "").trim();
@@ -1163,10 +1181,11 @@ supabase.auth.onAuthStateChange(async (event, session) => {
         const avatarEl = document.getElementById("userAvatar");
         if (avatarEl) setAvatarSource(photoURL);
 
-        const downloads = await getActualDownloadIds();
+        const downloads = profileBootstrappedFor===String(user.id)
+            ? getList("downloads") : await getActualDownloadIds();
         const views = getList("views");
 
-        loadWallpapers();
+        if(profileBootstrappedFor!==String(user.id)) loadWallpapers();
 
         console.log("✅ تم تسجيل الدخول واستعادة البيانات:");
         console.log("📥 تحميلات:", downloads.length);
@@ -1199,6 +1218,8 @@ if(initialViewCount) initialViewCount.textContent = "…";
 ========================== */
 
 function resetGuestProfile() {
+    document.body.classList.remove("profile-loading");
+    try{ localStorage.removeItem("wh-profile-snapshot-v1"); }catch(_e){}
     resetProfileMedals();
     profileBooks=[];
     profileBooksTargetUID="";
@@ -3160,7 +3181,14 @@ new Date()
 "ar-MA"
 );
 
-
+// الهوية والعدّادات من الكاش فوراً، بلا انتظار أي طلب شبكة.
+updateHeroIdentity(currentUser, name, {
+    full_name:name,
+    username:localStorage.getItem("username") || "",
+    bio:localStorage.getItem("profileBio") || "",
+    join_date:join || ""
+});
+paintCachedProfile(String(currentUser?.id || localStorage.getItem("userId") || localStorage.getItem("uid") || ""));
 
 }
 
@@ -3489,7 +3517,10 @@ async function refreshOwnedProfileStats(uid=String(currentUser?.id||"")){
 ========================== */
 
 
+let loadWallpapersPromise=null;
 async function loadWallpapers(){
+    if(loadWallpapersPromise) return loadWallpapersPromise;
+    loadWallpapersPromise=(async()=>{
     try{
         const res = await fetch(API, { cache: "no-store" });
         if(!res.ok) throw new Error(`WALLPAPERS API ${res.status}`);
@@ -3499,11 +3530,12 @@ async function loadWallpapers(){
         console.warn("WALLPAPERS LIST LOAD ERROR:", error);
         wallpapers = [];
     }finally{
-        // لا نربط إحصائيات الإعجابات بنجاح تحميل قائمة الخلفيات.
-        // حتى لو تعطل endpoint الخلفيات، تُقرأ الإحصائيات مباشرة من Supabase.
         await renderProfile();
         if(currentUser?.id&&!isPublicProfile)await loadProfileBooks(String(currentUser.id));
+        loadWallpapersPromise=null;
     }
+    })();
+    return loadWallpapersPromise;
 }
 
 
@@ -4227,6 +4259,225 @@ profileTabs.forEach(tab => {
 });
 
 
+/* ===================================================
+   Profile bootstrap + instant cache paint
+   One request paints identity, stats, points, follow,
+   medals, books and the shown wallpapers. The cached
+   snapshot paints instantly on the next visit while the
+   fresh request runs in the background.
+   =================================================== */
+const PROFILE_SNAPSHOT_KEY="wh-profile-snapshot-v1";
+function saveProfileSnapshot(uid){
+    const target=String(uid||"").trim(); if(!target) return;
+    const text=id=>String(document.getElementById(id)?.textContent||"").trim();
+    try{
+        localStorage.setItem(PROFILE_SNAPSHOT_KEY,JSON.stringify({
+            uid:target,ts:Date.now(),
+            name:String(heroDisplayName?.textContent||""),username:String(heroUsername?.textContent||""),
+            bio:String(heroBio?.textContent||""),avatar:String(userAvatar?.src||""),
+            cover:String(coverImage?.src||""),points:text("profilePointsValue"),
+            wallpaperCount:text("wallpaperCount"),downloadCount:text("downloadCount"),
+            likeCount:text("likeCount"),viewCount:text("viewCount"),
+            favoriteCount:text("favoriteCount")||text("favoritesCount"),
+            followers:String(document.querySelector('[data-follow-count="followers"]')?.textContent||""),
+            following:String(document.querySelector('[data-follow-count="following"]')?.textContent||"")
+        }));
+    }catch(_e){}
+}
+function paintCachedProfile(uid){
+    const target=String(uid||"").trim(); if(!target) return false;
+    try{
+        const snap=JSON.parse(localStorage.getItem(PROFILE_SNAPSHOT_KEY)||"null");
+        if(!snap||String(snap.uid)!==target) return false;
+        if(snap.name&&heroDisplayName)heroDisplayName.textContent=snap.name;
+        if(snap.username&&heroUsername)heroUsername.textContent=snap.username;
+        if(snap.bio&&heroBio)heroBio.textContent=snap.bio;
+        if(snap.avatar&&userAvatar)setAvatarSource(snap.avatar);
+        if(snap.cover&&coverImage)coverImage.src=snap.cover;
+        const set=(id,value)=>{const el=document.getElementById(id);if(el&&value&&value!=="…")el.textContent=value;};
+        set("profilePointsValue",snap.points);set("wallpaperCount",snap.wallpaperCount);
+        set("downloadCount",snap.downloadCount);set("likeCount",snap.likeCount);
+        set("viewCount",snap.viewCount);set("favoriteCount",snap.favoriteCount);
+        set("favoritesCount",snap.favoriteCount);
+        const followers=document.querySelector('[data-follow-count="followers"]');
+        const following=document.querySelector('[data-follow-count="following"]');
+        if(followers&&snap.followers)followers.textContent=snap.followers;
+        if(following&&snap.following)following.textContent=snap.following;
+        document.body.classList.remove("profile-loading");
+        return true;
+    }catch(_e){ return false; }
+}
+function storedAccessToken(){
+    try{
+        const raw=JSON.parse(localStorage.getItem("sb-etuayfsoldimixslaqxx-auth-token")||"null");
+        return String(raw?.access_token||raw?.currentSession?.access_token||raw?.session?.access_token||"");
+    }catch(_e){ return ""; }
+}
+async function applyProfileBootstrap(payload){
+    const uid=String(payload.uid||"").trim();
+    const user=payload.user||{};
+    const privacy=payload.privacy||{};
+    const isOwner=payload.isOwner===true;
+    wallpapers=Array.isArray(payload.wallpapers)?payload.wallpapers:[];
+    profileBootstrappedFor=uid;
+    currentVerifiedStatus=normalizeVerified(user.is_verified);
+    const name=String(user.full_name||user.username||"مستخدم WallpaperHub").trim();
+    updateHeroIdentity(currentUser||{id:uid},name,user);
+    if(userName)userName.textContent=name;
+    if(infoUserName)infoUserName.textContent=name;
+    if(userAvatar)setAvatarSource(user.avatar_url||"");
+    if(coverImage&&user.cover_url)coverImage.src=user.cover_url;
+    if(Array.isArray(user.cover_history)&&user.cover_history.length){
+        coverHistory=normalizeCoverHistory(user.cover_history);
+        const current=String(user.cover_url||"");
+        const idx=coverHistory.findIndex(item=>item.src===current);
+        activeCoverIndex=idx>=0?idx:0;
+        renderCoverHistory();
+    }
+    renderProfileSocialLinks(user.social_links||{});
+    const socialCard=document.getElementById("profileSocialCard");
+    if(socialCard)socialCard.hidden=!Object.keys(user.social_links||{}).length;
+    const crownEl=document.querySelector(".profile-avatar-crown");
+    if(crownEl)crownEl.hidden=!(isOwner||privacy.showBadges);
+    if(isOwner){
+        applyCloudUserData({
+            full_name:user.full_name,username:user.username,avatar_url:user.avatar_url,
+            cover_url:user.cover_url,bio:user.bio,join_date:user.join_date,
+            social_links:user.social_links,
+            favorite_ids:payload.owner?.favorite_ids||payload.favorite_ids||[],
+            download_ids:payload.download_ids||[],view_ids:payload.view_ids||[]
+        });
+        const pointsEl=document.getElementById("profilePointsValue");
+        if(pointsEl&&payload.owner)pointsEl.textContent=Number(payload.owner.points||0)
+            .toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
+    }
+    const stats=payload.stats;
+    updateWallpaperCount(stats?.wallpapers_published??(payload.ownWallpaperIds||[]).length);
+    const setCount=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value===null||value===undefined?"—":new Intl.NumberFormat("ar").format(Number(value)||0);};
+    setCount("downloadCount",stats?stats.total_downloads:null);
+    setCount("likeCount",stats?stats.total_likes:null);
+    setCount("viewCount",stats?stats.total_views:null);
+    const favoriteIds=isOwner?(payload.owner?.favorite_ids||[]):(payload.favorite_ids||[]);
+    const favoriteCountEl=document.getElementById("favoriteCount")||document.getElementById("favoritesCount");
+    if(favoriteCountEl)favoriteCountEl.textContent=String(favoriteIds.length);
+    if(payload.follow){
+        followStatsTarget=uid;
+        followStatsState={followers:Number(payload.follow.followers||0),following:Number(payload.follow.following||0),is_following:Boolean(payload.follow.is_following)};
+        renderFollowStats();
+    }
+    if(payload.premium)premiumAccessFromServer={...payload.premium};
+    if(payload.medals)applyProfileMedalData({medals:payload.medals.catalog,owned:payload.medals.owned});
+    updatePremiumAccessState();
+    // Books without a second fetch
+    profileBooks=Array.isArray(payload.books)?payload.books:[];
+    profileBooksTargetUID=uid;
+    profileBookUpdateCount();
+    const booksTab=document.getElementById("profileBooksTab");
+    const booksPanel=document.querySelector('.profile-panel[data-profile-panel="books"]');
+    const booksGrid=document.getElementById("profileBooksGrid");
+    const createButton=document.getElementById("profileBookCreateButton");
+    if(createButton)createButton.hidden=!isOwner;
+    if(booksTab)booksTab.hidden=!isOwner&&!profileBooks.length&&!new URLSearchParams(location.search).get("book");
+    if(booksPanel)booksPanel.hidden=Boolean(booksTab?.hidden);
+    if(booksGrid){
+        if(!profileBooks.length)profileBookRenderEmpty(isOwner);
+        else{
+            booksGrid.replaceChildren();
+            profileBooks.forEach(book=>booksGrid.appendChild(profileBookRenderCard(book)));
+            if(isOwner&&profileBooks.length<30)booksGrid.appendChild(profileBookCreateCard());
+        }
+    }
+    profileBookSetStatus("");
+    // Sections
+    const likedIds=isOwner?(payload.owner?.liked_ids||[]):[];
+    const sections=[
+        {key:"wallpapers",visible:isOwner||privacy.showOwnWallpapers!==false,ids:payload.ownWallpaperIds||[],container:ownWallpapersContainer},
+        {key:"favorites",visible:isOwner||privacy.showFavorites===true,ids:favoriteIds,container:document.getElementById("favoriteWallpapers")||document.getElementById("favoritesWallpapers")},
+        {key:"downloads",visible:isOwner||privacy.showDownloads===true,ids:payload.download_ids||[],container:downloadedContainer},
+        {key:"views",visible:isOwner||privacy.showViews===true,ids:payload.view_ids||[],container:viewedContainer}
+    ];
+    sections.forEach(section=>{
+        const tab=document.querySelector(`.profile-tab[data-profile-tab="${section.key}"]`);
+        const panel=document.querySelector(`.profile-panel[data-profile-panel="${section.key}"]`);
+        if(!isOwner){
+            if(tab)tab.hidden=!section.visible;
+            if(panel)panel.hidden=!section.visible;
+        }
+        if(section.container)renderWalls(section.container,section.visible?section.ids:[]);
+    });
+    if(isOwner&&likedContainer)renderWalls(likedContainer,likedIds);
+    if(!isOwner){
+        hideOwnerEditControls();
+        const statsEl=document.querySelector(".profile-stats");
+        if(statsEl)statsEl.hidden=privacy.showStats===false;
+        const followStats=document.getElementById("profileFollowStats");
+        if(followStats)followStats.hidden=privacy.showFollowStats===false;
+        const sideStack=document.querySelector(".identity-side-stack");
+        if(sideStack)sideStack.hidden=privacy.showBadges===false;
+        document.querySelectorAll(".profile-medal-history").forEach(el=>el.hidden=privacy.showBadges===false);
+        if(settingsBtn)settingsBtn.hidden=true;
+        const followButton=document.getElementById("followProfileBtn");
+        if(followButton){
+            followButton.hidden=false;
+            followButton.disabled=privacy.allowFollow===false&&!followStatsState.is_following;
+            const label=followButton.querySelector(".follow-profile-label");
+            if(label)label.textContent=followStatsState.is_following?"إلغاء المتابعة":(privacy.allowFollow===false?"المتابعة مغلقة":"متابعة");
+        }
+        const messageButton=document.getElementById("messageProfileBtn");
+        if(messageButton)messageButton.hidden=privacy.allowMessages===false;
+        updatePublicProfileActions();
+        syncPublicFollowControl();
+        void refreshProfileBlockState();
+    }
+    document.body.classList.remove("profile-loading");
+    if(isOwner)saveProfileSnapshot(uid);
+    const requestedBook=new URLSearchParams(location.search).get("book");
+    if(requestedBook&&requestedBook!==profileBookRequestedId){
+        profileBookRequestedId=requestedBook;
+        profileBookActivateTab();
+        void openProfileBook(requestedBook,{fromSharedLink:true});
+    }
+    return true;
+}
+async function loadProfileBootstrap(uid){
+    const target=String(uid||"").trim();
+    if(!target)return false;
+    if(profileBootstrapPromises.has(target))return profileBootstrapPromises.get(target);
+    const promise=(async()=>{
+        try{
+            const headers={Accept:"application/json"};
+            let token=storedAccessToken();
+            if(!token){
+                const session=await Promise.race([
+                    supabase.auth.getSession().catch(()=>null),
+                    new Promise(resolve=>setTimeout(()=>resolve(null),1500))
+                ]);
+                token=String(session?.data?.session?.access_token||"");
+            }
+            if(token)headers.Authorization="Bearer "+token;
+            const response=await fetch(`/api/users/${encodeURIComponent(target)}/bootstrap`,{headers,cache:"no-store"});
+            const payload=await response.json().catch(()=>({}));
+            if(response.status===403||payload?.blocked){
+                const nameEl=document.getElementById("heroDisplayName"),bioEl=document.getElementById("heroBio"),stats=document.querySelector(".profile-stats");
+                if(nameEl)nameEl.textContent="هذا الملف غير متاح";
+                if(bioEl)bioEl.textContent=payload?.message||"لا يمكن عرض هذا الحساب بسبب إعدادات الحظر.";
+                if(stats)stats.hidden=true;
+                document.body.classList.remove("profile-loading");
+                return true;
+            }
+            if(!response.ok||payload?.success!==true)return false;
+            return await applyProfileBootstrap(payload);
+        }catch(error){
+            console.warn("PROFILE BOOTSTRAP LOAD ERROR:",error?.message||error);
+            return false;
+        }finally{
+            profileBootstrapPromises.delete(target);
+        }
+    })();
+    profileBootstrapPromises.set(target,promise);
+    return promise;
+}
+
 /* ==========================
    Start App
 ========================== */
@@ -4250,7 +4501,12 @@ document.addEventListener(
     }
 
     loadUserData();
-    loadWallpapers();
+    const storedUID=String(localStorage.getItem("userId")||localStorage.getItem("uid")||localStorage.getItem("userUID")||"").trim();
+    if(storedUID && localStorage.getItem("sb-etuayfsoldimixslaqxx-auth-token")){
+        void loadProfileBootstrap(storedUID).then(ok=>{ if(!ok) loadWallpapers(); });
+    }else{
+        document.body.classList.remove("profile-loading");
+    }
 
 });/* =========================================================
    Profile Medals — inline expansion
@@ -4464,9 +4720,7 @@ function applyProfileMedalData(payload){
 async function loadProfileMedals(uid=null){
     try{
         const targetUID = String(uid || currentUser?.id || "").trim();
-        // The button's final state comes from the server/Supabase, not stale
-        // local medal state or a browser-side guess.
-        await refreshPremiumAccessFromServer(targetUID);
+        const premiumPromise = refreshPremiumAccessFromServer(targetUID);
         let url = "";
         const headers = { "Accept":"application/json" };
 
@@ -4481,11 +4735,10 @@ async function loadProfileMedals(uid=null){
             if(token) headers.Authorization=`Bearer ${token}`;
         }
 
-        const response=await fetch(url,{
-            method:"GET",
-            headers,
-            cache:"no-store"
-        });
+        const [response]=await Promise.all([
+            fetch(url,{method:"GET",headers,cache:"no-store"}),
+            premiumPromise
+        ]);
 
         if(!response.ok){
             const body = await response.text().catch(()=>"");
