@@ -230,3 +230,13 @@ export async function clearLocalDataAfterLogout() {
     // حتى لا نمسح العلامة التي تمنع الدخول التلقائي في المرة المقبلة.
     await disableGoogleAutoSelect();
 }
+
+// خروج محلي أولاً: بعض المتصفحات (Mi) ترمي خطأ أو تعلّق في signOut
+// رغم انتهاء الجلسة المحلية، فلا نحجب الخروج ولا نظهر تنبيه فشل.
+// نحاول signOut بمهلة قصيرة، ثم نمسح نشاط الموقع المحلي دائماً.
+export async function signOutLocalFirst() {
+    try {
+        await whWithTimeout(supabase.auth.signOut({ scope: "local" }), 2500);
+    } catch (_e) {}
+    await clearLocalDataAfterLogout();
+}
