@@ -1439,6 +1439,7 @@ app.delete("/api/user/favorites",async(req,res)=>{
 
 // Full account deletion: authenticated user only, server-issued typed
 // confirmation challenge, staff accounts protected, auth user deleted last.
+// Published wallpapers transfer to the site owner/admin account and stay.
 function deleteAccountSecret(){
  return String(process.env.ACCOUNT_DELETE_SECRET || process.env.SITE_OWNER_SESSION_SECRET || SUPABASE_SERVER_KEY || "");
 }
@@ -1522,28 +1523,27 @@ async function deleteAccountRows(userId){
  await byUser("user_referral_codes");
  await byUser("wh_challenge_votes","voter_id");
 
- // Points ledger rows can restrict deleting this user's wallpapers.
+ // Published wallpapers are NOT deleted with the account: ownership
+ // transfers to the site owner/admin account so they stay on the site,
+ // together with other users' comments, likes and ratings on them.
  const {data:ownedWallpapers,error:wallpapersReadError}=await supabase
   .from("wallpapers").select("id").eq("user_id",userId);
  if(wallpapersReadError){failures.push("wallpapers.read");console.log("DELETE ACCOUNT WALLPAPERS READ ERROR:",wallpapersReadError.message||wallpapersReadError);}
  const ownedWallpaperIds=(ownedWallpapers||[]).map(row=>row.id).filter(id=>id!==null&&id!==undefined);
- for(let i=0;i<ownedWallpaperIds.length;i+=200){
-  const chunk=ownedWallpaperIds.slice(i,i+200);
-  // RESTRICT foreign key: ledger rows must go before the wallpapers.
-  await run("wallpaper_points_ledger.wallpaper_id",
-   supabase.from("wallpaper_points_ledger").delete().in("wallpaper_id",chunk));
-  // No foreign key on these, so other users' rows on this user's
-  // wallpapers would otherwise be left orphaned after the delete.
-  await run("comments.wallpaperId",
-   supabase.from("comments").delete().in("wallpaperId",chunk));
-  await run("likes.wallpaper_id",
-   supabase.from("likes").delete().in("wallpaper_id",chunk));
-  await run("mentions.wallpaper_id",
-   supabase.from("mentions").delete().in("wallpaper_id",chunk));
-  await run("notifications.wallpaper_id",
-   supabase.from("notifications").delete().in("wallpaper_id",chunk));
-  await run("wallpaper_action_reward_ledger.wallpaper_id",
-   supabase.from("wallpaper_action_reward_ledger").delete().in("wallpaper_id",chunk));
+ let transferredWallpapers=0;
+ if(ownedWallpaperIds.length){
+  const ownerUid=whGetSiteOwnerUid();
+  if(!ownerUid||ownerUid===String(userId)){
+   // Never lose the wallpapers: without a valid admin account to
+   // receive them, stop before the auth user is deleted.
+   failures.push("wallpapers.transfer.no-owner");
+   console.log("DELETE ACCOUNT WALLPAPERS TRANSFER ERROR: no site owner configured");
+  }else{
+   const failuresBefore=failures.length;
+   await run("wallpapers.transfer",
+    supabase.from("wallpapers").update({user_id:ownerUid,author:"WallpaperHub"}).eq("user_id",userId));
+   if(failures.length===failuresBefore)transferredWallpapers=ownedWallpaperIds.length;
+  }
  }
 
  const userTables=[
@@ -1560,11 +1560,11 @@ async function deleteAccountRows(userId){
   "wallpaper_points_ledger","wallpaper_ratings","wallpaper_submissions",
   "wh_challenge_entries","wh_challenge_winners","wh_event_proposals",
   "wh_event_registrations","wh_event_reminder_log","wh_event_rewards",
-  "wh_event_tickets","wh_event_waitlist","wallpapers","user_settings",
+  "wh_event_tickets","wh_event_waitlist","user_settings",
   "user_profile_sync"
  ];
  for(const table of userTables)await byUser(table);
- return failures;
+ return {failures,transferredWallpapers};
 }
 app.post("/api/user/delete-account/challenge",async(req,res)=>{
  try{
@@ -1595,7 +1595,7 @@ app.delete("/api/user/delete-account",async(req,res)=>{
    console.log("DELETE ACCOUNT AUTH READ ERROR:",authReadError?.message||authReadError);
    return res.status(503).json({success:false,message:"تعذر حذف الحساب الآن. لم يُحذف شيء، حاول لاحقًا."});
   }
-  const failures=await deleteAccountRows(userId);
+  const {failures,transferredWallpapers}=await deleteAccountRows(userId);
   if(failures.length){
    return res.status(500).json({success:false,message:"تعذر إكمال حذف بعض البيانات. حسابك ما زال موجودًا، حاول من جديد."});
   }
@@ -1604,7 +1604,7 @@ app.delete("/api/user/delete-account",async(req,res)=>{
    console.log("DELETE ACCOUNT AUTH DELETE ERROR:",deleteError.message||deleteError);
    return res.status(500).json({success:false,message:"حُذفت بياناتك لكن تعذر حذف حساب الدخول. حاول من جديد."});
   }
-  return res.json({success:true,message:"تم حذف حسابك نهائيًا."});
+  return res.json({success:true,transferredWallpapers,message:transferredWallpapers?"تم حذف حسابك نهائيًا، وانتقلت خلفياتك المنشورة إلى حساب إدارة WallpaperHub وبقيت في الموقع.":"تم حذف حسابك نهائيًا."});
  }catch(error){console.log("DELETE ACCOUNT ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر حذف الحساب. حاول من جديد."});}
 });
 

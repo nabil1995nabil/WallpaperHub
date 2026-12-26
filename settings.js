@@ -576,7 +576,7 @@ function setupDeleteAccount(){
                 throw new Error(result.message || "تعذر حذف الحساب. حاول من جديد.");
             }
             try{ localStorage.clear(); sessionStorage.clear(); }catch(_){}
-            alert("تم حذف حسابك نهائيًا.");
+            alert(result.message || "تم حذف حسابك نهائيًا.");
             location.replace("home.html");
         }catch(error){
             busy = false;
