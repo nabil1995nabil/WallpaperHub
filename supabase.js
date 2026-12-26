@@ -71,6 +71,25 @@ export async function exchangeGoogleIdToken(idToken, nonce) {
     try { await supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token }); } catch (_e) {}
     return { data: { session, user: session.user || null }, error: null };
 }
+// نافذة Google المنبثقة (منتقي الحسابات) ترجع access token. الخادم
+// يتحقق منه عند Google (الجمهور/الصلاحيات/البريد المؤكد) ثم يرجع
+// جلسة نفس الحساب، فنحفظها محلياً بنفس صيغة مكتبة الحسابات.
+export async function exchangeGoogleAccessToken(accessToken) {
+    const response = await fetch("/api/auth/google-access-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ access_token: accessToken }),
+        cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.session?.access_token) {
+        throw new Error(data?.message || "تعذر إكمال تسجيل Google. اضغط زر Google وحاول من جديد.");
+    }
+    const session = data.session;
+    try { window.localStorage.setItem(WH_AUTH_STORAGE_KEY, JSON.stringify(session)); } catch (_e) {}
+    try { await supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token }); } catch (_e) {}
+    return { data: { session, user: session.user || null }, error: null };
+}
 export function friendlyAuthError(error) {
     const m = String(error?.message || error || "");
     if (/failed to fetch|network|load failed/i.test(m))
