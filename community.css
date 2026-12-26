@@ -1449,3 +1449,13 @@ body.general-room-open #generalPanel .composer{flex:0 0 auto;margin-bottom:calc(
 @media(max-width:640px){
   body.general-room-open .content-layout{padding-top:0;height:calc(100dvh - 95px)}
 }
+
+/* forum send fix + back button + composer alignment 2026-12-26 */
+.forum-back-button{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.forum-back-button .material-icons-round{font-size:19px}
+.forum-back-button:active{transform:scale(.94)}
+body.forum-chat-open .chat-title{gap:8px}
+.forum-composer-box{display:flex;align-items:center}
+.forum-composer-box textarea{flex:1;min-width:0;height:46px;min-height:46px;padding:12px 14px;padding-inline-end:50px;line-height:1.45}
+.forum-send-icon{inset-inline-end:5px;bottom:auto;top:50%;transform:translateY(-50%);width:36px;height:36px;flex:none}
+.forum-send-icon:active{transform:translateY(-50%) scale(.94)}

@@ -18182,9 +18182,17 @@ app.post("/api/community/rooms/:roomId/messages",async(req,res)=>{
             sender_name:String(membership.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"عضو").slice(0,80),
             sender_avatar:String(membership.avatar_url||"").trim()||null
         };
-        if(clientMessageIdPattern.test(clientMessageId)) messagePayload.id=clientMessageId;
-        const {data:message,error}=await supabase.from("community_room_messages").insert(messagePayload)
-            .select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at").single();
+        if(clientMessageIdPattern.test(clientMessageId)) messagePayload.client_message_id=clientMessageId;
+        let {data:message,error}=await supabase.from("community_room_messages").insert(messagePayload)
+            .select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at,client_message_id").single();
+        if(error&&error.code==="23505"&&messagePayload.client_message_id){
+            const existing=await supabase.from("community_room_messages")
+                .select("id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at,client_message_id")
+                .eq("client_message_id",messagePayload.client_message_id)
+                .eq("room_id",roomId).eq("user_id",String(user.id)).maybeSingle();
+            if(existing.error)throw existing.error;
+            if(existing.data) return res.status(200).json({success:true,message:existing.data});
+        }
         if(error)throw error;
         schedulePostPublishModeration({
             user,contentType:"community_room_message",text:content,imageUrl,

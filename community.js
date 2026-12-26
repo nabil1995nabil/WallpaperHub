@@ -3298,6 +3298,7 @@ function setForumChatTopbar(roomName){
   $('#profileButton')?.classList.toggle('hidden',inForum);
   $('#sectionSubtitle')?.classList.toggle('hidden',inForum);
   $('#forumTopActions')?.classList.toggle('hidden',!inForum);
+  $('#forumBackButton')?.classList.toggle('hidden',!inForum);
   if(inForum){$('#pinChatTool')?.classList.add('hidden');$('#moreChatTools')?.classList.add('hidden');$('#voiceRoomShortcut')?.classList.add('hidden');$('#voiceShortcut')?.classList.add('hidden');}
 }
 async function openCommunityRoom(roomId){
@@ -3336,7 +3337,7 @@ async function loadCommunityRoomMessages(){
   if(!activeCommunityRoom) return;
   const target=$('#forumFeed');
   const {data,error}=await supabaseClient.from('community_room_messages')
-    .select('id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at')
+    .select('id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at,client_message_id')
     .eq('room_id',activeCommunityRoom.id).order('created_at',{ascending:true}).limit(150);
   if(error) throw error;
   target.replaceChildren();
@@ -3346,7 +3347,7 @@ async function loadCommunityRoomMessages(){
 }
 function renderCommunityRoomMessage(message){
   const mine=String(message.user_id)===String(currentUser?.id||'');
-  const row=document.createElement('article');row.className=`forum-message ${mine?'is-mine':''}`;row.dataset.id=String(message.id);
+  const row=document.createElement('article');row.className=`forum-message ${mine?'is-mine':''}`;row.dataset.id=String(message.id);if(message.client_message_id)row.dataset.clientId=String(message.client_message_id);
   const avatar=document.createElement('div');avatar.className='forum-message-avatar';
   const avatarUrl=safeAvatarUrl(message.sender_avatar);
   if(avatarUrl){const img=document.createElement('img');img.src=avatarUrl;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';avatar.appendChild(img);}
@@ -3387,6 +3388,8 @@ function addCommunityRoomRealtimeMessage(message){
   if(!message?.id || !activeCommunityRoom || String(message.room_id)!==String(activeCommunityRoom.id)) return;
   const target=$('#forumFeed');
   if(target.querySelector(`[data-id="${CSS.escape(String(message.id))}"]`)) return;
+  const pending=message.client_message_id?target.querySelector(`[data-id="${CSS.escape(String(message.client_message_id))}"]`):null;
+  if(pending){pending.replaceWith(renderCommunityRoomMessage(message));target.scrollTop=target.scrollHeight;return;}
   target.querySelector('.forum-empty-state')?.remove();
   target.appendChild(renderCommunityRoomMessage(message));target.scrollTop=target.scrollHeight;
 }
@@ -3558,6 +3561,7 @@ $('#forumMembersOpen')?.addEventListener('click',async()=>{
   try{await loadCommunityRoomMembers();}catch(_e){}
   renderForumPresenceList();
 });
+$('#forumBackButton')?.addEventListener('click',async()=>{await closeCommunityRoomView();});
 $('#forumLeaveRoom')?.addEventListener('click',async()=>{
   if(!activeCommunityRoom || forumIsOwner()) return;
   if(!window.confirm('هل تريد مغادرة هذا المنتدى؟')) return;
@@ -3671,8 +3675,8 @@ $('#forumComposer')?.addEventListener('submit',async event=>{
     let recovered=null;
     try{
       const {data,error:recoveryError}=await supabaseClient.from('community_room_messages')
-        .select('id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at')
-        .eq('id',clientMessageId).eq('room_id',roomId).maybeSingle();
+        .select('id,room_id,user_id,content,image_url,sender_name,sender_avatar,created_at,client_message_id')
+        .eq('client_message_id',clientMessageId).eq('room_id',roomId).maybeSingle();
       if(!recoveryError) recovered=data;
     }catch(_recoveryError){}
     if(recovered){

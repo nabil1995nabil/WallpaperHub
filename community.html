@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261226-general-height-1">
+  <link rel="stylesheet" href="community.css?v=20261226-forum-send-fix-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -25,6 +25,7 @@
       <header class="topbar">
         <div class="section-head">
             <div class="chat-title">
+              <button class="forum-back-button hidden" id="forumBackButton" type="button" aria-label="رجوع إلى المنتديات" title="رجوع إلى المنتديات"><span class="material-icons-round">arrow_forward</span></button>
               <span class="room-status-icon"><span class="material-icons-round">public</span></span>
               <div>
                 <b id="sectionTitle">الغرفة العامة</b>
@@ -593,7 +594,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261226-chat-bubbles-1"></script>
+  <script src="community.js?v=20261226-forum-send-fix-1"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>
