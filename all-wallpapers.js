@@ -1191,6 +1191,12 @@ document.querySelectorAll(".weather-chip").forEach(button => button.addEventList
 }));
 document.getElementById("weatherLocationBtn")?.addEventListener("click",filterByCurrentWeather);
 
+const initialSearch = String(params.get("search") || "").trim();
+if(initialSearch && searchInput){
+    searchInput.value = initialSearch;
+    searchInput.dispatchEvent(new Event("input",{bubbles:true}));
+}
+
 searchBtn.addEventListener("click",() => {
     searchInput.focus();
     searchBox.scrollIntoView({behavior:"smooth",block:"center"});

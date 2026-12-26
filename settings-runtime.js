@@ -207,8 +207,58 @@
   node.textContent=message;node.hidden=false;
   clearTimeout(toast.timer);toast.timer=setTimeout(()=>{node.hidden=true;},5000);
  }
+ function readSearchHistory(){
+  try{const parsed=JSON.parse(localStorage.getItem("searchHistory")||"[]");return Array.isArray(parsed)?parsed.map(String).filter(Boolean):[];}
+  catch(_error){return [];}
+ }
  function setupSearchHistory(){
   let saveTimer=0;
+  let panel=null;
+  function hidePanel(){if(panel)panel.hidden=true;}
+  function showPanel(input){
+   const history=readSearchHistory().filter(word=>word.toLowerCase()!==String(input.value||"").trim().toLowerCase());
+   if(!history.length){hidePanel();return;}
+   if(!panel){
+    panel=document.createElement("div");
+    panel.id="wh-search-history-panel";
+    panel.style.cssText="position:fixed;z-index:99997;display:flex;flex-wrap:wrap;gap:6px;padding:10px;border:1px solid #e6e1f5;border-radius:14px;background:#fff;box-shadow:0 12px 32px #0002;font:500 12px/1.4 system-ui";
+    document.body.appendChild(panel);
+    document.addEventListener("pointerdown",event=>{
+     if(panel&&!panel.hidden&&!panel.contains(event.target)&&event.target!==panel._input)hidePanel();
+    },true);
+   }
+   panel._input=input;
+   panel.innerHTML="";
+   const label=document.createElement("span");
+   label.textContent="بحث سابق:";
+   label.style.cssText="align-self:center;color:#7b7590;font-size:11px";
+   panel.appendChild(label);
+   history.slice(0,10).forEach(word=>{
+    const chip=document.createElement("button");
+    chip.type="button";chip.textContent=word;
+    chip.style.cssText="height:30px;padding:0 12px;border:1px solid #ece8f6;border-radius:99px;background:#f7f5ff;color:#1c1830;font:inherit;cursor:pointer";
+    chip.addEventListener("click",()=>{
+     input.value=word;
+     input.dispatchEvent(new Event("input",{bubbles:true}));
+     hidePanel();
+     input.focus();
+    });
+    panel.appendChild(chip);
+   });
+   const rect=input.getBoundingClientRect();
+   panel.style.left=Math.max(8,rect.left)+"px";
+   panel.style.width=Math.min(rect.width,window.innerWidth-16)+"px";
+   panel.style.top=(rect.bottom+6)+"px";
+   panel.hidden=false;
+  }
+  document.addEventListener("focusin",event=>{
+   const input=event.target;
+   if(!(input instanceof HTMLInputElement))return;
+   if(!input.matches('input[type="search"],#searchInput,.search-input,.wallpaper-search'))return;
+   if(["settingsSearch","notification-search","whLanguageSearch"].includes(input.id))return;
+   showPanel(input);
+  });
+  document.addEventListener("keydown",event=>{if(event.key==="Escape")hidePanel();});
   document.addEventListener("input",event=>{
    const input=event.target;
    if(!(input instanceof HTMLInputElement))return;
