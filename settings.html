@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f7f5ff">
 <title>الإعدادات | WallpaperHub</title>
-<link rel="stylesheet" href="settings.css?v=20261226-settings-radical-1">
+<link rel="stylesheet" href="settings.css?v=20261226-settings-import-1">
 <link rel="stylesheet" href="css/theme.css">
 <link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -113,9 +113,13 @@
       <div class="section-heading"><h2>البيانات والتخزين</h2><p>نسخ احتياطية وتنظيف، بضغطة واحدة.</p></div>
       <div class="settings-list">
         <button class="data-action" id="exportSettings" type="button" data-search="تصدير إعدادات json"><span class="item-icon material-icons">download</span><span class="data-copy"><b>تصدير إعداداتي</b><small>نسخة JSON من إعداداتك الحالية.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <button class="data-action" id="importSettings" type="button" data-search="استيراد إعدادات نشاط json استرجاع"><span class="item-icon material-icons">upload_file</span><span class="data-copy"><b>استيراد إعداداتي أو نشاطي</b><small>استرجع ملف JSON صدّرته من هنا من قبل.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <input id="importSettingsFile" type="file" accept="application/json,.json" hidden>
         <button class="data-action" id="exportActivity" type="button" data-search="نسخ نشاطي مفضلة مشاهدات تنزيلات"><span class="item-icon material-icons">backup</span><span class="data-copy"><b>نسخ نشاطي احتياطيًا</b><small>المفضلة والمشاهدات والتنزيلات.</small></span><span class="material-icons arrow">chevron_left</span></button>
         <button class="data-action" id="clearSearch" type="button" data-search="مسح سجل البحث"><span class="item-icon material-icons">manage_search</span><span class="data-copy"><b>مسح سجل البحث</b><small>كلمات البحث المحفوظة على هذا الجهاز.</small></span><span class="material-icons arrow">chevron_left</span></button>
         <button class="data-action danger-action" id="clearFavorites" type="button" data-search="مسح المفضلة المحلية حذف"><span class="item-icon material-icons">delete_sweep</span><span class="data-copy"><b>مسح المفضلة المحلية</b><small>المفضلة المخزنة في هذا المتصفح فقط.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <button class="data-action danger-action" id="clearAccountFavorites" type="button" data-search="مسح مفضلة الحساب حذف نهائي"><span class="item-icon material-icons">cloud_off</span><span class="data-copy"><b>مسح مفضلة الحساب</b><small>يحذف مفضلة حسابك من الخادم وهذا الجهاز نهائيًا.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <div class="search-history-box" data-search="سجل البحث كلمات سابقة"><div class="search-history-head"><b>سجل البحث</b><small>اضغط كلمة للبحث بها من جديد.</small></div><div class="search-history-chips" id="searchHistoryChips"></div></div>
       </div>
     </section>
 
@@ -138,8 +142,8 @@
   </div>
   <footer><strong>WallpaperHub</strong><span>© 2026</span></footer>
 </main>
-<script src="settings-runtime.js?v=20261128-home-layout-2"></script>
-<script src="settings.js?v=20261226-settings-radical-1"></script>
+<script src="settings-runtime.js?v=20261226-settings-import-1"></script>
+<script src="settings.js?v=20261226-settings-import-1"></script>
 <script type="module" src="settings-push.js?v=20261223-notifications-1"></script>
 <script src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script src="theme.js"></script>

@@ -272,6 +272,29 @@ function downloadJSON(filename, data){
     setTimeout(() => URL.revokeObjectURL(url), 500);
 }
 
+function renderSearchHistory(){
+    const box = $("searchHistoryChips");
+    if(!box) return;
+    let history = [];
+    try{ const parsed = JSON.parse(localStorage.getItem("searchHistory") || "[]"); history = Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : []; }catch{}
+    box.innerHTML = "";
+    if(!history.length){
+        const empty = document.createElement("span");
+        empty.className = "search-history-empty";
+        empty.textContent = "لا توجد كلمات بحث محفوظة بعد.";
+        box.appendChild(empty);
+        return;
+    }
+    history.slice(0,30).forEach(word => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "search-history-chip";
+        chip.textContent = word;
+        chip.onclick = () => { location.href = "all-wallpapers.html?search=" + encodeURIComponent(word); };
+        box.appendChild(chip);
+    });
+}
+
 function setupDataTools(){
     $("exportSettings").onclick = () => {
         downloadJSON("wallpaperhub-settings.json", {
@@ -305,15 +328,85 @@ function setupDataTools(){
                     backup.favorites=[...new Set([...backup.favorites,...(cloud.favorites||[])].map(String))];
                     backup.downloads=[...new Set([...backup.downloads,...(cloud.downloads||[])].map(String))];
                     backup.views=[...new Set([...backup.views,...(cloud.views||[])].map(String))];
+                    backup.likes=[...new Set([...backup.likes,...(cloud.likes||[])].map(String))];
                 }
             }catch(error){console.warn("CLOUD ACTIVITY BACKUP ERROR:",error);}
         }
         downloadJSON("wallpaperhub-activity-backup.json",backup);
     };
 
+    const importFile = $("importSettingsFile");
+    $("importSettings").onclick = () => importFile.click();
+    importFile.onchange = async () => {
+        const file = importFile.files && importFile.files[0];
+        importFile.value = "";
+        if(!file) return;
+        if(file.size > 2*1024*1024){ alert("الملف كبير جدًا. اختر ملف JSON صدّرته من WallpaperHub."); return; }
+        let data;
+        try{ data = JSON.parse(await file.text()); }
+        catch{ alert("هذا الملف ليس JSON صالحًا."); return; }
+        if(!data || typeof data !== "object" || Array.isArray(data)){ alert("صيغة الملف غير معروفة."); return; }
+
+        const incoming = (data.settings && typeof data.settings === "object") ? data.settings : null;
+        const activityKeys = ["favorites","downloads","views","likes"].filter(key => Array.isArray(data[key]));
+        if(!incoming && !activityKeys.length){
+            alert("لم أجد إعدادات أو نشاطًا في هذا الملف. اختر ملفًا صدّرته من قسم البيانات والتخزين.");
+            return;
+        }
+        const parts = [];
+        if(incoming) parts.push("إعداداتك الحالية ستُستبدل بإعدادات الملف");
+        if(activityKeys.length) parts.push("سيُدمج النشاط (المفضلة والتنزيلات والمشاهدات والإعجابات) مع نشاط هذا الجهاز دون حذف الحالي");
+        if(!confirm(parts.join("، و") + ". هل تريد المتابعة؟")) return;
+
+        if(incoming){
+            const clean = {...DEFAULT_SETTINGS};
+            Object.keys(DEFAULT_SETTINGS).forEach(key => {
+                if(!(key in incoming)) return;
+                const value = incoming[key];
+                if(typeof DEFAULT_SETTINGS[key] === "boolean" && typeof value === "boolean") clean[key] = value;
+                else if(key === "homeLayoutMode" && ["one-row","two-rows"].includes(value)) clean[key] = value;
+                else if(key === "homeCardSize" && Number.isFinite(Number(value))) clean[key] = Math.min(130,Math.max(70,Math.round(Number(value)/5)*5));
+            });
+            const style = data.cardStyle || incoming.cardStyle;
+            clean.cardStyle = ["classic","glass","premium"].includes(style) ? style : "classic";
+            settings = clean;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+            localStorage.setItem(CARD_STYLE_KEY, settings.cardStyle);
+            window.dispatchEvent(new CustomEvent("wallpaperhub:settings-updated",{
+                detail:{settings:{...settings},source:"local-change"}
+            }));
+            try{ await window.WallpaperHubSettings?.syncAccountSettings?.(); }catch(error){ console.warn("IMPORT SYNC ERROR:",error); }
+        }
+        activityKeys.forEach(key => {
+            let current = [];
+            try{ const parsed = JSON.parse(localStorage.getItem(key) || "[]"); current = Array.isArray(parsed) ? parsed : []; }catch{}
+            const merged = [...new Set([...current, ...data[key]].map(String).filter(Boolean))];
+            localStorage.setItem(key, JSON.stringify(merged));
+        });
+        alert("تم الاستيراد بنجاح. ستُعاد تحميل الصفحة لتطبيق الإعدادات.");
+        location.reload();
+    };
+
+    $("clearAccountFavorites").onclick = async () => {
+        const token = getSettingsAccessToken();
+        if(!token){ alert("سجّل الدخول أولاً لمسح مفضلة الحساب."); return; }
+        if(!confirm("سيتم حذف مفضلة حسابك من الخادم وهذا الجهاز نهائيًا، ولا يمكن التراجع. هل تريد المتابعة؟")) return;
+        if(!confirm("تأكيد أخير: حذف كل مفضلة الحساب؟")) return;
+        try{
+            const response = await fetch("/api/user/favorites",{method:"DELETE",cache:"no-store",headers:{Authorization:"Bearer "+token}});
+            const result = await response.json().catch(()=>({}));
+            if(!response.ok || !result.success) throw new Error(result.message || "تعذر المسح");
+            localStorage.removeItem("favorites");
+            alert("تم مسح مفضلة الحساب والجهاز.");
+        }catch(error){ alert(error.message || "تعذر مسح مفضلة الحساب. حاول من جديد."); }
+    };
+
+    renderSearchHistory();
+
     $("clearSearch").onclick = () => {
         if(!confirm("هل تريد مسح سجل البحث من هذا الجهاز؟")) return;
         localStorage.removeItem("searchHistory");
+        renderSearchHistory();
         alert("تم مسح سجل البحث.");
     };
 

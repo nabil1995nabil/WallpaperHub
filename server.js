@@ -1405,10 +1405,36 @@ app.get("/api/app-version",(req,res)=>{
 app.get("/api/user/activity-backup",async(req,res)=>{
  try{
   const user=await getAuthenticatedUser(req);if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
-  const {data,error}=await supabase.from("user_profile_sync").select("favorite_ids,download_ids,view_ids").eq("user_id",String(user.id)).maybeSingle();
-  if(error)throw error;
-  return res.json({success:true,favorites:Array.isArray(data?.favorite_ids)?data.favorite_ids:[],downloads:Array.isArray(data?.download_ids)?data.download_ids:[],views:Array.isArray(data?.view_ids)?data.view_ids:[]});
+  const userId=String(user.id);
+  const [syncResult,favoritesResult,likesResult]=await Promise.all([
+   supabase.from("user_profile_sync").select("favorite_ids,download_ids,view_ids").eq("user_id",userId).maybeSingle(),
+   supabase.from("favorites").select("wallpaper_id").eq("user_id",userId),
+   supabase.from("likes").select("wallpaper_id").eq("user_id",userId)
+  ]);
+  if(syncResult.error)throw syncResult.error;
+  if(favoritesResult.error)throw favoritesResult.error;
+  if(likesResult.error)throw likesResult.error;
+  const ids=values=>[...new Set((Array.isArray(values)?values:[]).filter(value=>value!==null&&value!==undefined&&String(value).trim()!=="").map(String))];
+  const data=syncResult.data;
+  return res.json({success:true,
+   favorites:ids([...(Array.isArray(data?.favorite_ids)?data.favorite_ids:[]),...(favoritesResult.data||[]).map(row=>row.wallpaper_id)]),
+   downloads:ids(data?.download_ids),
+   views:ids(data?.view_ids),
+   likes:ids((likesResult.data||[]).map(row=>row.wallpaper_id))});
  }catch(error){console.log("ACTIVITY BACKUP ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر تجهيز النسخة الاحتياطية السحابية."});}
+});
+
+app.delete("/api/user/favorites",async(req,res)=>{
+ try{
+  const user=await getAuthenticatedUser(req);if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+  const userId=String(user.id);
+  if(!await enforceApiRateLimit(req,res,{scope:"clear-account-favorites",ipPerMinute:5,ipPerDay:20,userId:userId,userPerMinute:3,userPerDay:10}))return;
+  const {error:favoritesError}=await supabase.from("favorites").delete().eq("user_id",userId);
+  if(favoritesError)throw favoritesError;
+  const {error:syncError}=await supabase.from("user_profile_sync").update({favorite_ids:[]}).eq("user_id",userId);
+  if(syncError)throw syncError;
+  return res.json({success:true,message:"تم مسح مفضلة الحساب."});
+ }catch(error){console.log("CLEAR ACCOUNT FAVORITES ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر مسح مفضلة الحساب."});}
 });
 
 
