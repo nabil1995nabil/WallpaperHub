@@ -1311,3 +1311,21 @@ body.forum-chat-open .chat-title b{font-size:14px;font-weight:500;letter-spacing
   .forum-feed{padding:12px 0}
   .forum-composer textarea{min-height:46px}
 }
+
+/* forum members presence + send icon inside composer 2026-12-26 */
+body.forum-chat-open .chat-title b{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:400}
+.forum-top-members{display:inline-flex;align-items:center;gap:6px}
+.forum-top-members .forum-online-dot{width:7px;height:7px;border-radius:50%;background:#27bf8b;flex:none}
+.forum-composer-box{position:relative}
+.forum-composer-box textarea{width:100%;min-height:46px;max-height:120px;padding-inline-end:14px;padding-inline-start:52px;border-radius:14px;resize:none}
+.forum-send-icon{position:absolute;inset-inline-end:6px;bottom:6px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--grad);color:#fff;box-shadow:0 4px 12px rgba(76,138,20,.28)}
+.forum-send-icon .material-icons-round{font-size:18px;transform:scaleX(-1)}
+.forum-send-icon:active{transform:scale(.94)}
+.forum-members-modal-card{max-width:420px}
+.forum-presence-list{display:flex;flex-direction:column;max-height:62dvh;overflow-y:auto}
+.forum-presence-row{display:flex;align-items:center;gap:11px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.forum-presence-row:last-child{border-bottom:0}
+.forum-presence-row .forum-member-avatar{position:relative;flex:none}
+.forum-presence-dot{position:absolute;inset-inline-end:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#b6c0b6;border:2px solid var(--surface)}
+.forum-presence-dot.is-online{background:#27bf8b}
+.forum-presence-online{color:#1d9d6c!important;font-weight:700}
