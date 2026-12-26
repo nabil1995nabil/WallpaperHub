@@ -8,6 +8,8 @@ let currentUser = null;
 let realtimeChannel = null;
 let reconnectTimer = null;
 let membersCache = [];
+let communityOnlineIds=new Set();
+let communityPresenceChannel=null;
 const memberFollowState = new Map();
 let memberFollowRefreshPromise = null;
 let activeTab = 'general';
@@ -1773,12 +1775,17 @@ function memberElement(member){
   const username = document.createElement('small');
   username.className = 'member-username';
   username.textContent = member.username ? '@' + member.username : 'عضو في المجتمع';
-  info.append(nameLine, username);
+  const presence = document.createElement('small');
+  presence.className = 'member-presence-label';
+  const isOnline = communityOnlineIds.has(String(member.id));
+  presence.innerHTML = '<i class="member-presence-dot '+(isOnline?'is-online':'is-offline')+'"></i><span></span>';
+  presence.querySelector('span').textContent = isOnline ? 'متصل الآن' : memberLastSeenLabel(member);
+  info.append(nameLine, username, presence);
 
   const followButton = createFollowButton(member);
 
   const online = document.createElement('i');
-  online.className = 'member-online';
+  online.className = 'member-online' + (communityOnlineIds.has(String(member.id)) ? ' is-online' : ' is-offline');
   const messageButton = document.createElement('button');
   messageButton.type = 'button';
   messageButton.className = 'member-message-button';
@@ -1845,14 +1852,35 @@ function unreadCountFor(memberId){
   return Number(conversation?.unreadCount || 0);
 }
 
+function memberLastSeenLabel(member){
+  const seen=member.lastSeenAt?new Date(member.lastSeenAt).getTime():0;
+  if(!seen||Number.isNaN(seen))return 'غير متصل';
+  const mins=Math.max(0,Math.floor((Date.now()-seen)/60000));
+  if(mins<1)return 'كان متصلاً منذ لحظات';
+  if(mins<60)return `كان متصلاً منذ ${mins} دقيقة`;
+  const hours=Math.floor(mins/60);
+  if(hours<24)return `كان متصلاً منذ ${hours} ساعة`;
+  return `كان متصلاً منذ ${Math.floor(hours/24)} يوم`;
+}
+function ensureCommunityPresence(){
+  if(communityPresenceChannel||!supabaseClient||!currentUser)return;
+  communityPresenceChannel=supabaseClient.channel('community-members-presence',{config:{presence:{key:String(currentUser.id)}}});
+  const sync=()=>{
+    const state=communityPresenceChannel.presenceState()||{};
+    communityOnlineIds=new Set(Object.values(state).flat().map(p=>String(p.user_id||'')).filter(Boolean));
+    renderOnlineMembers();renderAllMembers();
+  };
+  communityPresenceChannel.on('presence',{event:'sync'},sync).subscribe(async status=>{
+    if(status==='SUBSCRIBED')await communityPresenceChannel.track({user_id:String(currentUser.id),at:Date.now()}).catch(()=>{});
+  });
+}
 function renderOnlineMembers(){
   const preview = $('#membersPreview');
   if(!preview) return;
   preview.innerHTML = '';
-  const online = membersCache.filter(member =>
-    !currentUser || String(member.id) !== String(currentUser.id)).slice(0,14);
+  const online = membersCache.filter(member => communityOnlineIds.has(String(member.id))).slice(0,14);
   if(!online.length){
-    preview.innerHTML = '<div class="mini-loading">لا يوجد أعضاء لعرضهم بعد.</div>';
+    preview.innerHTML = '<div class="mini-loading">لا يوجد أعضاء متصلون الآن.</div>';
     return;
   }
   online.forEach(member => {
@@ -1902,7 +1930,8 @@ async function loadMembers(){
 
     const statMembersNode=$('#statMembers'); if(statMembersNode) statMembersNode.textContent=String(membersCache.length);
 
-    renderOnlineMembers();
+    ensureCommunityPresence();
+    renderOnlineMembers();renderAllMembers();
 
     if(!membersCache.length){
       preview.innerHTML = '<div class="mini-loading">لا يوجد أعضاء لعرضهم بعد.</div>';
@@ -4967,7 +4996,7 @@ $('#privateRemoveAttachment').addEventListener('click',clearPendingPrivateImage)
 $('#privateMore').addEventListener('click',() => {
   showToast('خيارات المحادثة الخاصة ستُضاف لاحقًا');
 });
-$('#privateInboxButton').addEventListener('click',showPrivateInbox);
+$('#privateInboxButton')?.addEventListener('click',showPrivateInbox);
 
 $('#emojiButton').addEventListener('click',() => {
   const emojis = ['😊','❤️','🔥','👏','😍','✨','👍'];

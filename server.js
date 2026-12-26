@@ -18345,7 +18345,8 @@ app.get("/api/community/members", async (req, res) => {
                         id,
                         name: String(existing.name && existing.name !== "عضو" ? existing.name : (fallback.full_name || existing.name || "عضو")),
                         username: String(existing.username || fallback.username || ""),
-                        avatarUrl: String(existing.avatarUrl || fallback.avatar_url || "")
+                        avatarUrl: String(existing.avatarUrl || fallback.avatar_url || ""),
+                        lastSeenAt: user.last_sign_in_at || user.updated_at || existing.lastSeenAt || null
                     });
                 });
             }
