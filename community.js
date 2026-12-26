@@ -3078,8 +3078,11 @@ function renderCommunityRoomCard(room){
   const body=document.createElement('div');body.className='forum-room-card-body';
   const top=document.createElement('div');top.className='forum-room-card-top';
   const title=document.createElement('h3');
-  const verified=document.createElement('span');verified.className='material-icons-round forum-verified';verified.textContent='verified';
-  title.append(verified,document.createTextNode(room.name||'منتدى بدون اسم'));
+  if(room.is_verified){
+    const verified=document.createElement('span');verified.className='material-icons-round forum-verified';verified.textContent='verified';verified.title='منتدى موثق';
+    title.appendChild(verified);
+  }
+  title.appendChild(document.createTextNode(room.name||'منتدى بدون اسم'));
   const privacy=document.createElement('span');privacy.className=`forum-privacy-badge ${room.is_private?'is-private':'is-public'}`;
   privacy.textContent=room.is_private?'خاص':forumCategoryLabel(room.category||'other');
   top.append(title,privacy);
@@ -3129,7 +3132,7 @@ async function loadCommunityRooms(){
   target.innerHTML='<div class="forum-empty-state">جاري تحميل المنتديات...</div>';
   try{
     const {data:rooms,error:roomError}=await supabaseClient.from('community_rooms')
-      .select('id,name,description,is_private,owner_id,created_at,updated_at,category,image_url')
+      .select('id,name,description,is_private,owner_id,created_at,updated_at,category,image_url,is_verified')
       .order('updated_at',{ascending:false}).limit(100);
     if(roomError) throw roomError;
     let memberships=[];
@@ -3182,7 +3185,7 @@ async function openCommunityRoom(roomId){
   clearRoomMessagesRealtime();
   try{
     const {data:room,error}=await supabaseClient.from('community_rooms')
-      .select('id,name,description,is_private,owner_id,created_at,category,image_url').eq('id',roomId).single();
+      .select('id,name,description,is_private,owner_id,created_at,category,image_url,is_verified').eq('id',roomId).single();
     if(error) throw error;
     activeCommunityRoom=room;
     activeCommunityRoomRole=membership.role||'member';

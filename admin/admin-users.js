@@ -399,6 +399,51 @@ function renderAudit(logs){
   `).join("");
 }
 
+let forumVerifyExpanded = false;
+function renderForumVerification(forums){
+  const list = $("#forumVerifyList");
+  const more = $("#forumVerifyMore");
+  const count = $("#forumVerifyCount");
+  if(!list || !more) return;
+  const rows = Array.isArray(forums) ? forums : [];
+  if(count) count.textContent = rows.length ? `${rows.length} منتدى` : "";
+  list.innerHTML = "";
+  if(!rows.length){
+    list.innerHTML = '<div class="placeholder">هذا المستخدم لا يملك أي منتدى بعد.</div>';
+    more.hidden = true;
+    return;
+  }
+  const visible = forumVerifyExpanded ? rows : rows.slice(0,1);
+  visible.forEach(forum => {
+    const row = document.createElement("div");
+    row.className = "forum-verify-row";
+    const verified = Boolean(forum.is_verified);
+    row.innerHTML = `
+      ${forum.image_url ? `<img src="${esc(forum.image_url)}" alt="">` : ""}
+      <div class="forum-verify-info">
+        <strong><span class="material-icons-round forum-verify-badge ${verified ? "" : "is-off"}">verified</span>${esc(forum.name || "منتدى بدون اسم")}</strong>
+        <small>${verified ? "منتدى موثق" : "غير موثق"}${forum.is_private ? " · خاص" : ""}</small>
+      </div>
+      <button type="button" class="${verified ? "secondary-btn" : "primary-btn"} forum-verify-btn">${verified ? "إلغاء التوثيق" : "توثيق المنتدى"}</button>`;
+    row.querySelector("button").onclick = async () => {
+      const next = !verified;
+      if(!confirm(next ? `توثيق منتدى «${forum.name || ""}»؟` : `إلغاء توثيق منتدى «${forum.name || ""}»؟`)) return;
+      await action(
+        `/api/admin/forums/${encodeURIComponent(forum.id)}/verification`,
+        {verified:next},
+        next ? "تم توثيق المنتدى" : "تم إلغاء توثيق المنتدى"
+      );
+    };
+    list.appendChild(row);
+  });
+  more.hidden = rows.length <= 1;
+  more.textContent = forumVerifyExpanded ? "إخفاء باقي المنتديات" : `إظهار باقي المنتديات (${rows.length - 1})`;
+  more.onclick = () => {
+    forumVerifyExpanded = !forumVerifyExpanded;
+    renderForumVerification(rows);
+  };
+}
+
 function fillDetail(detail){
   const u = detail?.user || detail || {};
   const control = detail?.control || {};
@@ -450,6 +495,12 @@ function fillDetail(detail){
 
   $("#toggleVerify").textContent =
     u.is_verified ? "إلغاء التوثيق" : "توثيق الحساب";
+
+  if(renderForumVerification._uid !== String(u.id || u.uid || "")){
+    renderForumVerification._uid = String(u.id || u.uid || "");
+    forumVerifyExpanded = false;
+  }
+  renderForumVerification(detail?.forums || []);
 
   $("#metricWallpapers").textContent = stats.wallpapers_published ?? 0;
   $("#metricViews").textContent = stats.total_views ?? 0;

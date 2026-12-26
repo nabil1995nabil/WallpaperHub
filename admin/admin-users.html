@@ -6,7 +6,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-<link rel="stylesheet" href="/admin/admin-users.css?v=ai-content-moderation-20261205">
+<link rel="stylesheet" href="/admin/admin-users.css?v=20261226-forum-verified-1">
 </head>
 <body class="admin-ledger-page">
 <div class="admin-user-bar" id="adminUserBar" aria-label="حساب الأدمن الحالي">
@@ -192,6 +192,11 @@
     <section class="detail-section">
       <div class="section-title"><span class="material-icons-round">verified</span><h3>التوثيق</h3></div>
       <div class="verify-box"><div><strong id="verifyState">غير موثق</strong><p id="verifyMeta">لم يتم التوثيق بعد.</p></div><button id="toggleVerify" class="primary-btn">توثيق الحساب</button></div>
+      <div class="forum-verify-card">
+        <div class="forum-verify-head"><strong>توثيق المنتديات</strong><small id="forumVerifyCount"></small></div>
+        <div id="forumVerifyList" class="forum-verify-list"><div class="placeholder">يتم تحميل منتديات هذا المستخدم...</div></div>
+        <button id="forumVerifyMore" class="secondary-btn forum-verify-more" type="button" hidden>إظهار باقي المنتديات</button>
+      </div>
     </section>
 
     <section class="detail-section" id="detailMedalsSection">
@@ -315,5 +320,5 @@
 <div id="toast" class="toast" role="status"></div>
 <script type="module" src="/admin/admin-auth.js?v=20261226-logout-clear-1"></script>
 <script type="module" src="/admin/ai-moderation.js?v=20261225-admin-batch1"></script>
-<script type="module" src="/admin/admin-users.js?v=20261225-admin-batch1"></script>
+<script type="module" src="/admin/admin-users.js?v=20261226-forum-verified-1"></script>
 </body></html>

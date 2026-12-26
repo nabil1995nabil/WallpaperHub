@@ -2375,9 +2375,19 @@ app.get("/api/admin/users/:uid", async (req,res)=>{
 
         if(warningError) throw warningError;
 
+        const { data:forumRows, error:forumError } = await supabase
+            .from("community_rooms")
+            .select("id,name,description,is_private,category,image_url,is_verified,verified_at,verified_by,created_at")
+            .eq("owner_id", uid)
+            .order("created_at",{ascending:false})
+            .limit(100);
+
+        if(forumError) throw forumError;
+
         return res.json({
             success:true,
             user:summary,
+            forums:forumRows || [],
             profile:profile || null,
             control,
             stats,
@@ -2471,6 +2481,38 @@ app.patch("/api/admin/users/:uid/verification", async(req,res)=>{
     }catch(error){
         console.log("ADMIN USER VERIFICATION ERROR:",error);
         return res.status(500).json({success:false,message:error?.message || "تعذر تحديث التوثيق"});
+    }
+});
+
+app.patch("/api/admin/forums/:roomId/verification", async(req,res)=>{
+    try{
+        const admin = await requireAdmin(req,res);
+        if(!admin) return;
+        const roomId = String(req.params.roomId || "").trim();
+        const verified = Boolean(req.body?.verified);
+        if(!roomId) return res.status(400).json({success:false,message:"معرف المنتدى غير صالح"});
+        const { data, error } = await supabase
+            .from("community_rooms")
+            .update({
+                is_verified:verified,
+                verified_at:verified ? new Date().toISOString() : null,
+                verified_by:verified ? String(admin.id) : null
+            })
+            .eq("id", roomId)
+            .select("id,name,owner_id,is_verified,verified_at,verified_by")
+            .maybeSingle();
+        if(error) throw error;
+        if(!data) return res.status(404).json({success:false,message:"المنتدى غير موجود"});
+        await writeAdminAuditLog({
+            adminUserId:admin.id,
+            targetUserId:data.owner_id,
+            action:verified ? "verify_forum" : "unverify_forum",
+            details:{room_id:data.id,room_name:data.name,verified,verified_at:data.verified_at,verified_by:data.verified_by}
+        });
+        return res.json({success:true,forum:data});
+    }catch(error){
+        console.log("ADMIN FORUM VERIFICATION ERROR:",error);
+        return res.status(500).json({success:false,message:error?.message || "تعذر تحديث توثيق المنتدى"});
     }
 });
 
