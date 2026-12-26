@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261226-chat-bubbles-1">
+  <link rel="stylesheet" href="community.css?v=20261226-top-tabs-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -54,6 +54,14 @@
           </button>
         </div>
       </header>
+      <nav class="room-tabs" role="tablist" aria-label="أقسام المجتمع">
+        <button class="room-tab active" data-tab="general" role="tab" aria-selected="true">الغرفة العامة</button>
+        <button class="room-tab" data-tab="members" role="tab" aria-selected="false">الأعضاء</button>
+        <button class="room-tab" data-tab="files" role="tab" aria-selected="false">الملفات</button>
+        <button class="room-tab" data-tab="topics" role="tab" aria-selected="false">المواضيع</button>
+        <button class="room-tab" data-tab="rooms" role="tab" aria-selected="false">منتدياتي</button>
+      </nav>
+
 
       <section class="voice-workspace hidden" id="voiceWorkspace" aria-label="الغرفة الصوتية العامة" aria-hidden="true">
         <header class="voice-workspace-head">
@@ -133,28 +141,6 @@
   </footer>
 </section>
 
-<section class="room-tabs" role="tablist" aria-label="أقسام المجتمع">
-        <button class="room-tab active" data-tab="general" role="tab" aria-selected="true">
-          <span class="tab-icon"><span class="material-icons-round">forum</span></span>
-          <span><b>الغرفة العامة</b><small>النقاشات المباشرة</small></span>
-        </button>
-        <button class="room-tab" data-tab="members" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">group</span></span>
-          <span><b>الأعضاء</b><small>تعرّف على المبدعين</small></span>
-        </button>
-        <button class="room-tab" data-tab="files" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">folder_open</span></span>
-          <span><b>الملفات</b><small>مشاركات المجتمع</small></span>
-        </button>
-        <button class="room-tab" data-tab="topics" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">lightbulb</span></span>
-          <span><b>المواضيع</b><small>أفكار ونقاشات</small></span>
-        </button>
-        <button class="room-tab" data-tab="rooms" role="tab" aria-selected="false">
-          <span class="tab-icon"><span class="material-icons-round">space_dashboard</span></span>
-          <span><b>منتدياتي</b><small>مساحاتك الخاصة</small></span>
-        </button>
-      </section>
 
       <section class="content-layout">
         <section class="chat-card" id="generalPanel">
