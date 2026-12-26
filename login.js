@@ -1,4 +1,4 @@
-import { supabase } from "./supabase.js";
+import { supabase, exchangeGoogleIdToken } from "./supabase.js?v=20261226-mi-1";
 
 // كل الطرق (Google + البريد + باقي المنصات) تمر عبر Supabase Auth،
 // فيكون id المستخدم واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
@@ -127,6 +127,7 @@ function friendly(error) {
   if (/Email not confirmed/i.test(m)) return "أكّد بريدك من رسالة التأكيد المرسلة إليك أولاً.";
   if (/Password should be/i.test(m)) return "كلمة المرور قصيرة. استعمل 6 أحرف على الأقل.";
   if (/nonce/i.test(m)) return "انتهت محاولة تسجيل Google. اضغط زر Google وحاول من جديد.";
+  if (/failed to fetch|network|load failed/i.test(m)) return "تعذر الاتصال بخادم الحسابات من هذا المتصفح. جرّب من جديد، أو أوقف حظر الإعلانات/حماية التتبع لهذا الموقع، أو سجّل بالبريد وكلمة المرور.";
   if (/rate limit|too many/i.test(m)) return "محاولات كثيرة. انتظر قليلاً ثم حاول من جديد.";
   if (/expired|invalid.*token|otp/i.test(m)) return "الرمز غير صحيح أو انتهت صلاحيته. اطلب رسالة جديدة.";
   return m || "حدث خطأ. حاول من جديد.";
@@ -166,7 +167,7 @@ function renderAuthButtons() {
 
 // Google داخل التطبيق: المنتقي الأصلي يرجع idToken ويتبدل بجلسة Supabase.
 window.__nativeGoogleIdToken = async (idToken) => {
-  const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
+  const { error } = await exchangeGoogleIdToken(idToken).catch((e) => ({ error: e }));
   if (error) { show(friendly(error)); return; }
   rememberProvider("google");
   goProfile();
@@ -249,11 +250,7 @@ async function googleWebLogin() {
         googleGisBusy = true;
         try {
           if (!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
-          const { error } = await supabase.auth.signInWithIdToken({
-            provider: "google",
-            token: response.credential,
-            nonce: nonce.raw
-          });
+          const { error } = await exchangeGoogleIdToken(response.credential, nonce.raw).catch((e) => ({ error: e }));
           if (error) throw error;
           rememberProvider("google");
           goProfile();
