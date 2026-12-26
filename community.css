@@ -1203,3 +1203,34 @@ body.video-call-open,body.voice-room-open{overflow:hidden}
 .is-playing{color:var(--brand-strong)}
 .message-file-size,.message-file-type,.shared-file-size,
 .shared-file-time,.shared-file-type,.shared-file-sender{font-weight:700}
+
+/* ---------- community coordination 2026-12-26 ---------- */
+.secondary-panel{border-radius:16px}
+.forums-panel{padding:16px}
+.forum-panel-heading{display:block;margin:0 0 14px}
+.forum-heading-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%}
+.forum-heading-actions .forum-primary-button,.forum-heading-actions .forum-secondary-button{width:100%;min-height:42px;border-radius:12px;font-size:13px}
+.forum-list-heading{padding-top:2px;margin-bottom:12px}
+.forum-list-heading h3{font-size:15px;line-height:1.4}
+.forum-list-heading small{display:block;margin-top:2px;line-height:1.5}
+.forum-refresh{width:36px;height:36px;border-radius:10px;flex:0 0 36px}
+.forum-room-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;align-items:stretch}
+.forum-room-card{height:100%;min-height:190px;gap:10px;padding:15px;border-radius:15px;box-shadow:none}
+.forum-room-card-icon{width:42px;height:42px;border-radius:12px;flex:0 0 42px}
+.forum-room-card-body{flex:1;gap:6px}
+.forum-room-card-top{align-items:flex-start;gap:8px}
+.forum-room-card-body h3{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.forum-privacy-badge{flex:0 0 auto;padding:3px 9px;line-height:1.5}
+.forum-room-card-body p{min-height:42px;line-height:1.65}
+.forum-room-meta{flex-wrap:wrap;gap:5px 12px;line-height:1.6;margin-top:auto}
+.forum-room-card-action{display:flex;justify-content:flex-start;padding-top:2px}
+.forum-room-card-action button{min-width:104px;min-height:36px;border-radius:10px}
+.panel-heading{margin-bottom:14px}
+.private-conversation,.shared-file-item,.all-members .member-item{border-radius:13px}
+@media (max-width:640px){
+  .forums-panel{padding:14px}
+  .forum-heading-actions{gap:8px}
+  .forum-room-grid{grid-template-columns:1fr}
+  .forum-room-card{min-height:0}
+  .secondary-panel{margin-top:10px;margin-bottom:10px}
+}
