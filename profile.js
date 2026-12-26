@@ -1040,6 +1040,7 @@ function updateLoginState(user){
     loginBtn.removeAttribute("tabindex");
 
     if(user){
+        const editBtn=document.getElementById("heroEditProfileBtn"); if(editBtn && isOwnProfile()) editBtn.style.display="";
         if(googleMount) googleMount.style.display = "none";
         loginBtn.style.display = "";
         loginBtn.innerHTML = '<span class="material-icons">logout</span>';
@@ -1272,7 +1273,18 @@ function resetGuestProfile() {
         "userData"
     ];
     userKeys.forEach(key => localStorage.removeItem(key));
-    
+    ["avatar_url","userId","uid","userUID"].forEach(key => localStorage.removeItem(key));
+    try{ sessionStorage.removeItem("wh-notice-cache"); }catch(_e){}
+    window.WallpaperHubCloudActivity = null;
+    coverHistory = []; activeCoverIndex = 0;
+    if(coverImage) coverImage.src = DEFAULT_PROFILE_COVER;
+    renderCoverHistory();
+    setAvatarSource("");
+    renderProfileSocialLinks({});
+    document.querySelectorAll("[data-follow-count]").forEach(el=>{ el.textContent="0"; });
+    ["wallpaperCount","favoriteCount","favoritesCount"].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent="0"; });
+    const pointsEl=document.getElementById("profilePointsValue"); if(pointsEl) pointsEl.textContent="0.0";
+    const editBtn=document.getElementById("heroEditProfileBtn"); if(editBtn) editBtn.style.display="none";
     console.log("👋 تم تسجيل الخروج وتصفير البيانات");
 }
 
@@ -1499,7 +1511,7 @@ if(loginBtn){
                 "userCover", COVER_HISTORY_LOCAL_KEY, "userData"
             ];
             userKeys.forEach(key=>localStorage.removeItem(key));
-            location.reload();
+            location.replace("login.html");
         }catch(error){
             console.error("AUTH ERROR", error);
             alert("تعذر تسجيل الخروج. حاول مرة أخرى.");
@@ -3006,7 +3018,11 @@ function loadUserData(){
     if (isPublicProfile && !isOwnProfile()) {
         return;
     }
-
+    // بلا جلسة دخول: لا نرسم بيانات محفوظة في المتصفح أبداً (سبب بقاء
+    // الاسم والصورة والغلاف بعد تسجيل الخروج)، بل نعرض بروفايل زائر نظيف.
+    let hasSession=false;
+    try{ hasSession=Boolean(localStorage.getItem("sb-etuayfsoldimixslaqxx-auth-token")); }catch(_e){}
+    if(!hasSession && !currentUser){ resetGuestProfile(); return; }
 
 const name =
 
