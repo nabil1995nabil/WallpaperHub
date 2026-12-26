@@ -1,4 +1,4 @@
-import { supabase, exchangeGoogleIdToken } from "./supabase.js?v=20261226-mi-1";
+import { supabase, exchangeGoogleIdToken } from "./supabase.js?v=20261226-redirect-1";
 
 // كل الطرق (Google + البريد + باقي المنصات) تمر عبر Supabase Auth،
 // فيكون id المستخدم واحداً (auth.users.id) مهما كانت طريقة الدخول بنفس البريد المؤكد.
@@ -132,8 +132,21 @@ function friendly(error) {
   if (/expired|invalid.*token|otp/i.test(m)) return "الرمز غير صحيح أو انتهت صلاحيته. اطلب رسالة جديدة.";
   return m || "حدث خطأ. حاول من جديد.";
 }
-function goProfile() { location.href = "profile.html"; }
-function goHome() { location.href = "home.html"; }
+// بعض المتصفحات (Mi وغيره) قد تؤخر حفظ الجلسة أو تتجاهل التنقل النسبي
+// بعد إغلاق نافذة Google، فيبقى المستخدم في صفحة الدخول رغم نجاحه.
+// التنقل هنا مطلق وبـreplace (لا رجوع لصفحة الدخول بزر الرجوع)،
+// مع محاولة ثانية احتياطية إذا لم يغادر المتصفح الصفحة.
+let redirecting = false;
+function goTo(path) {
+  if (redirecting) return;
+  redirecting = true;
+  show("تم تسجيل الدخول. جارٍ تحويلك...", true);
+  const url = new URL(path, location.origin).href;
+  try { location.replace(url); } catch { location.href = url; }
+  setTimeout(() => { if (!document.hidden) location.assign(url); }, 1200);
+}
+function goProfile() { goTo("/profile.html"); }
+function goHome() { goTo("/home.html"); }
 
 // أيقونة الطريقة المستعملة مؤخراً داخل الزر الواسع.
 function providerIcon(p) {
@@ -494,11 +507,29 @@ $("authForm").onsubmit = async (e) => {
     busy(false); renderAuthButtons();
     return;
   }
-  const { data } = await supabase.auth.getSession();
-  if (data.session && (hash.get("access_token") || new URLSearchParams(location.search).get("code"))) {
-    const provider = data.session.user?.app_metadata?.provider;
+  // إذا كانت الجلسة موجودة أصلاً (سجّل بنجاح وبقي في هذه الصفحة، أو
+  // رجع إليها وهو داخل حسابه) نحوّله مباشرة إلى البروفايل، بدل تركه
+  // في صفحة الدخول. بعض المتصفحات تتأخر في إظهار الجلسة المحفوظة،
+  // لذا نعيد المحاولة مرات قصيرة، ونراقب حدث الدخول أيضاً.
+  const redirectIfSignedIn = (session) => {
+    if (!session || mode === "recovery") return false;
+    const provider = session.user?.app_metadata?.provider;
     if (provider && PROVIDER_LABELS[provider]) rememberProvider(provider);
     goProfile();
+    return true;
+  };
+  supabase.auth.onAuthStateChange((event, session) => {
+    if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session) {
+      // تأجيل قصير حتى لا نتصادم مع قفل الجلسة أثناء حدث الدخول نفسه.
+      setTimeout(() => redirectIfSignedIn(session), 50);
+    }
+  });
+  for (let attempt = 0; attempt < 6 && !redirecting; attempt++) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (redirectIfSignedIn(data?.session)) return;
+    } catch { /* نعيد المحاولة */ }
+    await new Promise((r) => setTimeout(r, 600));
   }
 })();
 
