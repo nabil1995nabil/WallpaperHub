@@ -205,94 +205,24 @@ async function providerEnabled(p) {
 }
 
 
-// تسجيل Google في الموقع بالطريقة القديمة (Google Identity Services):
-// نافذة اختيار حساب تظهر جميع حسابات Google المسجلة في المتصفح،
-// وترجع idToken يتبدل بجلسة Supabase بنفس id. بلا OAuth redirect.
-//
-// nonce ضروري هنا: Google يضع nonce داخل id_token، وSupabase يرفض
-// التبديل إذا لم يصله نفس nonce («Passed nonce and nonce in id_token
-// should either both exist or not»). الطريقة الصحيحة: نولّد nonce
-// عشوائياً لكل محاولة، نعطي Google بصمته SHA-256 في initialize،
-// ونعطي Supabase القيمة الخام في signInWithIdToken.
-let googleGisPromise = null;
-let googleClientId = "";
-let googleGisBusy = false;
-async function createGoogleNonce() {
-  const raw = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-  const hashed = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return { raw, hashed };
-}
-async function ensureGoogleIdentity() {
-  if (googleClientId && window.google?.accounts?.id) return googleClientId;
-  if (!googleGisPromise) {
-    googleGisPromise = (async () => {
-      const [config] = await Promise.all([
-        fetch("/api/auth/google-config", { cache: "no-store", headers: { Accept: "application/json" } })
-          .then(async (r) => { if (!r.ok) throw new Error("config"); return r.json(); }),
-        window.google?.accounts?.id ? Promise.resolve() : new Promise((resolve, reject) => {
-          const script = document.createElement("script");
-          script.src = "https://accounts.google.com/gsi/client";
-          script.async = true; script.defer = true;
-          script.onload = resolve; script.onerror = reject;
-          document.head.appendChild(script);
-        })
-      ]);
-      googleClientId = String(config?.clientId || "").trim();
-      if (!googleClientId || !window.google?.accounts?.id) throw new Error("config");
-      return googleClientId;
-    })().catch((e) => { googleGisPromise = null; googleClientId = ""; throw e; });
-  }
-  return googleGisPromise;
-}
+// تسجيل Google في الموقع بمسار OAuth الكامل مع prompt=select_account:
+// يفتح منتقي حسابات Google الكامل (جميع الحسابات المسجلة في المتصفح
+// + «استعمال حساب آخر») بدل زر GIS الذي يعرض في Mi حساباً واحداً
+// محفوظاً («المواصلة باسم...»). الرجوع يكون إلى login.html، وهناك
+// تُكتشف الجلسة ويُحوَّل المستخدم إلى البروفايل.
+// شرط لازم: رابط رجوع Supabase مضاف في Authorized redirect URIs
+// داخل Google Cloud، وإلا ظهر redirect_uri_mismatch عند Google.
 async function googleWebLogin() {
-  try {
-    const clientId = await ensureGoogleIdentity();
-    // nonce جديد لكل محاولة، وinitialize من جديد حتى يرتبط منتقي
-    // الحسابات والزر الرسمي الاحتياطي بنفس nonce هذه المحاولة.
-    const nonce = await createGoogleNonce();
-    document.getElementById("googleGisMount")?.remove();
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      ux_mode: "popup",
-      auto_select: false,
-      cancel_on_tap_outside: true,
-      nonce: nonce.hashed,
-      callback: async (response) => {
-        if (googleGisBusy) return;
-        googleGisBusy = true;
-        try {
-          if (!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
-          const { error } = await exchangeGoogleIdToken(response.credential, nonce.raw).catch((e) => ({ error: e }));
-          if (error) throw error;
-          rememberProvider("google");
-          goProfile();
-        } catch (error) { show(friendly(error)); }
-        finally { googleGisBusy = false; }
-      }
-    });
-    // لا نستعمل One Tap/prompt: في Mi وغيره يظهر حساباً واحداً محفوظاً
-    // في المتصفح. نوقف الاختيار التلقائي ونعرض زر Google الرسمي؛
-    // ضغطه يفتح منتقي الحسابات بجميع الحسابات وخيار إضافة حساب آخر.
-    window.google.accounts.id.cancel?.();
-    window.google.accounts.id.disableAutoSelect?.();
-    let mount = document.getElementById("googleGisMount");
-    if (!mount) {
-      mount = document.createElement("div");
-      mount.id = "googleGisMount";
-      mount.style.cssText = "display:flex;justify-content:center;margin-top:12px";
-      document.getElementById("socialRow")?.after(mount);
+  show("جارٍ فتح منتقي حسابات Google...", true);
+  rememberProvider("google");
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: location.origin + "/login.html",
+      queryParams: { prompt: "select_account" }
     }
-    mount.replaceChildren();
-    window.google.accounts.id.renderButton(mount, {
-      type: "standard", theme: "outline", size: "large",
-      shape: "pill", text: "continue_with", logo_alignment: "left", locale: "ar"
-    });
-    show("اضغط زر Google الرسمي لاختيار حسابك أو إضافة حساب آخر.");
-    mount.scrollIntoView({ block: "center", behavior: "smooth" });
-  } catch {
-    show("تعذر تحميل تسجيل Google. حاول من جديد أو استعمل البريد.");
-  }
+  });
+  if (error) show(friendly(error));
 }
 
 async function socialLogin(provider) {
@@ -321,9 +251,8 @@ async function socialLogin(provider) {
     // الطريقة القديمة التي كانت تعمل قبل صفحة التسجيل الجديدة:
     // - داخل التطبيق: منتقي حسابات Google الأصلي يظهر جميع حسابات الهاتف،
     //   والجسر يرجع idToken يتبدل بجلسة Supabase (نفس id).
-    // - في الموقع: Google Identity Services بنافذة منبثقة تظهر جميع الحسابات،
-    //   وترجع idToken لنفس التبديل. لا نستعمل OAuth redirect هنا، فلا يظهر
-    //   خطأ redirect_uri_mismatch لأن رابط رجوع Supabase غير مصرّح عند Google.
+    // - في الموقع: OAuth كامل مع prompt=select_account يفتح منتقي
+    //   الحسابات الكامل بجميع الحسابات وخيار حساب آخر.
     const bridge = androidBridge();
     if (bridge?.signInWithGoogle) { bridge.signInWithGoogle(); return; }
     if (bridge) { show("حدّث التطبيق لآخر نسخة لتسجيل Google، أو استعمل البريد الآن."); return; }
