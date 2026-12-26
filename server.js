@@ -1437,6 +1437,163 @@ app.delete("/api/user/favorites",async(req,res)=>{
  }catch(error){console.log("CLEAR ACCOUNT FAVORITES ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر مسح مفضلة الحساب."});}
 });
 
+// Full account deletion: authenticated user only, server-issued typed
+// confirmation challenge, staff accounts protected, auth user deleted last.
+function deleteAccountSecret(){
+ return String(process.env.ACCOUNT_DELETE_SECRET || process.env.SITE_OWNER_SESSION_SECRET || SUPABASE_SERVER_KEY || "");
+}
+function deleteAccountB64Url(buffer){
+ return Buffer.from(buffer).toString("base64").replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function createDeleteAccountChallenge(userId){
+ const word="WallpaperHub-"+String(crypto.randomInt(1000,10000));
+ const exp=Math.floor(Date.now()/1000)+5*60;
+ const nonce=crypto.randomBytes(12).toString("hex");
+ const payload=["v1",String(userId),word,String(exp),nonce].join(".");
+ const sig=deleteAccountB64Url(crypto.createHmac("sha256",deleteAccountSecret()).update(payload).digest());
+ return {word,challenge:payload+"."+sig,expiresAt:new Date(exp*1000).toISOString()};
+}
+function verifyDeleteAccountChallenge(userId,confirmation,challenge){
+ const parts=String(challenge||"").trim().split(".");
+ if(parts.length!==6||parts[0]!=="v1")return false;
+ if(parts[1]!==String(userId)||parts[2]!==String(confirmation||"").trim())return false;
+ const exp=Number(parts[3]);
+ if(!Number.isSafeInteger(exp)||exp<Math.floor(Date.now()/1000))return false;
+ const payload=parts.slice(0,5).join(".");
+ const expected=deleteAccountB64Url(crypto.createHmac("sha256",deleteAccountSecret()).update(payload).digest());
+ const given=Buffer.from(parts[5]);
+ const wanted=Buffer.from(expected);
+ return given.length===wanted.length&&crypto.timingSafeEqual(given,wanted);
+}
+function deleteAccountOriginAllowed(req){
+ const origin=String(req.headers.origin||"").trim();
+ if(!origin)return true;
+ try{
+  const url=new URL(origin);
+  const host=String(req.headers["x-forwarded-host"]||req.headers.host||"").trim().toLowerCase();
+  return url.protocol==="https:"&&(url.host.toLowerCase()===host||origin===WH_SITE_ORIGIN);
+ }catch(_){return false;}
+}
+async function deleteAccountRows(userId){
+ const failures=[];
+ const run=async(label,query)=>{
+  const {error}=await query;
+  if(error){failures.push(label);console.log("DELETE ACCOUNT ROWS ERROR:",label,error.message||error);}
+ };
+ const byUser=async(table,column="user_id")=>run(table+"."+column,supabase.from(table).delete().eq(column,userId));
+
+ // Children and conversations first, then content, then profile/settings.
+ await byUser("private_messages","sender_id");
+ await byUser("private_conversations","user_one_id");
+ await byUser("private_conversations","user_two_id");
+ await byUser("community_appeal_messages","sender_id");
+ await byUser("community_appeal_messages","conversation_user_id");
+ await byUser("community_support_conversations");
+ await byUser("community_message_reactions");
+ await byUser("community_message_reports","target_user_id");
+ await byUser("community_room_messages");
+ await byUser("community_room_members");
+ await byUser("community_room_invites","created_by");
+ await byUser("community_messages");
+ await byUser("community_rooms","owner_id");
+
+ await byUser("social_post_comments");
+ await byUser("social_post_likes");
+ await byUser("social_post_saves");
+ await byUser("social_post_votes");
+ await byUser("social_post_reports","reporter_id");
+ await byUser("social_stories");
+ await byUser("social_posts");
+ await byUser("comments","userId");
+ await byUser("mentions","mentioned_user_id");
+ await byUser("mentions","mentioned_by");
+ await byUser("notifications","user_id");
+ await byUser("notifications","from_user");
+ await byUser("profile_wallpaper_books","owner_id");
+ await byUser("user_follows","follower_id");
+ await byUser("user_follows","followed_id");
+ await byUser("user_blocks","blocker_id");
+ await byUser("user_blocks","blocked_user_id");
+ await byUser("user_profile_reports","reported_user_id");
+ await byUser("admin_audit_logs","target_user_id");
+
+ await byUser("user_referrals","referrer_user_id");
+ await byUser("user_referrals","referred_user_id");
+ await byUser("user_referral_codes");
+ await byUser("wh_challenge_votes","voter_id");
+
+ // Points ledger rows can restrict deleting this user's wallpapers.
+ const {data:ownedWallpapers,error:wallpapersReadError}=await supabase
+  .from("wallpapers").select("id").eq("user_id",userId);
+ if(wallpapersReadError){failures.push("wallpapers.read");console.log("DELETE ACCOUNT WALLPAPERS READ ERROR:",wallpapersReadError.message||wallpapersReadError);}
+ const ownedWallpaperIds=(ownedWallpapers||[]).map(row=>row.id).filter(id=>id!==null&&id!==undefined);
+ for(let i=0;i<ownedWallpaperIds.length;i+=200){
+  await run("wallpaper_points_ledger.wallpaper_id",
+   supabase.from("wallpaper_points_ledger").delete().in("wallpaper_id",ownedWallpaperIds.slice(i,i+200)));
+ }
+
+ const userTables=[
+  "ai_content_moderation_events","api_tokens","content_moderation_events",
+  "developer_api_projects","developer_api_request_logs","favorites",
+  "islamik_bookmarks","islamik_reading_history","islamik_reading_progress",
+  "islamik_user_preferences","likes","push_subscriptions","site_analytics_events",
+  "studio_designs","telegram_account_links","user_active_reward_state",
+  "user_active_time_rewards","user_admin_controls","user_admin_warnings",
+  "user_announcement_reads","user_islamic_preferences","user_medals",
+  "user_monthly_books","user_points","user_points_reward_events",
+  "user_profile_privacy","user_section_read_state","user_statistics",
+  "user_wallpaper_interest","wallpaper_action_reward_ledger",
+  "wallpaper_points_ledger","wallpaper_ratings","wallpaper_submissions",
+  "wh_challenge_entries","wh_challenge_winners","wh_event_proposals",
+  "wh_event_registrations","wh_event_reminder_log","wh_event_rewards",
+  "wh_event_tickets","wh_event_waitlist","wallpapers","user_settings",
+  "user_profile_sync"
+ ];
+ for(const table of userTables)await byUser(table);
+ return failures;
+}
+app.post("/api/user/delete-account/challenge",async(req,res)=>{
+ try{
+  if(!deleteAccountOriginAllowed(req))return res.status(403).json({success:false,message:"طلب غير مسموح."});
+  const user=await getAuthenticatedUser(req);
+  if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+  if(getStaffRole(user))return res.status(403).json({success:false,message:"حسابات الإدارة لا تُحذف من الإعدادات لحماية الموقع."});
+  if(!await enforceApiRateLimit(req,res,{scope:"delete-account-challenge",ipPerMinute:5,ipPerDay:30,userId:String(user.id),userPerMinute:3,userPerDay:15}))return;
+  if(!deleteAccountSecret())return res.status(503).json({success:false,message:"حذف الحساب غير مهيأ على الخادم."});
+  const challenge=createDeleteAccountChallenge(user.id);
+  return res.json({success:true,...challenge});
+ }catch(error){console.log("DELETE ACCOUNT CHALLENGE ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر تجهيز تأكيد الحذف."});}
+});
+app.delete("/api/user/delete-account",async(req,res)=>{
+ try{
+  if(!deleteAccountOriginAllowed(req))return res.status(403).json({success:false,message:"طلب غير مسموح."});
+  const user=await getAuthenticatedUser(req);
+  if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
+  if(getStaffRole(user))return res.status(403).json({success:false,message:"حسابات الإدارة لا تُحذف من الإعدادات لحماية الموقع."});
+  const userId=String(user.id);
+  if(!await enforceApiRateLimit(req,res,{scope:"delete-account",ipPerMinute:3,ipPerDay:10,userId:userId,userPerMinute:2,userPerDay:5}))return;
+  if(!verifyDeleteAccountChallenge(userId,req.body?.confirmation,req.body?.challenge)){
+   return res.status(400).json({success:false,message:"كلمة التأكيد غير صحيحة أو انتهت صلاحيتها. أعد فتح نافذة الحذف."});
+  }
+  // Prove the auth-admin path works before deleting any data.
+  const {data:authUser,error:authReadError}=await supabase.auth.admin.getUserById(userId);
+  if(authReadError||!authUser?.user){
+   console.log("DELETE ACCOUNT AUTH READ ERROR:",authReadError?.message||authReadError);
+   return res.status(503).json({success:false,message:"تعذر حذف الحساب الآن. لم يُحذف شيء، حاول لاحقًا."});
+  }
+  const failures=await deleteAccountRows(userId);
+  if(failures.length){
+   return res.status(500).json({success:false,message:"تعذر إكمال حذف بعض البيانات. حسابك ما زال موجودًا، حاول من جديد."});
+  }
+  const {error:deleteError}=await supabase.auth.admin.deleteUser(userId);
+  if(deleteError){
+   console.log("DELETE ACCOUNT AUTH DELETE ERROR:",deleteError.message||deleteError);
+   return res.status(500).json({success:false,message:"حُذفت بياناتك لكن تعذر حذف حساب الدخول. حاول من جديد."});
+  }
+  return res.json({success:true,message:"تم حذف حسابك نهائيًا."});
+ }catch(error){console.log("DELETE ACCOUNT ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر حذف الحساب. حاول من جديد."});}
+});
+
 
 // WallpaperHub public read-only MCP knowledge server for ChatGPT.
 registerWallpaperHubMcp(app);
