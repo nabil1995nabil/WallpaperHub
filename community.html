@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261226-community-coordination-1">
+  <link rel="stylesheet" href="community.css?v=20261226-discord-forums-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -301,6 +301,7 @@
             <button class="forum-primary-button" id="createRoomOpen" type="button"><span class="material-icons-round">add</span> إنشاء منتدى</button>
           </div>
         </div>
+        <nav class="forum-category-bar" id="forumCategoryBar" aria-label="تصنيفات المنتديات"></nav>
         <div class="forum-list-heading"><div><h3>المنتديات المتاحة لك</h3><small id="roomListSubtitle">منتدياتك والمنتديات العامة</small></div><button class="forum-refresh" id="refreshRooms" type="button" aria-label="تحديث المنتديات"><span class="material-icons-round">refresh</span></button></div>
         <div class="forum-room-grid" id="roomList" aria-live="polite"><div class="forum-empty-state">جاري تحميل المنتديات...</div></div>
       </section>
@@ -332,6 +333,8 @@
           <form id="roomCreateForm" class="forum-form">
             <label>اسم المنتدى<input id="roomCreateName" type="text" minlength="3" maxlength="48" required placeholder="مثلاً: عشاق خلفيات الطبيعة"></label>
             <label>وصف المنتدى <small>(اختياري)</small><textarea id="roomCreateDescription" rows="3" maxlength="240" placeholder="ما الذي سيناقشه الأعضاء؟"></textarea></label>
+            <div class="forum-field"><span class="forum-field-label">تخصص المنتدى</span><div class="forum-category-picker" id="roomCreateCategories" role="radiogroup" aria-label="تخصص المنتدى"></div></div>
+            <div class="forum-field"><span class="forum-field-label">صورة المنتدى</span><div class="forum-image-picker" id="roomCreateImages"></div><label class="forum-upload-image"><span class="material-icons-round">add_photo_alternate</span> إضافة صورة من جهازك<input id="roomCreateImageFile" type="file" accept="image/*" hidden></label></div>
             <label class="forum-privacy-option"><input id="roomCreatePrivate" type="checkbox" checked><span><b>منتدى خاص</b><small>لا يظهر محتواه إلا للأعضاء، والانضمام يحتاج رمز دعوة.</small></span><span class="material-icons-round">lock</span></label>
             <div class="forum-form-actions"><button type="button" class="forum-secondary-button" data-close-forum-modal="roomCreateModal">إلغاء</button><button type="submit" class="forum-primary-button" id="roomCreateSubmit">إنشاء المنتدى</button></div>
           </form>
@@ -351,6 +354,8 @@
           <form id="roomSettingsForm" class="forum-form">
             <label>اسم المنتدى<input id="roomSettingsName" type="text" minlength="3" maxlength="48" required></label>
             <label>الوصف<textarea id="roomSettingsDescription" rows="2" maxlength="240"></textarea></label>
+            <div class="forum-field"><span class="forum-field-label">تخصص المنتدى</span><div class="forum-category-picker" id="roomSettingsCategories" role="radiogroup" aria-label="تخصص المنتدى"></div></div>
+            <div class="forum-field"><span class="forum-field-label">صورة المنتدى</span><div class="forum-image-picker" id="roomSettingsImages"></div><label class="forum-upload-image"><span class="material-icons-round">add_photo_alternate</span> إضافة صورة من جهازك<input id="roomSettingsImageFile" type="file" accept="image/*" hidden></label></div>
             <label class="forum-privacy-option"><input id="roomSettingsPrivate" type="checkbox"><span><b>منتدى خاص</b><small>إيقاف الخيار يجعله ظاهرًا في قائمة المنتديات العامة.</small></span><span class="material-icons-round">lock</span></label>
             <div class="forum-form-actions"><button type="button" class="forum-secondary-button" id="forumCopyInvite"><span class="material-icons-round">link</span> نسخ رابط الدعوة</button><button type="button" class="forum-secondary-button" id="forumRotateInvite"><span class="material-icons-round">autorenew</span> إنشاء رمز جديد</button><button type="submit" class="forum-primary-button" id="roomSettingsSave">حفظ التغييرات</button></div>
           </form>
@@ -616,7 +621,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261221-redesign-14"></script>
+  <script src="community.js?v=20261226-discord-forums-1"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>

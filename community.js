@@ -2922,6 +2922,85 @@ let activeCommunityRoomMembers = [];
 let roomMessagesChannel = null;
 let roomMembersChannel = null;
 let processingRoomInvite = false;
+const FORUM_CATEGORIES=[
+ ['featured','المميزة','star'],['wallpapers','خلفيات','wallpaper'],['games','ألعاب','sports_esports'],
+ ['animals','حيوانات','pets'],['tech','تقنية','devices'],['anime','أنمي','animation'],
+ ['movies','أفلام ومسلسلات','movie'],['music','موسيقى','music_note'],['sports','رياضة','sports'],
+ ['football','كرة القدم','sports_soccer'],['cars','سيارات','directions_car'],['nature','طبيعة','park'],
+ ['travel','سفر','flight'],['food','طبخ وأكل','restaurant'],['education','تعليم','school'],
+ ['science','علوم','science'],['art','فن وتصميم','palette'],['photography','تصوير','photo_camera'],
+ ['fashion','موضة','checkroom'],['health','صحة ولياقة','fitness_center'],['business','أعمال','business_center'],
+ ['religion','دين','mosque'],['history','تاريخ','history_edu'],['books','كتب','menu_book'],
+ ['comedy','ضحك','sentiment_very_satisfied'],['other','أخرى','category']];
+const forumCategoryLabel=id=>(FORUM_CATEGORIES.find(c=>c[0]===id)||[])[1]||'عام';
+let activeForumCategory='featured';
+let communityRoomStats=new Map();
+let forumPresenceChannel=null;
+let forumOnlineByRoom=new Map();
+let roomCreateCategory='wallpapers',roomCreateImage='assets/profile-covers/cover-01.svg';
+let roomSettingsCategory='wallpapers',roomSettingsImage='';
+function forumDefaultImage(room){
+  const seed=[...String(room?.id||room?.name||'x')].reduce((a,c)=>a+c.charCodeAt(0),0);
+  return `assets/profile-covers/cover-${String(seed%30+1).padStart(2,'0')}.svg`;
+}
+function renderForumCategoryBar(){
+  const bar=$('#forumCategoryBar');if(!bar)return;bar.replaceChildren();
+  FORUM_CATEGORIES.forEach(([id,label])=>{
+    const b=document.createElement('button');b.type='button';b.className='forum-category-tab'+(id===activeForumCategory?' active':'');
+    b.textContent=label;b.setAttribute('aria-pressed',String(id===activeForumCategory));
+    b.addEventListener('click',()=>{activeForumCategory=id;renderForumCategoryBar();renderCommunityRooms();});
+    bar.appendChild(b);
+  });
+}
+function renderForumCategoryPicker(targetId,selected,onPick){
+  const box=document.getElementById(targetId);if(!box)return;box.replaceChildren();
+  FORUM_CATEGORIES.slice(1).forEach(([id,label,icon])=>{
+    const b=document.createElement('button');b.type='button';b.className='forum-category-chip'+(id===selected?' active':'');
+    b.setAttribute('role','radio');b.setAttribute('aria-checked',String(id===selected));
+    b.innerHTML=`<span class="material-icons-round">${icon}</span>${label}`;
+    b.addEventListener('click',()=>onPick(id));box.appendChild(b);
+  });
+}
+function renderForumImagePicker(targetId,selected,onPick){
+  const box=document.getElementById(targetId);if(!box)return;box.replaceChildren();
+  for(let i=1;i<=12;i++){
+    const src=`assets/profile-covers/cover-${String(i).padStart(2,'0')}.svg`;
+    const b=document.createElement('button');b.type='button';b.className='forum-image-choice'+(src===selected?' active':'');
+    b.setAttribute('aria-label',`صورة منتدى ${i}`);
+    const img=document.createElement('img');img.src=src;img.alt='';img.loading='lazy';b.appendChild(img);
+    b.addEventListener('click',()=>onPick(src));box.appendChild(b);
+  }
+  if(selected&&selected.startsWith('data:image/')){
+    const b=document.createElement('button');b.type='button';b.className='forum-image-choice active';
+    const img=document.createElement('img');img.src=selected;img.alt='';b.appendChild(img);box.prepend(b);
+  }
+}
+async function forumImageFileToDataUrl(file){
+  const dataUrl=await prepareImageForChat(file);
+  if(dataUrl.length>450000) throw new Error('الصورة كبيرة؛ اختر صورة أصغر');
+  return dataUrl;
+}
+function ensureForumPresence(){
+  if(forumPresenceChannel||!supabaseClient||!currentUser)return;
+  forumPresenceChannel=supabaseClient.channel('community-forums-presence',{config:{presence:{key:String(currentUser.id)}}});
+  const sync=()=>{
+    const state=forumPresenceChannel.presenceState()||{};const map=new Map();
+    Object.values(state).flat().forEach(p=>{(p.room_ids||[]).forEach(id=>map.set(String(id),(map.get(String(id))||0)+1));});
+    forumOnlineByRoom=map;renderCommunityRooms();
+  };
+  forumPresenceChannel.on('presence',{event:'sync'},sync).subscribe(async status=>{
+    if(status==='SUBSCRIBED') await forumPresenceChannel.track({user_id:String(currentUser.id),room_ids:[...communityRoomMemberships.keys()]});
+  });
+}
+function renderCommunityRooms(){
+  const target=$('#roomList');if(!target)return;
+  const rooms=activeForumCategory==='featured'?communityRoomsCache:communityRoomsCache.filter(r=>(r.category||'other')===activeForumCategory);
+  target.replaceChildren();
+  if(!rooms.length){
+    target.innerHTML='<div class="forum-empty-state forum-empty-large"><span class="material-icons-round">forum</span><b>لا توجد منتديات في هذا التخصص بعد</b><p>كن أول من ينشئ منتدى هنا.</p></div>';
+  }else rooms.forEach(room=>target.appendChild(renderCommunityRoomCard(room)));
+  const count=$('#roomListSubtitle');if(count)count.textContent=`${rooms.length} منتدى في ${forumCategoryLabel(activeForumCategory)}`;
+}
 
 function forumIsOwner(){ return activeCommunityRoomRole === 'owner'; }
 function forumCanManage(){ return ['owner','admin'].includes(activeCommunityRoomRole); }
@@ -2991,23 +3070,27 @@ function clearRoomMessagesRealtime(){
   roomMessagesChannel=null;roomMembersChannel=null;
 }
 function renderCommunityRoomCard(room){
-  const card=document.createElement('article');
-  card.className='forum-room-card';
-  const icon=document.createElement('div');
-  icon.className='forum-room-card-icon';
-  icon.innerHTML=`<span class="material-icons-round">${room.is_private?'lock':'forum'}</span>`;
+  const card=document.createElement('article');card.className='forum-room-card';
+  const thumb=document.createElement('div');thumb.className='forum-room-thumb';
+  const img=document.createElement('img');img.src=room.image_url||forumDefaultImage(room);img.alt='';img.loading='lazy';img.decoding='async';
+  img.addEventListener('error',()=>{img.src=forumDefaultImage(room);},{once:true});
+  thumb.appendChild(img);
   const body=document.createElement('div');body.className='forum-room-card-body';
   const top=document.createElement('div');top.className='forum-room-card-top';
-  const title=document.createElement('h3');title.textContent=room.name||'منتدى بدون اسم';
+  const title=document.createElement('h3');
+  const verified=document.createElement('span');verified.className='material-icons-round forum-verified';verified.textContent='verified';
+  title.append(verified,document.createTextNode(room.name||'منتدى بدون اسم'));
   const privacy=document.createElement('span');privacy.className=`forum-privacy-badge ${room.is_private?'is-private':'is-public'}`;
-  privacy.textContent=room.is_private?'خاص':'عام';top.append(title,privacy);
+  privacy.textContent=room.is_private?'خاص':forumCategoryLabel(room.category||'other');
+  top.append(title,privacy);
   const description=document.createElement('p');description.textContent=room.description||'لا يوجد وصف لهذا المنتدى بعد.';
-  const meta=document.createElement('div');meta.className='forum-room-meta';
+  const stats=document.createElement('div');stats.className='forum-room-stats';
+  const online=forumOnlineByRoom.get(String(room.id))||0;
+  const members=communityRoomStats.get(String(room.id))||0;
+  stats.innerHTML=`<span><i class="forum-online-dot"></i>${online} متصل</span><span><i class="forum-member-dot"></i>${members} عضو</span>`;
   const mine=String(room.owner_id)===String(currentUser?.id||'');
   const membership=communityRoomMemberships.get(String(room.id));
-  const owner=document.createElement('span');owner.textContent=mine?'أنت المالك':(membership?forumRoleLabel(membership.role):'مساحة من المجتمع');
-  const date=document.createElement('span');date.textContent=forumDate(room.created_at);
-  meta.append(owner,date);body.append(top,description,meta);
+  if(mine||membership){const role=document.createElement('span');role.textContent=mine?'أنت المالك':forumRoleLabel(membership.role);stats.appendChild(role);}
   const action=document.createElement('div');action.className='forum-room-card-action';
   const button=document.createElement('button');button.type='button';
   if(membership?.status==='active'){
@@ -3016,16 +3099,16 @@ function renderCommunityRoomCard(room){
   }else{
     button.className='forum-secondary-button';button.disabled=Boolean(room.is_private);
     button.textContent=room.is_private?'خاص بالدعوة':'انضمام';
-    if(!room.is_private) button.addEventListener('click',()=>joinPublicCommunityRoom(room.id));
+    if(!room.is_private)button.addEventListener('click',()=>joinPublicCommunityRoom(room.id));
   }
-  action.appendChild(button);card.append(icon,body,action);return card;
+  action.appendChild(button);body.append(top,description,stats,action);card.append(thumb,body);return card;
 }
 async function loadCommunityRooms(){
   const target=$('#roomList');if(!target || !supabaseClient) return;
   target.innerHTML='<div class="forum-empty-state">جاري تحميل المنتديات...</div>';
   try{
     const {data:rooms,error:roomError}=await supabaseClient.from('community_rooms')
-      .select('id,name,description,is_private,owner_id,created_at,updated_at')
+      .select('id,name,description,is_private,owner_id,created_at,updated_at,category,image_url')
       .order('updated_at',{ascending:false}).limit(100);
     if(roomError) throw roomError;
     let memberships=[];
@@ -3037,13 +3120,12 @@ async function loadCommunityRooms(){
     }
     communityRoomsCache=Array.isArray(rooms)?rooms:[];
     communityRoomMemberships=new Map(memberships.map(row=>[String(row.room_id),row]));
-    target.replaceChildren();
-    if(!communityRoomsCache.length){
-      target.innerHTML='<div class="forum-empty-state forum-empty-large"><span class="material-icons-round">forum</span><b>لا توجد منتديات بعد</b><p>ابدأ بإنشاء منتداك الخاص أو اطلب رمز دعوة من أحد الأعضاء.</p></div>';
-      return;
-    }
-    communityRoomsCache.forEach(room=>target.appendChild(renderCommunityRoomCard(room)));
-    const count=$('#roomListSubtitle');if(count) count.textContent=`${communityRoomsCache.length} منتدى متاح لك`;
+    try{
+      const stats=await forumRpc('get_community_room_stats',{});
+      communityRoomStats=new Map((stats||[]).map(r=>[String(r.room_id),Number(r.member_count)||0]));
+    }catch(_e){communityRoomStats=new Map();}
+    renderForumCategoryBar();renderCommunityRooms();ensureForumPresence();
+    if(forumPresenceChannel&&currentUser)forumPresenceChannel.track({user_id:String(currentUser.id),room_ids:[...communityRoomMemberships.keys()]}).catch(()=>{});
   }catch(error){
     target.replaceChildren();
     const note=document.createElement('div');note.className='forum-empty-state forum-error-state';
@@ -3069,7 +3151,7 @@ async function openCommunityRoom(roomId){
   clearRoomMessagesRealtime();
   try{
     const {data:room,error}=await supabaseClient.from('community_rooms')
-      .select('id,name,description,is_private,owner_id,created_at').eq('id',roomId).single();
+      .select('id,name,description,is_private,owner_id,created_at,category,image_url').eq('id',roomId).single();
     if(error) throw error;
     activeCommunityRoom=room;
     activeCommunityRoomRole=membership.role||'member';
@@ -3237,6 +3319,11 @@ async function openCommunityRoomSettings(){
   $('#roomSettingsName').value=activeCommunityRoom.name||'';
   $('#roomSettingsDescription').value=activeCommunityRoom.description||'';
   $('#roomSettingsPrivate').checked=Boolean(activeCommunityRoom.is_private);
+  roomSettingsCategory=activeCommunityRoom.category||'other';
+  roomSettingsImage=activeCommunityRoom.image_url||forumDefaultImage(activeCommunityRoom);
+  const drawSettings=()=>{renderForumCategoryPicker('roomSettingsCategories',roomSettingsCategory,id=>{roomSettingsCategory=id;drawSettings();});
+    renderForumImagePicker('roomSettingsImages',roomSettingsImage,src=>{roomSettingsImage=src;drawSettings();});};
+  drawSettings();
   const owner=forumIsOwner();
   ['roomSettingsName','roomSettingsDescription','roomSettingsPrivate'].forEach(id=>{const field=$(`#${id}`);if(field)field.disabled=!owner;});
   $('#roomSettingsSave').classList.toggle('hidden',!owner);
@@ -3279,7 +3366,12 @@ async function closeCommunityRoomView(){
 
 $('#createRoomOpen')?.addEventListener('click',()=>{
   if(!forumAuthRequired()) return;
-  $('#roomCreateForm').reset();$('#roomCreatePrivate').checked=true;forumModalOpen('roomCreateModal');$('#roomCreateName').focus();
+  $('#roomCreateForm').reset();$('#roomCreatePrivate').checked=true;
+  roomCreateCategory=activeForumCategory==='featured'?'wallpapers':activeForumCategory;
+  roomCreateImage='assets/profile-covers/cover-01.svg';
+  const drawCreate=()=>{renderForumCategoryPicker('roomCreateCategories',roomCreateCategory,id=>{roomCreateCategory=id;drawCreate();});
+    renderForumImagePicker('roomCreateImages',roomCreateImage,src=>{roomCreateImage=src;drawCreate();});};
+  drawCreate();forumModalOpen('roomCreateModal');$('#roomCreateName').focus();
 });
 $('#joinRoomOpen')?.addEventListener('click',()=>{
   if(!forumAuthRequired()) return;
@@ -3288,6 +3380,20 @@ $('#joinRoomOpen')?.addEventListener('click',()=>{
 $$('[data-close-forum-modal]').forEach(button=>button.addEventListener('click',()=>forumModalClose(button.dataset.closeForumModal)));
 $$('.forum-modal').forEach(modal=>modal.addEventListener('click',event=>{if(event.target===modal)forumModalClose(modal.id);}));
 $('#refreshRooms')?.addEventListener('click',loadCommunityRooms);
+$('#roomCreateImageFile')?.addEventListener('change',async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  try{roomCreateImage=await forumImageFileToDataUrl(file);
+    renderForumImagePicker('roomCreateImages',roomCreateImage,src=>{roomCreateImage=src;});
+    showToast('تم اختيار صورة المنتدى');}
+  catch(error){showToast(error.message||'تعذر قراءة الصورة');}
+});
+$('#roomSettingsImageFile')?.addEventListener('change',async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  try{roomSettingsImage=await forumImageFileToDataUrl(file);
+    renderForumImagePicker('roomSettingsImages',roomSettingsImage,src=>{roomSettingsImage=src;});
+    showToast('تم اختيار صورة المنتدى');}
+  catch(error){showToast(error.message||'تعذر قراءة الصورة');}
+});
 $('#backToRooms')?.addEventListener('click',closeCommunityRoomView);
 $('#forumSettingsOpen')?.addEventListener('click',openCommunityRoomSettings);
 $('#forumLeaveRoom')?.addEventListener('click',async()=>{
@@ -3303,7 +3409,8 @@ $('#roomCreateForm')?.addEventListener('submit',async event=>{
     const result=await forumRpc('create_community_room',{
       p_name:$('#roomCreateName').value.trim(),
       p_description:$('#roomCreateDescription').value.trim(),
-      p_is_private:$('#roomCreatePrivate').checked
+      p_is_private:$('#roomCreatePrivate').checked,
+      p_category:roomCreateCategory,p_image_url:roomCreateImage
     });
     forumModalClose('roomCreateModal');await loadCommunityRooms();
     if(result?.invite_code) await forumCopyText(forumInviteUrl(result.invite_code));
@@ -3327,7 +3434,8 @@ $('#roomSettingsForm')?.addEventListener('submit',async event=>{
   try{
     const room=await forumRpc('update_community_room',{
       p_room_id:activeCommunityRoom.id,p_name:$('#roomSettingsName').value.trim(),
-      p_description:$('#roomSettingsDescription').value.trim(),p_is_private:$('#roomSettingsPrivate').checked
+      p_description:$('#roomSettingsDescription').value.trim(),p_is_private:$('#roomSettingsPrivate').checked,
+      p_category:roomSettingsCategory,p_image_url:roomSettingsImage
     });
     activeCommunityRoom={...activeCommunityRoom,...room};
     $('#forumRoomName').textContent=activeCommunityRoom.name;
