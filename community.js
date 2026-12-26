@@ -3345,7 +3345,7 @@ async function loadCommunityRoomMessages(){
 }
 function renderCommunityRoomMessage(message){
   const mine=String(message.user_id)===String(currentUser?.id||'');
-  const row=document.createElement('article');row.className=`forum-message ${mine?'is-mine':''}`;row.dataset.id=String(message.id);if(message.client_message_id)row.dataset.clientId=String(message.client_message_id);
+  const row=document.createElement('article');row.className=`forum-message ${mine?'is-own':''}`;row.dataset.id=String(message.id);if(message.client_message_id)row.dataset.clientId=String(message.client_message_id);
   const avatar=document.createElement('div');avatar.className='forum-message-avatar';
   const avatarUrl=safeAvatarUrl(message.sender_avatar);
   if(avatarUrl){const img=document.createElement('img');img.src=avatarUrl;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';avatar.appendChild(img);}
@@ -3376,9 +3376,16 @@ function renderCommunityRoomMessage(message){
   }
   const canDelete=mine||['owner','admin','moderator'].includes(activeCommunityRoomRole);
   if(canDelete&&!message.sending){
-    const actions=document.createElement('div');actions.className='forum-message-actions';
-    const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';remove.addEventListener('click',()=>deleteCommunityRoomMessage(message.id,row));
-    actions.appendChild(remove);content.appendChild(actions);
+    const popup=document.createElement('div');popup.className='forum-message-delete-popup hidden';
+    const remove=document.createElement('button');remove.type='button';remove.textContent='حذف';
+    remove.addEventListener('click',event=>{event.stopPropagation();popup.classList.add('hidden');deleteCommunityRoomMessage(message.id,row);});
+    popup.appendChild(remove);bubble.appendChild(popup);
+    let pressTimer=null;
+    const showPopup=()=>{document.querySelectorAll('.forum-message-delete-popup:not(.hidden)').forEach(p=>p.classList.add('hidden'));popup.classList.remove('hidden');};
+    const cancelPress=()=>{if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}};
+    bubble.addEventListener('pointerdown',event=>{if(event.button!==undefined&&event.button!==0)return;cancelPress();pressTimer=setTimeout(showPopup,500);});
+    ['pointerup','pointerleave','pointercancel'].forEach(name=>bubble.addEventListener(name,cancelPress));
+    bubble.addEventListener('contextmenu',event=>{event.preventDefault();showPopup();});
   }
   row.append(avatar,content);return row;
 }
@@ -3560,6 +3567,9 @@ $('#forumMembersOpen')?.addEventListener('click',async()=>{
   renderForumPresenceList();
 });
 $('#forumBackButton')?.addEventListener('click',async()=>{await closeCommunityRoomView();});
+document.addEventListener('pointerdown',event=>{if(!event.target.closest('.forum-message-bubble'))document.querySelectorAll('.forum-message-delete-popup:not(.hidden)').forEach(p=>p.classList.add('hidden'));});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.forum-message-delete-popup:not(.hidden)').forEach(p=>p.classList.add('hidden'));});
+$('#forumFeed')?.addEventListener('scroll',()=>document.querySelectorAll('.forum-message-delete-popup:not(.hidden)').forEach(p=>p.classList.add('hidden')),{passive:true});
 $('#forumLeaveRoom')?.addEventListener('click',async()=>{
   if(!activeCommunityRoom || forumIsOwner()) return;
   if(!window.confirm('هل تريد مغادرة هذا المنتدى؟')) return;

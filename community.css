@@ -1478,3 +1478,19 @@ body.general-room-open .voice-workspace{flex:1 1 auto;min-height:0;overflow-y:au
 /* profile button deleted: no empty placeholder, tools take its place */
 body.general-room-open .top-actions{display:none}
 body.general-room-open .chat-tools{margin-inline-start:auto}
+
+/* forum message polish 2026-12-26: own left, long-press delete, back, composer */
+body.forum-chat-open #forumBackButton{display:grid!important;order:-1;flex:0 0 34px;width:34px;height:34px}
+.forum-message{align-self:flex-start}
+.forum-message.is-own{align-self:flex-end;flex-direction:row-reverse}
+.forum-message.is-own .forum-message-content{align-items:flex-start}
+.forum-message-bubble{position:relative;-webkit-touch-callout:none;user-select:none}
+.forum-message-delete-popup{position:absolute;bottom:calc(100% + 6px);inset-inline-start:8px;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.14);padding:2px}
+.forum-message-delete-popup button{display:block;padding:5px 14px;font-size:12px;font-weight:600;color:#d92d20;border-radius:7px;background:transparent}
+.forum-message-delete-popup button:active{background:var(--surface-2)}
+.forum-composer{padding:8px 0 calc(10px + env(safe-area-inset-bottom));border-top:0}
+.forum-composer-box{position:relative;display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;min-height:48px}
+.forum-composer-box:focus-within{border-color:var(--brand)}
+.forum-composer-box textarea{flex:1;min-width:0;height:48px;min-height:48px;max-height:48px;padding:13px 14px;padding-inline-end:52px;border:0;background:transparent;border-radius:16px;line-height:1.45;font-size:14px;resize:none;outline:none}
+.forum-send-icon{position:absolute;inset-inline-end:6px;top:50%;bottom:auto;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+.forum-send-icon:active{transform:translateY(-50%) scale(.94)}
