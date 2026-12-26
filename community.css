@@ -1459,3 +1459,22 @@ body.forum-chat-open .chat-title{gap:8px}
 .forum-composer-box textarea{flex:1;min-width:0;height:46px;min-height:46px;padding:12px 14px;padding-inline-end:50px;line-height:1.45}
 .forum-send-icon{inset-inline-end:5px;bottom:auto;top:50%;transform:translateY(-50%);width:36px;height:36px;flex:none}
 .forum-send-icon:active{transform:translateY(-50%) scale(.94)}
+
+/* general chat bottom gap fix + profile button removed 2026-12-26
+   Root cause: chat height was calc(100dvh - 95px), a fixed guess for
+   topbar+tabs, while body/page-shell kept min-height:100vh and .main
+   kept mobile padding-bottom. Any mismatch (Mi browser dvh, font size,
+   bar height) left empty space under the composer. Flex column with
+   min-height:0 fills exactly the remaining space, no fixed subtraction. */
+body.general-room-open{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+body.general-room-open .page-shell{height:100%;min-height:0}
+body.general-room-open .main{display:flex;flex-direction:column;height:100%;min-height:0;padding-bottom:0!important}
+body.general-room-open .topbar,body.general-room-open .room-tabs{flex:0 0 auto}
+body.general-room-open .content-layout{flex:1 1 auto;min-height:0;height:auto!important;padding-top:0}
+body.general-room-open #generalPanel{height:100%;min-height:0;margin-top:0}
+body.general-room-open #generalPanel .feed{flex:1 1 auto;height:auto;min-height:0!important}
+body.general-room-open #generalPanel .composer{flex:0 0 auto;margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+body.general-room-open .voice-workspace{flex:1 1 auto;min-height:0;overflow-y:auto}
+/* profile button deleted: no empty placeholder, tools take its place */
+body.general-room-open .top-actions{display:none}
+body.general-room-open .chat-tools{margin-inline-start:auto}

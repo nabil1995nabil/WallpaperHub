@@ -1692,7 +1692,6 @@ function updateProfileCard(){
     }
   };
   setAvatar($('#profileAvatar'));
-  setAvatar($('#profileButton .avatar-fallback'));
 }
 
 function updateMessageCount(){
@@ -3295,7 +3294,6 @@ function setForumChatTopbar(roomName){
   document.body.classList.toggle('forum-chat-open',inForum);
   const title=$('#sectionTitle'); if(title) title.textContent=inForum?roomName:'منتدياتي';
   $('.room-status-icon')?.classList.toggle('hidden',inForum);
-  $('#profileButton')?.classList.toggle('hidden',inForum);
   $('#sectionSubtitle')?.classList.toggle('hidden',inForum);
   $('#forumTopActions')?.classList.toggle('hidden',!inForum);
   $('#forumBackButton')?.classList.toggle('hidden',!inForum);
@@ -3713,7 +3711,6 @@ function showTab(tab){
   document.body.classList.remove('forum-chat-open');
   document.body.classList.toggle('general-room-open',tab==='general');
   $('.room-status-icon')?.classList.remove('hidden');
-  $('#profileButton')?.classList.toggle('hidden',tab==='general');
   $('#forumTopActions')?.classList.add('hidden');
   $('#sectionSubtitle')?.classList.toggle('hidden',tab !== 'general');
   $('#pinChatTool')?.classList.toggle('hidden',tab !== 'general');
@@ -5042,9 +5039,6 @@ $('#fileInput').addEventListener('change', async event => {
 $('#removeAttachment').addEventListener('click',clearPendingImage);
 
 
-$('#profileButton').addEventListener('click',() => {
-  window.location.href = currentUser ? '/profile' : '/login';
-});
 
 
 (async function(){
