@@ -3117,6 +3117,11 @@ function renderCommunityRoomCard(room){
   dots.addEventListener('click',event=>{event.stopPropagation();
     document.querySelectorAll('.forum-card-menu').forEach(m=>{if(m!==menu)m.classList.add('hidden');});
     menu.classList.toggle('hidden');});
+  card.addEventListener('click',()=>{
+    if(membership?.status==='active')openCommunityRoom(room.id);
+    else if(!room.is_private)joinPublicCommunityRoom(room.id);
+    else showToast('هذا المنتدى خاص بالدعوة');
+  });
   card.append(thumb,body,dots,menu);return card;
 }
 async function loadCommunityRooms(){
