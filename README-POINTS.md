@@ -24,6 +24,25 @@ Vercel does not run SQL migrations automatically. The server code remains backwa
 
 The supplied AdSense display slot is placed in the homepage wallpaper feed as a regular advertisement. It is not connected to rewards.
 
-The reward center displays the planned **0.50 point** Rewarded Ad option as unavailable until a genuine Google Ad Manager Rewarded web ad unit is configured. Do not grant points from normal AdSense ad impressions or clicks.
+The reward center (`points-earn.html`) offers **0.50 points** per completed
+Rewarded ad, up to 10 per UTC day with a 60-second cooldown. Points are
+granted only by the server after a signed AdMob server-side verification
+(SSV) callback; a client-side "ad finished" claim never grants points, and
+normal AdSense impressions/clicks never grant points.
+
+To enable it:
+
+1. Run `supabase/migrations/20261224_rewarded_ad_points.sql` once in the
+   Supabase SQL Editor.
+2. Create a **Rewarded** ad unit in AdMob for `com.wallpaperhub.app`.
+3. In that unit's server-side verification settings, set the callback URL to
+   `https://wallpaperhub-morocco.vercel.app/api/rewards/admob-ssv`.
+4. Set the Vercel environment variable `ADMOB_REWARDED_AD_UNIT_ID` to the
+   rewarded unit ID (optionally also `REWARDED_AD_SESSION_SECRET`).
+5. Ship an APK whose bridge implements
+   `WallpaperHubAndroid.showRewardedAd(customData, userId)`: load the
+   Rewarded ad, set `ServerSideVerificationOptions(userId, customData)`,
+   show it, and call `window.__whRewardedAdResult("earned"|"dismissed"|"failed")`.
+   Until that APK ships, the page explains the ad runs inside the updated app.
 
 Reward events are stored in `public.user_points_reward_events`; active-time state is stored in `public.user_active_reward_state`. The authenticated user ID is obtained by the server from the Supabase session, never from the browser request body.

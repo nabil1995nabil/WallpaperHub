@@ -9116,6 +9116,211 @@ app.post("/api/rewards/activity-heartbeat", async(req,res)=>{
 });
 
 // ======================================
+// Rewarded ads: 0.50 points, granted ONLY after a signed AdMob
+// server-side verification (SSV) callback. A client-side "ad finished"
+// claim never grants points. Flow:
+//  1) Signed-in user requests a short-lived signed session token.
+//  2) Android bridge shows the Rewarded ad with
+//     ServerSideVerificationOptions(userId, customData=sessionToken).
+//  3) Google calls GET /api/rewards/admob-ssv with an ECDSA signature.
+//  4) Server verifies signature + ad unit + session + user, then the
+//     database RPC grants once per transaction, with daily cap/cooldown.
+// Setup: create a Rewarded unit in AdMob, set ADMOB_REWARDED_AD_UNIT_ID,
+// point its SSV callback URL to /api/rewards/admob-ssv, and run
+// supabase/migrations/20261224_rewarded_ad_points.sql once.
+// ======================================
+const REWARDED_AD_POINTS = Math.min(5, Math.max(0.01, Number(process.env.REWARDED_AD_POINTS || 0.5) || 0.5));
+const REWARDED_AD_DAILY_CAP = Math.min(100, Math.max(1, Math.floor(Number(process.env.REWARDED_AD_DAILY_CAP || 10) || 10)));
+const REWARDED_AD_COOLDOWN_SECONDS = Math.min(3600, Math.max(0, Math.floor(Number(process.env.REWARDED_AD_COOLDOWN_SECONDS ?? 60) || 0)));
+const ADMOB_REWARDED_AD_UNIT_ID = String(process.env.ADMOB_REWARDED_AD_UNIT_ID || "").trim();
+let admobVerifierKeysCache = {fetchedAt:0, keys:new Map()};
+
+function rewardedSessionSecret(){
+    return String(process.env.REWARDED_AD_SESSION_SECRET || process.env.SITE_OWNER_SESSION_SECRET || SUPABASE_SERVER_KEY || "");
+}
+function rewardedB64Url(buffer){
+    return Buffer.from(buffer).toString("base64").replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function createRewardedSessionToken(userId){
+    const nonce = crypto.randomBytes(18).toString("hex");
+    const exp = Math.floor(Date.now()/1000) + 15*60;
+    const payload = ["v1", String(userId), nonce, String(exp)].join(".");
+    const sig = rewardedB64Url(crypto.createHmac("sha256", rewardedSessionSecret()).update(payload).digest());
+    return {token: payload + "." + sig, nonce, exp};
+}
+function verifyRewardedSessionToken(token){
+    const parts = String(token || "").trim().split(".");
+    if(parts.length !== 5 || parts[0] !== "v1") return null;
+    const payload = parts.slice(0,4).join(".");
+    const expected = rewardedB64Url(crypto.createHmac("sha256", rewardedSessionSecret()).update(payload).digest());
+    const given = Buffer.from(parts[4]);
+    const wanted = Buffer.from(expected);
+    if(given.length !== wanted.length || !crypto.timingSafeEqual(given, wanted)) return null;
+    const exp = Number(parts[3]);
+    if(!Number.isSafeInteger(exp) || exp < Math.floor(Date.now()/1000)) return null;
+    if(!/^[0-9a-f-]{36}$/i.test(parts[1]) || !/^[0-9a-f]{36}$/i.test(parts[2])) return null;
+    return {userId:parts[1], nonce:parts[2], exp};
+}
+async function rewardedTodayState(userId){
+    const dayStart = new Date(); dayStart.setUTCHours(0,0,0,0);
+    const {data,error} = await supabase.from("user_points_reward_events")
+        .select("points,created_at")
+        .eq("user_id", String(userId)).eq("reward_type","rewarded_ad")
+        .gte("created_at", dayStart.toISOString())
+        .order("created_at",{ascending:false}).limit(REWARDED_AD_DAILY_CAP + 5);
+    if(error){
+        if(["PGRST205","42P01"].includes(String(error.code || ""))) return {setupPending:true,todayCount:0,cooldownSeconds:0};
+        throw error;
+    }
+    const rows = data || [];
+    let cooldownSeconds = 0;
+    if(rows.length && REWARDED_AD_COOLDOWN_SECONDS > 0){
+        const elapsed = Math.floor((Date.now() - new Date(rows[0].created_at).getTime())/1000);
+        cooldownSeconds = Math.max(0, REWARDED_AD_COOLDOWN_SECONDS - elapsed);
+    }
+    return {setupPending:false,todayCount:rows.length,cooldownSeconds};
+}
+
+app.get("/api/rewards/rewarded/status", async(req,res)=>{
+    try{
+        const user = await getAuthenticatedUser(req);
+        if(!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        const [state, balance] = await Promise.all([
+            rewardedTodayState(user.id),
+            getWallpaperPoints(user.id).catch(()=>null)
+        ]);
+        res.set("Cache-Control","no-store");
+        return res.json({
+            success:true,
+            configured:Boolean(ADMOB_REWARDED_AD_UNIT_ID) && !state.setupPending,
+            setupPending:Boolean(state.setupPending),
+            pointsPerAd:REWARDED_AD_POINTS,
+            dailyCap:REWARDED_AD_DAILY_CAP,
+            todayCount:state.todayCount,
+            dailyLimitReached:state.todayCount >= REWARDED_AD_DAILY_CAP,
+            cooldownSeconds:state.cooldownSeconds,
+            balance:balance ? balance.points : null
+        });
+    }catch(error){
+        console.error("REWARDED STATUS ERROR:",error?.message || error);
+        return res.status(500).json({success:false,message:"تعذر تحميل حالة المكافآت"});
+    }
+});
+
+app.post("/api/rewards/rewarded/session", async(req,res)=>{
+    try{
+        const user = await getAuthenticatedUser(req);
+        if(!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        if(!ADMOB_REWARDED_AD_UNIT_ID){
+            return res.status(503).json({success:false,message:"وحدة الإعلان المكافئ لم تُربط بعد من الإدارة."});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"rewarded-ad-session",ipPerMinute:10,ipPerDay:200,
+            userId:user.id,userPerMinute:4,userPerDay:60
+        })) return;
+        const state = await rewardedTodayState(user.id);
+        if(state.setupPending) return res.status(503).json({success:false,message:"نظام مكافآت الإعلانات قيد التجهيز في قاعدة البيانات."});
+        if(state.todayCount >= REWARDED_AD_DAILY_CAP){
+            return res.status(429).json({success:false,message:"وصلت إلى حد إعلانات المكافآت اليوم."});
+        }
+        if(state.cooldownSeconds > 0){
+            return res.status(429).json({success:false,message:"انتظر " + state.cooldownSeconds + " ثانية قبل الإعلان التالي."});
+        }
+        const session = createRewardedSessionToken(user.id);
+        res.set("Cache-Control","no-store");
+        return res.json({success:true,sessionToken:session.token,userId:String(user.id),expiresAt:session.exp*1000,pointsPerAd:REWARDED_AD_POINTS});
+    }catch(error){
+        console.error("REWARDED SESSION ERROR:",error?.message || error);
+        return res.status(500).json({success:false,message:"تعذر بدء الإعلان المكافئ"});
+    }
+});
+
+app.get("/api/rewards/rewarded/session-status", async(req,res)=>{
+    try{
+        const user = await getAuthenticatedUser(req);
+        if(!user) return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+        const session = verifyRewardedSessionToken(req.query.session);
+        if(!session || session.userId !== String(user.id)){
+            return res.status(400).json({success:false,message:"جلسة مكافأة غير صالحة"});
+        }
+        const {data,error} = await supabase.from("user_points_reward_events")
+            .select("points,created_at")
+            .eq("user_id",String(user.id)).eq("reward_type","rewarded_ad")
+            .eq("reference_id",session.nonce).maybeSingle();
+        if(error && !["PGRST205","42P01"].includes(String(error.code || ""))) throw error;
+        res.set("Cache-Control","no-store");
+        return res.json({success:true,granted:Boolean(data),points:data ? Number(data.points || 0) : 0});
+    }catch(error){
+        console.error("REWARDED SESSION STATUS ERROR:",error?.message || error);
+        return res.status(500).json({success:false,message:"تعذر التحقق من المكافأة"});
+    }
+});
+
+async function admobVerifierKey(keyId){
+    if(Date.now() - admobVerifierKeysCache.fetchedAt > 12*60*60*1000 || !admobVerifierKeysCache.keys.size){
+        const response = await fetch("https://www.gstatic.com/admob/reward/verifier-keys.json",{timeout:10000});
+        if(!response.ok) throw new Error("AdMob verifier keys unavailable");
+        const body = await response.json();
+        const keys = new Map();
+        for(const entry of (body.keys || [])){
+            if(entry && entry.keyId != null && entry.pem) keys.set(String(entry.keyId), String(entry.pem));
+        }
+        admobVerifierKeysCache = {fetchedAt:Date.now(), keys};
+    }
+    return admobVerifierKeysCache.keys.get(String(keyId)) || null;
+}
+
+app.get("/api/rewards/admob-ssv", async(req,res)=>{
+    try{
+        if(!ADMOB_REWARDED_AD_UNIT_ID) return res.status(503).send("not configured");
+        const rawQuery = String(req.originalUrl || "").split("?")[1] || "";
+        const signatureIndex = rawQuery.indexOf("&signature=");
+        if(signatureIndex < 0) return res.status(400).send("missing signature");
+        const signedContent = rawQuery.slice(0, signatureIndex);
+        const params = new URLSearchParams(rawQuery);
+        const keyId = params.get("key_id");
+        const signature = params.get("signature");
+        if(!keyId || !signature) return res.status(400).send("missing key");
+        const pem = await admobVerifierKey(keyId);
+        if(!pem) return res.status(400).send("unknown key");
+        const signatureBytes = Buffer.from(String(signature).replace(/-/g,"+").replace(/_/g,"/"), "base64");
+        const verified = crypto.verify("sha256", Buffer.from(signedContent), {key:pem, dsaEncoding:"der"}, signatureBytes);
+        if(!verified) return res.status(400).send("bad signature");
+
+        // A valid Google signature alone is not enough: it must be OUR unit,
+        // OUR signed session, and the same user the session was issued to.
+        const adUnit = String(params.get("ad_unit") || "");
+        const expectedUnit = ADMOB_REWARDED_AD_UNIT_ID.split("/").pop();
+        if(adUnit !== ADMOB_REWARDED_AD_UNIT_ID && adUnit.split("/").pop() !== expectedUnit){
+            return res.status(400).send("wrong ad unit");
+        }
+        const session = verifyRewardedSessionToken(params.get("custom_data"));
+        if(!session) return res.status(400).send("bad session");
+        if(String(params.get("user_id") || "") !== session.userId) return res.status(400).send("user mismatch");
+        const transactionId = String(params.get("transaction_id") || "").trim();
+        if(!transactionId || transactionId.length > 200) return res.status(400).send("missing transaction");
+
+        const {data,error} = await supabase.rpc("award_wallpaperhub_rewarded_ad",{
+            p_user_id:session.userId,
+            p_transaction_id:transactionId,
+            p_session_nonce:session.nonce,
+            p_points:REWARDED_AD_POINTS,
+            p_daily_cap:REWARDED_AD_DAILY_CAP,
+            p_cooldown_seconds:REWARDED_AD_COOLDOWN_SECONDS
+        });
+        if(error) throw error;
+        const row = Array.isArray(data) ? data[0] : data;
+        if(!row || row.success !== true) return res.status(500).send("grant failed");
+        // 200 also for duplicates/cap/cooldown so Google stops retrying a
+        // callback that can never grant more points.
+        return res.status(200).send("ok");
+    }catch(error){
+        console.error("ADMOB SSV ERROR:",error?.message || error);
+        return res.status(500).send("error");
+    }
+});
+
+// ======================================
 // Wallpaper Downloads
 // ======================================
 // يسجل التحميل للخلفية ويضيفه إلى حساب المستخدم بدون لمس نظام المحفوظات أو الإعجابات.
