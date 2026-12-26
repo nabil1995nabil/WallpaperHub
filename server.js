@@ -1528,8 +1528,22 @@ async function deleteAccountRows(userId){
  if(wallpapersReadError){failures.push("wallpapers.read");console.log("DELETE ACCOUNT WALLPAPERS READ ERROR:",wallpapersReadError.message||wallpapersReadError);}
  const ownedWallpaperIds=(ownedWallpapers||[]).map(row=>row.id).filter(id=>id!==null&&id!==undefined);
  for(let i=0;i<ownedWallpaperIds.length;i+=200){
+  const chunk=ownedWallpaperIds.slice(i,i+200);
+  // RESTRICT foreign key: ledger rows must go before the wallpapers.
   await run("wallpaper_points_ledger.wallpaper_id",
-   supabase.from("wallpaper_points_ledger").delete().in("wallpaper_id",ownedWallpaperIds.slice(i,i+200)));
+   supabase.from("wallpaper_points_ledger").delete().in("wallpaper_id",chunk));
+  // No foreign key on these, so other users' rows on this user's
+  // wallpapers would otherwise be left orphaned after the delete.
+  await run("comments.wallpaperId",
+   supabase.from("comments").delete().in("wallpaperId",chunk));
+  await run("likes.wallpaper_id",
+   supabase.from("likes").delete().in("wallpaper_id",chunk));
+  await run("mentions.wallpaper_id",
+   supabase.from("mentions").delete().in("wallpaper_id",chunk));
+  await run("notifications.wallpaper_id",
+   supabase.from("notifications").delete().in("wallpaper_id",chunk));
+  await run("wallpaper_action_reward_ledger.wallpaper_id",
+   supabase.from("wallpaper_action_reward_ledger").delete().in("wallpaper_id",chunk));
  }
 
  const userTables=[
@@ -1557,7 +1571,7 @@ app.post("/api/user/delete-account/challenge",async(req,res)=>{
   if(!deleteAccountOriginAllowed(req))return res.status(403).json({success:false,message:"طلب غير مسموح."});
   const user=await getAuthenticatedUser(req);
   if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
-  if(getStaffRole(user))return res.status(403).json({success:false,message:"حسابات الإدارة لا تُحذف من الإعدادات لحماية الموقع."});
+  if(getStaffRole(user))return res.status(403).json({success:false,code:"staff_protected",message:"حسابات الإدارة لا تُحذف من الإعدادات لحماية الموقع."});
   if(!await enforceApiRateLimit(req,res,{scope:"delete-account-challenge",ipPerMinute:5,ipPerDay:30,userId:String(user.id),userPerMinute:3,userPerDay:15}))return;
   if(!deleteAccountSecret())return res.status(503).json({success:false,message:"حذف الحساب غير مهيأ على الخادم."});
   const challenge=createDeleteAccountChallenge(user.id);
@@ -1569,7 +1583,7 @@ app.delete("/api/user/delete-account",async(req,res)=>{
   if(!deleteAccountOriginAllowed(req))return res.status(403).json({success:false,message:"طلب غير مسموح."});
   const user=await getAuthenticatedUser(req);
   if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً."});
-  if(getStaffRole(user))return res.status(403).json({success:false,message:"حسابات الإدارة لا تُحذف من الإعدادات لحماية الموقع."});
+  if(getStaffRole(user))return res.status(403).json({success:false,code:"staff_protected",message:"حسابات الإدارة لا تُحذف من الإعدادات لحماية الموقع."});
   const userId=String(user.id);
   if(!await enforceApiRateLimit(req,res,{scope:"delete-account",ipPerMinute:3,ipPerDay:10,userId:userId,userPerMinute:2,userPerDay:5}))return;
   if(!verifyDeleteAccountChallenge(userId,req.body?.confirmation,req.body?.challenge)){

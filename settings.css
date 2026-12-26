@@ -197,3 +197,6 @@ html.dark .delete-account-modal,body.dark .delete-account-modal{background:#1714
 html.dark .delete-account-icon,body.dark .delete-account-icon,
 html.dark .delete-account-word,body.dark .delete-account-word{background:#2c1620}
 @media(min-width:640px){.delete-account-backdrop{align-items:center}}
+
+.delete-account-word.delete-account-protected{font-size:13px;font-weight:600;line-height:1.9;letter-spacing:0;padding:14px}
+.delete-account-label[hidden],.delete-account-input[hidden],.delete-account-submit[hidden]{display:none!important}
