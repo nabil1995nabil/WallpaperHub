@@ -623,7 +623,7 @@ async function saveProfilePreset(mediaType, presetId){
     if(error) throw error;
     const token=data?.session?.access_token;
     if(!token) throw new Error("انتهت جلسة الحساب. سجّل الدخول من جديد.");
-    const response=await fetch("/api/user/profile-media",{method:"PUT",headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({mediaType,presetId}),cache:"no-store"});
+    const response=await fetch("/api/user/profile-media",{method:"PUT",headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({mediaType,presetId,badgeKey:typeof presetId==="string"?presetId:undefined}),cache:"no-store"});
     const result=await response.json().catch(()=>({}));
     if(!response.ok||result.success!==true) throw new Error(result.message||"تعذر حفظ الصورة.");
     return result;
@@ -3868,9 +3868,11 @@ const profileMediaPicker=document.getElementById("profileMediaPicker");
 const mediaPickerGrid=document.getElementById("mediaPickerGrid");
 const mediaPickerTitle=document.getElementById("mediaPickerTitle");
 let mediaPickerType="avatar";
+let mediaPickerBadgesRefreshing=false;
 function closeMediaPicker(){
     if(profileMediaPicker){profileMediaPicker.hidden=true;profileMediaPicker.setAttribute("aria-hidden","true");}
     document.body.classList.remove("profile-overlay-open");
+    mediaPickerBadgesRefreshing=false;
 }
 function openMediaPicker(type){
     if(!isOwnProfile()||!profileMediaPicker||!mediaPickerGrid) return;
@@ -3884,7 +3886,49 @@ function openMediaPicker(type){
     upload.innerHTML='<span class="material-icons">add_a_photo</span><span>إضافة صورة</span>';
     upload.onclick=()=>{closeMediaPicker();(isCover?coverInput:avatarInput)?.click();};
     mediaPickerGrid.appendChild(upload);
-    const count=isCover?18:30;
+    if(!isCover){
+        const earned=(typeof profileMedals!=="undefined"?profileMedals:[])
+            .filter(m=>typeof ownedProfileMedals!=="undefined"&&ownedProfileMedals.has(String(m.key)))
+            .sort((a,b)=>String(ownedProfileMedals.get(String(b.key))?.awarded_at||"").localeCompare(String(ownedProfileMedals.get(String(a.key))?.awarded_at||"")))
+            .slice(0,4);
+        for(let slot=0;slot<4;slot++){
+            const medal=earned[slot];
+            const tile=document.createElement("button");
+            tile.type="button";
+            tile.className="media-picker-tile media-picker-badge"+(medal?"":" locked");
+            tile.disabled=!medal;
+            tile.setAttribute("aria-label",medal?("استعمال شارة "+medal.title+" كصورة حساب"):"شارة غير مكتسبة بعد");
+            tile.innerHTML=medal
+                ? '<span class="material-icons">'+String(medal.icon||"workspace_premium").replace(/[^a-z_]/g,"")+'</span><small></small>'
+                : '<span class="material-icons">lock</span><small>شارة مقفلة</small>';
+            if(medal){
+                tile.querySelector("small").textContent=medal.title;
+                tile.onclick=async()=>{
+                    tile.disabled=true;
+                    try{
+                        const result=await saveProfilePreset("avatar",String(medal.key));
+                        const saved=result.imageUrl;
+                        setAvatarSource(saved);
+                        if(editAvatarPreview)editAvatarPreview.src=saved;
+                        localStorage.setItem("userAvatar",saved);
+                        closeMediaPicker();
+                    }catch(error){alert(error.message||"تعذر استعمال الشارة.");tile.disabled=false;}
+                };
+            }
+            mediaPickerGrid.appendChild(tile);
+        }
+        const label=document.createElement("div");
+        label.className="media-picker-section";
+        label.textContent="أفاتارات متنوعة";
+        mediaPickerGrid.appendChild(label);
+        if(typeof loadProfileMedals==="function"&&currentUser?.id&&earned.length<4&&!mediaPickerBadgesRefreshing){
+            mediaPickerBadgesRefreshing=true;
+            loadProfileMedals(currentUser.id).then(()=>{
+                if(profileMediaPicker&&!profileMediaPicker.hidden&&mediaPickerType==="avatar")openMediaPicker("avatar");
+            }).catch(()=>{});
+        }
+    }
+    const count=30;
     const current=isCover?(coverImage?.getAttribute("src")||""):(userAvatar?.getAttribute("src")||"");
     for(let i=1;i<=count;i++){
         const id=String(i).padStart(2,"0");

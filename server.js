@@ -8322,9 +8322,25 @@ app.put("/api/user/profile-media",async(req,res)=>{
    const column=mediaType==="avatar"?"avatar_url":mediaType==="cover"?"cover_url":"";
    if(!column)return res.status(400).json({success:false,message:"نوع صورة الملف الشخصي غير صالح"});
 
+   const badgeKey=String(req.body?.badgeKey||"").trim();
+   if(mediaType==="avatar"&&badgeKey){
+    const {data:ownedBadge,error:ownedError}=await supabase.from("user_medals").select("medal_key").eq("user_id",String(user.id)).eq("medal_key",badgeKey).maybeSingle();
+    if(ownedError)throw ownedError;
+    if(!ownedBadge)return res.status(403).json({success:false,message:"هذه الشارة غير مكتسبة بعد"});
+    const {data:badge}=await supabase.from("medal_definitions").select("key,title,icon").eq("key",badgeKey).maybeSingle();
+    const iconMap={workspace_premium:"👑",diamond:"💎",bolt:"⚡",star:"⭐",emoji_events:"🏆",military_tech:"🎖️",verified:"✅",favorite:"❤️",local_fire_department:"🔥"};
+    const symbol=iconMap[String(badge?.icon||"")]||"🏅";
+    const title=String(badge?.title||badgeKey).replace(/[<>&"']/g,"").slice(0,40);
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset=".55" stop-color="#f59e0b"/><stop offset="1" stop-color="#b45309"/></linearGradient><radialGradient id="s" cx=".35" cy=".25" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></radialGradient></defs><rect width="1024" height="1024" fill="url(#g)"/><circle cx="512" cy="470" r="350" fill="url(#s)"/><text x="512" y="650" text-anchor="middle" font-size="430">${symbol}</text><text x="512" y="875" text-anchor="middle" font-family="Arial" font-size="72" font-weight="700" fill="#fff">${title}</text></svg>`;
+    const imageUrl="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+    const {error}=await supabase.from("user_profile_sync").upsert({user_id:String(user.id),avatar_url:imageUrl},{onConflict:"user_id"});
+    if(error)throw error;
+    await supabase.from("profiles").update({avatar_url:imageUrl}).eq("id",String(user.id));
+    return res.json({success:true,mediaType,imageUrl,badgeKey,updatedAt:new Date().toISOString()});
+   }
    const presetId=Number(req.body?.presetId||0);
    if(Number.isInteger(presetId)&&presetId>0){
-    const maxPreset=mediaType==="avatar"?30:18;
+    const maxPreset=30;
     if(presetId>maxPreset)return res.status(400).json({success:false,message:"الصورة المختارة غير صالحة"});
     const id=String(presetId).padStart(2,"0");
     const imageUrl=mediaType==="avatar"?`assets/profile-avatars/avatar-${id}.svg`:`assets/profile-covers/cover-${id}.svg`;
