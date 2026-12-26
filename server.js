@@ -1370,6 +1370,128 @@ app.post("/api/auth/google-id-token",async(req,res)=>{
     }
 });
 
+
+// Google popup account chooser: the browser opens Google's own popup
+// (oauth2 token client, prompt=select_account) so every Google account
+// signed in to that browser is listed there for direct choice, with
+// "Use another account". Google returns an access token to the page;
+// this endpoint verifies it with Google (audience must be our web
+// client, openid/email scopes, verified email, userinfo subject match)
+// and only then mints a session for the SAME auth user with that email
+// (creating it confirmed on first Google sign-in). Same-origin only
+// and rate limited. No client secret or redirect URI is involved.
+app.post("/api/auth/google-access-token",async(req,res)=>{
+    res.set("Cache-Control","no-store");
+    try{
+        const origin=String(req.headers.origin||"").trim();
+        if(origin){
+            let originHost="";
+            try{originHost=new URL(origin).host;}catch(_error){}
+            if(!originHost||originHost!==String(req.headers.host||"")){
+                return res.status(403).json({success:false,message:"Forbidden"});
+            }
+        }
+        const accessToken=String(req.body?.access_token||"").trim();
+        if(!accessToken||accessToken.length>4096){
+            return res.status(400).json({success:false,message:"رمز Google غير صالح. اضغط زر Google واختر حسابك من النافذة."});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"auth-google-access-token",ipPerMinute:10,ipPerDay:120
+        }))return;
+        const clientId=String(process.env.GOOGLE_CLIENT_ID||"").trim();
+        const base=String(process.env.SUPABASE_URL||"").trim().replace(/\/+$/,"");
+        const apiKey=String(process.env.SUPABASE_ANON_KEY||process.env.SUPABASE_PUBLISHABLE_KEY||SUPABASE_SERVER_KEY||"").trim();
+        if(!clientId||!base||!apiKey)return res.status(503).json({success:false,message:"تسجيل Google غير مهيأ الآن. حاول لاحقاً."});
+        const invalid=()=>res.status(401).json({success:false,message:"تعذر التحقق من حساب Google. اضغط زر Google واختر حسابك من النافذة من جديد."});
+        const tokenInfoRes=await fetch("https://oauth2.googleapis.com/tokeninfo",{
+            method:"POST",
+            headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},
+            body:new URLSearchParams({access_token:accessToken}).toString()
+        });
+        const tokenInfo=await tokenInfoRes.json().catch(()=>({}));
+        const scopes=String(tokenInfo.scope||"").split(/\s+/);
+        const email=String(tokenInfo.email||"").trim().toLowerCase();
+        const emailVerified=tokenInfo.verified_email===true||tokenInfo.verified_email==="true";
+        if(!tokenInfoRes.ok||String(tokenInfo.audience||tokenInfo.issued_to||"")!==clientId||
+            !(Number(tokenInfo.expires_in)>0)||!scopes.includes("openid")||
+            !scopes.some(scope=>scope==="email"||scope.endsWith("/userinfo.email"))||
+            !email||!emailVerified)return invalid();
+        const userInfoRes=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{
+            headers:{Authorization:"Bearer "+accessToken,Accept:"application/json"}
+        });
+        const userInfo=await userInfoRes.json().catch(()=>({}));
+        if(!userInfoRes.ok||!userInfo.sub||
+            String(userInfo.email||"").trim().toLowerCase()!==email||
+            !(userInfo.email_verified===true||userInfo.email_verified==="true"))return invalid();
+        const findUser=async()=>{
+            for(let page=1;page<=100;page++){
+                const {data,error}=await supabase.auth.admin.listUsers({page,perPage:1000});
+                if(error)throw error;
+                const users=Array.isArray(data?.users)?data.users:[];
+                const found=users.find(u=>String(u?.email||"").trim().toLowerCase()===email)||null;
+                if(found||users.length<1000)return found;
+            }
+            return null;
+        };
+        let user=await findUser();
+        if(user?.banned_until&&new Date(user.banned_until).getTime()>Date.now()){
+            return res.status(403).json({success:false,message:"هذا الحساب موقوف حالياً. تواصل مع إدارة الموقع."});
+        }
+        const googleMeta={
+            full_name:String(userInfo.name||"").trim()||undefined,
+            name:String(userInfo.name||"").trim()||undefined,
+            avatar_url:String(userInfo.picture||"").trim()||undefined,
+            picture:String(userInfo.picture||"").trim()||undefined,
+            provider:"google",
+            google_sub:String(userInfo.sub)
+        };
+        if(!user){
+            const {data,error}=await supabase.auth.admin.createUser({
+                email,email_confirm:true,user_metadata:googleMeta,
+                app_metadata:{provider:"google",providers:["google"]}
+            });
+            if(error||!data?.user){
+                user=await findUser();
+                if(!user)throw error||new Error("google user create failed");
+            }else user=data.user;
+        }else{
+            const meta={...(user.user_metadata||{})};
+            let changed=false;
+            for(const [key,value] of Object.entries(googleMeta)){
+                if(value&&!meta[key]){meta[key]=value;changed=true;}
+            }
+            if(changed){
+                const {data}=await supabase.auth.admin.updateUserById(user.id,{user_metadata:meta}).catch(()=>({data:null}));
+                if(data?.user)user=data.user;
+            }
+        }
+        const {data:linkData,error:linkError}=await supabase.auth.admin.generateLink({
+            type:"magiclink",email,
+            options:{redirectTo:WH_SITE_ORIGIN+"/profile.html"}
+        });
+        const tokenHash=String(linkData?.properties?.hashed_token||"").trim();
+        if(linkError||!tokenHash)throw linkError||new Error("google session link failed");
+        const verifyRes=await fetch(base+"/auth/v1/verify",{
+            method:"POST",
+            headers:{apikey:apiKey,"Content-Type":"application/json",Accept:"application/json"},
+            body:JSON.stringify({type:"magiclink",token_hash:tokenHash})
+        });
+        const data=await verifyRes.json().catch(()=>({}));
+        if(!verifyRes.ok||!data?.access_token)return invalid();
+        return res.json({success:true,session:{
+            access_token:data.access_token,
+            refresh_token:data.refresh_token,
+            token_type:data.token_type||"bearer",
+            expires_in:data.expires_in,
+            expires_at:data.expires_at||(data.expires_in?Math.floor(Date.now()/1000)+Number(data.expires_in):null),
+            user:data.user||user
+        }});
+    }catch(error){
+        console.error("AUTH GOOGLE ACCESS TOKEN ERROR:",error?.message||error);
+        return res.status(502).json({success:false,message:"تعذر إكمال تسجيل Google. اضغط زر Google وحاول من جديد بعد قليل."});
+    }
+});
+
 // Duplicate-account check for the login page: tells a visitor who typed an
 // email whether it is already registered and by which method (Google, email
 // password, ...), so they sign in the original way instead of creating a
