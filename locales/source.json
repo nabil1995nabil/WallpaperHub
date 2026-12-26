@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6826,
+  "count": 6827,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -4359,6 +4359,7 @@
     "رجاء",
     "رجعنا للصورة الأصلية",
     "رجوع",
+    "رجوع إلى المنتديات",
     "رجوع للخلف",
     "رد",
     "ردّ السيرفر غير صالح.",
