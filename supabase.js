@@ -4,9 +4,28 @@ const SUPABASE_URL = "https://etuayfsoldimixslaqxx.supabase.co";
 
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0dWF5ZnNvbGRpbWl4c2xhcXh4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgxODgzNTksImV4cCI6MjEwMzc2NDM1OX0.Fq2UxDG8pSdxvStSkEeokeXxwP57AbEKy17WFhvKHRw";
 
+// بعض المتصفحات (Mi وغيره) قد تعلّق قفل الجلسة (navigator.locks)
+// فيبقى تسجيل الدخول معلّقاً في صفحة الدخول رغم نجاحه عند الخادم.
+// ننتظر القفل مدة قصيرة فقط، ثم نكمل بدونه بدل التعليق إلى الأبد.
+async function whAuthLock(name, acquireTimeout, fn) {
+    if (typeof navigator === "undefined" || !navigator.locks?.request) return fn();
+    const controller = new AbortController();
+    const waitMs = acquireTimeout > 0 ? Math.min(acquireTimeout, 4000) : 4000;
+    const timer = setTimeout(() => controller.abort(), waitMs);
+    try {
+        return await navigator.locks.request(name, { signal: controller.signal }, fn);
+    } catch (error) {
+        if (error?.name === "AbortError") return fn();
+        throw error;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 export const supabase = createClient(
     SUPABASE_URL,
-    SUPABASE_ANON_KEY
+    SUPABASE_ANON_KEY,
+    { auth: { lock: whAuthLock } }
 );
 
 
