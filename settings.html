@@ -2,295 +2,146 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#f6f8ff">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f7f5ff">
 <title>الإعدادات | WallpaperHub</title>
-<link rel="stylesheet" href="settings.css?v=20261128-home-layout-1">
+<link rel="stylesheet" href="settings.css?v=20261226-settings-radical-1">
 <link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="/language.css?v=20261203-local-packs-2" data-wh-language-runtime="1">
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 </head>
-
 <body>
-
 <main class="settings-page">
-
-    <header class="settings-header">
-        <div class="header-top">
-            <a class="back-btn" href="profile.html" aria-label="العودة">
-                <span class="material-icons">arrow_forward</span>
-            </a>
-            <div class="header-title">
-                <span class="header-icon material-icons">tune</span>
-                <div>
-                    <h1>الإعدادات</h1>
-                    <p>تحكم في تجربة WallpaperHub كما تحب</p>
-                </div>
-            </div>
-            <button id="saveIndicator" class="save-indicator" type="button">
-                <span class="material-icons">cloud_done</span>
-                محفوظ
-            </button>
-        </div>
-
-        <div class="settings-search-wrap">
-            <span class="material-icons">search</span>
-            <input id="settingsSearch" type="search" placeholder="ابحث داخل الإعدادات..." autocomplete="off">
-            <button id="clearSettingsSearch" type="button" aria-label="مسح البحث">
-                <span class="material-icons">close</span>
-            </button>
-        </div>
-
-        <nav class="settings-tabs" aria-label="أقسام الإعدادات">
-            <button class="settings-tab active" data-target="appearance" type="button">
-                <span class="material-icons">palette</span> المظهر
-            </button>
-            <button class="settings-tab" data-target="wallpapers" type="button">
-                <span class="material-icons">wallpaper</span> الخلفيات
-            </button>
-            <button class="settings-tab" data-target="notifications" type="button">
-                <span class="material-icons">notifications</span> الإشعارات
-            </button>
-            <button class="settings-tab" data-target="privacy" type="button">
-                <span class="material-icons">security</span> الحساب
-            </button>
-            <button class="settings-tab" data-target="data" type="button">
-                <span class="material-icons">storage</span> البيانات
-            </button>
-        </nav>
-    </header>
-
-    <div id="settingsEmpty" class="settings-empty" hidden>
-        <span class="material-icons">search_off</span>
-        <h2>لم نجد إعدادًا بهذا الاسم</h2>
-        <p>جرّب كلمة أخرى مثل: الوضع الليلي، الإشعارات، الجودة.</p>
+  <header class="settings-header">
+    <div class="header-top">
+      <a class="back-btn" href="profile.html" aria-label="العودة إلى البروفايل"><span class="material-icons">arrow_forward</span></a>
+      <div class="header-title"><h1>الإعدادات</h1><p>كل شيء في مكان واحد، بلا تراكم</p></div>
+      <span id="saveIndicator" class="save-indicator" role="status" aria-live="polite"><span class="material-icons">cloud_done</span>محفوظ</span>
     </div>
+    <label class="settings-search-wrap">
+      <span class="material-icons" aria-hidden="true">search</span>
+      <input id="settingsSearch" type="search" placeholder="ابحث عن إعداد…" autocomplete="off" aria-label="البحث داخل الإعدادات">
+      <button id="clearSettingsSearch" type="button" aria-label="مسح البحث"><span class="material-icons">close</span></button>
+    </label>
+    <nav class="settings-tabs" aria-label="أقسام الإعدادات">
+      <button class="settings-tab active" data-target="appearance" type="button">المظهر</button>
+      <button class="settings-tab" data-target="wallpapers" type="button">الخلفيات</button>
+      <button class="settings-tab" data-target="notifications" type="button">الإشعارات</button>
+      <button class="settings-tab" data-target="privacy" type="button">الحساب</button>
+      <button class="settings-tab" data-target="data" type="button">البيانات</button>
+      <button class="settings-tab" data-target="system" type="button">النظام</button>
+    </nav>
+  </header>
 
-    <div id="settingsSections">
+  <div id="settingsEmpty" class="settings-empty" hidden>
+    <span class="material-icons">search_off</span>
+    <h2>لا يوجد إعداد بهذا الاسم</h2>
+    <p>جرّب: الوضع الليلي، الجودة، الإشعارات، اللغة.</p>
+  </div>
 
-        <section class="settings-section" id="appearance" data-section-name="المظهر الشكل الوضع الليلي الحركة الألوان البطاقات">
-            <div class="section-heading">
-                <div class="section-heading-icon"><span class="material-icons">palette</span></div>
-                <div><h2>المظهر والتجربة</h2><p>اجعل واجهة WallpaperHub تناسب ذوقك.</p></div>
-            </div>
+  <div id="settingsSections">
+    <section class="settings-section accent-violet" id="appearance" data-section-name="المظهر الوضع الليلي الحركة البطاقات التخطيط">
+      <div class="section-heading"><h2>المظهر والتجربة</h2><p>شكل الموقع كما تحب أن تراه.</p></div>
+      <div class="settings-list">
+        <div class="setting-item" data-search="الوضع الليلي داكن مظلم">
+          <div class="setting-leading"><span class="item-icon material-icons">dark_mode</span><div><h3>الوضع الليلي</h3><p>واجهة داكنة مريحة في الإضاءة المنخفضة.</p></div></div>
+          <label class="switch"><input type="checkbox" id="darkMode" aria-label="الوضع الليلي"><span class="slider-toggle"></span></label>
+        </div>
+        <div class="setting-item" data-search="الحركات التأثيرات الانتقالات">
+          <div class="setting-leading"><span class="item-icon material-icons">animation</span><div><h3>الحركات والتأثيرات</h3><p>عند الإيقاف تتوقف الحركات والانتقالات في الموقع.</p></div></div>
+          <label class="switch"><input type="checkbox" id="animations" aria-label="الحركات والتأثيرات"><span class="slider-toggle"></span></label>
+        </div>
+        <div class="setting-item" data-search="نمط البطاقات كلاسيكي زجاجي مميز">
+          <div class="setting-leading"><span class="item-icon material-icons">layers</span><div><h3>نمط البطاقات</h3><p>شكل بطاقات الخلفيات في الموقع.</p></div></div>
+          <button class="select-setting" id="cardStyleBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="cardStyleMenu"><span id="cardStyleValue">كلاسيكي</span><span class="material-icons">expand_more</span></button>
+        </div>
+        <div id="cardStyleMenu" class="inline-menu" hidden>
+          <button class="style-option" data-style="classic" type="button"><span class="material-icons">check_circle</span><b>كلاسيكي</b><small>نظيف وخفيف</small></button>
+          <button class="style-option" data-style="glass" type="button"><span class="material-icons">blur_on</span><b>زجاجي</b><small>شفافية حديثة</small></button>
+          <button class="style-option" data-style="premium" type="button"><span class="material-icons">auto_awesome</span><b>مميز</b><small>إبراز أقوى</small></button>
+        </div>
+        <div class="setting-item home-layout-intro" data-search="تخطيط الرئيسية سطر صفوف حجم البطاقات">
+          <div class="setting-leading"><span class="item-icon material-icons">view_quilt</span><div><h3>تخطيط الخلفيات في الرئيسية</h3><p>عدد الصفوف وحجم البطاقات في كل قسم.</p></div></div>
+        </div>
+        <div class="home-layout-controls" data-search="تخطيط الرئيسية سطر صفوف حجم البطاقات">
+          <div class="home-layout-choices" role="group" aria-label="طريقة عرض أقسام الرئيسية">
+            <button class="home-layout-choice active" type="button" data-home-layout-mode="one-row" aria-pressed="true"><span class="home-layout-preview one-row" aria-hidden="true"><i></i><i></i><i></i></span><span class="home-layout-choice-copy"><b>سطر واحد</b><small>مع التحكم في الحجم</small></span></button>
+            <button class="home-layout-choice" type="button" data-home-layout-mode="two-rows" aria-pressed="false"><span class="home-layout-preview two-rows" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="home-layout-choice-copy"><b>سطران</b><small>بطاقات أصغر تلقائيًا</small></span></button>
+          </div>
+          <div class="home-card-size-control" id="homeCardSizeControl">
+            <div class="home-card-size-heading"><label for="homeCardSize">حجم البطاقات</label><output id="homeCardSizeValue" for="homeCardSize">100%</output></div>
+            <input id="homeCardSize" type="range" min="70" max="130" step="5" value="100" aria-label="حجم بطاقات الخلفيات">
+            <div class="home-card-size-ends"><span>أصغر</span><span>أكبر</span></div>
+          </div>
+          <p class="home-layout-hint" id="homeLayoutHint">يمكنك ضبط حجم البطاقات في وضع السطر الواحد.</p>
+          <p class="home-layout-sync-note">يُحفظ في حسابك عند تسجيل الدخول، وعلى هذا الجهاز للزوار.</p>
+        </div>
+      </div>
+    </section>
 
-            <div class="settings-card">
-                <div class="setting-item">
-                    <div class="setting-leading">
-                        <span class="item-icon blue material-icons">dark_mode</span>
-                        <div><h3>الوضع الليلي</h3><p>واجهة داكنة مريحة في الإضاءة المنخفضة.</p></div>
-                    </div>
-                    <label class="switch"><input type="checkbox" id="darkMode"><span class="slider-toggle"></span></label>
-                </div>
+    <section class="settings-section accent-pink" id="wallpapers" data-section-name="الخلفيات جودة فيديو تحميل ملء الشاشة تحديث wifi">
+      <div class="section-heading"><h2>الخلفيات والتحميل</h2><p>التصفح والجودة واستهلاك البيانات.</p></div>
+      <div class="settings-list">
+        <div class="setting-item" data-search="خلفيات متحركة فيديو"><div class="setting-leading"><span class="item-icon material-icons">movie</span><div><h3>الخلفيات المتحركة</h3><p>السماح بتجربة الخلفيات المتحركة عند توفرها.</p></div></div><label class="switch"><input type="checkbox" id="videos" aria-label="الخلفيات المتحركة"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="جودة عالية بيانات"><div class="setting-leading"><span class="item-icon material-icons">high_quality</span><div><h3>الجودة العالية</h3><p>جودة أصلية، أو حجم أخف لتوفير البيانات عند الإيقاف.</p></div></div><label class="switch"><input type="checkbox" id="highQuality" aria-label="الجودة العالية"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="ملء الشاشة"><div class="setting-leading"><span class="item-icon material-icons">fullscreen</span><div><h3>زر ملء الشاشة</h3><p>إظهار زر ملء الشاشة في صفحة الخلفية.</p></div></div><label class="switch"><input type="checkbox" id="fullscreen" aria-label="زر ملء الشاشة"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="تحديث تلقائي المحتوى"><div class="setting-leading"><span class="item-icon material-icons">sync</span><div><h3>تحديث المحتوى تلقائيًا</h3><p>تحديث الرئيسية والمعرض عند العودة بعد فترة.</p></div></div><label class="switch"><input type="checkbox" id="autoUpdate" aria-label="تحديث المحتوى تلقائيًا"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="wifi واي فاي تحميلات ثقيلة"><div class="setting-leading"><span class="item-icon material-icons">wifi</span><div><h3>Wi-Fi فقط للتحميلات الثقيلة</h3><p>إيقاف التنزيلات الثقيلة إذا تعذّر تأكيد اتصال Wi-Fi.</p></div></div><label class="switch"><input type="checkbox" id="wifiOnly" aria-label="Wi-Fi فقط للتحميلات الثقيلة"><span class="slider-toggle"></span></label></div>
+      </div>
+    </section>
 
-                <div class="setting-item">
-                    <div class="setting-leading">
-                        <span class="item-icon purple material-icons">animation</span>
-                        <div><h3>الحركات والتأثيرات</h3><p>إيقاف الحركات والانتقالات البصرية في جميع صفحات الموقع.</p></div>
-                    </div>
-                    <label class="switch"><input type="checkbox" id="animations"><span class="slider-toggle"></span></label>
-                </div>
+    <section class="settings-section accent-blue" id="notifications" data-section-name="الإشعارات تنبيهات صوت هاتف إعجاب">
+      <div class="section-heading"><h2>الإشعارات</h2><p>ما يصلك، ومتى يصلك.</p></div>
+      <div class="settings-list">
+        <div class="setting-item" data-search="إشعارات عامة مركز"><div class="setting-leading"><span class="item-icon material-icons">notifications</span><div><h3>الإشعارات العامة</h3><p>مركز الإشعارات داخل الموقع.</p></div></div><label class="switch"><input type="checkbox" id="notificationsEnabled" aria-label="الإشعارات العامة"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="إعجابات تفاعلات"><div class="setting-leading"><span class="item-icon material-icons">favorite</span><div><h3>الإعجابات والتفاعلات</h3><p>تنبيهات الإعجاب والتفاعل على محتواك.</p></div></div><label class="switch"><input type="checkbox" id="ratingsNotify" aria-label="الإعجابات والتفاعلات"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="أخبار تحديثات إعلانات"><div class="setting-leading"><span class="item-icon material-icons">campaign</span><div><h3>أخبار WallpaperHub</h3><p>التحديثات المهمة عن الموقع.</p></div></div><label class="switch"><input type="checkbox" id="updatesNotify" aria-label="أخبار WallpaperHub"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="صوت الإشعارات"><div class="setting-leading"><span class="item-icon material-icons">volume_up</span><div><h3>صوت الإشعارات</h3><p>صوت قصير عند وصول إشعار جديد.</p></div></div><label class="switch"><input type="checkbox" id="notificationSound" aria-label="صوت الإشعارات"><span class="slider-toggle"></span></label></div>
+        <div class="setting-item" data-search="إشعارات الهاتف دفع"><div class="setting-leading"><span class="item-icon material-icons">phone_iphone</span><div><h3>إشعارات الهاتف</h3><p>التعليقات والردود والرسائل والخلفيات الجديدة، حتى والموقع مغلق.</p></div></div><label class="switch"><input type="checkbox" id="browserNotifications" aria-label="إشعارات الهاتف"><span class="slider-toggle"></span></label></div>
+      </div>
+    </section>
 
-                <div class="setting-item">
-                    <div class="setting-leading">
-                        <span class="item-icon green material-icons">layers</span>
-                        <div><h3>نمط البطاقات</h3><p>طبّق النمط المختار على بطاقات الخلفيات في الموقع.</p></div>
-                    </div>
-                    <button class="select-setting" id="cardStyleBtn" type="button">
-                        <span id="cardStyleValue">كلاسيكي</span><span class="material-icons">expand_more</span>
-                    </button>
-                </div>
+    <section class="settings-section accent-green" id="privacy" data-section-name="الحساب الخصوصية البروفايل النشاط">
+      <div class="section-heading"><h2>الحساب والخصوصية</h2><p>بياناتك وما يظهر منك.</p></div>
+      <div class="settings-list">
+        <a class="setting-item setting-link" href="profile.html" data-search="الملف الشخصي البروفايل الاسم الصورة uid"><div class="setting-leading"><span class="item-icon material-icons">person</span><div><h3>الملف الشخصي</h3><p>الاسم والنبذة والصورة والغلاف وإظهار UID.</p></div></div><span class="material-icons arrow">chevron_left</span></a>
+        <div class="setting-item" data-search="نشاط محلي مشاهدات تنزيلات"><div class="setting-leading"><span class="item-icon material-icons">history</span><div><h3>الاحتفاظ بالنشاط محليًا</h3><p>عند الإيقاف لا تُحفظ المشاهدات والتنزيلات الجديدة على الجهاز.</p></div></div><label class="switch"><input type="checkbox" id="localActivity" aria-label="الاحتفاظ بالنشاط محليًا"><span class="slider-toggle"></span></label></div>
+      </div>
+    </section>
 
-                <div id="cardStyleMenu" class="inline-menu">
-                    <button class="style-option" data-style="classic" type="button"><span class="material-icons">check_circle</span><b>كلاسيكي</b><small>نظيف وخفيف</small></button>
-                    <button class="style-option" data-style="glass" type="button"><span class="material-icons">blur_on</span><b>زجاجي</b><small>شفافية ولمسة حديثة</small></button>
-                    <button class="style-option" data-style="premium" type="button"><span class="material-icons">auto_awesome</span><b>مميز</b><small>إبراز بصري أقوى</small></button>
-                </div>
+    <section class="settings-section accent-orange" id="data" data-section-name="البيانات التخزين تصدير نسخ مسح">
+      <div class="section-heading"><h2>البيانات والتخزين</h2><p>نسخ احتياطية وتنظيف، بضغطة واحدة.</p></div>
+      <div class="settings-list">
+        <button class="data-action" id="exportSettings" type="button" data-search="تصدير إعدادات json"><span class="item-icon material-icons">download</span><span class="data-copy"><b>تصدير إعداداتي</b><small>نسخة JSON من إعداداتك الحالية.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <button class="data-action" id="exportActivity" type="button" data-search="نسخ نشاطي مفضلة مشاهدات تنزيلات"><span class="item-icon material-icons">backup</span><span class="data-copy"><b>نسخ نشاطي احتياطيًا</b><small>المفضلة والمشاهدات والتنزيلات.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <button class="data-action" id="clearSearch" type="button" data-search="مسح سجل البحث"><span class="item-icon material-icons">manage_search</span><span class="data-copy"><b>مسح سجل البحث</b><small>كلمات البحث المحفوظة على هذا الجهاز.</small></span><span class="material-icons arrow">chevron_left</span></button>
+        <button class="data-action danger-action" id="clearFavorites" type="button" data-search="مسح المفضلة المحلية حذف"><span class="item-icon material-icons">delete_sweep</span><span class="data-copy"><b>مسح المفضلة المحلية</b><small>المفضلة المخزنة في هذا المتصفح فقط.</small></span><span class="material-icons arrow">chevron_left</span></button>
+      </div>
+    </section>
 
-                <div class="setting-item home-layout-intro">
-                    <div class="setting-leading">
-                        <span class="item-icon cyan material-icons">view_quilt</span>
-                        <div>
-                            <h3>تخطيط الخلفيات في الرئيسية</h3>
-                            <p>اختر عدد الصفوف وطريقة ظهور بطاقات الخلفيات في كل قسم.</p>
-                        </div>
-                    </div>
-                </div>
+    <section class="settings-section accent-cyan" id="system" data-section-name="النظام اللغة التحديث الإصدار">
+      <div class="section-heading"><h2>النظام</h2><p>اللغة والتحديثات.</p></div>
+      <div class="settings-list">
+        <button class="setting-item setting-link language-setting-button" id="languageSettingButton" type="button" data-wh-language-open aria-haspopup="dialog" aria-controls="whLanguageModal" data-search="اللغة language">
+          <span class="setting-leading"><span class="item-icon material-icons">language</span><span><h3>اللغة</h3><p id="languageSettingDescription">حزمة لغة محلية لصفحات الموقع كلها.</p></span></span>
+          <span class="language-setting-value" id="languageCurrentValue">العربية</span><span class="material-icons arrow">chevron_left</span>
+        </button>
+        <div class="setting-item" data-search="تحديثات النظام إصدار"><div class="setting-leading"><span class="item-icon material-icons">system_update</span><div><h3>تنبيه التحديثات</h3><p>إظهار تنبيه عند توفر إصدار جديد، دون إعادة تحميل تلقائية.</p></div></div><label class="switch"><input type="checkbox" id="systemUpdate" aria-label="تنبيه التحديثات"><span class="slider-toggle"></span></label></div>
+        <div class="about-row"><span>WallpaperHub</span><span>الإصدار 1.0</span></div>
+      </div>
+    </section>
 
-                <div class="home-layout-controls">
-                    <div class="home-layout-choices" role="group" aria-label="طريقة عرض أقسام الرئيسية">
-                        <button class="home-layout-choice active" type="button" data-home-layout-mode="one-row" aria-pressed="true">
-                            <span class="home-layout-preview one-row" aria-hidden="true"><i></i><i></i><i></i></span>
-                            <span class="home-layout-choice-copy"><b>سطر واحد</b><small>مع شريط للتحكم في الحجم</small></span>
-                        </button>
-                        <button class="home-layout-choice" type="button" data-home-layout-mode="two-rows" aria-pressed="false">
-                            <span class="home-layout-preview two-rows" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-                            <span class="home-layout-choice-copy"><b>سطران أفقيان</b><small>بطاقات أصغر تلقائيًا</small></span>
-                        </button>
-                    </div>
-
-                    <div class="home-card-size-control" id="homeCardSizeControl">
-                        <div class="home-card-size-heading">
-                            <label for="homeCardSize">حجم بطاقات الخلفيات</label>
-                            <output id="homeCardSizeValue" for="homeCardSize">100%</output>
-                        </div>
-                        <input id="homeCardSize" type="range" min="70" max="130" step="5" value="100" aria-label="حجم بطاقات الخلفيات">
-                        <div class="home-card-size-ends"><span>أصغر</span><span>أكبر</span></div>
-                    </div>
-
-                    <p class="home-layout-hint" id="homeLayoutHint">يمكنك ضبط حجم البطاقات في وضع السطر الواحد.</p>
-                    <p class="home-layout-sync-note">يُحفظ اختيارك في حسابك على السحابة عند تسجيل الدخول، وعلى هذا الجهاز للزوار.</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="settings-section" id="wallpapers" data-section-name="الخلفيات جودة فيديو تحميل ملء الشاشة تحديث wifi">
-            <div class="section-heading">
-                <div class="section-heading-icon"><span class="material-icons">wallpaper</span></div>
-                <div><h2>الخلفيات والتحميل</h2><p>اضبط طريقة تصفح وتنزيل الخلفيات.</p></div>
-            </div>
-
-            <div class="settings-card">
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon pink material-icons">movie</span><div><h3>الخلفيات المتحركة</h3><p>السماح بتجربة الخلفيات المتحركة عند توفرها.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="videos"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon blue material-icons">high_quality</span><div><h3>الجودة العالية</h3><p>استخدم جودة أصلية أو خفّض حجم صور ImageKit لتوفير البيانات.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="highQuality"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon orange material-icons">fullscreen</span><div><h3>عرض ملء الشاشة</h3><p>إظهار أو إخفاء زر ملء الشاشة في صفحة الخلفية.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="fullscreen"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon green material-icons">sync</span><div><h3>تحديث المحتوى تلقائيًا</h3><p>تحديث محتوى الرئيسية ومعرض الخلفيات عند العودة بعد فترة.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="autoUpdate"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon cyan material-icons">wifi</span><div><h3>Wi-Fi فقط للتحميلات الثقيلة</h3><p>إيقاف تنزيل الملفات الثقيلة إذا تعذّر تأكيد اتصال Wi-Fi.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="wifiOnly"><span class="slider-toggle"></span></label>
-                </div>
-            </div>
-        </section>
-
-        <section class="settings-section" id="notifications" data-section-name="الإشعارات تنبيهات صوت متصفح خلفيات إعجاب تعليق">
-            <div class="section-heading">
-                <div class="section-heading-icon"><span class="material-icons">notifications_active</span></div>
-                <div><h2>الإشعارات</h2><p>اختر ما تريد أن يصلك من WallpaperHub.</p></div>
-            </div>
-
-            <div class="settings-card">
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon blue material-icons">notifications</span><div><h3>الإشعارات العامة</h3><p>تفعيل مركز الإشعارات داخل الموقع.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="notificationsEnabled"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon pink material-icons">favorite</span><div><h3>الإعجابات والتفاعلات</h3><p>تنبيهات الإعجاب والتفاعل على محتواك.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="ratingsNotify"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon purple material-icons">campaign</span><div><h3>إعلانات WallpaperHub</h3><p>أخبار وتحديثات مهمة عن الموقع.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="updatesNotify"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon orange material-icons">volume_up</span><div><h3>صوت الإشعارات</h3><p>تشغيل صوت عند وصول إشعار جديد.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="notificationSound"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon green material-icons">desktop_windows</span><div><h3>إشعارات الهاتف</h3><p>تعليقات على خلفياتك، إشارات، ردود ورسائل المجتمع، وخلفيات جديدة، حتى عندما يكون الموقع مغلقاً.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="browserNotifications"><span class="slider-toggle"></span></label>
-                </div>
-            </div>
-        </section>
-
-        <section class="settings-section" id="privacy" data-section-name="الحساب الخصوصية uid البريد البيانات">
-            <div class="section-heading">
-                <div class="section-heading-icon"><span class="material-icons">security</span></div>
-                <div><h2>الحساب والخصوصية</h2><p>إدارة بياناتك وما يظهر في تجربتك.</p></div>
-            </div>
-
-            <div class="settings-card">
-                <div class="setting-item account-row">
-                    <div class="setting-leading"><span class="item-icon blue material-icons">person</span><div><h3>الملف الشخصي</h3><p>تعديل الاسم والنبذة والصورة والغلاف.</p></div></div>
-                    <a class="outline-action" href="profile.html">فتح البروفايل</a>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon purple material-icons">visibility</span><div><h3>إظهار UID</h3><p>إعدادات عرض UID تتم من صفحة البروفايل.</p></div></div>
-                    <a class="outline-action" href="profile.html">إدارة</a>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon green material-icons">auto_delete</span><div><h3>الاحتفاظ بالنشاط محليًا</h3><p>عند الإيقاف يتوقف حفظ المشاهدات والتنزيلات الجديدة على الجهاز؛ تبقى مزامنة الحساب السحابية تعمل.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="localActivity"><span class="slider-toggle"></span></label>
-                </div>
-            </div>
-        </section>
-
-        <section class="settings-section" id="data" data-section-name="البيانات التخزين النسخ الاحتياطي تصدير استيراد مسح">
-            <div class="section-heading">
-                <div class="section-heading-icon"><span class="material-icons">storage</span></div>
-                <div><h2>البيانات والتخزين</h2><p>أدوات مفيدة لإدارة بيانات تجربتك.</p></div>
-            </div>
-
-            <div class="settings-card action-card">
-                <button class="data-action" id="exportSettings" type="button"><span class="material-icons">download</span><div><b>تصدير إعداداتي</b><small>حفظ نسخة JSON من إعداداتك الحالية.</small></div><span class="material-icons arrow">chevron_left</span></button>
-                <button class="data-action" id="exportActivity" type="button"><span class="material-icons">backup</span><div><b>نسخ نشاطي احتياطيًا</b><small>تصدير المفضلة والمشاهدات والتنزيلات.</small></div><span class="material-icons arrow">chevron_left</span></button>
-                <button class="data-action" id="clearSearch" type="button"><span class="material-icons">manage_search</span><div><b>مسح سجل البحث</b><small>حذف كلمات البحث المحفوظة على هذا الجهاز.</small></div><span class="material-icons arrow">chevron_left</span></button>
-                <button class="data-action danger-action" id="clearFavorites" type="button"><span class="material-icons">delete_sweep</span><div><b>مسح المفضلة المحلية</b><small>إزالة المفضلة المخزنة في هذا المتصفح.</small></div><span class="material-icons arrow">chevron_left</span></button>
-            </div>
-        </section>
-
-        <section class="settings-section" id="system" data-section-name="النظام اللغة التحديث الأداء معلومات">
-            <div class="section-heading">
-                <div class="section-heading-icon"><span class="material-icons">settings_suggest</span></div>
-                <div><h2>النظام</h2><p>إعدادات عامة ومعلومات عن التطبيق.</p></div>
-            </div>
-
-            <div class="settings-card">
-                <div class="setting-item language-setting-button" id="languageSettingButton" role="button" tabindex="0" data-wh-language-open aria-haspopup="dialog" aria-controls="whLanguageModal">
-                    <div class="setting-leading"><span class="item-icon cyan material-icons">language</span><div><h3>اللغة</h3><p id="languageSettingDescription">اختر حزمة لغة محلية لتنزيلها واستخدامها في صفحات الموقع كلها.</p></div></div>
-                    <span class="language-setting-value" id="languageCurrentValue">العربية</span>
-                    <span class="material-icons arrow">chevron_left</span>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon green material-icons">system_update</span><div><h3>تحديثات النظام</h3><p>فحص إصدار الموقع وإظهار تنبيه عند توفر تحديث، دون إعادة تحميل الصفحة تلقائيًا.</p></div></div>
-                    <label class="switch"><input type="checkbox" id="systemUpdate"><span class="slider-toggle"></span></label>
-                </div>
-                <div class="setting-item">
-                    <div class="setting-leading"><span class="item-icon blue material-icons">speed</span><div><h3>الأداء</h3><p>استخدام تحسينات الأداء الموجودة في الموقع.</p></div></div>
-                    <span class="value-chip success">مفعّل</span>
-                </div>
-                <div class="about-row">
-                    <span>WallpaperHub</span>
-                    <span>الإصدار 1.0</span>
-                </div>
-            </div>
-        </section>
-
-        <section class="settings-card reset-card">
-            <div>
-                <h2>إعادة ضبط الإعدادات</h2>
-                <p>إرجاع تفضيلات هذه الصفحة إلى القيم الافتراضية فقط.</p>
-            </div>
-            <button id="resetSettings" class="danger-btn" type="button">
-                <span class="material-icons">restart_alt</span>
-                إعادة الضبط
-            </button>
-        </section>
-    </div>
-
-    <footer>
-        <strong>WallpaperHub</strong>
-        <span>•</span>
-        <span>Premium Wallpapers</span>
-        <span>•</span>
-        <span>© 2026</span>
-    </footer>
-
+    <section class="reset-zone" data-search="إعادة ضبط افتراضي">
+      <div><h2>إعادة ضبط الإعدادات</h2><p>إرجاع تفضيلات هذه الصفحة إلى الافتراضية فقط.</p></div>
+      <button id="resetSettings" class="danger-btn" type="button"><span class="material-icons">restart_alt</span>إعادة الضبط</button>
+    </section>
+  </div>
+  <footer><strong>WallpaperHub</strong><span>© 2026</span></footer>
 </main>
-
 <script src="settings-runtime.js?v=20261128-home-layout-2"></script>
-<script src="settings.js?v=20261128-home-layout-2"></script>
+<script src="settings.js?v=20261226-settings-radical-1"></script>
 <script type="module" src="settings-push.js?v=20261223-notifications-1"></script>
+<script src="/language.js?v=20261203-local-packs-2" data-wh-language-runtime="1"></script>
 <script src="theme.js"></script>
 </body>
 </html>

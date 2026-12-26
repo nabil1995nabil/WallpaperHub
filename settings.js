@@ -129,7 +129,17 @@ function setupCardStyles(){
         });
     }
 
-    btn.onclick = () => menu.classList.toggle("show");
+    function setMenu(open){
+        menu.hidden = !open;
+        btn.setAttribute("aria-expanded", String(open));
+    }
+    btn.onclick = () => setMenu(menu.hidden);
+    document.addEventListener("click", event => {
+        if(!menu.hidden && !menu.contains(event.target) && !btn.contains(event.target)) setMenu(false);
+    });
+    document.addEventListener("keydown", event => {
+        if(event.key === "Escape" && !menu.hidden){ setMenu(false); btn.focus(); }
+    });
 
     document.querySelectorAll(".style-option").forEach(option => {
         option.onclick = () => {
@@ -137,7 +147,7 @@ function setupCardStyles(){
             settings.cardStyle = current;
             saveSettings();
             render();
-            menu.classList.remove("show");
+            setMenu(false);
         };
     });
 
@@ -199,17 +209,24 @@ function setupSearch(){
     const clear = $("clearSettingsSearch");
     const empty = $("settingsEmpty");
     const sections = [...document.querySelectorAll(".settings-section")];
+    const reset = document.querySelector(".reset-zone");
 
     function filter(){
         const q = input.value.trim().toLowerCase();
         let visible = 0;
-
         sections.forEach(section => {
-            const match = !q || section.dataset.sectionName.toLowerCase().includes(q) || section.textContent.toLowerCase().includes(q);
-            section.style.display = match ? "" : "none";
-            if(match) visible++;
+            let sectionVisible = 0;
+            section.querySelectorAll("[data-search]").forEach(item => {
+                const match = !q || item.dataset.search.toLowerCase().includes(q) || item.textContent.toLowerCase().includes(q);
+                item.hidden = !match;
+                if(match) sectionVisible++;
+            });
+            const menu = $("cardStyleMenu");
+            if(menu && q) menu.hidden = true;
+            section.hidden = sectionVisible === 0;
+            visible += sectionVisible;
         });
-
+        if(reset) reset.hidden = !!q && !reset.textContent.toLowerCase().includes(q) && !(reset.dataset.search||"").includes(q);
         clear.style.display = q ? "flex" : "none";
         empty.hidden = visible !== 0;
     }
@@ -226,6 +243,7 @@ function setupTabs(){
 
             document.querySelectorAll(".settings-tab").forEach(t => t.classList.remove("active"));
             tab.classList.add("active");
+            tab.scrollIntoView({behavior:"smooth", inline:"center", block:"nearest"});
             target.scrollIntoView({behavior:"smooth", block:"start"});
         };
     });
