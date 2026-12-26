@@ -19,7 +19,15 @@ create trigger lock_username_user_profile_sync
 before update on public.user_profile_sync
 for each row execute function public.lock_profile_username();
 
-drop trigger if exists lock_username_profiles on public.profiles;
-create trigger lock_username_profiles
-before update on public.profiles
-for each row execute function public.lock_profile_username();
+do $$
+begin
+  if to_regclass('public.profiles') is not null
+     and exists (
+       select 1 from information_schema.columns
+       where table_schema = 'public' and table_name = 'profiles' and column_name = 'username'
+     ) then
+    execute 'drop trigger if exists lock_username_profiles on public.profiles';
+    execute 'create trigger lock_username_profiles before update on public.profiles for each row execute function public.lock_profile_username()';
+  end if;
+end;
+$$;
