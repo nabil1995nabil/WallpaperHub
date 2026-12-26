@@ -9,6 +9,56 @@ export const supabase = createClient(
     SUPABASE_ANON_KEY
 );
 
+
+// بعض المتصفحات (مثل Mi Browser بحماية التتبع/حظر الإعلانات) تحظر
+// الاتصال المباشر من الصفحة إلى خادم الحسابات، فيظهر «Failed to fetch»
+// بعد اختيار حساب Google رغم أن المنتقي اشتغل. الحل: إعادة المحاولة
+// مرة، ثم تبديل رمز Google عبر خادم موقعنا نفسه (نفس النطاق، لا يُحظر)
+// وحفظ الجلسة محلياً بنفس صيغة مكتبة الحسابات.
+const WH_AUTH_STORAGE_KEY = "sb-etuayfsoldimixslaqxx-auth-token";
+function whIsNetworkError(error) {
+    return /failed to fetch|network|load failed|fetch/i.test(String(error?.message || error || ""));
+}
+export async function exchangeGoogleIdToken(idToken, nonce) {
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const result = await supabase.auth.signInWithIdToken({
+                provider: "google", token: idToken,
+                ...(nonce ? { nonce } : {})
+            });
+            if (!result.error) return result;
+            lastError = result.error;
+            if (!whIsNetworkError(result.error)) return result;
+        } catch (error) {
+            lastError = error;
+            if (!whIsNetworkError(error)) throw error;
+        }
+        await new Promise((r) => setTimeout(r, 700));
+    }
+    // الطريق البديل عبر خادم الموقع
+    const response = await fetch("/api/auth/google-id-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ id_token: idToken, ...(nonce ? { nonce } : {}) }),
+        cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data?.session?.access_token) {
+        throw new Error(data?.message || "تعذر إكمال تسجيل Google. تحقق من الاتصال وحاول من جديد.");
+    }
+    const session = data.session;
+    try { window.localStorage.setItem(WH_AUTH_STORAGE_KEY, JSON.stringify(session)); } catch (_e) {}
+    try { await supabase.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token }); } catch (_e) {}
+    return { data: { session, user: session.user || null }, error: null };
+}
+export function friendlyAuthError(error) {
+    const m = String(error?.message || error || "");
+    if (/failed to fetch|network|load failed/i.test(m))
+        return "تعذر الاتصال بخادم الحسابات من هذا المتصفح. جرّب من جديد، أو أوقف حظر الإعلانات/حماية التتبع لهذا الموقع، أو سجّل بالبريد وكلمة المرور.";
+    return m;
+}
+
 // Referral attribution is claimed after a new user signs in and verifies the account.
 const WH_REFERRAL_PENDING_KEY = "wallpaperHubPendingReferral";
 let whReferralClaimInFlight = false;

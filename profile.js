@@ -9,7 +9,7 @@
 ========================== */
 
 
-import { supabase } from "./supabase.js";
+import { supabase, exchangeGoogleIdToken, friendlyAuthError } from "./supabase.js?v=20261226-mi-1";
 
 
 
@@ -1371,12 +1371,12 @@ const inAndroidApp = Boolean(window.WallpaperHubAndroid);
 if(inAndroidApp){
     window.__nativeGoogleIdToken = async (idToken)=>{
         try{
-            const {data, error} = await supabase.auth.signInWithIdToken({provider:"google", token:idToken});
+            const {data, error} = await exchangeGoogleIdToken(idToken).catch(e=>({data:null,error:e}));
             if(error) throw error;
             currentUser = data?.user || data?.session?.user || null;
             updateLoginState(currentUser);
             window.location.reload();
-        }catch(error){ alert(error?.message || "تعذر تسجيل الدخول عبر Google"); }
+        }catch(error){ alert(friendlyAuthError(error) || "تعذر تسجيل الدخول عبر Google"); }
     };
     window.__nativeGoogleIdTokenError = (code)=>{ alert("خطأ تسجيل Google: " + code); };
 }
@@ -1431,11 +1431,7 @@ async function mountGoogleSignInButton(){
                         mount.style.pointerEvents = "none";
                         try{
                             if(!response?.credential) throw new Error("لم يصل رمز التحقق من Google.");
-                            const {data, error} = await supabase.auth.signInWithIdToken({
-                                provider:"google",
-                                token:response.credential,
-                                nonce:nonce.raw
-                            });
+                            const {data, error} = await exchangeGoogleIdToken(response.credential, nonce.raw).catch(e=>({data:null,error:e}));
                             if(error) throw error;
                             currentUser = data?.user || data?.session?.user || null;
                             if(!currentUser) throw new Error("لم يتم إنشاء جلسة WallpaperHub.");

@@ -1313,6 +1313,63 @@ app.use("/api",async(req,res,next)=>{
     return next();
 });
 
+
+// Google id-token exchange through our own origin. Some browsers (Mi
+// Browser tracking protection / ad blocking) block the page's direct
+// fetch to the auth host, so sign-in died with "Failed to fetch" right
+// after the Google account picker. The browser sends the Google
+// id_token here (same origin, not blocked) and this server performs
+// the exchange. The token itself is verified by the auth server;
+// same-origin only and rate limited.
+app.post("/api/auth/google-id-token",async(req,res)=>{
+    res.set("Cache-Control","no-store");
+    try{
+        const origin=String(req.headers.origin||"").trim();
+        if(origin){
+            let originHost="";
+            try{originHost=new URL(origin).host;}catch(_error){}
+            if(!originHost||originHost!==String(req.headers.host||"")){
+                return res.status(403).json({success:false,message:"Forbidden"});
+            }
+        }
+        const idToken=String(req.body?.id_token||"").trim();
+        const nonce=String(req.body?.nonce||"").trim();
+        if(!idToken||idToken.length>8192||nonce.length>512){
+            return res.status(400).json({success:false,message:"رمز Google غير صالح. اضغط زر Google وحاول من جديد."});
+        }
+        if(!await enforceApiRateLimit(req,res,{
+            scope:"auth-google-id-token",ipPerMinute:10,ipPerDay:120
+        }))return;
+        const base=String(process.env.SUPABASE_URL||"").trim().replace(/\/+$/,"");
+        const apiKey=String(process.env.SUPABASE_ANON_KEY||process.env.SUPABASE_PUBLISHABLE_KEY||SUPABASE_SERVER_KEY||"").trim();
+        if(!base||!apiKey)return res.status(503).json({success:false,message:"تسجيل Google غير مهيأ الآن. حاول لاحقاً."});
+        const upstream=await fetch(base+"/auth/v1/token?grant_type=id_token",{
+            method:"POST",
+            headers:{apikey:apiKey,"Content-Type":"application/json",Accept:"application/json"},
+            body:JSON.stringify({provider:"google",id_token:idToken,...(nonce?{nonce}:{})})
+        });
+        const data=await upstream.json().catch(()=>({}));
+        if(!upstream.ok||!data?.access_token){
+            const detail=String(data?.msg||data?.message||data?.error_description||"");
+            const message=/nonce/i.test(detail)
+                ?"انتهت محاولة تسجيل Google. اضغط زر Google وحاول من جديد."
+                :"تعذر إكمال تسجيل Google. اضغط زر Google وحاول من جديد.";
+            return res.status(401).json({success:false,message});
+        }
+        return res.json({success:true,session:{
+            access_token:data.access_token,
+            refresh_token:data.refresh_token,
+            token_type:data.token_type||"bearer",
+            expires_in:data.expires_in,
+            expires_at:data.expires_at||(data.expires_in?Math.floor(Date.now()/1000)+Number(data.expires_in):null),
+            user:data.user||null
+        }});
+    }catch(error){
+        console.error("AUTH GOOGLE ID TOKEN ERROR:",error?.message||error);
+        return res.status(502).json({success:false,message:"تعذر الاتصال بخادم الحسابات. حاول من جديد بعد قليل."});
+    }
+});
+
 // Duplicate-account check for the login page: tells a visitor who typed an
 // email whether it is already registered and by which method (Google, email
 // password, ...), so they sign in the original way instead of creating a
