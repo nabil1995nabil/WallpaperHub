@@ -9274,10 +9274,21 @@ app.get("/api/rewards/admob-ssv", async(req,res)=>{
     try{
         if(!ADMOB_REWARDED_AD_UNIT_ID) return res.status(503).send("not configured");
         const rawQuery = String(req.originalUrl || "").split("?")[1] || "";
+        const params = new URLSearchParams(rawQuery);
+        // AdMob's "Verify URL" check must get a 200 or SSV cannot be saved.
+        // Its test callback carries no real reward session (the optional
+        // test user_id/custom_data fields are empty or example values), and
+        // a bare reachability ping carries no grant parameters at all.
+        // Acknowledge those WITHOUT granting anything: points below still
+        // require a valid Google signature, our ad unit, our signed session
+        // token, the same user, and a transaction id.
+        const customData = String(params.get("custom_data") || "");
+        const hasGrantParams = ["ad_unit","custom_data","transaction_id","user_id"]
+            .some(name => params.get(name));
+        if(!hasGrantParams) return res.status(200).send("ok");
         const signatureIndex = rawQuery.indexOf("&signature=");
         if(signatureIndex < 0) return res.status(400).send("missing signature");
         const signedContent = rawQuery.slice(0, signatureIndex);
-        const params = new URLSearchParams(rawQuery);
         const keyId = params.get("key_id");
         const signature = params.get("signature");
         if(!keyId || !signature) return res.status(400).send("missing key");
@@ -9286,6 +9297,13 @@ app.get("/api/rewards/admob-ssv", async(req,res)=>{
         const signatureBytes = Buffer.from(String(signature).replace(/-/g,"+").replace(/_/g,"/"), "base64");
         const verified = crypto.verify("sha256", Buffer.from(signedContent), {key:pem, dsaEncoding:"der"}, signatureBytes);
         if(!verified) return res.status(400).send("bad signature");
+
+        // Signed AdMob UI test callback: Google's signature is valid, but
+        // custom_data is absent or an example value, never one of our
+        // "v1." session tokens (the app always sends a real token). This
+        // is the "Verify URL" check, so acknowledge it with 200 and grant
+        // nothing. A real token that fails verification still gets a 400.
+        if(!customData.startsWith("v1.")) return res.status(200).send("ok");
 
         // A valid Google signature alone is not enough: it must be OUR unit,
         // OUR signed session, and the same user the session was issued to.
