@@ -3163,6 +3163,16 @@ async function joinPublicCommunityRoom(roomId){
     showToast('أصبحت عضوًا في المنتدى');
   }catch(error){showToast(error.message||'تعذر الانضمام إلى المنتدى');}
 }
+function setForumChatTopbar(roomName){
+  const inForum=Boolean(roomName);
+  document.body.classList.toggle('forum-chat-open',inForum);
+  const title=$('#sectionTitle'); if(title) title.textContent=inForum?roomName:'منتدياتي';
+  $('.room-status-icon')?.classList.toggle('hidden',inForum);
+  $('#profileButton')?.classList.toggle('hidden',inForum);
+  $('#sectionSubtitle')?.classList.toggle('hidden',inForum);
+  $('#forumTopActions')?.classList.toggle('hidden',!inForum);
+  if(inForum){$('#pinChatTool')?.classList.add('hidden');$('#moreChatTools')?.classList.add('hidden');$('#voiceRoomShortcut')?.classList.add('hidden');$('#voiceShortcut')?.classList.add('hidden');}
+}
 async function openCommunityRoom(roomId){
   if(!forumAuthRequired()) return;
   const membership=communityRoomMemberships.get(String(roomId));
@@ -3176,8 +3186,7 @@ async function openCommunityRoom(roomId){
     if(error) throw error;
     activeCommunityRoom=room;
     activeCommunityRoomRole=membership.role||'member';
-    $('#forumRoomName').textContent=room.name;
-    $('#forumRoomDescription').textContent=room.description|| (room.is_private?'منتدى خاص بالأعضاء':'منتدى عام');
+    setForumChatTopbar(room.name);
     $('#forumSettingsOpen').classList.toggle('hidden',!forumCanManage());
     $('#forumLeaveRoom').classList.toggle('hidden',forumIsOwner());
     $('#roomsPanel').classList.add('hidden');
@@ -3203,11 +3212,7 @@ async function loadCommunityRoomMessages(){
     .eq('room_id',activeCommunityRoom.id).order('created_at',{ascending:true}).limit(150);
   if(error) throw error;
   target.replaceChildren();
-  if(!data?.length){
-    const empty=document.createElement('div');empty.className='forum-empty-state forum-empty-large';
-    empty.innerHTML='<span class="material-icons-round">forum</span><b>بداية مساحة جديدة</b><p>اكتب أول رسالة وابدأ النقاش مع أعضاء المنتدى.</p>';
-    target.appendChild(empty);return;
-  }
+  if(!data?.length){return;}
   data.forEach(message=>target.appendChild(renderCommunityRoomMessage(message)));
   target.scrollTop=target.scrollHeight;
 }
@@ -3381,6 +3386,7 @@ async function processCommunityRoomInviteFromUrl(){
 }
 async function closeCommunityRoomView(){
   clearRoomMessagesRealtime();activeCommunityRoom=null;activeCommunityRoomRole='member';activeCommunityRoomMembers=[];
+  setForumChatTopbar(null);
   $('#roomChatPanel').classList.add('hidden');$('#roomsPanel').classList.remove('hidden');
   await loadCommunityRooms();
 }
@@ -3415,7 +3421,6 @@ $('#roomSettingsImageFile')?.addEventListener('change',async event=>{
     showToast('تم اختيار صورة المنتدى');}
   catch(error){showToast(error.message||'تعذر قراءة الصورة');}
 });
-$('#backToRooms')?.addEventListener('click',closeCommunityRoomView);
 $('#forumSettingsOpen')?.addEventListener('click',openCommunityRoomSettings);
 $('#forumLeaveRoom')?.addEventListener('click',async()=>{
   if(!activeCommunityRoom || forumIsOwner()) return;
@@ -3459,8 +3464,7 @@ $('#roomSettingsForm')?.addEventListener('submit',async event=>{
       p_category:roomSettingsCategory,p_image_url:roomSettingsImage
     });
     activeCommunityRoom={...activeCommunityRoom,...room};
-    $('#forumRoomName').textContent=activeCommunityRoom.name;
-    $('#forumRoomDescription').textContent=activeCommunityRoom.description||'مساحة نقاش الأعضاء';
+    setForumChatTopbar(activeCommunityRoom.name);
     await loadCommunityRooms();showToast('تم حفظ إعدادات المنتدى');
   }catch(error){showToast(error.message||'تعذر حفظ الإعدادات');}
   finally{button.disabled=false;}
@@ -3493,9 +3497,7 @@ function removePendingCommunityRoomMessage(localId,roomId){
   if(!activeCommunityRoom||String(activeCommunityRoom.id)!==String(roomId))return;
   const target=$('#forumFeed');
   target?.querySelector(`[data-id="${CSS.escape(String(localId))}"]`)?.remove();
-  if(target&&!target.querySelector('.forum-message')){
-    target.innerHTML='<div class="forum-empty-state forum-empty-large"><span class="material-icons-round">forum</span><b>بداية مساحة جديدة</b><p>اكتب أول رسالة وابدأ النقاش مع أعضاء المنتدى.</p></div>';
-  }
+  if(target&&!target.querySelector('.forum-message')){target.replaceChildren();}
 }
 
 $('#forumComposer')?.addEventListener('submit',async event=>{
@@ -3568,6 +3570,10 @@ function showTab(tab){
   $('.content-layout')?.classList.toggle('hidden',tab !== 'general');
   const sectionTitles={general:'الغرفة العامة',members:'الأعضاء',files:'الملفات',topics:'المواضيع',rooms:'منتدياتي'};
   const titleNode=$('#sectionTitle'); if(titleNode) titleNode.textContent=sectionTitles[tab]||'المجتمع';
+  document.body.classList.remove('forum-chat-open');
+  $('.room-status-icon')?.classList.remove('hidden');
+  $('#profileButton')?.classList.remove('hidden');
+  $('#forumTopActions')?.classList.add('hidden');
   $('#sectionSubtitle')?.classList.toggle('hidden',tab !== 'general');
   $('#pinChatTool')?.classList.toggle('hidden',tab !== 'general');
   $('#moreChatTools')?.classList.toggle('hidden',tab !== 'general');
