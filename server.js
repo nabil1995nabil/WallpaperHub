@@ -5536,6 +5536,8 @@ const WH_CLEAN_PAGE_ROUTES = Object.freeze({
     "favorites":"favorites.html",
     "home":"home.html",
     "home-categories":"home-categories.html",
+    "ios":"ios.html",
+    "ios-shortcut":"ios-shortcut.html",
     "islamic":"islamic.html",
     "login":"login.html",
     "monthly-book":"monthly-book.html",
