@@ -873,7 +873,7 @@ async function postVoiceCallEvent(type,callId,participants){
 
 function renderVoiceCallMessage(message,event){
   const row = document.createElement('article');
-  row.className = 'message-row voice-call-message';
+  row.className = 'message-row voice-call-message' + (currentUser && String(message.userId) === String(currentUser.id) ? ' mine' : '');
   row.dataset.id = String(message.id);
   const user = message.user || {};
   row.innerHTML = avatarMarkup(user);
@@ -971,7 +971,7 @@ function renderMessage(message){
   const voiceEvent = parseVoiceCallEvent(message);
   if(voiceEvent) return renderVoiceCallMessage(message,voiceEvent);
   const row = document.createElement('article');
-  const mine = Boolean(currentUser && message.userId === currentUser.id);
+  const mine = Boolean(currentUser && String(message.userId) === String(currentUser.id));
 
   row.className = `message-row ${mine ? 'mine' : ''}`;
   row.dataset.id = String(message.id);

@@ -1379,3 +1379,32 @@ body.general-room-open .chat-title b{font-weight:500;font-size:14.5px}
 #membersPanel .member-presence-dot.is-online{background:#22c55e}
 #membersPanel .member-online.is-offline{background:#ef4444!important;box-shadow:none!important}
 #membersPanel .member-online.is-online{background:#22c55e!important}
+
+/* general room chat bubbles 2026-12-26: own left coloured, others right, small media */
+body.general-room-open .content-layout{padding-top:14px}
+#generalPanel{margin-top:2px;border-radius:16px}
+#generalPanel .feed{gap:10px;padding:18px 12px 14px}
+#generalPanel .message-row{width:fit-content;max-width:min(86%,560px);align-self:flex-start;gap:7px;padding:0;background:transparent;border:0;border-radius:0}
+#generalPanel .message-row:hover{background:transparent}
+#generalPanel .message-row.mine{align-self:flex-end;flex-direction:row-reverse}
+#generalPanel .message-avatar{flex-basis:28px;width:28px;height:28px;margin-top:2px}
+#generalPanel .message-stack{flex:0 1 auto;min-width:0;gap:3px;padding:8px 11px;background:var(--surface);border:1px solid var(--line);border-radius:16px;border-start-start-radius:6px;box-shadow:0 1px 2px rgba(24,33,25,.05)}
+#generalPanel .message-row.mine .message-stack{align-items:stretch;background:var(--bubble-mine);border-color:transparent;border-radius:16px;border-start-end-radius:6px}
+#generalPanel .message-meta{flex-wrap:wrap}
+#generalPanel .message-row.mine .message-meta{flex-direction:row-reverse}
+#generalPanel .message-bubble{overflow-wrap:anywhere}
+#generalPanel .message-image{width:auto;max-width:min(128px,42vw);max-height:180px;border-radius:10px}
+#generalPanel .message-image-caption{max-width:220px}
+#generalPanel .message-file-card,#generalPanel .message-link-file-card{width:min(230px,100%);min-width:0;padding:8px 10px}
+#generalPanel .message-file-icon,#generalPanel .message-link-file-icon{width:34px;height:34px;flex-basis:34px}
+#generalPanel .message-reply-quote{background:var(--surface-2)}
+#generalPanel .message-row.mine .message-reply-quote{background:color-mix(in srgb,var(--surface) 55%,transparent)}
+#generalPanel .voice-call-message .message-stack{padding:0;background:transparent;border:0;box-shadow:none}
+#generalPanel .voice-call-message .message-stack>div{background:var(--surface)!important;border-color:var(--line)!important;color:var(--ink)!important}
+#generalPanel .voice-call-message.mine .message-stack>div{background:var(--bubble-mine)!important;border-color:transparent!important}
+@media(max-width:640px){
+  body.general-room-open .content-layout{padding-top:12px}
+  #generalPanel{border-radius:0}
+  #generalPanel .feed{padding:16px 10px 12px}
+  #generalPanel .message-row{max-width:88%}
+}
