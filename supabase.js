@@ -155,3 +155,78 @@ if (typeof window !== "undefined") {
         } catch (_error) {}
     });
 }
+
+// عند تسجيل الخروج نمسح نشاط الموقع المحلي كاملاً من هذا المتصفح:
+// الجلسة والمفضلة والبحث والإعدادات والكاش وقواعد البيانات المحلية
+// وملفات تعريف الارتباط الظاهرة للموقع. لا يستطيع الموقع مسح حساب
+// Google المسجل داخل المتصفح نفسه (ذلك عند Google/المتصفح)، لكننا
+// نوقف الاختيار التلقائي/One Tap حتى يظهر منتقي الحسابات عند الدخول.
+async function whWithTimeout(promise, ms) {
+    return Promise.race([
+        Promise.resolve(promise).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, ms))
+    ]);
+}
+export async function clearWallpaperHubLocalData() {
+    if (typeof window === "undefined") return;
+    try { window.localStorage.clear(); } catch (_e) {}
+    try { window.sessionStorage.clear(); } catch (_e) {}
+    try {
+        for (const part of String(document.cookie || "").split(";")) {
+            const name = part.split("=")[0]?.trim();
+            if (!name) continue;
+            for (const path of ["/", window.location.pathname]) {
+                document.cookie = `${name}=; Max-Age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}; SameSite=Lax`;
+            }
+        }
+    } catch (_e) {}
+    try {
+        if (window.caches?.keys) {
+            const keys = await whWithTimeout(window.caches.keys(), 1500) || [];
+            await whWithTimeout(Promise.all(keys.map((key) => window.caches.delete(key))), 1500);
+        }
+    } catch (_e) {}
+    try {
+        if (window.indexedDB?.databases) {
+            const databases = await whWithTimeout(window.indexedDB.databases(), 1500) || [];
+            await Promise.all((databases || []).map((db) => whWithTimeout(new Promise((resolve) => {
+                if (!db?.name) return resolve();
+                const request = window.indexedDB.deleteDatabase(db.name);
+                request.onsuccess = request.onerror = request.onblocked = () => resolve();
+            }), 1500)));
+        }
+    } catch (_e) {}
+}
+export async function disableGoogleAutoSelect() {
+    if (typeof window === "undefined") return;
+    try {
+        await whWithTimeout((async () => {
+            if (!window.google?.accounts?.id) {
+                const config = await fetch("/api/auth/google-config", {
+                    cache: "no-store", headers: { Accept: "application/json" }
+                }).then((r) => r.ok ? r.json() : null).catch(() => null);
+                const clientId = String(config?.clientId || "").trim();
+                await new Promise((resolve) => {
+                    const script = document.createElement("script");
+                    script.src = "https://accounts.google.com/gsi/client";
+                    script.async = true; script.defer = true;
+                    script.onload = script.onerror = () => resolve();
+                    document.head.appendChild(script);
+                });
+                if (clientId && window.google?.accounts?.id) {
+                    window.google.accounts.id.initialize({
+                        client_id: clientId, auto_select: false, callback: () => {}
+                    });
+                }
+            }
+            window.google?.accounts?.id?.cancel?.();
+            window.google?.accounts?.id?.disableAutoSelect?.();
+        })(), 2000);
+    } catch (_e) {}
+}
+export async function clearLocalDataAfterLogout() {
+    await clearWallpaperHubLocalData();
+    // disableAutoSelect يضع علامته الخاصة؛ لذلك يكون بعد مسح الكوكيز
+    // حتى لا نمسح العلامة التي تمنع الدخول التلقائي في المرة المقبلة.
+    await disableGoogleAutoSelect();
+}
