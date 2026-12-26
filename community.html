@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-  <link rel="stylesheet" href="community.css?v=20261226-forum-chat-1">
+  <link rel="stylesheet" href="community.css?v=20261226-forum-members-1">
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -46,6 +46,7 @@
         <div class="top-actions">
           <div class="forum-top-actions hidden" id="forumTopActions">
             <button class="forum-secondary-button forum-top-leave" id="forumLeaveRoom" type="button"><span class="material-icons-round">logout</span><span>مغادرة</span></button>
+            <button class="forum-secondary-button forum-top-members" id="forumMembersOpen" type="button" aria-label="أعضاء المنتدى"><i class="forum-online-dot"></i><span id="forumMemberCount">0 عضو</span></button>
             <button class="forum-primary-button forum-top-settings hidden" id="forumSettingsOpen" type="button" aria-label="إدارة المنتدى"><span class="material-icons-round">settings</span><span>إدارة</span></button>
           </div>
           <button class="profile-button" id="profileButton" type="button" aria-label="الملف الشخصي">
@@ -312,17 +313,24 @@
       <section class="hidden forum-chat-panel" id="roomChatPanel">
         <div class="forum-chat-layout">
           <section class="forum-conversation-card">
-            <div class="forum-feed-toolbar"><span><i></i> <b id="forumMemberCount">مجتمع خاص</b></span><span class="forum-live-label"><i></i> دردشة مباشرة</span></div>
             <div class="forum-feed" id="forumFeed" aria-live="polite"></div>
             <form class="forum-composer" id="forumComposer">
-              <textarea id="forumMessage" rows="2" maxlength="2000" placeholder="اكتب رسالة إلى أعضاء المنتدى..." aria-label="رسالة المنتدى"></textarea>
-              <div class="forum-composer-footer"><small>حتى 2000 حرف</small><button class="forum-primary-button" id="forumSend" type="submit"><span>إرسال</span><span class="material-icons-round">send</span></button></div>
+              <div class="forum-composer-box">
+                <textarea id="forumMessage" rows="1" maxlength="2000" placeholder="اكتب رسالة إلى أعضاء المنتدى..." aria-label="رسالة المنتدى"></textarea>
+                <button class="forum-send-icon" id="forumSend" type="submit" aria-label="إرسال" title="إرسال"><span class="material-icons-round">send</span></button>
+              </div>
             </form>
           </section>
           <aside class="forum-members-card">
             <div class="forum-members-heading"><div><h3>أعضاء المنتدى</h3><small>الأعضاء والرتب</small></div><span class="material-icons-round">groups</span></div>
             <div class="forum-members-list" id="forumMembersList"><div class="forum-empty-state">جاري تحميل الأعضاء...</div></div>
           </aside>
+        </div>
+      </section>
+      <section class="forum-modal hidden" id="forumMembersModal" aria-hidden="true">
+        <div class="forum-modal-card forum-members-modal-card" role="dialog" aria-modal="true" aria-labelledby="forumMembersTitle">
+          <div class="forum-modal-head"><div><span class="forum-modal-icon"><span class="material-icons-round">groups</span></span><div><h3 id="forumMembersTitle">أعضاء المنتدى</h3><p id="forumMembersSubtitle">المتصلون الآن داخل المنتدى</p></div></div><button type="button" class="forum-modal-close" data-close-forum-modal="forumMembersModal" aria-label="إغلاق"><span class="material-icons-round">close</span></button></div>
+          <div class="forum-presence-list" id="forumPresenceList"><div class="forum-empty-state">جاري تحميل الأعضاء...</div></div>
         </div>
       </section>
       <section class="forum-modal hidden" id="roomCreateModal" aria-hidden="true">
@@ -619,7 +627,7 @@
     </main>
   </div>
 
-  <script src="community.js?v=20261226-forum-verified-1"></script>
+  <script src="community.js?v=20261226-forum-members-1"></script>
   <script type="module" src="section-badges.js?v=20261216-single-badge-controller-2"></script>
 </body>
 </html>
