@@ -618,6 +618,17 @@ async function saveProfileMedia(mediaType, imageData){
     return result;
 }
 
+async function saveProfilePreset(mediaType, presetId){
+    const {data,error}=await supabase.auth.getSession();
+    if(error) throw error;
+    const token=data?.session?.access_token;
+    if(!token) throw new Error("انتهت جلسة الحساب. سجّل الدخول من جديد.");
+    const response=await fetch("/api/user/profile-media",{method:"PUT",headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({mediaType,presetId}),cache:"no-store"});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok||result.success!==true) throw new Error(result.message||"تعذر حفظ الصورة.");
+    return result;
+}
+
 async function syncCloudAction(type, id){
     if(!currentUser?.id || id === null || id === undefined) return;
 
@@ -3840,12 +3851,7 @@ document.getElementById("modalChangeCoverBtn");
 const editCoverPreview =
 document.getElementById("editCoverPreview");
 
-if(modalChangeCoverBtn && coverInput){
-    modalChangeCoverBtn.onclick = ()=>{
-        if(!isOwnProfile()) return;
-        coverInput.click();
-    };
-}
+
 
 
 const modalChangeAvatarBtn =
@@ -3857,6 +3863,68 @@ const editAvatarPreview =
 document.getElementById(
 "editAvatarPreview"
 );
+
+const profileMediaPicker=document.getElementById("profileMediaPicker");
+const mediaPickerGrid=document.getElementById("mediaPickerGrid");
+const mediaPickerTitle=document.getElementById("mediaPickerTitle");
+let mediaPickerType="avatar";
+function closeMediaPicker(){
+    if(profileMediaPicker){profileMediaPicker.hidden=true;profileMediaPicker.setAttribute("aria-hidden","true");}
+    document.body.classList.remove("profile-overlay-open");
+}
+function openMediaPicker(type){
+    if(!isOwnProfile()||!profileMediaPicker||!mediaPickerGrid) return;
+    mediaPickerType=type==="cover"?"cover":"avatar";
+    const isCover=mediaPickerType==="cover";
+    if(mediaPickerTitle) mediaPickerTitle.textContent=isCover?"اختر غلاف الحساب":"اختر صورة الحساب";
+    mediaPickerGrid.className="media-picker-grid "+(isCover?"cover-grid":"avatar-grid");
+    mediaPickerGrid.innerHTML="";
+    const upload=document.createElement("button");
+    upload.type="button";upload.className="media-picker-tile media-picker-upload";
+    upload.innerHTML='<span class="material-icons">add_a_photo</span><span>إضافة صورة</span>';
+    upload.onclick=()=>{closeMediaPicker();(isCover?coverInput:avatarInput)?.click();};
+    mediaPickerGrid.appendChild(upload);
+    const count=isCover?18:30;
+    const current=isCover?(coverImage?.getAttribute("src")||""):(userAvatar?.getAttribute("src")||"");
+    for(let i=1;i<=count;i++){
+        const id=String(i).padStart(2,"0");
+        const src=isCover?`assets/profile-covers/cover-${id}.svg`:`assets/profile-avatars/avatar-${id}.svg`;
+        const tile=document.createElement("button");
+        tile.type="button";tile.className="media-picker-tile"+(current.endsWith(src)?" selected":"");
+        tile.setAttribute("aria-label",(isCover?"غلاف ":"أفاتار ")+i);
+        const img=document.createElement("img");img.src=src;img.alt="";img.loading="lazy";tile.appendChild(img);
+        tile.onclick=async()=>{
+            if(!currentUser?.id){alert("سجّل الدخول أولاً.");return;}
+            tile.disabled=true;
+            try{
+                const result=await saveProfilePreset(mediaPickerType,i);
+                const saved=result.imageUrl||src;
+                if(isCover){
+                    addCoverToHistory(saved);
+                    if(editCoverPreview)editCoverPreview.src=saved;
+                    if(coverImage)coverImage.src=saved;
+                    localStorage.setItem("userCover",saved);
+                    await persistCoverHistory();
+                }else{
+                    setAvatarSource(saved);
+                    if(editAvatarPreview)editAvatarPreview.src=saved;
+                    localStorage.setItem("userAvatar",saved);
+                }
+                closeMediaPicker();
+            }catch(error){console.error("PROFILE PRESET:",error);alert(error.message||"تعذر حفظ الصورة.");tile.disabled=false;}
+        };
+        mediaPickerGrid.appendChild(tile);
+    }
+    profileMediaPicker.hidden=false;profileMediaPicker.setAttribute("aria-hidden","false");
+    document.body.classList.add("profile-overlay-open");
+}
+document.querySelectorAll("[data-close-media-picker]").forEach(btn=>btn.addEventListener("click",closeMediaPicker));
+if(modalChangeAvatarBtn) modalChangeAvatarBtn.onclick=()=>openMediaPicker("avatar");
+if(editAvatarPreview) editAvatarPreview.addEventListener("click",()=>openMediaPicker("avatar"));
+if(userAvatar) userAvatar.addEventListener("click",()=>{if(isOwnProfile())openMediaPicker("avatar");});
+if(modalChangeCoverBtn) modalChangeCoverBtn.onclick=()=>openMediaPicker("cover");
+if(editCoverPreview) editCoverPreview.addEventListener("click",()=>openMediaPicker("cover"));
+
 
 
 
@@ -3890,6 +3958,8 @@ if(editName)
 editName.value =
 (heroDisplayName?.textContent || infoUserName?.textContent || "");
 
+const editUsername=document.getElementById("editUsername");
+if(editUsername) editUsername.value=String(heroUsername?.textContent||localStorage.getItem("username")||"@user").trim();
 if(editBio){
     editBio.value =
         String(localStorage.getItem("profileBio") || "").slice(0, 40);
@@ -4003,21 +4073,19 @@ setLocalSocialLinks(socialLinks);
 renderProfileSocialLinks(socialLinks);
 
 if(currentUser){
-    const cloudData = getLocalSyncData();
-
-    cloudData.full_name = name;
-    cloudData.bio = bio;
-    cloudData.social_links = socialLinks;
-
-    const existingUsername = String(
-        localStorage.getItem("username") || ""
-    ).trim();
-
-    if(existingUsername){
-        cloudData.username = existingUsername;
-    }
-
-    await saveCloudUserData(currentUser, cloudData);
+    try{
+        const {data:sessionData}=await supabase.auth.getSession();
+        const token=sessionData?.session?.access_token;
+        const response=await fetch("/api/user/profile",{method:"PUT",headers:{"Content-Type":"application/json","Accept":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({full_name:name,bio,social_links:socialLinks}),cache:"no-store"});
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||result.success!==true) throw new Error(result.message||"تعذر حفظ التعديلات.");
+        if(result.username){
+            localStorage.setItem("username",result.username);
+            if(heroUsername) heroUsername.textContent="@"+String(result.username).replace(/^@+/,"");
+            const locked=document.getElementById("editUsername");
+            if(locked) locked.value="@"+String(result.username).replace(/^@+/,"");
+        }
+    }catch(error){console.error("PROFILE SAVE:",error);alert(error.message||"تعذر حفظ التعديلات.");return;}
 }
 
 if(userName && name)
@@ -4095,14 +4163,7 @@ function readImage(file, callback){
 ========================== */
 
 
-if(modalChangeAvatarBtn && avatarInput){
 
-    modalChangeAvatarBtn.onclick = ()=>{
-        if(!isOwnProfile()) return;
-        avatarInput.click();
-    };
-
-}
 
 
 

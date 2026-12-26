@@ -8254,6 +8254,61 @@ app.get("/api/users/:uid/privacy",async(req,res)=>{
   return res.json({success:true,settings:await getProfilePrivacy(uid)});
  }catch(error){console.error("GET PROFILE PRIVACY ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر تحميل خصوصية الحساب"});}
 });
+async function ensureAutoUsername(userId,existingUsername=""){
+ const uid=String(userId||"").trim();
+ const existing=String(existingUsername||"").trim().replace(/^@+/,"");
+ if(!uid)return existing;
+ if(existing)return existing;
+ const [{data:syncRow},{data:profileRow}]=await Promise.all([
+  supabase.from("user_profile_sync").select("username").eq("user_id",uid).maybeSingle(),
+  supabase.from("profiles").select("username").eq("id",uid).maybeSingle()
+ ]);
+ const current=String(syncRow?.username||profileRow?.username||"").trim().replace(/^@+/,"");
+ if(current)return current;
+ let users=[],page=1;
+ while(page<=20){
+  const {data,error}=await supabase.auth.admin.listUsers({page,perPage:1000});
+  if(error)throw error;
+  const batch=data?.users||[];users.push(...batch);
+  if(batch.length<1000)break;page++;
+ }
+ users.sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.id).localeCompare(String(b.id)));
+ let n=Math.max(1,users.findIndex(u=>String(u.id)===uid)+1||users.length+1);
+ const [{data:syncNames},{data:profileNames}]=await Promise.all([
+  supabase.from("user_profile_sync").select("user_id,username"),
+  supabase.from("profiles").select("id,username")
+ ]);
+ const taken=new Set();
+ (syncNames||[]).forEach(r=>{if(String(r.user_id)!==uid&&r.username)taken.add(String(r.username).trim().toLowerCase().replace(/^@+/,""));});
+ (profileNames||[]).forEach(r=>{if(String(r.id)!==uid&&r.username)taken.add(String(r.username).trim().toLowerCase().replace(/^@+/,""));});
+ while(taken.has("user"+n))n++;
+ const username="user"+n;
+ const {error}=await supabase.from("user_profile_sync").upsert({user_id:uid,username},{onConflict:"user_id"});
+ if(error)throw error;
+ await supabase.from("profiles").update({username}).eq("id",uid);
+ return username;
+}
+app.put("/api/user/profile",async(req,res)=>{
+ try{
+  const user=await getAuthenticatedUser(req);
+  if(!user)return res.status(401).json({success:false,message:"سجّل الدخول أولاً"});
+  if(!await enforceApiRateLimit(req,res,{scope:"profile-save",ipPerMinute:20,ipPerDay:200,userId:user.id,userPerMinute:10,userPerDay:100}))return;
+  const fullName=String(req.body?.full_name||"").trim().slice(0,80);
+  const bio=Array.from(String(req.body?.bio||"").trim()).slice(0,40).join("");
+  const rawSocial=req.body?.social_links&&typeof req.body.social_links==="object"?req.body.social_links:{};
+  const social={};
+  for(const key of ["telegram","facebook","youtube","tiktok"]){
+   const value=String(rawSocial[key]||"").trim().slice(0,500);
+   if(!value){social[key]="";continue;}
+   try{const url=new URL(value);social[key]=url.protocol==="https:"?url.toString():"";}catch{social[key]="";}
+  }
+  const username=await ensureAutoUsername(user.id);
+  const {error}=await supabase.from("user_profile_sync").upsert({user_id:String(user.id),username,full_name:fullName,bio,social_links:social},{onConflict:"user_id"});
+  if(error)throw error;
+  await supabase.from("profiles").update({full_name:fullName}).eq("id",String(user.id));
+  return res.json({success:true,username,full_name:fullName,bio,social_links:social});
+ }catch(error){console.error("PROFILE SAVE ERROR:",error?.message||error);return res.status(500).json({success:false,message:"تعذر حفظ التعديلات"});}
+});
 app.put("/api/user/profile-media",async(req,res)=>{
   try{
    const user=await getAuthenticatedUser(req);
@@ -8267,6 +8322,17 @@ app.put("/api/user/profile-media",async(req,res)=>{
    const column=mediaType==="avatar"?"avatar_url":mediaType==="cover"?"cover_url":"";
    if(!column)return res.status(400).json({success:false,message:"نوع صورة الملف الشخصي غير صالح"});
 
+   const presetId=Number(req.body?.presetId||0);
+   if(Number.isInteger(presetId)&&presetId>0){
+    const maxPreset=mediaType==="avatar"?30:18;
+    if(presetId>maxPreset)return res.status(400).json({success:false,message:"الصورة المختارة غير صالحة"});
+    const id=String(presetId).padStart(2,"0");
+    const imageUrl=mediaType==="avatar"?`assets/profile-avatars/avatar-${id}.svg`:`assets/profile-covers/cover-${id}.svg`;
+    const {error}=await supabase.from("user_profile_sync").upsert({user_id:String(user.id),[column]:imageUrl},{onConflict:"user_id"});
+    if(error)throw error;
+    if(mediaType==="avatar")await supabase.from("profiles").update({avatar_url:imageUrl}).eq("id",String(user.id));
+    return res.json({success:true,mediaType,imageUrl,updatedAt:new Date().toISOString()});
+   }
    const imageData=String(req.body?.imageData||"");
    if(!imageData||imageData.length>11*1024*1024){
     return res.status(413).json({success:false,message:"الصورة فارغة أو أكبر من الحد المسموح"});
@@ -8479,6 +8545,9 @@ app.get("/api/users/:uid/bootstrap", async (req,res)=>{
    if(authError||!authData?.user)return res.status(404).json({success:false,message:"User profile not found"});
    const meta=authData.user.user_metadata||{};
    var authIdentity={full_name:meta.full_name||meta.name||meta.user_name||"",username:meta.username||meta.user_name||"",avatar_url:meta.avatar_url||meta.picture||""};
+  }
+  if(isOwner&&!(profile?.username||sync?.username)){
+   try{const autoUsername=await ensureAutoUsername(targetUID);if(sync)sync.username=autoUsername;else if(profile)profile.username=autoUsername;}catch(error){console.warn("AUTO USERNAME:",error?.message||error);}
   }
   const identity={
    id:targetUID,

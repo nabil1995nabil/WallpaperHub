@@ -26,7 +26,7 @@ gtag('config', 'G-YE6V0P7R13');
 <link rel="modulepreload" href="supabase.js?v=20261226-logout-mi-1">
 <link rel="stylesheet" href="bottom-nav.css?v=20261221-slim-1">
 
-<link rel="stylesheet" href="profile.css?v=20261226-profile-speed-1">
+<link rel="stylesheet" href="profile.css?v=20261226-profile-picker-1">
 
 
 <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
@@ -566,6 +566,12 @@ alt="Avatar">
                        autocomplete="name">
             </div>
 
+            <div class="edit-input">
+                <label for="editUsername">اسم المستخدم</label>
+                <input id="editUsername" type="text" readonly aria-readonly="true" autocomplete="off">
+                <small class="edit-input-hint">اسم المستخدم تلقائي ولا يمكن تعديله</small>
+            </div>
+
             <div class="edit-input edit-bio-input">
                 <label for="editBio">النبذة</label>
                 <input id="editBio"
@@ -619,6 +625,18 @@ alt="Avatar">
         </div>
 
     </div>
+</div>
+
+<div id="profileMediaPicker" class="media-picker" hidden aria-hidden="true">
+  <button class="media-picker-backdrop" type="button" data-close-media-picker aria-label="إغلاق"></button>
+  <section class="media-picker-sheet" role="dialog" aria-modal="true" aria-labelledby="mediaPickerTitle">
+    <div class="media-picker-grab" aria-hidden="true"></div>
+    <header class="media-picker-head">
+      <div><small>WALLPAPERHUB</small><h2 id="mediaPickerTitle">اختر صورة</h2></div>
+      <button class="profile-icon-button" type="button" data-close-media-picker aria-label="إغلاق"><span class="material-icons">close</span></button>
+    </header>
+    <div id="mediaPickerGrid" class="media-picker-grid"></div>
+  </section>
 </div>
 
 <input id="avatarInput"
@@ -760,7 +778,7 @@ alt="Avatar">
 ========================== -->
 
 
-<script type="module" src="profile.js?v=20261226-profile-speed-1"></script>
+<script type="module" src="profile.js?v=20261226-profile-picker-1"></script>
 <script src="founder-crown.js?v=20261120-premium-owner"></script>
 
 
