@@ -157,7 +157,7 @@ class="profile-avatar"
 src="assets/images/user.png"
 alt="Avatar">
 
-<span class="profile-avatar-crown" aria-label="مستخدم مميز">
+<span class="profile-avatar-crown" aria-label="مستخدم مميز" hidden>
     <span class="material-icons">workspace_premium</span>
   </span>
 </div>
@@ -176,7 +176,7 @@ alt="Avatar">
     <div class="identity-main">
 
         <div class="identity-name-row">
-            <h1 id="heroDisplayName">Nabil Rahali</h1>
+            <h1 id="heroDisplayName">زائر</h1>
 
             <span id="verifiedBadge"
                   class="verified-badge"
@@ -200,14 +200,14 @@ alt="Avatar">
         </div>
 
         <div class="identity-username-row">
-            <div id="heroUsername" class="identity-username">@nabilrahali</div>
+            <div id="heroUsername" class="identity-username">@user</div>
             <button id="copyProfileUsernameBtn" class="copy-profile-username" type="button"
                     aria-label="نسخ اسم المستخدم" title="نسخ اسم المستخدم">
                 <span class="material-icons" aria-hidden="true">content_copy</span>
             </button>
         </div>
 
-        <div id="heroBio" class="identity-bio">مرحبا بكم حساب صاحب الموقع</div>
+        <div id="heroBio" class="identity-bio">مصمم خلفيات ومحب للتصميم ✨</div>
 
         <div id="publicProfileActions" class="public-profile-actions" hidden>
             <button id="followProfileBtn" class="follow-profile-btn" type="button">
@@ -233,7 +233,8 @@ alt="Avatar">
 
         <button id="heroEditProfileBtn"
                 class="hero-edit-profile"
-                type="button">
+                type="button"
+                style="display:none">
             <span class="material-icons">edit</span>
             <span>تعديل الملف الشخصي</span>
         </button>
@@ -242,7 +243,7 @@ alt="Avatar">
            >
             <span class="material-icons" aria-hidden="true">stars</span>
             <span>نقاطك</span>
-            <strong id="profilePointsValue" >—</strong>
+            <strong id="profilePointsValue" >0.0</strong>
         </a>
 
     </div>
@@ -756,7 +757,7 @@ alt="Avatar">
 ========================== -->
 
 
-<script type="module" src="profile.js?v=20261226-logout-mi-1"></script>
+<script type="module" src="profile.js?v=20261226-guest-default-1"></script>
 <script src="founder-crown.js?v=20261120-premium-owner"></script>
 
 

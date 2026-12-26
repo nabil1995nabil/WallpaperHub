@@ -1041,12 +1041,14 @@ function updateLoginState(user){
 
     if(user){
         const editBtn=document.getElementById("heroEditProfileBtn"); if(editBtn && isOwnProfile()) editBtn.style.display="";
+        const crownEl=document.querySelector(".profile-avatar-crown"); if(crownEl && isOwnProfile()) crownEl.hidden=false;
         if(googleMount) googleMount.style.display = "none";
         loginBtn.style.display = "";
         loginBtn.innerHTML = '<span class="material-icons">logout</span>';
         loginBtn.setAttribute("aria-label", "تسجيل الخروج");
         loginBtn.title = "تسجيل الخروج";
     }else{
+        const crownEl=document.querySelector(".profile-avatar-crown"); if(crownEl) crownEl.hidden=true;
         // Guest: person button opens the full login page (email, Google, ...),
         // on the website and inside the app alike. No Google-only button here.
         if(googleMount) googleMount.style.display = "none";
@@ -1285,6 +1287,7 @@ function resetGuestProfile() {
     ["wallpaperCount","favoriteCount","favoritesCount"].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent="0"; });
     const pointsEl=document.getElementById("profilePointsValue"); if(pointsEl) pointsEl.textContent="0.0";
     const editBtn=document.getElementById("heroEditProfileBtn"); if(editBtn) editBtn.style.display="none";
+    const crownEl=document.querySelector(".profile-avatar-crown"); if(crownEl) crownEl.hidden=true;
     console.log("👋 تم تسجيل الخروج وتصفير البيانات");
 }
 
