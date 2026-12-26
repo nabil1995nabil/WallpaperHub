@@ -936,6 +936,35 @@ function refreshVoiceCallMessages(){
   });
 }
 
+function appendMessageTextWithFileCards(container,text){
+  const value=String(text||'');
+  const urlPattern=/https?:\/\/[^\s]+/g; let last=0,match;
+  const addText=(chunk)=>{ if(chunk) container.appendChild(safeMessageTextWithMentions(chunk)); };
+  while((match=urlPattern.exec(value))){
+    const rawUrl=match[0].replace(/[)\].,،؛]+$/,'');
+    const isFile=/\.(zip|whubtheme|pdf|docx?|xlsx?|pptx?|apk|mp3|mp4)(\?|#|$)/i.test(rawUrl);
+    addText(value.slice(last,match.index));
+    if(isFile){
+      const isTheme=/theme|\.whubtheme/i.test(rawUrl);
+      const card=document.createElement('a');
+      card.className='message-link-file-card';card.href=rawUrl;card.target='_blank';card.rel='noopener';card.download='';
+      const icon=document.createElement('span');icon.className='message-link-file-icon';
+      icon.innerHTML='<span class="material-icons-round">'+(isTheme?'folder_zip':'description')+'</span>';
+      const info=document.createElement('span');info.className='message-link-file-info';
+      const title=document.createElement('b');title.textContent=isTheme?'ملف الثيم ZIP':'ملف مرفق';
+      const sub=document.createElement('small');sub.textContent='اضغط لتنزيل الملف';
+      info.append(title,sub);
+      const arrow=document.createElement('span');arrow.className='material-icons-round message-link-file-arrow';arrow.textContent='download';
+      card.append(icon,info,arrow);container.appendChild(card);
+    }else{
+      const link=document.createElement('a');link.className='message-inline-link';link.href=rawUrl;link.target='_blank';link.rel='noopener';link.textContent=rawUrl;
+      container.appendChild(link);
+    }
+    last=match.index+rawUrl.length;
+  }
+  addText(value.slice(last));
+}
+
 function renderMessage(message){
   const voiceEvent = parseVoiceCallEvent(message);
   if(voiceEvent) return renderVoiceCallMessage(message,voiceEvent);
@@ -992,7 +1021,7 @@ function renderMessage(message){
     const size = document.createElement('span'); size.className='message-file-size'; size.textContent=formatFileSize(message.fileSize);
     meta.append(type,size); info.append(name,meta); link.append(icon,info); bubble.appendChild(link);
     const caption = String(message.text || '').trim();
-    if(caption){ const captionEl=document.createElement('div'); captionEl.className='message-image-caption'; captionEl.textContent=caption; bubble.appendChild(captionEl); }
+    if(caption){ const captionEl=document.createElement('div'); captionEl.className='message-image-caption'; appendMessageTextWithFileCards(captionEl,caption); bubble.appendChild(captionEl); }
   }else if(hasImage){
     const imageWrap = document.createElement('div');
     imageWrap.className = 'message-image-wrap';
@@ -1010,13 +1039,13 @@ function renderMessage(message){
     if(caption){
       const captionEl = document.createElement('div');
       captionEl.className = 'message-image-caption';
-      captionEl.textContent = caption;
+      appendMessageTextWithFileCards(captionEl,caption);
       imageWrap.appendChild(captionEl);
     }
 
     bubble.appendChild(imageWrap);
   }else{
-    bubble.appendChild(safeMessageTextWithMentions(String(message.text || '')));
+    appendMessageTextWithFileCards(bubble,String(message.text || ''));
   }
 
   if(message.replyTo){
@@ -3649,8 +3678,9 @@ function showTab(tab){
   const sectionTitles={general:'الغرفة العامة',members:'الأعضاء',files:'الملفات',topics:'المواضيع',rooms:'منتدياتي'};
   const titleNode=$('#sectionTitle'); if(titleNode) titleNode.textContent=sectionTitles[tab]||'المجتمع';
   document.body.classList.remove('forum-chat-open');
+  document.body.classList.toggle('general-room-open',tab==='general');
   $('.room-status-icon')?.classList.remove('hidden');
-  $('#profileButton')?.classList.remove('hidden');
+  $('#profileButton')?.classList.toggle('hidden',tab==='general');
   $('#forumTopActions')?.classList.add('hidden');
   $('#sectionSubtitle')?.classList.toggle('hidden',tab !== 'general');
   $('#pinChatTool')?.classList.toggle('hidden',tab !== 'general');
