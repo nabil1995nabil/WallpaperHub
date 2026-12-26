@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "ar",
   "generatedFrom": "visible HTML text, accessibility attributes, inline and external JavaScript string literals and template text",
-  "count": 6776,
+  "count": 6775,
   "strings": [
     "__WH_VAR__ __WH_VAR__ محفوظة لديك",
     "__WH_VAR__ · __WH_VAR__ خلفية معلقة",
@@ -2978,7 +2978,6 @@
     "تعذر تحميل هذا العمود مؤقتاً. حاول تحديث الصفحة لاحقاً.",
     "تعذر تحميل هذا القسم الآن.",
     "تعذر تحميل هذه الخلفية، جرّب أخرى",
-    "تعذر تسجيل الخروج. حاول مرة أخرى.",
     "تعذر تسجيل الدخول عبر Google",
     "تعذر تسجيل الفيديو",
     "تعذر تسجيل المشاهدة (",
