@@ -2242,6 +2242,20 @@ if(wallDirectImageLink){
     wallDirectImageLink.textContent = getWallpaperDirectImageLink(currentWallpaper);
 }
 
+// آيفون: زر تفعيل الخلفية عبر اختصار (يظهر في آيفون/آيباد فقط)
+if(window.WHIosShortcut){
+    window.WHIosShortcut.mount({
+        container: document.querySelector(".detail-primary-actions"),
+        getImageUrl: () => {
+            const raw = currentWallpaper?.image || "";
+            if(!raw) return "";
+            try{ return new URL(raw, window.location.origin).href; }
+            catch{ return raw; }
+        },
+        isVideo: () => isVideoMedia(currentWallpaper)
+    });
+}
+
 
 
 
