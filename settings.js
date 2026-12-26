@@ -456,6 +456,7 @@ function setupDeleteAccount(){
     const submit = $("deleteAccountSubmit");
     const cancel = $("deleteAccountCancel");
     const errorBox = $("deleteAccountError");
+    const label = backdrop.querySelector(".delete-account-label");
     if(!openButton || !backdrop || !wordBox || !input || !submit || !cancel) return;
 
     let challenge = "";
@@ -465,6 +466,29 @@ function setupDeleteAccount(){
     function showError(message){
         errorBox.textContent = message || "";
         errorBox.hidden = !message;
+    }
+    function resetChallengeUi(){
+        wordBox.hidden = false;
+        wordBox.removeAttribute("dir");
+        wordBox.classList.remove("delete-account-protected");
+        if(label) label.hidden = false;
+        input.hidden = false;
+        input.disabled = false;
+        submit.hidden = false;
+        cancel.textContent = "إلغاء";
+    }
+    function showProtected(){
+        // Staff accounts get no challenge word by design; say so clearly
+        // instead of leaving a dash where the word would be.
+        if(label) label.hidden = true;
+        input.hidden = true;
+        submit.hidden = true;
+        wordBox.hidden = false;
+        wordBox.setAttribute("dir","rtl");
+        wordBox.classList.add("delete-account-protected");
+        wordBox.textContent = "حسابك حساب إدارة محمي، ولا يُحذف من الإعدادات لحماية الموقع. لهذا لا تظهر كلمة تأكيد.";
+        cancel.textContent = "إغلاق";
+        showError("");
     }
     function refreshSubmit(){
         submit.disabled = busy || !challenge || input.value.trim() !== expectedWord;
@@ -488,6 +512,8 @@ function setupDeleteAccount(){
         input.value = "";
         challenge = "";
         expectedWord = "";
+        resetChallengeUi();
+        wordBox.setAttribute("dir","ltr");
         wordBox.textContent = "…";
         showError("");
         refreshSubmit();
@@ -498,6 +524,11 @@ function setupDeleteAccount(){
                 body:"{}"
             });
             const result = await response.json().catch(()=>({}));
+            if(response.status === 403 && result.code === "staff_protected"){
+                showProtected();
+                refreshSubmit();
+                return;
+            }
             if(!response.ok || !result.success || !result.word || !result.challenge){
                 throw new Error(result.message || "تعذر تجهيز تأكيد الحذف.");
             }
@@ -506,8 +537,9 @@ function setupDeleteAccount(){
             wordBox.textContent = expectedWord;
             input.focus();
         }catch(error){
-            wordBox.textContent = "—";
-            showError(error.message || "تعذر تجهيز تأكيد الحذف. حاول من جديد.");
+            wordBox.removeAttribute("dir");
+            wordBox.textContent = error.message || "تعذر تجهيز تأكيد الحذف. حاول من جديد.";
+            showError("");
         }
         refreshSubmit();
     }
@@ -544,7 +576,7 @@ function setupDeleteAccount(){
                 throw new Error(result.message || "تعذر حذف الحساب. حاول من جديد.");
             }
             try{ localStorage.clear(); sessionStorage.clear(); }catch(_){}
-            alert("تم حذف حسابك نهائيًا.");
+            alert(result.message || "تم حذف حسابك نهائيًا.");
             location.replace("home.html");
         }catch(error){
             busy = false;
